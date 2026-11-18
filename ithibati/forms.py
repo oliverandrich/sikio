@@ -5,7 +5,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext_lazy as _
 
-from ithibati.models import Invitation
+from ithibati.models import Invitation, Passkey
 
 
 class AccountForm(forms.ModelForm):
@@ -25,3 +25,9 @@ class InvitationForm(forms.ModelForm):
         model = Invitation
         fields = ["note"]
         labels = {"note": _("Whom is the link for?")}
+
+
+class PasskeyLabelForm(forms.ModelForm):
+    class Meta:
+        model = Passkey
+        fields = ["label"]

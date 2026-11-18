@@ -127,3 +127,33 @@ export function mountRegister(element) {
     register(element, token, event.target.elements.username.value);
   });
 }
+
+// Adds a passkey to the signed-in account. Without a recent confirmation the server names
+// the confirm page, which leads back here.
+export async function addPasskey(element, deps = browser()) {
+  const { dataset } = element;
+  const message = element.querySelector("[data-passkey-message]");
+  message.textContent = "";
+  const options = await postJson(deps.fetch, dataset.optionsUrl, {});
+  if (!options.ok) {
+    if (options.data.redirect) deps.location.assign(options.data.redirect);
+    else message.textContent = dataset.failed;
+    return;
+  }
+  const publicKey = deps.PublicKeyCredential.parseCreationOptionsFromJSON(options.data);
+  let credential;
+  try {
+    credential = await deps.credentials.create({ publicKey });
+  } catch {
+    message.textContent = dataset.failed;
+    return;
+  }
+  const result = await postJson(deps.fetch, dataset.verifyUrl, { credential: credential.toJSON() });
+  // The confirmation may run out while the browser's dialog is open; its redirect leads back.
+  if (result.ok || result.data.redirect) deps.location.assign(result.data.redirect);
+  else message.textContent = dataset.refused;
+}
+
+export function mountAddPasskey(element) {
+  element.querySelector("[data-passkey-button]").addEventListener("click", () => addPasskey(element));
+}

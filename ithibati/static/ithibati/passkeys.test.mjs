@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { mountSignIn, register, signIn, takeToken } from "./passkeys.mjs";
+import { addPasskey, mountSignIn, register, signIn, takeToken } from "./passkeys.mjs";
 
 globalThis.document = { cookie: "csrftoken=token-1", querySelector: () => null };
 
@@ -216,4 +216,66 @@ test("autofill starts only where a field offers it", async () => {
   assert.deepEqual(fetched, [], "no autofill request without a field");
   await mountSignIn(mountable(true));
   assert.deepEqual(fetched, ["/o/"]);
+});
+
+function addEnvironment({ options = { status: 200, body: { challenge: "c" } }, create } = {}) {
+  const requests = [];
+  const calls = { assigned: null };
+  return {
+    requests,
+    calls,
+    deps: {
+      fetch: async (url, init) => {
+        requests.push({ url, body: JSON.parse(init.body) });
+        const answer = url.includes("options") ? options : { status: 200, body: { redirect: "/account/passkeys/" } };
+        return { ok: answer.status < 400, status: answer.status, json: async () => answer.body };
+      },
+      credentials: { create: create ?? (async () => ({ toJSON: () => ({ id: "another" }) })) },
+      PublicKeyCredential: { parseCreationOptionsFromJSON: (json) => ({ parsed: json }) },
+      location: { assign: (url) => (calls.assigned = url) },
+    },
+  };
+}
+
+test("an added passkey reloads the list", async () => {
+  const { requests, calls, deps } = addEnvironment();
+  await addPasskey(element(), deps);
+  assert.deepEqual(requests[1].body, { credential: { id: "another" } });
+  assert.equal(calls.assigned, "/account/passkeys/");
+});
+
+test("a missing confirmation leads to the confirm page", async () => {
+  const options = { status: 403, body: { error: "confirmation_required", redirect: "/account/confirm/?next=/x" } };
+  const { requests, calls, deps } = addEnvironment({ options });
+  await addPasskey(element(), deps);
+  assert.equal(calls.assigned, "/account/confirm/?next=/x");
+  assert.equal(requests.length, 1);
+});
+
+test("a cancelled ceremony when adding asks to try again", async () => {
+  const cancelled = Object.assign(new Error("no"), { name: "NotAllowedError" });
+  const { calls, deps } = addEnvironment({ create: async () => Promise.reject(cancelled) });
+  const target = element();
+  await addPasskey(target, deps);
+  assert.equal(target.message.textContent, "failed");
+  assert.equal(calls.assigned, null);
+});
+
+test("a confirmation that ran out during the ceremony leads to the confirm page", async () => {
+  const requests = [];
+  const calls = { assigned: null };
+  const deps = {
+    fetch: async (url, init) => {
+      requests.push(url);
+      const answer = url.includes("options")
+        ? { status: 200, body: { challenge: "c" } }
+        : { status: 403, body: { error: "confirmation_required", redirect: "/account/confirm/?next=/y" } };
+      return { ok: answer.status < 400, status: answer.status, json: async () => answer.body };
+    },
+    credentials: { create: async () => ({ toJSON: () => ({ id: "another" }) }) },
+    PublicKeyCredential: { parseCreationOptionsFromJSON: (json) => json },
+    location: { assign: (url) => (calls.assigned = url) },
+  };
+  await addPasskey(element(), deps);
+  assert.equal(calls.assigned, "/account/confirm/?next=/y");
 });

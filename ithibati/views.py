@@ -11,6 +11,7 @@ from django.db import IntegrityError, transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render, resolve_url
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
@@ -26,18 +27,20 @@ from webauthn.helpers.exceptions import InvalidRegistrationResponse
 from webauthn.helpers.structs import (
     AttestationConveyancePreference,
     AuthenticatorSelectionCriteria,
+    PublicKeyCredentialDescriptor,
     ResidentKeyRequirement,
     UserVerificationRequirement,
 )
 
 from ithibati import conf
-from ithibati.confirmation import confirm, confirmation_required
-from ithibati.forms import AccountForm, InvitationForm, RecoveryForm
+from ithibati.confirmation import confirm, confirm_url, confirmation_required, is_recent
+from ithibati.forms import AccountForm, InvitationForm, PasskeyLabelForm, RecoveryForm
 from ithibati.models import Invitation, Passkey, RecoveryCode
 
 CHALLENGE_KEY = "ithibati.challenge"
 REGISTRATION_KEY = "ithibati.registration"
 BACKEND = "ithibati.backends.PasskeyBackend"
+ADD_PASSKEY_KEY = "ithibati.add_passkey"
 
 
 def _issue_challenge(request: HttpRequest, purpose: str, challenge: bytes) -> None:
@@ -77,6 +80,53 @@ def _next_url(request: HttpRequest, candidate: Any) -> str:
     ):
         return candidate
     return resolve_url(settings.LOGIN_REDIRECT_URL)
+
+
+def _creation_options(
+    request: HttpRequest, purpose: str, *, user_id: bytes, user_name: str, exclude=()
+) -> JsonResponse:
+    """Options for navigator.credentials.create(), with an open challenge for `purpose`."""
+    options = generate_registration_options(
+        rp_id=conf.rp_id(),
+        rp_name=conf.rp_name(),
+        user_id=user_id,
+        user_name=user_name,
+        attestation=AttestationConveyancePreference.NONE,
+        authenticator_selection=AuthenticatorSelectionCriteria(
+            resident_key=ResidentKeyRequirement.REQUIRED,
+            user_verification=UserVerificationRequirement.PREFERRED,
+        ),
+        # The authenticator refuses to make a second passkey for the same account.
+        exclude_credentials=[PublicKeyCredentialDescriptor(id=bytes(c)) for c in exclude],
+    )
+    _issue_challenge(request, purpose, options.challenge)
+    data = json.loads(options_to_json(options))
+    # py_webauthn has no parameter for extensions. credProps makes the browser report
+    # whether the new passkey is discoverable.
+    data["extensions"] = {"credProps": True}
+    return JsonResponse(data)
+
+
+def _verify_creation(request: HttpRequest, purpose: str, credential: Any):
+    """The verified new passkey, or None. Spends the open challenge of `purpose` either way."""
+    challenge = _take_challenge(request, purpose)
+    if not challenge or not isinstance(credential, dict):
+        return None
+    # A passkey must be discoverable, or the account could not sign in without a username.
+    # A browser that does not know credProps leaves rk out; only an explicit False refuses.
+    results = credential.get("clientExtensionResults")
+    cred_props = results.get("credProps") if isinstance(results, dict) else None
+    if isinstance(cred_props, dict) and cred_props.get("rk") is False:
+        return None
+    try:
+        return verify_registration_response(
+            credential=credential,
+            expected_challenge=challenge,
+            expected_rp_id=conf.rp_id(),
+            expected_origin=conf.origin(),
+        )
+    except InvalidRegistrationResponse, KeyError, TypeError, ValueError:
+        return None
 
 
 def login_page(request: HttpRequest) -> HttpResponse:
@@ -135,51 +185,19 @@ def registration_options(request: HttpRequest) -> HttpResponse:
         return JsonResponse({"error": "username_invalid", "messages": messages}, status=400)
     # WebAuthn's user.id: random, so it reveals nothing about the account.
     handle = os.urandom(32)
-    options = generate_registration_options(
-        rp_id=conf.rp_id(),
-        rp_name=conf.rp_name(),
-        user_id=handle,
-        user_name=str(username),
-        attestation=AttestationConveyancePreference.NONE,
-        authenticator_selection=AuthenticatorSelectionCriteria(
-            resident_key=ResidentKeyRequirement.REQUIRED,
-            user_verification=UserVerificationRequirement.PREFERRED,
-        ),
-    )
-    _issue_challenge(request, "registration", options.challenge)
     request.session[REGISTRATION_KEY] = {
         "invitation": invitation.pk,
         "username": username,
         "handle": bytes_to_base64url(handle),
     }
-    data = json.loads(options_to_json(options))
-    # py_webauthn has no parameter for extensions. credProps makes the browser report
-    # whether the new passkey is discoverable.
-    data["extensions"] = {"credProps": True}
-    return JsonResponse(data)
+    return _creation_options(request, "registration", user_id=handle, user_name=str(username))
 
 
 @require_POST
 def registration(request: HttpRequest) -> JsonResponse:
-    credential = _json_body(request).get("credential")
-    challenge = _take_challenge(request, "registration")
+    verified = _verify_creation(request, "registration", _json_body(request).get("credential"))
     pending = request.session.pop(REGISTRATION_KEY, None)
-    if not challenge or not pending or not isinstance(credential, dict):
-        return _refused("passkey_refused")
-    # A passkey must be discoverable, or the account could not sign in without a username.
-    # A browser that does not know credProps leaves rk out; only an explicit False refuses.
-    results = credential.get("clientExtensionResults")
-    cred_props = results.get("credProps") if isinstance(results, dict) else None
-    if isinstance(cred_props, dict) and cred_props.get("rk") is False:
-        return _refused("passkey_refused")
-    try:
-        verified = verify_registration_response(
-            credential=credential,
-            expected_challenge=challenge,
-            expected_rp_id=conf.rp_id(),
-            expected_origin=conf.origin(),
-        )
-    except InvalidRegistrationResponse, KeyError, TypeError, ValueError:
+    if verified is None or not pending:
         return _refused("passkey_refused")
     try:
         with transaction.atomic():
@@ -321,3 +339,88 @@ def recovery_codes(request: HttpRequest) -> HttpResponse:
         user=request.user, used_at__isnull=True
     ).count()
     return render(request, "ithibati/recovery_codes.html", context)
+
+
+def _passkeys_page(request: HttpRequest, error: str = "") -> HttpResponse:
+    context = {
+        "base_template": conf.base_template(),
+        "passkeys": Passkey.objects.filter(user=request.user).order_by("created_at"),
+        "error": error,
+    }
+    return render(request, "ithibati/passkeys.html", context)
+
+
+@login_required
+def passkeys(request: HttpRequest) -> HttpResponse:
+    return _passkeys_page(request)
+
+
+@login_required
+@require_POST
+def rename_passkey(request: HttpRequest, pk: int) -> HttpResponse:
+    passkey = get_object_or_404(Passkey, pk=pk, user=request.user)
+    form = PasskeyLabelForm(request.POST, instance=passkey)
+    if not form.is_valid():
+        return _passkeys_page(request, " ".join(str(error) for error in form.errors["label"]))
+    form.save()
+    return redirect("ithibati:passkeys")
+
+
+@login_required
+@require_POST
+def delete_passkey(request: HttpRequest, pk: int) -> HttpResponse:
+    with transaction.atomic():
+        # The account lock keeps two deletions at once from removing the last two passkeys.
+        get_user_model().objects.select_for_update().get(pk=request.user.pk)
+        passkey = get_object_or_404(Passkey, pk=pk, user=request.user)
+        if Passkey.objects.filter(user=request.user).count() <= 1:
+            return _passkeys_page(request, _("The last passkey cannot be deleted."))
+        passkey.delete()
+    return redirect("ithibati:passkeys")
+
+
+def _confirmation_missing() -> JsonResponse:
+    redirect_to = confirm_url(reverse("ithibati:passkeys"))
+    return JsonResponse({"error": "confirmation_required", "redirect": redirect_to}, status=403)
+
+
+@login_required
+@require_POST
+def add_passkey_options(request: HttpRequest) -> JsonResponse:
+    if not is_recent(request):
+        return _confirmation_missing()
+    existing = list(Passkey.objects.filter(user=request.user))
+    # All passkeys of an account share its user handle.
+    handle = bytes(existing[0].user_handle) if existing else os.urandom(32)
+    request.session[ADD_PASSKEY_KEY] = bytes_to_base64url(handle)
+    return _creation_options(
+        request,
+        "add_passkey",
+        user_id=handle,
+        user_name=request.user.get_username(),
+        exclude=[passkey.credential_id for passkey in existing],
+    )
+
+
+@login_required
+@require_POST
+def add_passkey(request: HttpRequest) -> JsonResponse:
+    if not is_recent(request):
+        return _confirmation_missing()
+    verified = _verify_creation(request, "add_passkey", _json_body(request).get("credential"))
+    handle = request.session.pop(ADD_PASSKEY_KEY, None)
+    if verified is None or handle is None:
+        return _refused("passkey_refused")
+    try:
+        # A savepoint, so the unique violation does not break an enclosing transaction.
+        with transaction.atomic():
+            Passkey.objects.create(
+                user=request.user,
+                credential_id=verified.credential_id,
+                public_key=verified.credential_public_key,
+                sign_count=verified.sign_count,
+                user_handle=base64url_to_bytes(handle),
+            )
+    except IntegrityError:
+        return _refused("passkey_refused")
+    return JsonResponse({"redirect": reverse("ithibati:passkeys")})
