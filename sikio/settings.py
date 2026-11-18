@@ -135,6 +135,8 @@ if env.bool("DATABASE_POOL", default=True):
     }
 
 
+AUTH_USER_MODEL = "sikio.User"
+
 # Authentication backends
 # https://docs.djangoproject.com/en/6.1/ref/settings/#authentication-backends
 AUTHENTICATION_BACKENDS = [
