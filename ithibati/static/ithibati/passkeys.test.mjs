@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { signIn } from "./passkeys.mjs";
+import { register, signIn, takeToken } from "./passkeys.mjs";
 
 globalThis.document = { cookie: "csrftoken=token-1", querySelector: () => null };
 
@@ -79,4 +79,113 @@ test("a cancelled ceremony asks to try again", async () => {
   const target = element();
   await signIn(target, "optional", new AbortController().signal, deps);
   assert.equal(target.message.textContent, "failed");
+});
+
+function registerElement() {
+  const parts = {
+    message: { textContent: "" },
+    form: { hidden: false },
+    registered: { hidden: true },
+    codes: { children: [], append(...items) { this.children.push(...items); } },
+    next: { href: "/" },
+  };
+  const selectors = {
+    "[data-passkey-message]": parts.message,
+    "[data-passkey-form]": parts.form,
+    "[data-registered]": parts.registered,
+    "[data-recovery-codes]": parts.codes,
+    "[data-continue]": parts.next,
+  };
+  return {
+    parts,
+    dataset: {
+      optionsUrl: "/auth/registration/options/",
+      verifyUrl: "/auth/registration/",
+      invitationUnknown: "unknown",
+      refused: "refused",
+      failed: "failed",
+    },
+    querySelector: (selector) => selectors[selector],
+  };
+}
+
+function registerEnvironment({ options = { status: 200, body: { challenge: "c" } }, create } = {}) {
+  const requests = [];
+  return {
+    requests,
+    deps: {
+      fetch: async (url, init) => {
+        requests.push({ url, body: JSON.parse(init.body) });
+        const answer = url.includes("options")
+          ? options
+          : { status: 200, body: { recovery_codes: ["aaaa", "bbbb"], redirect: "/queue" } };
+        return { ok: answer.status < 400, status: answer.status, json: async () => answer.body };
+      },
+      credentials: { create: create ?? (async () => ({ toJSON: () => ({ id: "new" }) })) },
+      PublicKeyCredential: { parseCreationOptionsFromJSON: (json) => ({ parsed: json }) },
+      createItem: (text) => ({ textContent: text }),
+    },
+  };
+}
+
+test("a registration shows the recovery codes and the way on", async () => {
+  const { requests, deps } = registerEnvironment();
+  const target = registerElement();
+  await register(target, "token-1", "ada", deps);
+  assert.deepEqual(requests[0].body, { token: "token-1", username: "ada" });
+  assert.deepEqual(requests[1].body, { credential: { id: "new" } });
+  assert.equal(target.parts.form.hidden, true);
+  assert.equal(target.parts.registered.hidden, false);
+  assert.deepEqual(target.parts.codes.children.map((item) => item.textContent), ["aaaa", "bbbb"]);
+  assert.equal(target.parts.next.href, "/queue");
+});
+
+test("an unknown invitation says so", async () => {
+  const options = { status: 400, body: { error: "invitation_unknown" } };
+  const { requests, deps } = registerEnvironment({ options });
+  const target = registerElement();
+  await register(target, "token-1", "ada", deps);
+  assert.equal(target.parts.message.textContent, "unknown");
+  assert.equal(requests.length, 1);
+});
+
+test("an invalid username shows the server's messages", async () => {
+  const options = { status: 400, body: { error: "username_invalid", messages: ["Taken.", "Too long."] } };
+  const { deps } = registerEnvironment({ options });
+  const target = registerElement();
+  await register(target, "token-1", "ada", deps);
+  assert.equal(target.parts.message.textContent, "Taken. Too long.");
+});
+
+test("a cancelled ceremony asks to try again", async () => {
+  const cancelled = Object.assign(new Error("no"), { name: "NotAllowedError" });
+  const { requests, deps } = registerEnvironment({ create: async () => Promise.reject(cancelled) });
+  const target = registerElement();
+  await register(target, "token-1", "ada", deps);
+  assert.equal(target.parts.message.textContent, "failed");
+  assert.equal(requests.length, 1);
+});
+
+function storage() {
+  const items = new Map();
+  return { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => items.set(key, value) };
+}
+
+test("the token leaves the address bar", () => {
+  const replaced = [];
+  const token = takeToken({
+    location: { hash: "#token-1", pathname: "/invite/", search: "" },
+    history: { replaceState: (state, title, url) => replaced.push(url) },
+    sessionStorage: storage(),
+  });
+  assert.equal(token, "token-1");
+  assert.deepEqual(replaced, ["/invite/"]);
+});
+
+test("the token survives a second mount after the address bar lost it", () => {
+  const sessionStorage = storage();
+  const history = { replaceState: () => {} };
+  takeToken({ location: { hash: "#token-1", pathname: "/invite/", search: "" }, history, sessionStorage });
+  const again = takeToken({ location: { hash: "", pathname: "/invite/", search: "" }, history, sessionStorage });
+  assert.equal(again, "token-1");
 });

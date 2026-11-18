@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Entry module of every page.
-import { mountSignIn, unmountSignIn } from "../ithibati/passkeys.mjs";
+import { mountRegister, mountSignIn, unmountSignIn } from "../ithibati/passkeys.mjs";
 import { register, update } from "./behaviors.mjs";
 import { TARGET, needsFullLoad } from "./page_fallback.mjs";
 
@@ -15,6 +15,7 @@ document.addEventListener("htmx:after:request", (event) => {
 });
 
 register("[data-passkey-sign-in]", { mount: mountSignIn, unmount: unmountSignIn });
+register("[data-passkey-register]", { mount: mountRegister });
 
 document.addEventListener("htmx:after:swap", update);
 update();

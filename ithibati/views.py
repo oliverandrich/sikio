@@ -2,22 +2,39 @@
 """Pages and JSON endpoints of the passkey ceremonies."""
 
 import json
+import os
 from typing import Any
 
 from django.conf import settings
-from django.contrib.auth import authenticate, login
+from django import forms
+from django.contrib.auth import authenticate, get_user_model, login
+from django.db import IntegrityError, transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import render, resolve_url
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
-from webauthn import generate_authentication_options, options_to_json
+from webauthn import (
+    generate_authentication_options,
+    generate_registration_options,
+    options_to_json,
+    verify_registration_response,
+)
 from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
-from webauthn.helpers.structs import UserVerificationRequirement
+from webauthn.helpers.exceptions import InvalidRegistrationResponse
+from webauthn.helpers.structs import (
+    AttestationConveyancePreference,
+    AuthenticatorSelectionCriteria,
+    ResidentKeyRequirement,
+    UserVerificationRequirement,
+)
 
 from ithibati import conf
+from ithibati.models import Invitation, Passkey, RecoveryCode
 
 CHALLENGE_KEY = "ithibati.challenge"
+REGISTRATION_KEY = "ithibati.registration"
+BACKEND = "ithibati.backends.PasskeyBackend"
 
 
 def _issue_challenge(request: HttpRequest, purpose: str, challenge: bytes) -> None:
@@ -85,3 +102,118 @@ def authentication(request: HttpRequest) -> JsonResponse:
         return _refused("passkey_refused")
     login(request, user)
     return JsonResponse({"redirect": _next_url(request, body.get("next"))})
+
+
+class AccountForm(forms.ModelForm):
+    """The new account's username, checked by the user model's own validators and uniqueness."""
+
+    class Meta:
+        model = get_user_model()
+        fields = [get_user_model().USERNAME_FIELD]
+
+
+def _username_errors(username: Any) -> list[str]:
+    form = AccountForm({get_user_model().USERNAME_FIELD: username})
+    return (
+        []
+        if form.is_valid()
+        else [str(message) for errors in form.errors.values() for message in errors]
+    )
+
+
+def invite_page(request: HttpRequest) -> HttpResponse:
+    return render(request, "ithibati/invite.html", {"base_template": conf.base_template()})
+
+
+@require_POST
+def registration_options(request: HttpRequest) -> HttpResponse:
+    body = _json_body(request)
+    invitation = Invitation.find(body.get("token"))
+    if invitation is None:
+        return _refused("invitation_unknown")
+    username = body.get("username")
+    messages = _username_errors(username)
+    if messages:
+        return JsonResponse({"error": "username_invalid", "messages": messages}, status=400)
+    # WebAuthn's user.id: random, so it reveals nothing about the account.
+    handle = os.urandom(32)
+    options = generate_registration_options(
+        rp_id=conf.rp_id(),
+        rp_name=conf.rp_name(),
+        user_id=handle,
+        user_name=str(username),
+        attestation=AttestationConveyancePreference.NONE,
+        authenticator_selection=AuthenticatorSelectionCriteria(
+            resident_key=ResidentKeyRequirement.REQUIRED,
+            user_verification=UserVerificationRequirement.PREFERRED,
+        ),
+    )
+    _issue_challenge(request, "registration", options.challenge)
+    request.session[REGISTRATION_KEY] = {
+        "invitation": invitation.pk,
+        "username": username,
+        "handle": bytes_to_base64url(handle),
+    }
+    data = json.loads(options_to_json(options))
+    # py_webauthn has no parameter for extensions. credProps makes the browser report
+    # whether the new passkey is discoverable.
+    data["extensions"] = {"credProps": True}
+    return JsonResponse(data)
+
+
+@require_POST
+def registration(request: HttpRequest) -> JsonResponse:
+    credential = _json_body(request).get("credential")
+    challenge = _take_challenge(request, "registration")
+    pending = request.session.pop(REGISTRATION_KEY, None)
+    if not challenge or not pending or not isinstance(credential, dict):
+        return _refused("passkey_refused")
+    # A passkey must be discoverable, or the account could not sign in without a username.
+    # A browser that does not know credProps leaves rk out; only an explicit False refuses.
+    results = credential.get("clientExtensionResults")
+    cred_props = results.get("credProps") if isinstance(results, dict) else None
+    if isinstance(cred_props, dict) and cred_props.get("rk") is False:
+        return _refused("passkey_refused")
+    try:
+        verified = verify_registration_response(
+            credential=credential,
+            expected_challenge=challenge,
+            expected_rp_id=conf.rp_id(),
+            expected_origin=conf.origin(),
+        )
+    except InvalidRegistrationResponse, KeyError, TypeError, ValueError:
+        return _refused("passkey_refused")
+    try:
+        with transaction.atomic():
+            invitation = (
+                Invitation.objects.select_for_update()
+                .usable()
+                .filter(pk=pending["invitation"])
+                .first()
+            )
+            if invitation is None:
+                return _refused("invitation_unknown")
+            form = AccountForm({get_user_model().USERNAME_FIELD: pending["username"]})
+            if not form.is_valid():
+                return _refused("username_invalid")
+            user = form.save(commit=False)
+            user.set_unusable_password()
+            user.is_staff = user.is_superuser = invitation.grants_admin
+            user.save()
+            Passkey.objects.create(
+                user=user,
+                credential_id=verified.credential_id,
+                public_key=verified.credential_public_key,
+                sign_count=verified.sign_count,
+                user_handle=base64url_to_bytes(pending["handle"]),
+            )
+            invitation.accepted_at = timezone.now()
+            invitation.save(update_fields=["accepted_at"])
+            codes = RecoveryCode.replace_for(user)
+    except IntegrityError:
+        # Another registration took the username or the passkey in the meantime.
+        return _refused("username_invalid")
+    login(request, user, backend=BACKEND)
+    return JsonResponse(
+        {"recovery_codes": codes, "redirect": resolve_url(settings.LOGIN_REDIRECT_URL)}
+    )

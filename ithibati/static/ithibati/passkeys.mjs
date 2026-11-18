@@ -69,3 +69,59 @@ export function unmountSignIn(element) {
   pending.get(element)?.abort();
   pending.delete(element);
 }
+
+const TOKEN_KEY = "ithibati.invitation";
+
+// Reads the invitation token from the URL fragment and removes it from the address bar,
+// so it ends up neither in the history nor in a bookmark. The tab's sessionStorage keeps it
+// for a second mount of the page, which finds the fragment gone.
+export function takeToken({ location, history, sessionStorage } = window) {
+  const token = location.hash.slice(1);
+  if (!token) return sessionStorage.getItem(TOKEN_KEY) ?? "";
+  sessionStorage.setItem(TOKEN_KEY, token);
+  history.replaceState(null, "", location.pathname + location.search);
+  return token;
+}
+
+const browserRegistration = () => ({
+  ...browser(),
+  createItem: (text) => Object.assign(document.createElement("li"), { textContent: text }),
+});
+
+// Creates the account with a new passkey, then shows its recovery codes once.
+export async function register(element, token, username, deps = browserRegistration()) {
+  const { dataset } = element;
+  const message = element.querySelector("[data-passkey-message]");
+  message.textContent = "";
+  const options = await postJson(deps.fetch, dataset.optionsUrl, { token, username });
+  if (!options.ok) {
+    message.textContent =
+      options.data.error === "username_invalid" ? options.data.messages.join(" ") : dataset.invitationUnknown;
+    return;
+  }
+  const publicKey = deps.PublicKeyCredential.parseCreationOptionsFromJSON(options.data);
+  let credential;
+  try {
+    credential = await deps.credentials.create({ publicKey });
+  } catch {
+    message.textContent = dataset.failed;
+    return;
+  }
+  const result = await postJson(deps.fetch, dataset.verifyUrl, { credential: credential.toJSON() });
+  if (!result.ok) {
+    message.textContent = result.data.error === "invitation_unknown" ? dataset.invitationUnknown : dataset.refused;
+    return;
+  }
+  element.querySelector("[data-recovery-codes]").append(...result.data.recovery_codes.map(deps.createItem));
+  element.querySelector("[data-continue]").href = result.data.redirect;
+  element.querySelector("[data-passkey-form]").hidden = true;
+  element.querySelector("[data-registered]").hidden = false;
+}
+
+export function mountRegister(element) {
+  const token = takeToken();
+  element.querySelector("[data-passkey-form]").addEventListener("submit", (event) => {
+    event.preventDefault();
+    register(element, token, event.target.elements.username.value);
+  });
+}

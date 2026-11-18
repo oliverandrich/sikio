@@ -1,7 +1,19 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import base64
+import hashlib
+import os
+
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+
+from ithibati import conf
+
+
+def digest(secret: str) -> str:
+    """The stored form of a token or code. They carry 80 bits or more, so SHA-256 suffices."""
+    return hashlib.sha256(secret.encode()).hexdigest()
 
 
 class Passkey(models.Model):
@@ -39,6 +51,21 @@ class RecoveryCode(models.Model):
     def __str__(self) -> str:
         return f"{self.user} · {self.pk}"
 
+    @classmethod
+    def replace_for(cls, user) -> list[str]:
+        """Replaces the account's codes with new ones and returns them in plain text, once."""
+        cls.objects.filter(user=user).delete()
+        # 10 random bytes, 80 bits, as 16 lower-case base32 characters.
+        count = conf.recovery_code_count()
+        codes = [base64.b32encode(os.urandom(10)).decode().lower() for _ in range(count)]
+        cls.objects.bulk_create(cls(user=user, code_hash=digest(code)) for code in codes)
+        return codes
+
+
+class InvitationQuerySet(models.QuerySet):
+    def usable(self):
+        return self.filter(accepted_at__isnull=True, expires_at__gt=timezone.now())
+
 
 class Invitation(models.Model):
     """A link that lets one person create an account. The token travels in the URL fragment."""
@@ -59,5 +86,14 @@ class Invitation(models.Model):
     accepted_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
+    objects = InvitationQuerySet.as_manager()
+
     def __str__(self) -> str:
         return self.note
+
+    @classmethod
+    def find(cls, token: object) -> Invitation | None:
+        """The usable invitation that `token` opens, or None."""
+        if not isinstance(token, str) or not token:
+            return None
+        return cls.objects.filter(token_hash=digest(token)).usable().first()

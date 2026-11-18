@@ -13,7 +13,7 @@ import struct
 import cbor2
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
-from webauthn.helpers import bytes_to_base64url
+from webauthn.helpers import base64url_to_bytes, bytes_to_base64url
 
 # Authenticator data flags: user present, user verified, backup eligible, backed up,
 # attested credential data.
@@ -46,7 +46,7 @@ class SoftAuthenticator:
 
     def create(self, options: dict) -> dict:
         """The JSON of a PublicKeyCredential from navigator.credentials.create(options)."""
-        self.user_handle = options["user"]["id"].encode()
+        self.user_handle = base64url_to_bytes(options["user"]["id"])
         attested = (
             bytes(16)  # AAGUID
             + struct.pack(">H", len(self.credential_id))
