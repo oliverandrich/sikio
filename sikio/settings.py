@@ -293,8 +293,8 @@ TEST_RUNNER = "sikio.test_runner.TestRunner"
 # Logging through structlog and django-structlog
 # https://django-structlog.readthedocs.io/
 # One JSON object per line outside DEBUG. log_config.py keeps request lines free of query
-# strings and user agents; no client address is logged.
-log_config.configure()
+# strings and user agents; no client address is logged. ProjectConfig.ready() configures
+# structlog, so evaluating this module has no side effect.
 LOG_FORMAT = env.str(
     "LOG_FORMAT",
     default="console" if DEBUG else "json",

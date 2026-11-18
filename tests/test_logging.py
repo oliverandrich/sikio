@@ -3,6 +3,7 @@ import io
 import json
 import logging
 import logging.config
+from unittest import mock
 
 import structlog
 from django.http import HttpResponse
@@ -16,6 +17,13 @@ RequestMiddleware = import_string("sikio.log_config.RequestMiddleware")
 
 
 class LoggingSettingTest(SimpleTestCase):
+    def test_evaluating_the_settings_leaves_structlog_alone(self):
+        # Loggers cached on first use keep the processors of their time; a reconfiguration
+        # from a second settings run would leave them out of capture_logs() and out of sync.
+        with mock.patch("structlog.configure") as configure:
+            evaluate_settings()
+        configure.assert_not_called()
+
     def test_json_outside_debug(self):
         logging_config = evaluate_settings(DEBUG="false")["LOGGING"]
         self.assertEqual(logging_config["handlers"]["console"]["formatter"], "json")

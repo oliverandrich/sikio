@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-import structlog
 from django.conf import settings
 from django.test import runner
 from django.test.utils import override_settings
@@ -22,9 +21,6 @@ def suite_settings() -> override_settings:
 
 def _use_suite_settings(*args):
     suite_settings().enable()
-    # A logger cached on its first use keeps its processors, so capture_logs() could not
-    # replace them for tests that run after the first request.
-    structlog.configure(cache_logger_on_first_use=False)
 
 
 class ParallelTestSuite(runner.ParallelTestSuite):
