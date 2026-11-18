@@ -36,6 +36,10 @@ if DEBUG:
 else:
     SECRET_KEY = env.str("SECRET_KEY", "")
 
+# The public origin, such as https://sikio.example. Passkeys are bound to its host.
+# checks.check_site_url refuses a missing or plain-HTTP value outside DEBUG.
+SITE_URL = env.str("SITE_URL", default="http://localhost:8000" if DEBUG else "").rstrip("/")
+
 # A list of strings representing the host/domain names that this Django site can serve.
 # https://docs.djangoproject.com/en/6.1/ref/settings/#allowed-hosts
 ALLOWED_HOSTS: list[str] = env.list("ALLOWED_HOSTS", default=[])

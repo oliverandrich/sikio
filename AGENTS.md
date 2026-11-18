@@ -60,6 +60,10 @@ Settings read the environment through environs, following the 12-factor approach
 `.env` holds local values and is ignored by git.
 Add new settings as environment variables with a development default.
 Do not add a second settings module per environment.
+`SITE_URL` is the public origin, such as `https://sikio.example`; passkeys are bound to its host.
+In `DEBUG` it defaults to `http://localhost:8000`.
+Outside `DEBUG` the system check `sikio.E001` refuses a missing value or one without HTTPS.
+The settings module raises nothing itself, so tests can evaluate it with any environment.
 
 PostgreSQL is the only supported database, through psycopg 3.
 `DATABASE_URL` defaults to `postgres:///<package>` over the local Unix socket.

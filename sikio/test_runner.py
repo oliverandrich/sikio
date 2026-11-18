@@ -10,12 +10,15 @@ def suite_settings() -> override_settings:
 
     The manifest storage fails every static lookup until `collectstatic` has run.
     A queueing task backend would leave enqueued tasks unrun.
+    The runner turns DEBUG off, so SITE_URL must be an HTTPS origin.
+    testserver is the host of Django's test client.
     """
     staticfiles = {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}
     immediate = {"BACKEND": "django.tasks.backends.immediate.ImmediateBackend"}
     return override_settings(
         STORAGES={**settings.STORAGES, "staticfiles": staticfiles},
         TASKS={**settings.TASKS, "default": immediate},
+        SITE_URL="https://testserver",
     )
 
 

@@ -2,6 +2,7 @@
 from django.core.files.storage import FileSystemStorage, default_storage
 from django.test import SimpleTestCase
 
+from sikio.checks import check_site_url
 from tests.utils import evaluate_settings
 
 
@@ -52,3 +53,34 @@ class EventsSettingTest(SimpleTestCase):
 class TailwindSettingTest(SimpleTestCase):
     def test_daisyui_is_off(self):
         self.assertIs(evaluate_settings()["TAILWIND_CLI_USE_DAISY_UI"], False)
+
+
+class SiteUrlSettingTest(SimpleTestCase):
+    def test_debug_defaults_to_the_local_server(self):
+        self.assertEqual(evaluate_settings(DEBUG="true")["SITE_URL"], "http://localhost:8000")
+
+    def test_comes_from_the_environment_without_a_trailing_slash(self):
+        site_url = evaluate_settings(DEBUG="false", SITE_URL="https://sikio.example/")["SITE_URL"]
+        self.assertEqual(site_url, "https://sikio.example")
+
+
+class SiteUrlCheckTest(SimpleTestCase):
+    def errors(self, site_url, *, debug=False):
+        with self.settings(SITE_URL=site_url, DEBUG=debug):
+            return [error.id for error in check_site_url(None)]
+
+    def test_an_https_origin_passes(self):
+        self.assertEqual(self.errors("https://sikio.example"), [])
+
+    def test_is_required_outside_debug(self):
+        # WebAuthn binds every passkey to this origin, so a guess would lock accounts out.
+        self.assertEqual(self.errors(""), ["sikio.E001"])
+
+    def test_must_be_https_outside_debug(self):
+        self.assertEqual(self.errors("http://sikio.example"), ["sikio.E001"])
+
+    def test_must_be_an_origin_without_a_path(self):
+        self.assertEqual(self.errors("https://sikio.example/app"), ["sikio.E001"])
+
+    def test_debug_accepts_plain_http(self):
+        self.assertEqual(self.errors("http://localhost:8000", debug=True), [])
