@@ -57,6 +57,12 @@ class RegistrationTest(TestCase):
                 self.assertEqual(response.status_code, 400)
                 self.assertEqual(response.json()["error"], "invitation_unknown")
 
+    def test_the_user_model_normalises_the_username(self):
+        expected = User.normalize_username("  Ada ")
+        self.assertEqual(self.options(username="  Ada ").json()["user"]["name"], expected)
+        self.register(username="  Ada ")
+        self.assertTrue(User.objects.filter(username=expected).exists())
+
     def test_a_taken_or_invalid_username_is_refused(self):
         baker.make(User, username="taken")
         for username in ("taken", "", "no spaces"):

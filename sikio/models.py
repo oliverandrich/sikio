@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
+from django.core.validators import RegexValidator
 from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 from django.db.models import Q
@@ -56,8 +57,26 @@ class SubscriptionOrder(models.TextChoices):
     ADDED = "added", _("By date added")
 
 
+# Lower-case letters, digits and the underscore; normalize_username() lowers the input first.
+USERNAME_PATTERN = r"\A[a-z0-9_]{1,30}\Z"
+
+
 class User(AbstractUser):
     """An account, with its preferences and its starred and saved entries."""
+
+    username = models.CharField(
+        _("username"),
+        max_length=30,
+        unique=True,
+        help_text=_("Up to 30 lower-case letters, digits and underscores."),
+        validators=[
+            RegexValidator(
+                USERNAME_PATTERN,
+                _("Use up to 30 lower-case letters, digits and underscores."),
+            )
+        ],
+        error_messages={"unique": _("This username is taken.")},
+    )
 
     play_on = models.BooleanField(
         default=True, help_text=_("Plays the next queued item when one ends.")
@@ -82,6 +101,11 @@ class User(AbstractUser):
     class Meta(AbstractUser.Meta):
         constraints = [
             models.CheckConstraint(
+                # PostgreSQL's regular expressions know \A and \Z as well.
+                condition=Q(username__regex=USERNAME_PATTERN),
+                name="user_username_valid",
+            ),
+            models.CheckConstraint(
                 condition=Q(start_view__in=StartView.values), name="user_start_view_valid"
             ),
             models.CheckConstraint(
@@ -97,6 +121,15 @@ class User(AbstractUser):
                 name="user_subscriptions_order_valid",
             ),
         ]
+
+    @classmethod
+    def normalize_username(cls, username):
+        return super().normalize_username(username).strip().lower()
+
+    def save(self, *args, **kwargs):
+        # clean() normalises only in forms; accounts also come from the shell and commands.
+        self.username = self.normalize_username(self.username)
+        super().save(*args, **kwargs)
 
 
 class Feed(models.Model):

@@ -132,6 +132,9 @@ def registration_options(request: HttpRequest) -> HttpResponse:
     if invitation is None:
         return _refused("invitation_unknown")
     username = body.get("username")
+    if isinstance(username, str):
+        # The user model's own hook; a project may trim, lower or otherwise normalise there.
+        username = get_user_model().normalize_username(username)
     messages = _username_errors(username)
     if messages:
         return JsonResponse({"error": "username_invalid", "messages": messages}, status=400)
