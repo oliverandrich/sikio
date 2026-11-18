@@ -14,6 +14,8 @@ urlpatterns = [
     path("auth/authentication/", views.authentication, name="authentication"),
     path("recover/", views.recover, name="recover"),
     path("invite/", views.invite_page, name="invite"),
+    path("invitations/", views.invitations, name="invitations"),
+    path("invitations/<int:pk>/withdraw/", views.withdraw_invitation, name="withdraw_invitation"),
     path("auth/registration/options/", views.registration_options, name="registration_options"),
     path("auth/registration/", views.registration, name="registration"),
 ]

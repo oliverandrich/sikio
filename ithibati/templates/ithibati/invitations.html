@@ -1,0 +1,50 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends base_template %}
+
+{% block title %}{% translate "Invitations" %}{% endblock %}
+
+{% block content %}
+    <div class="mx-auto max-w-prose p-6">
+        <h1 class="text-title font-semibold">{% translate "Invitations" %}</h1>
+        {% if link %}
+            <div class="mt-4 rounded-control border border-line bg-surface p-4">
+                <p class="text-label">{% translate "Send this link to the person. It is shown only now and works once." %}</p>
+                <p class="mt-2 break-all font-mono">{{ link }}</p>
+            </div>
+        {% endif %}
+        <form method="post" class="mt-6">
+            {% csrf_token %}
+            {% for error in form.non_field_errors %}<p class="mb-2 text-label text-danger">{{ error }}</p>{% endfor %}
+            <label class="block text-label" for="{{ form.note.id_for_label }}">{{ form.note.label }}</label>
+            <input id="{{ form.note.id_for_label }}"
+                   name="note"
+                   required
+                   maxlength="500"
+                   class="mt-1 w-full rounded-control border border-edge bg-surface px-3 py-2">
+            {% for error in form.note.errors %}<p class="mt-2 text-label text-danger">{{ error }}</p>{% endfor %}
+            <button class="mt-4 rounded-control bg-accent px-4 py-2 font-medium text-on-accent">
+                {% translate "Create an invitation" %}
+            </button>
+        </form>
+        <h2 class="mt-10 font-semibold">{% translate "Open invitations" %}</h2>
+        <ul class="mt-2 divide-y divide-line">
+            {% for invitation in pending %}
+                <li class="flex items-center justify-between gap-4 py-3">
+                    <div>
+                        <p>{{ invitation.note }}</p>
+                        <p class="text-meta text-muted">
+                            {% blocktranslate with date=invitation.expires_at|date:"SHORT_DATETIME_FORMAT" %}Expires {{ date }}{% endblocktranslate %}
+                            {% if invitation.invited_by and invitation.invited_by != user %}· {{ invitation.invited_by }}{% endif %}
+                        </p>
+                    </div>
+                    <form method="post" action="{% url 'ithibati:withdraw_invitation' invitation.pk %}">
+                        {% csrf_token %}
+                        <button class="text-label text-danger">{% translate "Withdraw" %}</button>
+                    </form>
+                </li>
+            {% empty %}
+                <li class="py-3 text-muted">{% translate "No open invitations." %}</li>
+            {% endfor %}
+        </ul>
+    </div>
+{% endblock content %}

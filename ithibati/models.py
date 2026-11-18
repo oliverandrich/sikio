@@ -2,11 +2,14 @@
 import base64
 import hashlib
 import os
+import secrets
+from datetime import timedelta
 from typing import Any
 
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import models, transaction
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -120,6 +123,31 @@ class Invitation(models.Model):
 
     def __str__(self) -> str:
         return self.note
+
+    @classmethod
+    def issue(
+        cls, *, note: str, invited_by=None, grants_admin: bool = False
+    ) -> tuple[Invitation, str]:
+        """A new invitation and its token. Only the digest is stored; show the token once."""
+        token = secrets.token_urlsafe(32)
+        invitation = cls.objects.create(
+            token_hash=digest(token),
+            note=note,
+            invited_by=invited_by,
+            grants_admin=grants_admin,
+            expires_at=timezone.now() + conf.invitation_lifetime(),
+        )
+        return invitation, token
+
+    @staticmethod
+    def link(token: str) -> str:
+        # The token goes after "#", which no request carries, so no access log records it.
+        return f"{conf.origin()}{reverse('ithibati:invite')}#{token}"
+
+    @classmethod
+    def sent_today(cls, user) -> int:
+        since = timezone.now() - timedelta(hours=24)
+        return cls.objects.filter(invited_by=user, created_at__gte=since).count()
 
     @classmethod
     def find(cls, token: object) -> Invitation | None:

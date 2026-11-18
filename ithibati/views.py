@@ -10,10 +10,12 @@ from django import forms
 from django.contrib.auth import authenticate, get_user_model, login
 from django.db import IntegrityError, transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
-from django.shortcuts import redirect, render, resolve_url
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import get_object_or_404, redirect, render, resolve_url
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 from webauthn import (
     generate_authentication_options,
@@ -244,3 +246,52 @@ def recover(request: HttpRequest) -> HttpResponse:
             context["recovery_codes"] = fresh
             context["continue_url"] = _next_url(request, next_url)
     return render(request, "ithibati/recover.html", context)
+
+
+def _may(request: HttpRequest, permission: str) -> bool:
+    # A user model without django.contrib.auth's PermissionsMixin has no permissions to check.
+    has_perm = getattr(request.user, "has_perm", None)
+    return bool(has_perm and has_perm(permission))
+
+
+class InvitationForm(forms.ModelForm):
+    class Meta:
+        model = Invitation
+        fields = ["note"]
+        # Lazy: Meta is evaluated at import, before any request picks a language.
+        labels = {"note": gettext_lazy("Whom is the link for?")}
+
+
+@login_required
+def invitations(request: HttpRequest) -> HttpResponse:
+    form = InvitationForm(request.POST or None)
+    context: dict[str, Any] = {"base_template": conf.base_template()}
+    if request.method == "POST" and form.is_valid():
+        limit = conf.invitations_per_day()
+        if Invitation.sent_today(request.user) >= limit:
+            form.add_error(
+                None, _("You can create %(limit)d invitations in 24 hours.") % {"limit": limit}
+            )
+        else:
+            _invitation, token = Invitation.issue(
+                note=form.cleaned_data["note"], invited_by=request.user
+            )
+            # Shown in this answer only; the database keeps the digest.
+            context["link"] = Invitation.link(token)
+            form = InvitationForm()
+    pending = Invitation.objects.all().usable().select_related("invited_by").order_by("expires_at")
+    # Administrators hold the permissions; everyone else sees their own invitations.
+    if not _may(request, "ithibati.view_invitation"):
+        pending = pending.filter(invited_by=request.user)
+    context.update(form=form, pending=pending)
+    return render(request, "ithibati/invitations.html", context)
+
+
+@login_required
+@require_POST
+def withdraw_invitation(request: HttpRequest, pk: int) -> HttpResponse:
+    pending = Invitation.objects.all().usable()
+    if not _may(request, "ithibati.delete_invitation"):
+        pending = pending.filter(invited_by=request.user)
+    get_object_or_404(pending, pk=pk).delete()
+    return redirect("ithibati:invitations")
