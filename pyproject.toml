@@ -43,12 +43,12 @@ dev = [
 django-types = { git = "https://github.com/sbdchd/django-types", rev = "25e39e15dd429a53ecaa79df9829bf1fa06a31dc" }
 
 [tool.basedpyright]
-include = ["sikio", "tests"]
+include = ["sikio", "ithibati", "tests"]
 exclude = ["**/migrations"]
 typeCheckingMode = "standard"
 
 [tool.coverage.run]
-source = ["sikio"]
+source = ["sikio", "ithibati"]
 branch = true
 
 [tool.coverage.report]
@@ -128,7 +128,7 @@ exclude = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["sikio"]
+known-first-party = ["sikio", "ithibati"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"

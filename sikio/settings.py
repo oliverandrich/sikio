@@ -76,8 +76,8 @@ INSTALLED_APPS += [
     "django_structlog",
 ]
 
-# Our apps
-INSTALLED_APPS += ["sikio"]
+# Our apps; ithibati never imports from sikio, so it can leave the repository later.
+INSTALLED_APPS += ["ithibati", "sikio"]
 
 # Middleware definitions
 # https://docs.djangoproject.com/en/6.1/topics/http/middleware/
@@ -153,6 +153,9 @@ if env.bool("DATABASE_POOL", default=True):
 
 
 AUTH_USER_MODEL = "sikio.User"
+
+# Passkey-only accounts through the ithibati app.
+ITHIBATI = {"ORIGIN": SITE_URL, "RP_NAME": "Sikio"}
 
 # Content Security Policy
 # https://docs.djangoproject.com/en/6.1/ref/csp/

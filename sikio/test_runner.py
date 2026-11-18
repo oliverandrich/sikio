@@ -19,6 +19,7 @@ def suite_settings() -> override_settings:
         STORAGES={**settings.STORAGES, "staticfiles": staticfiles},
         TASKS={**settings.TASKS, "default": immediate},
         SITE_URL="https://testserver",
+        ITHIBATI={**settings.ITHIBATI, "ORIGIN": "https://testserver"},
     )
 
 

@@ -7,7 +7,7 @@ Conventions for this Django project. They apply to people and coding agents alik
 The project uses the [single folder layout](https://noumenal.es/notes/django/single-folder-layout/).
 Models, views, admin, templates and commands live in the project package next to `settings.py`.
 The project package is the directory named after the project.
-It is itself the one Django app in `INSTALLED_APPS`.
+It is itself a Django app in `INSTALLED_APPS`; `ithibati` is the only other app of the project.
 
 Do not create apps by default.
 Run `mise run manage startapp <name>` only when a part needs its own models and boundary.
@@ -15,9 +15,14 @@ A reusable app or a clearly separate domain justifies one. File size alone does 
 
 - `<package>/`: settings, URLs, views, models, admin, templates, locale, management commands
 - `tests/`: the test suite
+- `ithibati/`: passkey-only accounts as a separate app, to leave the repository as django-ithibati later
 - `assets/`: static source files; `assets/css/tailwind.css` is generated
 - `docker/`: Dockerfile and entrypoint for production
 - `logs/`: log files of management commands, ignored by git
+
+`ithibati` never imports from `sikio`; `ithibati/ruff.toml` bans it.
+It takes everything project-specific from the `ITHIBATI` settings dict and from `AUTH_USER_MODEL`.
+Its tests live in `ithibati/tests/`, so they leave with it.
 
 ## Commands
 

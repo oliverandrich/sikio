@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# ithibati will leave this repository as django-ithibati, so it must not depend on the project.
+extend = "../pyproject.toml"
+
+[lint.flake8-tidy-imports.banned-api]
+"sikio".msg = "ithibati must not import from the project; take what it needs from ITHIBATI settings."
