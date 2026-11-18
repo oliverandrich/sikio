@@ -185,8 +185,9 @@ SECURE_REFERRER_POLICY = "same-origin"
 
 # Authentication backends
 # https://docs.djangoproject.com/en/6.1/ref/settings/#authentication-backends
+# Accounts have no password; they sign in with a passkey.
 AUTHENTICATION_BACKENDS = [
-    "django.contrib.auth.backends.ModelBackend",
+    "ithibati.backends.PasskeyBackend",
 ]
 
 # Password validation

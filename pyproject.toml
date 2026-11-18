@@ -21,6 +21,7 @@ dependencies = [
   "django-pg-sse>=0.4.0",
   "django-structlog>=11.0.0",
   "lucide[django]>=1.1.4",
+  "webauthn>=3.0.1",
 ]
 
 [dependency-groups]
