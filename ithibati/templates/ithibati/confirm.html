@@ -1,0 +1,42 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends base_template %}
+
+{% block title %}{% translate "Confirm it is you" %}{% endblock %}
+
+{% block content %}
+    <div class="mx-auto max-w-sm p-6">
+        {% if recovery_codes %}
+            {% include "ithibati/_new_codes.html" with continue_url=continue_url %}
+        {% else %}
+            <h1 class="text-title font-semibold">{% translate "Confirm it is you" %}</h1>
+            <p class="mt-2">{% translate "This action needs a fresh confirmation with your passkey." %}</p>
+            <div data-passkey-sign-in
+                 data-options-url="{% url 'ithibati:authentication_options' %}"
+                 data-verify-url="{% url 'ithibati:confirmation' %}"
+                 data-next="{{ next }}"
+                 data-refused="{% translate 'This passkey does not belong to your account.' %}"
+                 data-failed="{% translate 'Confirming did not work. Please try again.' %}">
+                <button type="button"
+                        data-passkey-button
+                        class="mt-4 w-full rounded-control bg-accent px-4 py-2 font-medium text-on-accent">
+                    {% translate "Confirm with a passkey" %}
+                </button>
+                <p class="mt-3 text-label text-danger" data-passkey-message role="status"></p>
+            </div>
+            <form method="post" class="mt-8">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="{{ next }}">
+                <label class="block text-label" for="{{ form.code.id_for_label }}">{% translate "Or use a recovery code" %}</label>
+                <input id="{{ form.code.id_for_label }}"
+                       name="code"
+                       autocomplete="one-time-code"
+                       autocapitalize="none"
+                       spellcheck="false"
+                       required
+                       class="mt-1 w-full rounded-control border border-edge bg-surface px-3 py-2 font-mono">
+                {% for error in form.code.errors %}<p class="mt-2 text-label text-danger">{{ error }}</p>{% endfor %}
+                <button class="mt-3 rounded-control border border-edge px-4 py-2">{% translate "Confirm" %}</button>
+            </form>
+        {% endif %}
+    </div>
+{% endblock content %}

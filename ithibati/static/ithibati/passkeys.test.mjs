@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { register, signIn, takeToken } from "./passkeys.mjs";
+import { mountSignIn, register, signIn, takeToken } from "./passkeys.mjs";
 
 globalThis.document = { cookie: "csrftoken=token-1", querySelector: () => null };
 
@@ -188,4 +188,32 @@ test("the token survives a second mount after the address bar lost it", () => {
   takeToken({ location: { hash: "#token-1", pathname: "/invite/", search: "" }, history, sessionStorage });
   const again = takeToken({ location: { hash: "", pathname: "/invite/", search: "" }, history, sessionStorage });
   assert.equal(again, "token-1");
+});
+
+function mountable(withAutofillField) {
+  const listeners = [];
+  return {
+    dataset: { optionsUrl: "/o/", verifyUrl: "/v/", next: "", refused: "r", failed: "f" },
+    querySelector: (selector) => {
+      if (selector === "[data-passkey-button]") return { addEventListener: (type, fn) => listeners.push(fn) };
+      if (selector === 'input[autocomplete~="webauthn"]') return withAutofillField ? {} : null;
+      return { textContent: "" };
+    },
+  };
+}
+
+test("autofill starts only where a field offers it", async () => {
+  const fetched = [];
+  globalThis.fetch = async (url) => {
+    fetched.push(url);
+    return new Promise(() => {}); // the ceremony never finishes in this test
+  };
+  globalThis.PublicKeyCredential = { isConditionalMediationAvailable: async () => true };
+  // Node has a navigator of its own, whose property only has a getter.
+  Object.defineProperty(globalThis, "navigator", { value: { credentials: {} }, configurable: true });
+  globalThis.window = { location: {} };
+  await mountSignIn(mountable(false));
+  assert.deepEqual(fetched, [], "no autofill request without a field");
+  await mountSignIn(mountable(true));
+  assert.deepEqual(fetched, ["/o/"]);
 });

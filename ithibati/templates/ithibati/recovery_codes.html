@@ -1,0 +1,24 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends base_template %}
+
+{% block title %}{% translate "Recovery codes" %}{% endblock %}
+
+{% block content %}
+    <div class="mx-auto max-w-prose p-6">
+        {% if recovery_codes %}
+            {% include "ithibati/_new_codes.html" %}
+        {% else %}
+            <h1 class="text-title font-semibold">{% translate "Recovery codes" %}</h1>
+            <p class="mt-2">
+                {% blocktranslate count remaining=remaining %}You have {{ remaining }} unused code.{% plural %}You have {{ remaining }} unused codes.{% endblocktranslate %}
+            </p>
+            <form method="post" class="mt-6">
+                {% csrf_token %}
+                <button class="rounded-control bg-accent px-4 py-2 font-medium text-on-accent">
+                    {% translate "Create new codes" %}
+                </button>
+                <p class="mt-2 text-label text-muted">{% translate "The old codes stop working." %}</p>
+            </form>
+        {% endif %}
+    </div>
+{% endblock content %}

@@ -58,16 +58,20 @@ class RecoveryCode(models.Model):
         return f"{self.user} · {self.pk}"
 
     @classmethod
-    def redeem(cls, code: object) -> tuple[Any, list[str]]:
+    def redeem(cls, code: object, user=None) -> tuple[Any, list[str]]:
         """Spends `code` and returns its account, with a new set of codes if it was the last.
 
+        With `user`, only that account's codes count; a stranger's code stays unspent.
         Returns (None, []) for an unknown or spent code, or an inactive account.
         """
         if not isinstance(code, str):
             return None, []
         # People type codes with spaces, hyphens or capitals.
         normal = "".join(code.split()).replace("-", "").lower()
-        found = cls.objects.filter(code_hash=digest(normal), used_at__isnull=True).first()
+        candidates = cls.objects.filter(code_hash=digest(normal), used_at__isnull=True)
+        if user is not None:
+            candidates = candidates.filter(user=user)
+        found = candidates.first()
         if found is None:
             return None, []
         with transaction.atomic():

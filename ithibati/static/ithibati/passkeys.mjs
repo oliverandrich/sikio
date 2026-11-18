@@ -60,7 +60,9 @@ export async function mountSignIn(element) {
   element.querySelector("[data-passkey-button]").addEventListener("click", () => {
     start(element, "optional");
   });
-  if (await globalThis.PublicKeyCredential?.isConditionalMediationAvailable?.()) {
+  // Autofill needs a field that offers passkeys; a confirmation page has none.
+  const field = element.querySelector('input[autocomplete~="webauthn"]');
+  if (field && (await globalThis.PublicKeyCredential?.isConditionalMediationAvailable?.())) {
     start(element, "conditional");
   }
 }

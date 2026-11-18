@@ -31,6 +31,7 @@ from webauthn.helpers.structs import (
 )
 
 from ithibati import conf
+from ithibati.confirmation import confirm, confirmation_required
 from ithibati.forms import AccountForm, InvitationForm, RecoveryForm
 from ithibati.models import Invitation, Passkey, RecoveryCode
 
@@ -274,3 +275,49 @@ def withdraw_invitation(request: HttpRequest, pk: int) -> HttpResponse:
         pending = pending.filter(invited_by=request.user)
     get_object_or_404(pending, pk=pk).delete()
     return redirect("ithibati:invitations")
+
+
+@login_required
+def confirm_page(request: HttpRequest) -> HttpResponse:
+    """Confirms the signed-in account with a passkey, or here with a recovery code."""
+    form = RecoveryForm(request.POST or None)
+    next_url = request.POST.get("next") or request.GET.get("next", "")
+    context = {"base_template": conf.base_template(), "form": form, "next": next_url}
+    if request.method == "POST" and form.is_valid():
+        user, fresh = RecoveryCode.redeem(form.cleaned_data["code"], user=request.user)
+        if user is None:
+            form.add_error("code", _("This code is not valid or was already used."))
+        else:
+            confirm(request)
+            if not fresh:
+                return redirect(_next_url(request, next_url))
+            context["recovery_codes"] = fresh
+            context["continue_url"] = _next_url(request, next_url)
+    return render(request, "ithibati/confirm.html", context)
+
+
+@login_required
+@require_POST
+def confirmation(request: HttpRequest) -> JsonResponse:
+    body = _json_body(request)
+    challenge = _take_challenge(request, "authentication")
+    user = challenge and authenticate(
+        request, credential=body.get("credential"), challenge=challenge
+    )
+    if not user:
+        return _refused("passkey_refused")
+    if user.pk != request.user.pk:
+        return _refused("account_mismatch")
+    confirm(request)
+    return JsonResponse({"redirect": _next_url(request, body.get("next"))})
+
+
+@confirmation_required
+def recovery_codes(request: HttpRequest) -> HttpResponse:
+    context: dict[str, Any] = {"base_template": conf.base_template()}
+    if request.method == "POST":
+        context["recovery_codes"] = RecoveryCode.replace_for(request.user)
+    context["remaining"] = RecoveryCode.objects.filter(
+        user=request.user, used_at__isnull=True
+    ).count()
+    return render(request, "ithibati/recovery_codes.html", context)
