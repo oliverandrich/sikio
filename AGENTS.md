@@ -208,3 +208,7 @@ granian's default is its backlog of 1024 divided by the workers.
 The arguments `worker` and `scheduler` start the task worker and the scheduler from the same image.
 Only the web process migrates, so start the others after it.
 `SECRET_KEY` and `ALLOWED_HOSTS` must be set outside `DEBUG`.
+`GET /health` answers `{"status": "ok"}` without touching the database.
+`GET /health/ready` also checks the database and the cache, and answers 503 when one fails.
+`sikio.health.HealthMiddleware` answers both before host validation, sessions and CSRF.
+A container health check on the loopback therefore passes without listing it in `ALLOWED_HOSTS`.
