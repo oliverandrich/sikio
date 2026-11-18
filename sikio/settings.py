@@ -8,10 +8,14 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import logging
 from pathlib import Path
 
+import structlog
 from django.utils.translation import gettext_lazy as _
 from environs import Env
+
+from sikio import log_config
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -63,6 +67,7 @@ INSTALLED_APPS += [
     "django_tasks_db",
     "crontask",
     "django_pg_sse",
+    "django_structlog",
 ]
 
 # Our apps
@@ -79,6 +84,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # After AuthenticationMiddleware, so request lines carry the user id.
+    "django_structlog.middlewares.RequestMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django_htmx.middleware.HtmxMiddleware",
@@ -217,6 +224,11 @@ vars().update(EMAIL_CONFIG)
 # Django's DatabaseCache in PostgreSQL. `migrate` creates its UNLOGGED table.
 CACHES = {
     "default": env.dj_cache_url("CACHE_URL", default="db://django_cache?max_entries=10000"),
+    # django-structlog hands a request's log context to the task it enqueues through this cache.
+    "django_structlog": {
+        "BACKEND": "django.core.cache.backends.db.DatabaseCache",
+        "LOCATION": "django_structlog_cache",
+    },
 }
 
 # Tasks
@@ -245,3 +257,45 @@ TAILWIND_CLI_USE_DAISY_UI = False
 # django-rich output, with a staticfiles storage that needs no collectstatic run
 # https://pypi.org/project/django-rich/
 TEST_RUNNER = "sikio.test_runner.TestRunner"
+
+# Logging through structlog and django-structlog
+# https://django-structlog.readthedocs.io/
+# One JSON object per line outside DEBUG. log_config.py keeps request lines free of query
+# strings and user agents; no client address is logged.
+log_config.configure()
+LOG_FORMAT = env.str(
+    "LOG_FORMAT",
+    default="console" if DEBUG else "json",
+    validate=lambda value: value in ("json", "console"),
+)
+LOG_LEVEL = env.str(
+    "LOG_LEVEL",
+    default="INFO",
+    validate=lambda value: value.upper() in ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"),
+).upper()
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {
+        "json": log_config.formatter(structlog.processors.JSONRenderer()),
+        "console": log_config.formatter(structlog.dev.ConsoleRenderer()),
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": LOG_FORMAT},
+    },
+    "root": {
+        "handlers": ["console"],
+        "level": LOG_LEVEL,
+    },
+    "loggers": {
+        # task_enqueued, task_started and task_succeeded on every task are noise; failures remain.
+        "django_structlog.tasks.receivers": {"level": "WARNING"},
+        # django-structlog logs every 4xx already; 5xx stay here with their traceback.
+        "django.request": {"level": "ERROR"},
+    },
+}
+DJANGO_STRUCTLOG_IP_LOGGING_ENABLED = False
+DJANGO_STRUCTLOG_STATUS_START_LOG_LEVEL = logging.DEBUG
+DJANGO_STRUCTLOG_STATUS_2XX_LOG_LEVEL = logging.DEBUG
+DJANGO_STRUCTLOG_STATUS_DEFAULT_LOG_LEVEL = logging.DEBUG
+DJANGO_STRUCTLOG_DJANGO_TASKS_ENABLED = True
