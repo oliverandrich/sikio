@@ -12,6 +12,7 @@ import logging
 from pathlib import Path
 
 import structlog
+from django.utils.csp import CSP
 from django.utils.translation import gettext_lazy as _
 from environs import Env
 
@@ -79,6 +80,7 @@ MIDDLEWARE = [
     # First, so a container health check on the loopback passes without ALLOWED_HOSTS.
     "sikio.health.HealthMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -146,6 +148,32 @@ if env.bool("DATABASE_POOL", default=True):
 
 
 AUTH_USER_MODEL = "sikio.User"
+
+# Content Security Policy
+# https://docs.djangoproject.com/en/6.1/ref/csp/
+# Every opening beyond 'self' belongs to the player. Templates carry no inline script.
+SECURE_CSP = {
+    "default-src": [CSP.SELF],
+    # The YouTube IFrame API is the only external script.
+    "script-src": [CSP.SELF, "https://www.youtube.com"],
+    # htmx inserts its request indicator styles inline.
+    "style-src": [CSP.SELF, CSP.UNSAFE_INLINE],
+    # Publisher pictures come through the site's own picture proxy.
+    "img-src": [CSP.SELF, "data:"],
+    # Podcast audio, PeerTube video and broadcaster films live on any HTTPS host; hls.js uses blob:.
+    "media-src": [CSP.SELF, "https:", "blob:"],
+    # hls.js fetches playlists and segments, and the player reports PeerTube views.
+    "connect-src": [CSP.SELF, "https:"],
+    "frame-src": ["https://www.youtube-nocookie.com"],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.SELF],
+    "form-action": [CSP.SELF],
+    "frame-ancestors": [CSP.NONE],
+}
+# Third parties such as podcast hosts get no referrer; the YouTube embed opts in per element.
+# Not "no-referrer": Firefox and Safari then send "Origin: null" on fetch requests, and
+# CsrfViewMiddleware rejects every htmx POST.
+SECURE_REFERRER_POLICY = "same-origin"
 
 # Authentication backends
 # https://docs.djangoproject.com/en/6.1/ref/settings/#authentication-backends

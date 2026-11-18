@@ -29,9 +29,18 @@ class HtmxTest(TestCase):
 
     def test_csrf_header_follows_the_cookie(self):
         # A token fixed in the page goes stale when login() rotates it; the cookie does not.
-        response = self.client.get("/")
-        self.assertContains(response, "htmx:config:request")
-        self.assertContains(response, "csrftoken=")
+        self.assertContains(
+            self.client.get("/"), f'<script src="{settings.STATIC_URL}js/csrf.js" defer>'
+        )
+        path = finders.find("js/csrf.js")
+        assert path is not None, "js/csrf.js is not a static file"
+        script = Path(str(path)).read_text()
+        self.assertIn("htmx:config:request", script)
+        self.assertIn("csrftoken=", script)
+
+    def test_fallback_csrf_token_sits_in_a_meta_tag(self):
+        # The script reads it from there before Django has set the cookie.
+        self.assertContains(self.client.get("/"), '<meta name="csrf-token" content="')
 
     def test_fallback_csrf_token_passes_the_csrf_check(self):
         client = Client(enforce_csrf_checks=True)

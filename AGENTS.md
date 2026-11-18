@@ -97,9 +97,16 @@ htmx 4 and its hx-sse extension are vendored in `assets/vendor/htmx`.
 django-htmx provides `request.htmx` and, in `DEBUG`, shows error pages for failed htmx requests.
 Do not use its `{% htmx_script %}` tag: it loads the htmx bundled with django-htmx.
 htmx 4 passes attributes to descendants only with the `:inherited` suffix, as in `hx-boost:inherited`.
-`base.html` sets the `X-CSRFToken` header on every htmx request from the `csrftoken` cookie.
+`assets/js/csrf.js` sets the `X-CSRFToken` header on every htmx request from the `csrftoken` cookie.
 The cookie follows the token rotation in `login()`, which a token fixed in the page does not.
 Keep `CSRF_COOKIE_HTTPONLY` off, so the script can read the cookie.
+Before the cookie exists, the script reads the token from `<meta name="csrf-token">` in `base.html`.
+
+`SECURE_CSP` in `settings.py` sets the Content Security Policy through Django's middleware.
+Templates carry no inline `<script>` and no `hx-on`, so `script-src` needs no `'unsafe-inline'`.
+Each opening beyond `'self'` belongs to the player and has its reason written beside it.
+`SECURE_REFERRER_POLICY` is `same-origin`, not `no-referrer`.
+With `no-referrer`, Firefox and Safari send `Origin: null` on htmx requests, which fails the CSRF check.
 Every page sets that cookie, which makes responses vary on `Cookie`.
 htmx 4 swaps 4xx and 5xx responses, and requests time out after 60 seconds.
 Tailwind CSS comes from django-tailwind-cli, which needs no Node.js.
