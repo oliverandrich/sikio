@@ -2,9 +2,11 @@
 import base64
 import hashlib
 import os
+from typing import Any
 
 from django.conf import settings
-from django.db import models
+from django.contrib.auth import get_user_model
+from django.db import models, transaction
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -44,12 +46,40 @@ class RecoveryCode(models.Model):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="recovery_codes"
     )
+    user_id: int
     code_hash = models.CharField(max_length=64, unique=True)
     used_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self) -> str:
         return f"{self.user} · {self.pk}"
+
+    @classmethod
+    def redeem(cls, code: object) -> tuple[Any, list[str]]:
+        """Spends `code` and returns its account, with a new set of codes if it was the last.
+
+        Returns (None, []) for an unknown or spent code, or an inactive account.
+        """
+        if not isinstance(code, str):
+            return None, []
+        # People type codes with spaces, hyphens or capitals.
+        normal = "".join(code.split()).replace("-", "").lower()
+        found = cls.objects.filter(code_hash=digest(normal), used_at__isnull=True).first()
+        if found is None:
+            return None, []
+        with transaction.atomic():
+            # The account lock makes two last codes spent at once agree on the refill.
+            user = get_user_model().objects.select_for_update().get(pk=found.user_id)
+            if not user.is_active:
+                return None, []
+            spent = cls.objects.filter(pk=found.pk, used_at__isnull=True).update(
+                used_at=timezone.now()
+            )
+            if not spent:
+                return None, []
+            if cls.objects.filter(user=user, used_at__isnull=True).exists():
+                return user, []
+            return user, cls.replace_for(user)
 
     @classmethod
     def replace_for(cls, user) -> list[str]:

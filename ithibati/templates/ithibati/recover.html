@@ -1,0 +1,39 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends base_template %}
+
+{% block title %}{% translate "Sign in with a recovery code" %}{% endblock %}
+
+{% block content %}
+    <div class="mx-auto max-w-sm p-6">
+        {% if recovery_codes %}
+            <h1 class="text-title font-semibold">{% translate "Save your new recovery codes" %}</h1>
+            <p class="mt-2">
+                {% translate "That was your last code. Each new code signs you in once; they are shown only now." %}
+            </p>
+            <ol class="mt-4 grid grid-cols-2 gap-2 font-mono">
+                {% for code in recovery_codes %}<li>{{ code }}</li>{% endfor %}
+            </ol>
+            {# A full page load: the account is now signed in, which changes the whole page. #}
+            <a class="mt-6 inline-block text-link" hx-boost="false" href="{{ continue_url }}">{% translate "Continue" %}</a>
+        {% else %}
+            {# Not boosted: signing in changes the whole page. #}
+            <form method="post" hx-boost="false">
+                {% csrf_token %}
+                <h1 class="text-title font-semibold">{% translate "Sign in with a recovery code" %}</h1>
+                <input type="hidden" name="next" value="{{ next }}">
+                <label class="mt-6 block text-label" for="{{ form.code.id_for_label }}">{% translate "Recovery code" %}</label>
+                <input id="{{ form.code.id_for_label }}"
+                       name="code"
+                       autocomplete="one-time-code"
+                       autocapitalize="none"
+                       spellcheck="false"
+                       required
+                       class="mt-1 w-full rounded-control border border-edge bg-surface px-3 py-2 font-mono">
+                {% for error in form.code.errors %}<p class="mt-2 text-label text-danger">{{ error }}</p>{% endfor %}
+                <button class="mt-4 w-full rounded-control bg-accent px-4 py-2 font-medium text-on-accent">
+                    {% translate "Sign in" %}
+                </button>
+            </form>
+        {% endif %}
+    </div>
+{% endblock content %}

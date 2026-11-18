@@ -10,9 +10,10 @@ from django import forms
 from django.contrib.auth import authenticate, get_user_model, login
 from django.db import IntegrityError, transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
-from django.shortcuts import render, resolve_url
+from django.shortcuts import redirect, render, resolve_url
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 from webauthn import (
     generate_authentication_options,
@@ -220,3 +221,26 @@ def registration(request: HttpRequest) -> JsonResponse:
     return JsonResponse(
         {"recovery_codes": codes, "redirect": resolve_url(settings.LOGIN_REDIRECT_URL)}
     )
+
+
+class RecoveryForm(forms.Form):
+    code = forms.CharField(max_length=64, strip=True)
+
+
+def recover(request: HttpRequest) -> HttpResponse:
+    """Signs in with a recovery code; a plain form, since signing in changes the whole page."""
+    form = RecoveryForm(request.POST or None)
+    next_url = request.POST.get("next") or request.GET.get("next", "")
+    context = {"base_template": conf.base_template(), "form": form, "next": next_url}
+    if request.method == "POST" and form.is_valid():
+        user, fresh = RecoveryCode.redeem(form.cleaned_data["code"])
+        if user is None:
+            form.add_error("code", _("This code is not valid or was already used."))
+        else:
+            login(request, user, backend=BACKEND)
+            if not fresh:
+                return redirect(_next_url(request, next_url))
+            # The last code is spent; the new set is shown once, here.
+            context["recovery_codes"] = fresh
+            context["continue_url"] = _next_url(request, next_url)
+    return render(request, "ithibati/recover.html", context)
