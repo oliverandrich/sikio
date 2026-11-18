@@ -145,6 +145,13 @@ Write views as sync functions unless they wait, such as a server-sent event stre
 The template builtins include `i18n`, `static` and `lucide`, as in `{% lucide "play" size=16 %}`.
 Templates use them without `{% load %}`.
 
+## Translations
+
+Code that runs at import translates lazily: models, forms and module constants import `gettext_lazy as _`.
+Code that runs per request translates at once: views import `gettext as _`.
+A lazy string is a proxy, not a `str`; pass `str(text)` to code outside Django, such as `json.dumps`.
+Forms therefore live in `forms.py`, apart from the views.
+
 ## Management commands
 
 Write commands as django-click functions with `@command()` from `<package>/management/base.py`.

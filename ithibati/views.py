@@ -6,7 +6,6 @@ import os
 from typing import Any
 
 from django.conf import settings
-from django import forms
 from django.contrib.auth import authenticate, get_user_model, login
 from django.db import IntegrityError, transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
@@ -15,7 +14,6 @@ from django.shortcuts import get_object_or_404, redirect, render, resolve_url
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
 from django.views.decorators.http import require_POST
 from webauthn import (
     generate_authentication_options,
@@ -33,6 +31,7 @@ from webauthn.helpers.structs import (
 )
 
 from ithibati import conf
+from ithibati.forms import AccountForm, InvitationForm, RecoveryForm
 from ithibati.models import Invitation, Passkey, RecoveryCode
 
 CHALLENGE_KEY = "ithibati.challenge"
@@ -105,14 +104,6 @@ def authentication(request: HttpRequest) -> JsonResponse:
         return _refused("passkey_refused")
     login(request, user)
     return JsonResponse({"redirect": _next_url(request, body.get("next"))})
-
-
-class AccountForm(forms.ModelForm):
-    """The new account's username, checked by the user model's own validators and uniqueness."""
-
-    class Meta:
-        model = get_user_model()
-        fields = [get_user_model().USERNAME_FIELD]
 
 
 def _username_errors(username: Any) -> list[str]:
@@ -225,10 +216,6 @@ def registration(request: HttpRequest) -> JsonResponse:
     )
 
 
-class RecoveryForm(forms.Form):
-    code = forms.CharField(max_length=64, strip=True)
-
-
 def recover(request: HttpRequest) -> HttpResponse:
     """Signs in with a recovery code; a plain form, since signing in changes the whole page."""
     form = RecoveryForm(request.POST or None)
@@ -252,14 +239,6 @@ def _may(request: HttpRequest, permission: str) -> bool:
     # A user model without django.contrib.auth's PermissionsMixin has no permissions to check.
     has_perm = getattr(request.user, "has_perm", None)
     return bool(has_perm and has_perm(permission))
-
-
-class InvitationForm(forms.ModelForm):
-    class Meta:
-        model = Invitation
-        fields = ["note"]
-        # Lazy: Meta is evaluated at import, before any request picks a language.
-        labels = {"note": gettext_lazy("Whom is the link for?")}
 
 
 @login_required
