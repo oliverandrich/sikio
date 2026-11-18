@@ -125,3 +125,13 @@ class StylesTest(TestCase):
         self.assertTrue(urls)
         for url in urls:
             self.assertTrue((base / "assets/css" / url.strip("\"'")).resolve().is_file(), url)
+
+
+class FaviconTest(TestCase):
+    def test_the_root_favicon_leads_to_the_static_one(self):
+        # Safari asks for /favicon.ico whatever the page links. Temporary: the hashed name
+        # of the static file changes with the icon.
+        response = self.client.get("/favicon.ico")
+        self.assertRedirects(
+            response, "/static/images/favicon.ico", status_code=302, fetch_redirect_response=False
+        )

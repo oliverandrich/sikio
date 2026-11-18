@@ -12,9 +12,12 @@ from django.contrib.staticfiles.views import serve as serve_static
 from django.urls import include, path, re_path
 from django.views.generic import TemplateView
 
+from sikio import views
+
 urlpatterns = [
     # Our urls
     path("", TemplateView.as_view(template_name="home.html")),
+    path("favicon.ico", views.favicon),
     # A template, so the icon URLs carry the static files' hashed names.
     path(
         "manifest.webmanifest",
