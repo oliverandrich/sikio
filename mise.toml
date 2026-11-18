@@ -88,7 +88,7 @@ description = "Run the Python suite with coverage, then the JavaScript tests"
 run = [
   "uv run python -m coverage run manage.py test",
   "uv run python -m coverage report",
-  "node --test assets/js/*.test.mjs",
+  "node --test assets/js/*.test.mjs ithibati/static/ithibati/*.test.mjs",
 ]
 
 [tasks.lint]

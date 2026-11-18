@@ -156,6 +156,9 @@ AUTH_USER_MODEL = "sikio.User"
 
 # Passkey-only accounts through the ithibati app.
 ITHIBATI = {"ORIGIN": SITE_URL, "RP_NAME": "Sikio"}
+LOGIN_URL = "ithibati:login"
+LOGIN_REDIRECT_URL = "/"
+LOGOUT_REDIRECT_URL = "ithibati:login"
 
 # Content Security Policy
 # https://docs.djangoproject.com/en/6.1/ref/csp/

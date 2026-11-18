@@ -22,6 +22,10 @@ DEFAULTS: dict[str, Any] = {
     # How long a passkey confirmation unlocks sensitive actions.
     "CONFIRMATION_SECONDS": 300,
     "RECOVERY_CODES": 12,
+    # How long a WebAuthn challenge stays valid.
+    "CHALLENGE_SECONDS": 300,
+    # The template that every ithibati page extends.
+    "BASE_TEMPLATE": "base.html",
 }
 
 
@@ -62,3 +66,11 @@ def confirmation_window() -> timedelta:
 
 def recovery_code_count() -> int:
     return _get("RECOVERY_CODES")
+
+
+def challenge_lifetime() -> timedelta:
+    return timedelta(seconds=_get("CHALLENGE_SECONDS"))
+
+
+def base_template() -> str:
+    return _get("BASE_TEMPLATE")

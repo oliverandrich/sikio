@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The browser half of the passkey ceremonies. The page's markup names the endpoints and the
+// messages in data attributes; this module holds no text of its own.
+
+function csrfToken() {
+  const cookie = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+  return cookie ? cookie[1] : document.querySelector('meta[name="csrf-token"]')?.content;
+}
+
+async function postJson(fetch, url, body) {
+  const response = await fetch(url, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken() },
+    body: JSON.stringify(body),
+  });
+  return { ok: response.ok, data: await response.json() };
+}
+
+const browser = () => ({
+  fetch: globalThis.fetch.bind(globalThis),
+  credentials: navigator.credentials,
+  PublicKeyCredential: globalThis.PublicKeyCredential,
+  location: window.location,
+});
+
+// One sign-in attempt. mediation is "conditional" for autofill and "optional" for the button.
+export async function signIn(element, mediation, signal, deps = browser()) {
+  const { dataset } = element;
+  const message = element.querySelector("[data-passkey-message]");
+  const options = await postJson(deps.fetch, dataset.optionsUrl, {});
+  const publicKey = deps.PublicKeyCredential.parseRequestOptionsFromJSON(options.data);
+  let credential;
+  try {
+    credential = await deps.credentials.get({ publicKey, mediation, signal });
+  } catch (error) {
+    // A new attempt aborts the pending one; that is not a failure.
+    if (error.name !== "AbortError") message.textContent = dataset.failed;
+    return;
+  }
+  const result = await postJson(deps.fetch, dataset.verifyUrl, {
+    credential: credential.toJSON(),
+    next: dataset.next,
+  });
+  if (result.ok) deps.location.assign(result.data.redirect);
+  else message.textContent = dataset.refused;
+}
+
+const pending = new WeakMap(); // element → AbortController of its open request
+
+function start(element, mediation) {
+  pending.get(element)?.abort();
+  const controller = new AbortController();
+  pending.set(element, controller);
+  signIn(element, mediation, controller.signal);
+}
+
+// Offers passkeys in the username field's autofill and on the button.
+export async function mountSignIn(element) {
+  element.querySelector("[data-passkey-button]").addEventListener("click", () => {
+    start(element, "optional");
+  });
+  if (await globalThis.PublicKeyCredential?.isConditionalMediationAvailable?.()) {
+    start(element, "conditional");
+  }
+}
+
+export function unmountSignIn(element) {
+  pending.get(element)?.abort();
+  pending.delete(element);
+}
