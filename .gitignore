@@ -48,7 +48,8 @@ cover/
 # Django stuff:
 *.log
 local_settings.py
-static/
+# STATIC_ROOT only; an app's own static/ directory is source.
+/static/
 
 # Sphinx documentation
 docs/_build/
