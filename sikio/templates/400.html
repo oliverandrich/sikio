@@ -1,0 +1,14 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends "base.html" %}
+
+{% block title %}{% translate "Bad request" %}{% endblock %}
+
+{% block content %}
+    <div class="mx-auto max-w-prose p-6">
+        <h1 class="text-title font-semibold">{% translate "Bad request" %}</h1>
+        <p class="mt-2 text-muted">{% translate "The request could not be understood." %}</p>
+        <p class="mt-4">
+            <a class="text-link" href="/">{% translate "Go to the start page" %}</a>
+        </p>
+    </div>
+{% endblock content %}

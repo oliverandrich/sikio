@@ -7,10 +7,14 @@ from django.contrib.staticfiles.storage import ManifestStaticFilesStorage
 class HashedStaticFilesStorage(ManifestStaticFilesStorage):
     """ManifestStaticFilesStorage without the unhashed copies.
 
+    JavaScript modules import each other by hashed name, so their import statements are rewritten.
+
     Every remaining file except the manifest has its content hash in the name, so a one-year
     expiry never serves a stale file. A reference that bypasses the static template tag gets a
     404, not an old copy. Django reads the manifest, staticfiles.json, from STATIC_ROOT.
     """
+
+    support_js_module_import_aggregation = True
 
     def post_process(self, paths, *args, **options):
         yield from super().post_process(paths, *args, **options)

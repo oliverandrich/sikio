@@ -111,7 +111,22 @@ Every page sets that cookie, which makes responses vary on `Cookie`.
 htmx 4 swaps 4xx and 5xx responses, and requests time out after 60 seconds.
 Tailwind CSS comes from django-tailwind-cli, which needs no Node.js.
 daisyUI is off: `TAILWIND_CLI_USE_DAISY_UI` is `False`.
+The source is `sikio/styles/app.css`, outside the static directories.
+collectstatic cannot resolve its `@import "tailwindcss"`.
+Its `url()` paths stay as written, so they are relative to the built `assets/css/tailwind.css`.
+Colours are named by role, such as `bg-ground` and `text-muted`; dark mode redefines the same tokens.
+IBM Plex Sans and Mono are self-hosted in `assets/fonts`, under the SIL Open Font License.
+
 `base.html` enables `hx-boost` for the whole page.
+Every boosted request swaps `<main id="page-content">`, which is also the `hx-history-elt`.
+`#player-dock` sits beside it, outside the swap target, so navigation never moves the player.
+Every page, error pages included, extends `base.html`.
+A response without `#page-content` is loaded as a full page instead, by `assets/js/app.js`.
+
+JavaScript is native ES modules without a build step; `assets/js/app.js` is the entry.
+`register(selector, {mount, unmount})` from `assets/js/behaviors.mjs` attaches code to elements.
+It mounts new matches after every swap and unmounts elements that left the document.
+The static storage rewrites `import` paths to hashed names, so modules import by relative path.
 
 The project runs on ASGI under granian, in development and production.
 Write views as sync functions unless they wait, such as a server-sent event stream.

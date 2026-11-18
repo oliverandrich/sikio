@@ -1,0 +1,186 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* Tailwind source; django-tailwind-cli builds it into assets/css/tailwind.css.
+   It lies outside the static directories, since collectstatic cannot resolve its @import.
+   url() paths stay as written, so they are relative to assets/css/tailwind.css.
+   source(none) limits the scan to the paths listed below. */
+@import "tailwindcss" source(none);
+@source "../templates";
+@source "../../assets/js";
+
+/* htmx sets .htmx-request on an element while its request runs. */
+@custom-variant htmx-request (.htmx-request&, .htmx-request &);
+
+/* IBM Plex Sans and Mono, self-hosted under the SIL Open Font License.
+   Sans is one variable font file per subset. Mono is used for metadata in weights 400 and 500. */
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 700;
+  src: url(../fonts/ibm-plex-sans/ibm-plex-sans-latin-ext-wght-normal.woff2) format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 700;
+  src: url(../fonts/ibm-plex-sans/ibm-plex-sans-latin-wght-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(../fonts/ibm-plex-mono/ibm-plex-mono-latin-ext-400-normal.woff2) format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(../fonts/ibm-plex-mono/ibm-plex-mono-latin-400-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(../fonts/ibm-plex-mono/ibm-plex-mono-latin-ext-500-normal.woff2) format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(../fonts/ibm-plex-mono/ibm-plex-mono-latin-500-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* Palette: Tailwind's neutral greys, ink for actions and the current place, amber for new or
+   playing items. Colour tokens are named by role, not by hue, so markup never picks a shade.
+   Dark mode follows prefers-color-scheme and redefines the same tokens below. */
+@theme {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --color-ground: var(--color-neutral-50);
+  --color-surface: var(--color-white);
+  --color-ink: var(--color-neutral-950);
+  /* neutral-500 is below 4.5:1 contrast for small text on the selection colour. */
+  --color-muted: var(--color-neutral-600);
+  --color-line: var(--color-neutral-200);
+  /* The unplayed part of a seek bar. */
+  --color-track: var(--color-neutral-300);
+  /* Chapter marks on the played and unplayed parts of the seek bar, each at least 3:1 contrast. */
+  --color-mark-played: var(--color-ink);
+  --color-mark: var(--color-ink);
+  /* Borders of inputs and secondary buttons, darker than row dividers. */
+  --color-edge: var(--color-neutral-300);
+  --color-control: var(--color-neutral-500);
+  --color-accent: var(--color-neutral-950);
+  --color-on-accent: var(--color-white);
+  --color-selection: var(--color-neutral-100);
+  --color-signal: var(--color-amber-500);
+  /* For text and track fills, where amber-500 has too little contrast on white. */
+  --color-signal-strong: var(--color-amber-700);
+  --color-danger: var(--color-red-700);
+  --color-danger-surface: var(--color-red-50);
+  --color-warning: var(--color-amber-800);
+  --color-warning-surface: var(--color-amber-50);
+
+  /* Small type scale for dense lists. */
+  --text-meta: 12px;
+  --text-meta--line-height: 1.4;
+  --text-label: 13px;
+  --text-label--line-height: 1.4;
+  --text-body: 15px;
+  --text-body--line-height: 1.45;
+  --text-title: 22px;
+  --text-title--line-height: 1.25;
+
+  --radius-control: 6px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-ground: var(--color-neutral-950);
+    --color-surface: var(--color-neutral-900);
+    --color-ink: var(--color-neutral-100);
+    --color-muted: var(--color-neutral-400);
+    --color-line: var(--color-neutral-800);
+    --color-track: var(--color-neutral-700);
+    --color-mark-played: var(--color-neutral-900);
+    --color-mark: var(--color-ink);
+    --color-edge: var(--color-neutral-700);
+    --color-control: var(--color-neutral-500);
+    --color-accent: var(--color-neutral-100);
+    --color-on-accent: var(--color-neutral-950);
+    --color-selection: var(--color-neutral-800);
+    --color-signal: var(--color-amber-400);
+    --color-signal-strong: var(--color-amber-400);
+    --color-danger: var(--color-red-300);
+    --color-danger-surface: var(--color-red-950);
+    --color-warning: var(--color-amber-300);
+    --color-warning-surface: var(--color-amber-950);
+  }
+}
+
+/* Links in running text get an amber underline, since black text alone is not recognisable as
+   a link. On hover the underline takes the text colour. */
+@utility text-link {
+  color: var(--color-accent);
+  text-decoration-line: underline;
+  text-decoration-color: var(--color-signal);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  /* Skip-ink would break the coloured underline at every descender. */
+  text-decoration-skip-ink: none;
+  &:hover { text-decoration-color: currentColor; }
+}
+
+/* Publisher show notes: spacing for paragraphs, lists, headings, images and links.
+   overflow-wrap: anywhere lets a bare URL break, so it cannot widen the page. */
+@utility notes {
+  overflow-wrap: anywhere;
+  & :where(p, ul, ol) { margin-bottom: 0.75rem; }
+  & ul { list-style: disc; padding-left: 1.25rem; }
+  & ol { list-style: decimal; padding-left: 1.25rem; }
+  & li { margin-bottom: 0.25rem; }
+  /* Medium weight, so the link text stands out next to the amber underline. */
+  & a { @apply text-link font-medium; }
+  & :where(h1, h2, h3) { font-weight: 600; }
+  & img { margin-block: 0.75rem; max-width: 100%; border-radius: var(--radius-control); }
+}
+
+/* Below lg the main navigation is a bottom tab bar of Apple's 49pt; --top-bar is the top bar.
+   The safe area insets are read once here. --between-bars is the height between both bars. */
+:root {
+  --nav-bar: 49px; --top-bar: 3.5rem;
+  --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px); --safe-right: env(safe-area-inset-right, 0px);
+  --between-bars: calc(100dvh - var(--top-bar) - var(--safe-top) - var(--nav-bar) - var(--safe-bottom));
+}
+
+/* Background colour on the root element. Safari tints the area behind the status bar with it.
+   color-scheme lets it follow the system appearance. */
+html { background-color: var(--color-ground); color-scheme: light dark; }
+/* Tailwind 4 preflight gives buttons the default cursor. Pressable elements get the pointer. */
+@layer base {
+  button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary { cursor: pointer; }
+}
+
+/* From lg overscroll-behavior: none disables rubber-band scrolling and Safari's pull to reload. */
+@media (width >= 64rem) {
+  html { overscroll-behavior: none; }
+}

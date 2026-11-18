@@ -27,3 +27,7 @@ class HashedStaticFilesStorageTest(SimpleTestCase):
         self.assertEqual(len(htmx), 1, htmx)
         self.assertRegex(htmx[0], r"^htmx\.min\.[0-9a-f]{12}\.js$")
         self.assertTrue((static_root / "staticfiles.json").is_file())
+
+        # import in JavaScript modules names the hashed files.
+        app = next((static_root / "js").glob("app.*.js")).read_text()
+        self.assertRegex(app, r'from "\./behaviors\.[0-9a-f]{12}\.mjs"')

@@ -14,7 +14,15 @@ from django.views.generic import TemplateView
 
 urlpatterns = [
     # Our urls
-    path("", TemplateView.as_view(template_name="base.html")),
+    path("", TemplateView.as_view(template_name="home.html")),
+    # A template, so the icon URLs carry the static files' hashed names.
+    path(
+        "manifest.webmanifest",
+        TemplateView.as_view(
+            template_name="manifest.webmanifest", content_type="application/manifest+json"
+        ),
+        name="manifest",
+    ),
     # Admin area
     path("admin/", admin.site.urls),
     path("events/", include("django_pg_sse.urls")),

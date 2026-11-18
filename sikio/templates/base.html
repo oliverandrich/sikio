@@ -1,29 +1,45 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
 {% load django_browser_reload django_htmx tailwind_cli %}
 <!DOCTYPE html>
+{% get_current_language as LANGUAGE_CODE %}
 <html lang="{{ LANGUAGE_CODE }}">
     <head>
         <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>{% block title %}Home{% endblock %}</title>
+        {# The whole screen, so iOS reports its safe areas to the stylesheet. #}
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+        <meta name="csrf-token" content="{{ csrf_token }}">
+        <meta name="color-scheme" content="light dark">
+        <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
+        <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+        <title>{% block title %}{% translate "Your time. Your queue." %}{% endblock %} · Sikio</title>
+        <link rel="icon" href="{% static 'images/favicon.ico' %}" sizes="32x32">
+        <link rel="icon" type="image/svg+xml" href="{% static 'images/favicon.svg' %}">
+        <link rel="apple-touch-icon" href="{% static 'images/apple-touch-icon.png' %}">
+        <link rel="manifest" href="{% url 'manifest' %}">
+        <link rel="preload"
+              href="{% static 'fonts/ibm-plex-sans/ibm-plex-sans-latin-wght-normal.woff2' %}"
+              as="font"
+              type="font/woff2"
+              crossorigin>
         {% tailwind_css %}
         {# htmx 4, vendored by `mise run update-htmx`. #}
         <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
         <script src="{% static 'vendor/htmx/ext/hx-sse.min.js' %}" defer></script>
-        {% django_htmx_script %}
-        <meta name="csrf-token" content="{{ csrf_token }}">
         <script src="{% static 'js/csrf.js' %}" defer></script>
+        <script type="module" src="{% static 'js/app.js' %}"></script>
+        {% django_htmx_script %}
         {% django_browser_reload_script %}
         {% block extra_head %}{% endblock %}
     </head>
-    <body hx-boost:inherited="true">
-        {% block content %}
-            <div class="min-h-screen flex justify-center items-center">
-                <div class="text-5xl">
-                    Django + Tailwind + HTMX = ❤️
-                </div>
-            </div>
-        {% endblock content %}
-        {% block extra_js %}{% endblock %}
+    {# Every boosted request swaps #page-content, so the player dock beside it keeps playing. #}
+    <body class="min-h-screen bg-ground text-body text-ink antialiased"
+          hx-boost:inherited="true"
+          hx-target:inherited="#page-content"
+          hx-select:inherited="#page-content"
+          hx-swap:inherited="outerHTML">
+        <main id="page-content" hx-history-elt>
+            {% block content %}{% endblock %}
+        </main>
+        {% if user.is_authenticated %}<div id="player-dock" hx-boost="false"></div>{% endif %}
     </body>
 </html>

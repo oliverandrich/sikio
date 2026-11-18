@@ -281,6 +281,8 @@ PG_SSE = {
 # django-tailwind-cli settings
 # https://django-tailwind-cli.andrich.me/settings/
 TAILWIND_CLI_USE_DAISY_UI = False
+# Outside the static directories: collectstatic cannot resolve its @import "tailwindcss".
+TAILWIND_CLI_SRC_CSS = "sikio/styles/app.css"
 
 # django-rich output, with a staticfiles storage that needs no collectstatic run
 # https://pypi.org/project/django-rich/
