@@ -3,6 +3,7 @@ from django.contrib.auth.models import AbstractUser
 from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 from django.db.models import Q
+from django.db.models.functions import Lower
 from django.utils.translation import gettext_lazy as _
 
 # Feed URLs are normalised and capped at this length before they are stored.
@@ -20,6 +21,23 @@ class FeedKind(models.TextChoices):
 class DescriptionFormat(models.TextChoices):
     HTML = "html", "HTML"
     TEXT = "text", _("Text")
+
+
+class Delivery(models.TextChoices):
+    INBOX = "inbox", _("Inbox")
+    QUEUE = "queue", _("Queue")
+    SKIP = "skip", _("Skip")
+
+
+class PlaybackStatus(models.TextChoices):
+    NEW = "new", _("New")
+    IN_PROGRESS = "in_progress", _("In progress")
+    HEARD = "heard", _("Heard")
+    ARCHIVED = "archived", _("Archived")
+
+
+# Positions and durations in seconds, at most a year.
+LONGEST = 31_536_000
 
 
 class User(AbstractUser):
@@ -135,3 +153,82 @@ class BlockedEntry(models.Model):
 
     def __str__(self) -> str:
         return self.external_id
+
+
+class Tag(models.Model):
+    """An account's label for its subscriptions."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="tags")
+    name = models.CharField(max_length=40)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(Lower("name"), "user", name="tag_name_unique_per_user"),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Subscription(models.Model):
+    """An account following a feed."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="subscriptions")
+    feed = models.ForeignKey(Feed, on_delete=models.CASCADE, related_name="subscriptions")
+    # The account's own name for the feed; empty uses the feed's title.
+    name = models.CharField(max_length=512, blank=True)
+    paused = models.BooleanField(default=False)
+    delivery = models.CharField(max_length=8, choices=Delivery, default=Delivery.INBOX)
+    shorts = models.BooleanField(default=False, help_text=_("Shows YouTube Shorts."))
+    tags = models.ManyToManyField(Tag, blank=True, related_name="subscriptions")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "feed"], name="subscription_unique"),
+            models.CheckConstraint(
+                condition=Q(delivery__in=Delivery.values), name="subscription_delivery_valid"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name or str(self.feed)
+
+
+class PlaybackState(models.Model):
+    """An account's progress on an entry. No row means the entry is new to the account."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="playback_states")
+    entry = models.ForeignKey(Entry, on_delete=models.CASCADE, related_name="playback_states")
+    status = models.CharField(max_length=16, choices=PlaybackStatus, default=PlaybackStatus.NEW)
+    position = models.FloatField(default=0)
+    duration = models.FloatField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    # The player that may save progress; a save from another session is stale.
+    session_id = models.UUIDField(null=True, blank=True)
+    # Increases with every save of the session, so a late save cannot overwrite a newer one.
+    sequence = models.PositiveBigIntegerField(default=0)
+    # Position in the account's queue; None is not queued.
+    queue_rank = models.FloatField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["user", "entry"], name="playback_state_unique"),
+            models.CheckConstraint(
+                condition=Q(status__in=PlaybackStatus.values), name="playback_status_valid"
+            ),
+            models.CheckConstraint(
+                condition=Q(position__gte=0, position__lte=LONGEST), name="playback_position_valid"
+            ),
+            models.CheckConstraint(
+                condition=Q(duration__isnull=True) | Q(duration__gt=0, duration__lte=LONGEST),
+                name="playback_duration_valid",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user} · {self.entry}"
