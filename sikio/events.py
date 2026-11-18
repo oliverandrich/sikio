@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Who may read which server-sent event topic. django-pg-sse runs the streams.
 
 PG_SSE["CAN_SUBSCRIBE"] in settings.py points here.

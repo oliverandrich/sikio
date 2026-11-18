@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """A command exercising every parameter shape management/base.py handles."""
 
 from importlib import import_module

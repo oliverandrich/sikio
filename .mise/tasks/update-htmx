@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
 #MISE description="Vendor an htmx release and its hx-sse extension from npm: mise run update-htmx 4.0.1"
 set -euo pipefail
 

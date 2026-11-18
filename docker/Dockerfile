@@ -1,4 +1,5 @@
 # syntax=docker.io/docker/dockerfile:1
+# SPDX-License-Identifier: AGPL-3.0-or-later
 
 # Stage 1: General debian environment
 FROM debian:stable-slim AS linux-base

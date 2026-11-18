@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 from django.core.files.storage import FileSystemStorage, default_storage
 from django.test import SimpleTestCase
 

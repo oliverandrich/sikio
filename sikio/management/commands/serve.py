@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Serve the project's ASGI application with Granian.
 
 Granian reads further settings from GRANIAN_* environment variables, such as GRANIAN_WORKERS.

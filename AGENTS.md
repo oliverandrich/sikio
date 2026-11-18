@@ -38,6 +38,16 @@ mise run lint            # pre-commit: ruff, basedpyright, django-upgrade, djade
 mise run test            # test suite with coverage
 ```
 
+## License markers
+
+Sikio is licensed under AGPL-3.0-or-later.
+Every source file has `SPDX-License-Identifier: AGPL-3.0-or-later` in its first five lines.
+Use the comment syntax of the file's language, such as `{# … #}` in templates.
+A file copied out of the repository keeps its license statement through the marker.
+`mise run license` checks it, and `mise run lint` runs it through pre-commit.
+New migrations need the marker added by hand after `makemigrations`.
+Third-party code under `assets/vendor` and the translation catalogues are excluded.
+
 ## Done means checked
 
 Run `mise run lint` and `mise run test` before calling a change done.

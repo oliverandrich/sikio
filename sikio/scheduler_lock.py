@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """A PostgreSQL lock that keeps one `manage.py crontask` scheduler running per database.
 
 django-crontask locks through Redis or not at all. Without a lock, every running scheduler

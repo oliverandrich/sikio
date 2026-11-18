@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Database cache tables, created on migrate and made UNLOGGED."""
 
 from django.core.cache import caches

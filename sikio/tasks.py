@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Tasks of the project. `manage.py crontask` imports this module to register `@cron` schedules."""
 
 from crontask import cron

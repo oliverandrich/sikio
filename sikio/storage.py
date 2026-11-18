@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Static file storage for granian, which serves STATIC_ROOT with one expiry for every file."""
 
 from django.contrib.staticfiles.storage import ManifestStaticFilesStorage

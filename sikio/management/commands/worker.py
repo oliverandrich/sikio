@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """Run db_worker when the default task backend is django_tasks_db's, and exit cleanly otherwise.
 
 `mise run debugserver` runs this next to runserver. db_worker rejects any other backend, and a

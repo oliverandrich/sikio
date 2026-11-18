@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
 #MISE description="One-time setup of a freshly generated project: .env, dependencies, CSS, git"
 set -euo pipefail
 

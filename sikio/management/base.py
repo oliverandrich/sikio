@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """A management command base that logs to a rotating logfile and, interactively, the console.
 
 Built on django-click rather than Django's own `BaseCommand`, so commands are written as click

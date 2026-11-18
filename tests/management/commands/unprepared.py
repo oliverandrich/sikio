@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 """A plain django-click command, which never sets up the logger pass_logger needs."""
 
 from importlib import import_module

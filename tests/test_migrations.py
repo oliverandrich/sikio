@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
 from django.core.management import call_command
 from django.test import TestCase
 
