@@ -162,4 +162,7 @@ Caddy 2 passes server-sent events through without buffering, also with `encode` 
 
 ## License
 
-This software is licensed under [MIT license](./LICENSE).
+Copyright (C) 2026 Oliver Andrich and contributors
+
+Sikio is free software, licensed under the GNU Affero General Public License
+version 3 or later (`AGPL-3.0-or-later`). See [LICENSE](LICENSE) for the full text.

@@ -1,6 +1,8 @@
 [project]
 name = "sikio"
 version = "0.1.0"
+license = "AGPL-3.0-or-later"
+license-files = ["LICENSE"]
 requires-python = ">=3.14,<4.0"
 dependencies = [
   "django-browser-reload>=1.21.0",
