@@ -6,7 +6,7 @@ import os
 from typing import Any
 
 from django.conf import settings
-from django.contrib.auth import authenticate, get_user_model, login
+from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.db import IntegrityError, transaction
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.contrib.auth.decorators import login_required
@@ -36,6 +36,7 @@ from ithibati import conf
 from ithibati.confirmation import confirm, confirm_url, confirmation_required, is_recent
 from ithibati.forms import AccountForm, InvitationForm, PasskeyLabelForm, RecoveryForm
 from ithibati.models import Invitation, Passkey, RecoveryCode
+from ithibati.signals import signed_out_everywhere
 
 CHALLENGE_KEY = "ithibati.challenge"
 REGISTRATION_KEY = "ithibati.registration"
@@ -424,3 +425,17 @@ def add_passkey(request: HttpRequest) -> JsonResponse:
     except IntegrityError:
         return _refused("passkey_refused")
     return JsonResponse({"redirect": reverse("ithibati:passkeys")})
+
+
+@login_required
+@require_POST
+def end_sessions(request: HttpRequest) -> HttpResponse:
+    """Ends every session of the account, this one included."""
+    user = get_user_model().objects.get(pk=request.user.pk)
+    # Sessions carry a hash of the password field. A new unusable password changes it, so
+    # Django refuses every existing session of the account.
+    user.set_unusable_password()
+    user.save(update_fields=["password"])
+    signed_out_everywhere.send(sender=end_sessions, user=user)
+    logout(request)
+    return redirect(settings.LOGOUT_REDIRECT_URL)

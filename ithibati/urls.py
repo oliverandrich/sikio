@@ -22,6 +22,7 @@ urlpatterns = [
     path("account/passkeys/<int:pk>/delete/", views.delete_passkey, name="delete_passkey"),
     path("auth/passkeys/options/", views.add_passkey_options, name="add_passkey_options"),
     path("auth/passkeys/", views.add_passkey, name="add_passkey"),
+    path("account/sessions/end/", views.end_sessions, name="end_sessions"),
     path("invitations/", views.invitations, name="invitations"),
     path("invitations/<int:pk>/withdraw/", views.withdraw_invitation, name="withdraw_invitation"),
     path("auth/registration/options/", views.registration_options, name="registration_options"),

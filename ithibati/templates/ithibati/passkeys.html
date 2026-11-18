@@ -51,5 +51,12 @@
             </button>
             <p class="mt-3 text-label text-danger" data-passkey-message role="status"></p>
         </div>
+        <h2 class="mt-10 font-semibold">{% translate "Sessions" %}</h2>
+        {# Not boosted: it ends this session too, which changes the whole page. #}
+        <form method="post" action="{% url 'ithibati:end_sessions' %}" hx-boost="false" class="mt-2">
+            {% csrf_token %}
+            <button class="rounded-control border border-edge px-4 py-2">{% translate "Sign out on all devices" %}</button>
+            <p class="mt-2 text-label text-muted">{% translate "Every browser signed in to this account has to sign in again." %}</p>
+        </form>
     </div>
 {% endblock content %}
