@@ -7,5 +7,5 @@ class SmokeTest(TestCase):
         self.get("/")
         self.assertResponseContains("Your time. Your queue.", html=False)
 
-    def test_admin_login_renders(self):
-        self.get_check_200("admin:login")
+    def test_login_renders(self):
+        self.get_check_200("ithibati:login")

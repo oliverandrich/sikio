@@ -145,6 +145,17 @@ Write views as sync functions unless they wait, such as a server-sent event stre
 The template builtins include `i18n`, `static` and `lucide`, as in `{% lucide "play" size=16 %}`.
 Templates use them without `{% load %}`.
 
+## Accounts
+
+Accounts sign in with passkeys only, through the `ithibati` app; every password is unusable.
+`manage.py claim` prints an invitation for the first account, which becomes a superuser.
+Administrators are active superusers with `is_staff`; `User.clean()` keeps the last one.
+`ithibati.apps.AdminConfig` replaces `django.contrib.admin` in `INSTALLED_APPS`.
+Its admin site signs in with a passkey and needs a passkey confirmation.
+Each admin request renews it; five idle minutes end it.
+Views that change an account's security use `ithibati.confirmation.confirmation_required`.
+Tests sign an administrator in with `tests.utils.sign_in_as_admin`, which adds that confirmation.
+
 ## Translations
 
 Code that runs at import translates lazily: models, forms and module constants import `gettext_lazy as _`.

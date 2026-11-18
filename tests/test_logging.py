@@ -74,7 +74,7 @@ class RequestLoggingTest(TestCase):
     def test_successful_requests_leave_no_line_at_info(self):
         with capture_logs() as logs:
             self.client.get("/health/other")  # a 404 to compare with below
-            self.client.get("/admin/login/?next=/admin/")
+            self.client.get("/login/?next=/admin/")
         finished = [log for log in logs if log["event"] == "request_finished"]
         levels = {log["code"]: log["log_level"] for log in finished}
         self.assertEqual(levels[200], "debug")

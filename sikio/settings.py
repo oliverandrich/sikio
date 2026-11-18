@@ -55,7 +55,8 @@ CSRF_TRUSTED_ORIGINS: list[str] = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 # Application definition
 # https://docs.djangoproject.com/en/6.1/ref/settings/#installed-apps
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    # django.contrib.admin with ithibati's AdminSite: passkey sign-in and a fresh confirmation.
+    "ithibati.apps.AdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.messages",

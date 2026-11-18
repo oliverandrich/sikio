@@ -38,6 +38,13 @@ class SikioUserAdmin(UserAdmin):
     # A select of every tag or entry would load the whole table.
     raw_id_fields = ("start_tag", "favourites", "saved")
 
+    def has_delete_permission(self, request, obj=None) -> bool:
+        # An administrator removes other accounts, never their own; the bulk action checks
+        # this for every selected account.
+        if obj is not None and obj.pk == request.user.pk:
+            return False
+        return super().has_delete_permission(request, obj)
+
 
 class FeedAliasInline(admin.TabularInline):
     model = FeedAlias

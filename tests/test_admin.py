@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 from model_bakery import baker
 
+from tests.utils import sign_in_as_admin
 from sikio.models import (
     BlockedEntry,
     Entry,
@@ -19,7 +21,7 @@ MODELS = (Feed, Entry, BlockedEntry, Subscription, Tag, PlaybackState, User)
 
 class AdminPagesTest(TestCase):
     def setUp(self):
-        self.client.force_login(baker.make(User, is_staff=True, is_superuser=True))
+        sign_in_as_admin(self.client, baker.make(User, is_staff=True, is_superuser=True))
 
     def test_every_model_has_a_list_an_add_and_a_change_page(self):
         for model in MODELS:
@@ -46,3 +48,48 @@ class AdminPagesTest(TestCase):
         self.assertEqual(self.client.get(reverse("admin:sikio_platforms_add")).status_code, 403)
         delete = reverse("admin:sikio_platforms_delete", args=[platforms.pk])
         self.assertEqual(self.client.get(delete).status_code, 403)
+
+
+class LastAdministratorTest(TestCase):
+    def setUp(self):
+        self.admin = baker.make(User, is_staff=True, is_superuser=True)
+
+    def test_the_last_administrator_keeps_the_role(self):
+        for field in ("is_superuser", "is_staff", "is_active"):
+            with self.subTest(field=field):
+                setattr(self.admin, field, False)
+                with self.assertRaises(ValidationError):
+                    self.admin.full_clean(exclude=["password"])
+                self.admin.refresh_from_db()
+
+    def test_with_a_second_administrator_one_may_step_down(self):
+        baker.make(User, is_staff=True, is_superuser=True)
+        self.admin.is_superuser = False
+        self.admin.full_clean(exclude=["password"])
+
+    def test_members_are_unaffected(self):
+        member = baker.make(User)
+        member.is_active = False
+        member.full_clean(exclude=["password"])
+
+
+class DeleteOwnAccountTest(TestCase):
+    def setUp(self):
+        self.admin = baker.make(User, is_staff=True, is_superuser=True)
+        sign_in_as_admin(self.client, self.admin)
+
+    def test_an_administrator_cannot_delete_the_own_account(self):
+        response = self.client.get(reverse("admin:sikio_user_delete", args=[self.admin.pk]))
+        self.assertEqual(response.status_code, 403)
+
+    def test_nor_through_the_bulk_action(self):
+        self.client.post(
+            reverse("admin:sikio_user_changelist"),
+            {"action": "delete_selected", "_selected_action": [self.admin.pk], "post": "yes"},
+        )
+        self.assertTrue(User.objects.filter(pk=self.admin.pk).exists())
+
+    def test_another_account_can_be_deleted(self):
+        member = baker.make(User)
+        self.client.post(reverse("admin:sikio_user_delete", args=[member.pk]), {"post": "yes"})
+        self.assertFalse(User.objects.filter(pk=member.pk).exists())

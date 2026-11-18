@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
+from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.contrib.postgres.indexes import GinIndex
 from django.db import models
@@ -125,6 +126,21 @@ class User(AbstractUser):
     @classmethod
     def normalize_username(cls, username):
         return super().normalize_username(username).strip().lower()
+
+    @property
+    def is_administrator(self) -> bool:
+        return self.is_active and self.is_staff and self.is_superuser
+
+    def clean(self) -> None:
+        super().clean()
+        if self.pk is None or self.is_administrator:
+            return
+        administrators = User.objects.filter(is_active=True, is_staff=True, is_superuser=True)
+        if (
+            administrators.filter(pk=self.pk).exists()
+            and not administrators.exclude(pk=self.pk).exists()
+        ):
+            raise ValidationError(_("The last administrator keeps the role."))
 
     def save(self, *args, **kwargs):
         # clean() normalises only in forms; accounts also come from the shell and commands.
