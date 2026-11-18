@@ -14,7 +14,7 @@ from pathlib import Path
 import structlog
 from django.utils.csp import CSP
 from django.utils.translation import gettext_lazy as _
-from environs import Env
+from environs import Env, validate
 
 from sikio import log_config
 
@@ -87,7 +87,7 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     # After AuthenticationMiddleware, so request lines carry the user id.
-    "django_structlog.middlewares.RequestMiddleware",
+    "sikio.log_config.RequestMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django_htmx.middleware.HtmxMiddleware",
@@ -256,6 +256,8 @@ CACHES = {
     "django_structlog": {
         "BACKEND": "django.core.cache.backends.db.DatabaseCache",
         "LOCATION": "django_structlog_cache",
+        # A task may wait in the queue for a while; its log context must outlive that.
+        "TIMEOUT": 60 * 60 * 24,
     },
 }
 
@@ -296,13 +298,9 @@ log_config.configure()
 LOG_FORMAT = env.str(
     "LOG_FORMAT",
     default="console" if DEBUG else "json",
-    validate=lambda value: value in ("json", "console"),
+    validate=validate.OneOf(["json", "console"]),
 )
-LOG_LEVEL = env.str(
-    "LOG_LEVEL",
-    default="INFO",
-    validate=lambda value: value.upper() in ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"),
-).upper()
+LOG_LEVEL = env.log_level("LOG_LEVEL", default=logging.INFO)
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
@@ -318,6 +316,8 @@ LOGGING = {
         "level": LOG_LEVEL,
     },
     "loggers": {
+        # Django's own console handler would print every django.* record a second time in DEBUG.
+        "django": {"handlers": [], "level": "INFO"},
         # task_enqueued, task_started and task_succeeded on every task are noise; failures remain.
         "django_structlog.tasks.receivers": {"level": "WARNING"},
         # django-structlog logs every 4xx already; 5xx stay here with their traceback.
@@ -325,7 +325,8 @@ LOGGING = {
     },
 }
 DJANGO_STRUCTLOG_IP_LOGGING_ENABLED = False
-DJANGO_STRUCTLOG_STATUS_START_LOG_LEVEL = logging.DEBUG
-DJANGO_STRUCTLOG_STATUS_2XX_LOG_LEVEL = logging.DEBUG
+# Covers request start, 2xx and 3xx. 4xx and 5xx keep WARNING and ERROR.
 DJANGO_STRUCTLOG_STATUS_DEFAULT_LOG_LEVEL = logging.DEBUG
+# A server-sent event stream ends when the browser leaves, which cancels its response.
+DJANGO_STRUCTLOG_REQUEST_CANCELLED_LOG_LEVEL = logging.DEBUG
 DJANGO_STRUCTLOG_DJANGO_TASKS_ENABLED = True

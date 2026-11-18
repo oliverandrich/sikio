@@ -5,10 +5,14 @@ import logging
 import logging.config
 
 import structlog
+from django.http import HttpResponse
 from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.utils.module_loading import import_string
 from structlog.testing import capture_logs
 
 from tests.utils import evaluate_settings
+
+RequestMiddleware = import_string("sikio.log_config.RequestMiddleware")
 
 
 class LoggingSettingTest(SimpleTestCase):
@@ -25,12 +29,21 @@ class LoggingSettingTest(SimpleTestCase):
         self.assertEqual(logging_config["handlers"]["console"]["formatter"], "json")
 
     def test_level_defaults_to_info(self):
-        self.assertEqual(evaluate_settings()["LOGGING"]["root"]["level"], "INFO")
+        self.assertEqual(evaluate_settings()["LOGGING"]["root"]["level"], logging.INFO)
 
     def test_level_comes_from_the_environment(self):
         self.assertEqual(
-            evaluate_settings(LOG_LEVEL="warning")["LOGGING"]["root"]["level"], "WARNING"
+            evaluate_settings(LOG_LEVEL="warning")["LOGGING"]["root"]["level"], logging.WARNING
         )
+
+    def test_django_loggers_print_no_record_twice(self):
+        # Django's default console handler on "django" would repeat every record in DEBUG.
+        loggers = evaluate_settings(DEBUG="true")["LOGGING"]["loggers"]
+        self.assertEqual(loggers["django"]["handlers"], [])
+
+    def test_task_context_outlives_a_queue_of_five_minutes(self):
+        cache = evaluate_settings()["CACHES"]["django_structlog"]
+        self.assertGreaterEqual(cache["TIMEOUT"], 60 * 60)
 
     def test_task_bookkeeping_logs_only_failures(self):
         loggers = evaluate_settings()["LOGGING"]["loggers"]
@@ -39,6 +52,11 @@ class LoggingSettingTest(SimpleTestCase):
     def test_django_request_logs_only_errors(self):
         loggers = evaluate_settings()["LOGGING"]["loggers"]
         self.assertEqual(loggers["django.request"]["level"], "ERROR")
+
+    def test_a_closed_stream_logs_at_debug(self):
+        # A server-sent event stream ends when the browser leaves, which cancels its response.
+        level = evaluate_settings()["DJANGO_STRUCTLOG_REQUEST_CANCELLED_LOG_LEVEL"]
+        self.assertEqual(level, logging.DEBUG)
 
     def test_client_addresses_are_not_logged(self):
         self.assertIs(evaluate_settings()["DJANGO_STRUCTLOG_IP_LOGGING_ENABLED"], False)
@@ -63,6 +81,14 @@ class RequestLoggingTest(TestCase):
             self.assertEqual(log["request"], "GET /missing/")
             self.assertNotIn("user_agent", log)
             self.assertNotIn("ip", log)
+
+    def test_failed_request_line_has_no_query_string(self):
+        middleware = RequestMiddleware(lambda request: HttpResponse())
+        request = RequestFactory().get("/boom/?token=secret")
+        with capture_logs() as logs:
+            middleware._process_exception(request, ValueError("boom"))
+        failed = [log for log in logs if log["event"] == "request_failed"]
+        self.assertEqual([log["request"] for log in failed], ["GET /boom/"])
 
 
 class JsonOutputTest(SimpleTestCase):

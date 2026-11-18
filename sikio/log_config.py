@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """structlog setup and the trimming of django-structlog's request lines.
 
-Sikio writes no access log. A request line carries only the method and the path:
+The project writes no access log. A request line carries only the method and the path:
 a query string can hold a token, and the user agent identifies the visitor.
 """
 
@@ -9,7 +9,11 @@ from typing import Any
 
 import structlog
 from django.http import HttpRequest
-from django_structlog import signals
+from django_structlog import middlewares, signals
+
+
+def request_line(request: HttpRequest) -> str:
+    return f"{request.method} {request.path}"
 
 
 def request_without_query(_logger: Any, _method: str, event_dict: dict[str, Any]) -> dict[str, Any]:
@@ -20,7 +24,7 @@ def request_without_query(_logger: Any, _method: str, event_dict: dict[str, Any]
     """
     request = event_dict.get("request")
     if isinstance(request, HttpRequest):
-        event_dict["request"] = f"{request.method} {request.path}"
+        event_dict["request"] = request_line(request)
     return event_dict
 
 
@@ -65,13 +69,15 @@ def formatter(renderer: Any) -> dict[str, Any]:
     }
 
 
-def _trim(request: HttpRequest, log_kwargs: dict[str, Any], **kwargs: Any) -> None:
-    log_kwargs["request"] = f"{request.method} {request.path}"
+class RequestMiddleware(middlewares.RequestMiddleware):
+    """django-structlog's middleware, with request lines of method and path only."""
+
+    format_request = staticmethod(request_line)
+
+
+def _drop_user_agent(log_kwargs: dict[str, Any], **kwargs: Any) -> None:
     log_kwargs.pop("user_agent", None)
 
 
 def connect() -> None:
-    signals.bind_extra_request_metadata.connect(_trim, dispatch_uid="sikio.logging.started")
-    signals.bind_extra_request_finished_metadata.connect(
-        _trim, dispatch_uid="sikio.logging.finished"
-    )
+    signals.bind_extra_request_metadata.connect(_drop_user_agent, dispatch_uid="log_config")

@@ -84,6 +84,7 @@ JSON output is one object per line on stderr, with `request_id` and `user_id` bo
 Sikio writes no access log: request start, 2xx and 3xx log at `DEBUG`, 4xx at `WARNING`, 5xx at `ERROR`.
 A request line holds only the method and the path, without query string, user agent or client address.
 `log_config.request_without_query` applies the same to request objects from Django's own loggers.
+A closed server-sent event stream cancels its response; `request_cancelled` logs at `DEBUG`.
 Tasks log only failures; a task's records carry the `request_id` of the request that enqueued it.
 That hand-over uses the second database cache, `django_structlog`.
 Management commands keep their own log files under `logs/`.
