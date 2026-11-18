@@ -287,3 +287,26 @@ class PlaybackState(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user} · {self.entry}"
+
+
+class Platforms(models.Model):
+    """Which platforms take new subscriptions and items. One row, with the primary key 1.
+
+    A platform that is off is not searched; existing subscriptions keep refreshing.
+    """
+
+    podcast = models.BooleanField(_("podcasts"), default=True)
+    youtube = models.BooleanField("YouTube", default=True)
+    peertube = models.BooleanField("PeerTube", default=True)
+    mediathek = models.BooleanField(_("Mediathek"), default=True)
+
+    class Meta:
+        verbose_name = verbose_name_plural = _("platforms")
+        constraints = [models.CheckConstraint(condition=Q(pk=1), name="platforms_single_row")]
+
+    def __str__(self) -> str:
+        return str(_("Platforms"))
+
+    @classmethod
+    def load(cls) -> Platforms:
+        return cls.objects.get_or_create(pk=1)[0]
