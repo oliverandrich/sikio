@@ -5,11 +5,13 @@ A container health check reaches the server on the loopback, whose address is no
 ALLOWED_HOSTS. The paths are fixed and carry no data, so skipping the host check is safe.
 """
 
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 
+from asgiref.sync import iscoroutinefunction, markcoroutinefunction, sync_to_async
 from django.core.cache import cache
 from django.db import connection
 from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.utils.cache import patch_cache_control
 
 CACHE_KEY = "health:ready"
 
@@ -34,9 +36,8 @@ def _database() -> None:
 
 
 def _cache() -> None:
-    cache.set(CACHE_KEY, "ok", timeout=10)
-    if cache.get(CACHE_KEY) != "ok":
-        raise RuntimeError("cache round trip failed")
+    # A read reaches the cache backend without a write on every probe.
+    cache.get(CACHE_KEY)
 
 
 def _check(probe: Callable[[], None]) -> str:
@@ -48,21 +49,43 @@ def _check(probe: Callable[[], None]) -> str:
 
 
 def _no_store(response: JsonResponse) -> JsonResponse:
-    response["Cache-Control"] = "no-store"
+    patch_cache_control(response, no_store=True)
     return response
 
 
 ENDPOINTS = {"/health": live, "/health/ready": ready}
 
 
+def _endpoint(request: HttpRequest) -> Callable[[], JsonResponse] | None:
+    if request.method in ("GET", "HEAD"):
+        return ENDPOINTS.get(request.path_info)
+    return None
+
+
 class HealthMiddleware:
-    """Answers the health paths first. MIDDLEWARE lists it before every other middleware."""
+    """Answers the health paths. MIDDLEWARE lists it before every other middleware."""
 
-    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
+    sync_capable = True
+    async_capable = True
+
+    def __init__(
+        self, get_response: Callable[[HttpRequest], HttpResponse | Awaitable[HttpResponse]]
+    ) -> None:
         self.get_response = get_response
+        self.async_mode = iscoroutinefunction(get_response)
+        if self.async_mode:
+            markcoroutinefunction(self)
 
-    def __call__(self, request: HttpRequest) -> HttpResponse:
-        endpoint = ENDPOINTS.get(request.path_info)
-        if endpoint is not None and request.method in ("GET", "HEAD"):
-            return endpoint()
-        return self.get_response(request)
+    def __call__(self, request: HttpRequest):
+        if self.async_mode:
+            return self.__acall__(request)
+        endpoint = _endpoint(request)
+        return endpoint() if endpoint else self.get_response(request)
+
+    async def __acall__(self, request: HttpRequest) -> HttpResponse:
+        endpoint = _endpoint(request)
+        if endpoint is None:
+            # Other requests reach the rest of the chain without a hop into a thread.
+            return await self.get_response(request)  # pyright: ignore[reportGeneralTypeIssues]
+        # The readiness probes query the database, which needs sync code.
+        return await sync_to_async(endpoint)()
