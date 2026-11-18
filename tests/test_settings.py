@@ -46,3 +46,8 @@ class EventsSettingTest(SimpleTestCase):
     def test_retention_comes_from_the_environment(self):
         pg_sse = evaluate_settings(EVENTS_RETENTION_HOURS="72")["PG_SSE"]
         self.assertEqual(pg_sse["RETENTION_HOURS"], 72)
+
+
+class TailwindSettingTest(SimpleTestCase):
+    def test_daisyui_is_off(self):
+        self.assertIs(evaluate_settings()["TAILWIND_CLI_USE_DAISY_UI"], False)
