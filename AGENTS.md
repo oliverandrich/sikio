@@ -117,7 +117,7 @@ The project runs on ASGI under granian, in development and production.
 Write views as sync functions unless they wait, such as a server-sent event stream.
 `mise run runserver` is WSGI and cannot stream an async response.
 
-The template builtins include `i18n`, `static` and `heroicons`.
+The template builtins include `i18n`, `static` and `lucide`, as in `{% lucide "play" size=16 %}`.
 Templates use them without `{% load %}`.
 
 ## Management commands

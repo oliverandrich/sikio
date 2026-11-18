@@ -16,7 +16,7 @@ The starter runs on PostgreSQL only. The last SQLite version is tagged `sqlite-f
 - django-tailwind-cli
 - django-click
 - environs\[django\]
-- heroicons
+- [Lucide](https://lucide.dev) icons through the `lucide` template tag
 - [granian](https://github.com/emmett-framework/granian) serving ASGI, in development and in the Docker image
 - PostgreSQL through psycopg 3; `mise run bootstrap` creates the database
 - Django's database cache in an UNLOGGED PostgreSQL table, created by `migrate`
