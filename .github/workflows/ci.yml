@@ -50,6 +50,15 @@ jobs:
         run: mise run lint
       - name: Test
         run: mise run test
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ hashFiles('uv.lock') }}
+      # python -m: a bare `playwright` may resolve to the npm package through mise's node.
+      - name: Install Chromium
+        run: uv run python -m playwright install --with-deps chromium
+      - name: Browser tests
+        run: mise run test-browser
       - name: Prune the uv cache
         run: uv cache prune --ci
 

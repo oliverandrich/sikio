@@ -41,6 +41,7 @@ mise run scheduler       # enqueue @cron tasks on their schedule
 mise run manage <args>   # any other manage.py command
 mise run lint            # pre-commit: ruff, basedpyright, django-upgrade, djade
 mise run test            # test suite with coverage
+mise run test-browser    # browser tests in Chromium, tagged browser
 ```
 
 ## License markers
@@ -55,8 +56,8 @@ Third-party code under `assets/vendor` and the translation catalogues are exclud
 
 ## Done means checked
 
-Run `mise run lint` and `mise run test` before calling a change done.
-Both run in CI on every pull request.
+Run `mise run lint`, `mise run test` and `mise run test-browser` before calling a change done.
+All three run in CI on every pull request.
 CI also builds the Docker image.
 
 ## Configuration
@@ -256,6 +257,11 @@ JavaScript modules have tests beside them in `assets/js/*.test.mjs`, run by node
 They use no npm packages; a test that needs `document` sets a minimal stand-in on `globalThis`.
 mise pins node; `mise run test` runs the Python suite, then the JavaScript tests.
 Changes to templates, CSS and JavaScript are also checked in a browser, with computed values.
+Browser tests carry `@tag("browser")` and run against `StaticLiveServerTestCase` in Chromium.
+`mise run test` leaves them out; `mise run test-browser` runs them, and CI runs both.
+Chromium's virtual authenticator holds passkeys from `ithibati.tests.test_backend.enrol`.
+Install the browser once with `uv run python -m playwright install chromium`.
+A bare `playwright` may resolve to the npm package through mise's node.
 
 ## Production
 
