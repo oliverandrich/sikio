@@ -10,6 +10,8 @@
 # uv an interpreter this project does not support.
 python = "3.14"
 uv = "latest"
+# The JavaScript modules are tested with node's own test runner. No npm packages.
+node = "26"
 
 # Task files live in two places. `.mise/tasks` is the default and ships with every generated
 # project; `template_tests/tasks` holds the tasks that only make sense in this repository and is
@@ -80,12 +82,13 @@ description = "Run manage.py for everything the other tasks don't cover"
 run = "uv run python manage.py"
 
 [tasks.test]
-description = "Run the test suite with coverage"
+description = "Run the Python suite with coverage, then the JavaScript tests"
 # No --settings: manage.py already points at the project's settings, which is where TEST_RUNNER
 # lives. The justfile this replaced named a tests.settings module that never existed.
 run = [
   "uv run python -m coverage run manage.py test",
   "uv run python -m coverage report",
+  "node --test assets/js/*.test.mjs",
 ]
 
 [tasks.lint]

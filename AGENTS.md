@@ -224,6 +224,11 @@ It also swaps the manifest static storage for a plain one, so tests need no `col
 It sets the default task backend to `ImmediateBackend`, so enqueued tasks run inside the test.
 Write a failing test before a fix or a feature.
 
+JavaScript modules have tests beside them in `assets/js/*.test.mjs`, run by node's own test runner.
+They use no npm packages; a test that needs `document` sets a minimal stand-in on `globalThis`.
+mise pins node; `mise run test` runs the Python suite, then the JavaScript tests.
+Changes to templates, CSS and JavaScript are also checked in a browser, with computed values.
+
 ## Production
 
 The Docker image runs `manage.py serve`, granian over ASGI on port 8000, and migrates on start.
