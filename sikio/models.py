@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.contrib.postgres.indexes import GinIndex
 from django.db import models
@@ -40,8 +41,62 @@ class PlaybackStatus(models.TextChoices):
 LONGEST = 31_536_000
 
 
+class StartView(models.TextChoices):
+    QUEUE = "queue", _("Queue")
+    INBOX = "inbox", _("Inbox")
+
+
+class SubscriptionsShown(models.TextChoices):
+    ALL = "all", _("All")
+    NEW = "new", _("With new items")
+
+
+class SubscriptionOrder(models.TextChoices):
+    NAME = "name", _("By name")
+    ADDED = "added", _("By date added")
+
+
 class User(AbstractUser):
-    """The account model. It exists before the first migration, so it can gain fields later."""
+    """An account, with its preferences and its starred and saved entries."""
+
+    play_on = models.BooleanField(
+        default=True, help_text=_("Plays the next queued item when one ends.")
+    )
+    start_view = models.CharField(max_length=8, choices=StartView, default=StartView.QUEUE)
+    # Opens the library on this tag instead of start_view.
+    start_tag = models.ForeignKey(
+        "Tag", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    # Empty follows the browser's language.
+    locale = models.CharField(max_length=8, choices=settings.LANGUAGES, blank=True)
+    subscriptions_shown = models.CharField(
+        max_length=8, choices=SubscriptionsShown, default=SubscriptionsShown.ALL
+    )
+    subscriptions_order = models.CharField(
+        max_length=8, choices=SubscriptionOrder, default=SubscriptionOrder.NAME
+    )
+    favourites = models.ManyToManyField("Entry", blank=True, related_name="favoured_by")
+    # Single items kept without a subscription to their feed.
+    saved = models.ManyToManyField("Entry", blank=True, related_name="saved_by")
+
+    class Meta(AbstractUser.Meta):
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(start_view__in=StartView.values), name="user_start_view_valid"
+            ),
+            models.CheckConstraint(
+                condition=Q(locale__in=["", *(code for code, _name in settings.LANGUAGES)]),
+                name="user_locale_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(subscriptions_shown__in=SubscriptionsShown.values),
+                name="user_subscriptions_shown_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(subscriptions_order__in=SubscriptionOrder.values),
+                name="user_subscriptions_order_valid",
+            ),
+        ]
 
 
 class Feed(models.Model):
