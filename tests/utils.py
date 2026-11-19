@@ -27,3 +27,20 @@ def sign_in_as_admin(client, user) -> None:
     session = client.session
     session[confirmation.KEY] = {"user": user.pk, "at": timezone.now().timestamp()}
     session.save()
+
+
+def feed_server(handler):
+    """Answers every request of `sikio.feeds.http` with `handler`, through httpx2.MockTransport."""
+    import httpx2
+
+    from sikio.feeds import http
+
+    def streamed(request):
+        # A Response built from `content` counts as read, so iter_raw() would refuse it.
+        answer = handler(request)
+        return httpx2.Response(
+            answer.status_code, headers=answer.headers, stream=httpx2.ByteStream(answer.content)
+        )
+
+    client = httpx2.Client(transport=httpx2.MockTransport(streamed))
+    return mock.patch.object(http, "client", lambda: client)

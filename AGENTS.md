@@ -251,6 +251,16 @@ htmx 4 appends with `beforeend` without comparing ids, so guard the target:
 Each granian worker holds up to 2 + `PG_SSE["STREAM_CONNECTIONS"]` (default 4) connections for the streams.
 They come on top of Django's pool.
 
+## Feeds
+
+`sikio/feeds/` fetches, parses and stores feeds.
+Every outgoing request goes through `sikio.feeds.http`, never through httpx2 directly.
+Its `PublicBackend` resolves each host where it connects and refuses it unless every address is public.
+Only ports 80 and 443 pass; TLS verifies the host name.
+`http.get()` follows up to four redirects and checks each one like the first URL.
+It sends `Accept-Encoding: identity`, refuses compressed bodies and caps the body at 8 MB by default.
+The `httpx2` logger stays at `WARNING`: its request lines carry URLs, and private feed URLs may hold tokens.
+
 ## Tests
 
 Tests use Django's test framework with django-test-plus and model-bakery.
@@ -258,6 +268,8 @@ The test runner in `<package>/test_runner.py` adds rich output.
 It also swaps the manifest static storage for a plain one, so tests need no `collectstatic`.
 It sets the default task backend to `ImmediateBackend`, so enqueued tasks run inside the test.
 Write a failing test before a fix or a feature.
+No feed request reaches the network: the runner answers each one with an `AssertionError`.
+`tests.utils.feed_server(handler)` answers them instead, with `httpx2.Request` in and `httpx2.Response` out.
 
 JavaScript modules have tests beside them in `assets/js/*.test.mjs`, run by node's own test runner.
 They use no npm packages; a test that needs `document` sets a minimal stand-in on `globalThis`.

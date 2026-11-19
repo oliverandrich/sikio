@@ -1,8 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+from unittest import mock
+
+import httpx2
 from django.conf import settings
 from django.test import runner
 from django.test.utils import override_settings
 from django_rich.test import RichRunner
+
+from sikio.feeds import http
 
 
 def suite_settings() -> override_settings:
@@ -23,8 +28,15 @@ def suite_settings() -> override_settings:
     )
 
 
+def _unanswered(request):
+    raise AssertionError(f"No feed_server stub answers {request.method} {request.url}")
+
+
 def _use_suite_settings(*args):
     suite_settings().enable()
+    # No test reaches the network. tests.utils.feed_server answers a test's requests instead.
+    client = httpx2.Client(transport=httpx2.MockTransport(_unanswered))
+    mock.patch.object(http, "client", lambda: client).start()
 
 
 class ParallelTestSuite(runner.ParallelTestSuite):

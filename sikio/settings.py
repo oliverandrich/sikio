@@ -346,6 +346,8 @@ LOGGING = {
         "django_structlog.tasks.receivers": {"level": "WARNING"},
         # django-crontask extends its scheduler lock every few seconds through APScheduler.
         "apscheduler": {"level": "WARNING"},
+        # httpx2 logs every request with its URL, and a private feed URL may carry a token.
+        "httpx2": {"level": "WARNING"},
         # django-structlog logs every 4xx already; 5xx stay here with their traceback.
         "django.request": {"level": "ERROR"},
     },

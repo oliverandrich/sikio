@@ -53,6 +53,11 @@ class LoggingSettingTest(SimpleTestCase):
         loggers = evaluate_settings()["LOGGING"]["loggers"]
         self.assertEqual(loggers["django.request"]["level"], "ERROR")
 
+    def test_feed_requests_are_not_logged(self):
+        # httpx2 logs every request with its URL, and a private feed URL may carry a token.
+        loggers = evaluate_settings()["LOGGING"]["loggers"]
+        self.assertEqual(loggers["httpx2"]["level"], "WARNING")
+
     def test_a_closed_stream_logs_at_debug(self):
         # A server-sent event stream ends when the browser leaves, which cancels its response.
         level = evaluate_settings()["DJANGO_STRUCTLOG_REQUEST_CANCELLED_LOG_LEVEL"]
