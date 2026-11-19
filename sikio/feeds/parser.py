@@ -63,6 +63,8 @@ class ParsedEntry:
     duration: int | None = None
     # A list of {"at": seconds, "title": text}, or None to leave room for the chapters file.
     chapters: list[dict] | None = None
+    # A YouTube Short; only the channel's Shorts playlist marks them.
+    short: bool = False
 
 
 @dataclass
@@ -374,6 +376,14 @@ class _TextOf(HTMLParser):
     def handle_data(self, data) -> None:
         if not self.skipping:
             self.parts.append(data)
+
+
+def plain_text(html: str) -> str:
+    """The text of `html` without scripts and styles, its text nodes joined with a space."""
+    reader = _TextOf()
+    reader.feed(html)
+    reader.close()
+    return " ".join(reader.parts)
 
 
 def excerpt(notes: str, kind: str) -> str:

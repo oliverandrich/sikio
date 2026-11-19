@@ -1,0 +1,188 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Stores a parsed feed and its entries, and delivers new entries to subscriptions.
+
+Every poll returns known entries again, so storing is an upsert. Feeds and entries are shared
+between accounts.
+"""
+
+import re
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+
+from django.conf import settings
+from django.db import transaction
+from django.db.models import Max
+from django.utils import timezone
+
+from sikio.feeds import parser, schedule
+from sikio.feeds.parser import ParsedEntry, ParsedFeed
+from sikio.models import (
+    BlockedEntry,
+    Delivery,
+    DescriptionFormat,
+    Entry,
+    Feed,
+    FeedAlias,
+    PlaybackState,
+    PlaybackStatus,
+    Subscription,
+    User,
+)
+
+FEED_FIELDS = ["title", "kind", "last_checked_at", "last_error", "updated_at"]
+# A poll always sets these. A changed media URL means the file moved.
+REPLACED = ("title", "media_url", "video_id", "published_at")
+# A poll that omits these keeps the stored value, so a trimmed document erases nothing.
+KEPT = ("page_url", "image_url", "chapters_url", "excerpt", "duration", "chapters")
+WRITTEN = [*REPLACED, *KEPT, "description", "description_format", "short", "search_text"]
+
+
+@dataclass(frozen=True)
+class Stored:
+    feed: Feed
+    # Ids of the entries this store inserted, oldest first.
+    new: list[int]
+
+
+def store(parsed: ParsedFeed, *, aliases: Sequence[str] = (), wait: int | None = None) -> Stored:
+    """Upserts `parsed` and delivers its new entries, in one transaction.
+
+    `aliases` are other URLs of the feed. `wait` is the delay the server asked for, in seconds.
+    """
+    now = timezone.now()
+    with transaction.atomic():
+        feed = _upsert_feed(parsed, now)
+        FeedAlias.objects.bulk_create(
+            [FeedAlias(feed=feed, url=url) for url in aliases], ignore_conflicts=True
+        )
+        new = _store_entries(feed, parsed.entries, now)
+        deliver(feed, new)
+        newest = Entry.objects.filter(feed=feed).aggregate(newest=Max("published_at"))["newest"]
+        Feed.objects.filter(pk=feed.pk).update(
+            next_check_at=schedule.spread(
+                now, schedule.next_check(now, newest, settings.FEED_POLL_MINUTES, wait)
+            )
+        )
+        return Stored(Feed.objects.get(pk=feed.pk), [entry.pk for entry in new])
+
+
+def _upsert_feed(parsed: ParsedFeed, now: datetime) -> Feed:
+    feed = Feed(
+        url=parsed.url,
+        title=parsed.title,
+        kind=parsed.kind,
+        page_url=parsed.page_url,
+        icon_url=parsed.icon_url,
+        last_checked_at=now,
+    )
+    # YouTube's feed has no artwork, and a podcast may omit its link from one response.
+    kept = [name for name in ("page_url", "icon_url") if getattr(parsed, name)]
+    # The conflict update locks the feed row, so stores of one feed run one after another.
+    Feed.objects.bulk_create(
+        [feed], update_conflicts=True, unique_fields=["url"], update_fields=FEED_FIELDS + kept
+    )
+    return feed
+
+
+def _store_entries(feed: Feed, entries: list[ParsedEntry], now: datetime) -> list[Entry]:
+    """Inserts new entries and updates changed ones. Returns the inserted ones, oldest first."""
+    # An administrator removed these for everyone.
+    blocked = set(BlockedEntry.objects.filter(feed=feed).values_list("external_id", flat=True))
+    fresh: dict[str, ParsedEntry] = {}
+    for parsed in entries:
+        if parsed.external_id not in blocked:
+            fresh.setdefault(parsed.external_id, parsed)
+    stored = {
+        entry.external_id: entry for entry in Entry.objects.filter(feed=feed, external_id__in=fresh)
+    }
+
+    created, changed = [], []
+    for external_id, parsed in fresh.items():
+        if entry := stored.get(external_id):
+            if _merge(entry, parsed):
+                entry.updated_at = now
+                changed.append(entry)
+        else:
+            entry = Entry(feed=feed, external_id=external_id)
+            _merge(entry, parsed)
+            created.append(entry)
+    Entry.objects.bulk_create(created)
+    # Skipping unchanged rows saves a row version and WAL on every poll without a 304.
+    Entry.objects.bulk_update(changed, [*WRITTEN, "updated_at"])
+    return sorted(created, key=lambda e: (e.published_at is None, e.published_at or now, e.pk))
+
+
+def _merge(entry: Entry, parsed: ParsedEntry) -> bool:
+    """Applies `parsed` to `entry`. Returns whether a value changed."""
+    values = {name: getattr(parsed, name) for name in REPLACED}
+    values |= {name: getattr(parsed, name) for name in KEPT if getattr(parsed, name)}
+    # Notes and their format travel together.
+    if parsed.description:
+        values |= {
+            "description": parsed.description,
+            "description_format": parsed.description_format,
+        }
+    # A new chapters file replaces the chapters loaded from the old one.
+    if parsed.chapters is None and parsed.chapters_url not in ("", entry.chapters_url):
+        values["chapters"] = None
+    # The channel feed does not mark Shorts, so a missing flag never clears it.
+    values["short"] = entry.short or parsed.short
+    changed = {name: value for name, value in values.items() if getattr(entry, name) != value}
+    for name, value in changed.items():
+        setattr(entry, name, value)
+    if changed:
+        entry.search_text = search_text(entry)
+    return bool(changed)
+
+
+def search_text(entry: Entry) -> str:
+    """Title, excerpt and plain notes in lower case, whitespace collapsed, for substring search."""
+    notes = entry.description
+    if entry.description_format == DescriptionFormat.HTML:
+        notes = parser.plain_text(notes)
+    return re.sub(r"\s+", " ", f"{entry.title} {entry.excerpt} {notes}").strip().lower()
+
+
+def deliver(feed: Feed, entries: list[Entry]) -> None:
+    """Applies each subscription's delivery to new entries of `feed`, oldest first.
+
+    `queue` appends them to the account's queue and `skip` archives them. `inbox` needs no row:
+    an entry without a playback state is new. Runs inside the transaction that stores them.
+    """
+    if not entries:
+        return
+    now = timezone.now()
+    subscriptions = (
+        Subscription.objects.filter(feed=feed)
+        .exclude(delivery=Delivery.INBOX)
+        # Queue locks are held until the store commits; a fixed order prevents deadlocks.
+        .order_by("user")
+        .values_list("user", "delivery", "shorts")
+    )
+    for user_id, delivery, shorts in subscriptions:
+        shown = [entry for entry in entries if shorts or not entry.short]
+        lock_queue(user_id)
+        if delivery == Delivery.QUEUE:
+            ranked = PlaybackState.objects.filter(user=user_id)
+            last = ranked.aggregate(last=Max("queue_rank"))["last"] or 0.0
+            states = [
+                PlaybackState(user_id=user_id, entry=entry, queue_rank=last + n)
+                for n, entry in enumerate(shown, 1)
+            ]
+        else:
+            states = [
+                PlaybackState(
+                    user_id=user_id, entry=entry, status=PlaybackStatus.ARCHIVED, completed_at=now
+                )
+                for entry in shown
+            ]
+        PlaybackState.objects.bulk_create(states, ignore_conflicts=True)
+
+
+def lock_queue(user_id: int) -> None:
+    """Locks the account's row until the transaction ends.
+
+    Every change that computes a queue rank takes this lock first, so no two assign one rank.
+    """
+    list(User.objects.select_for_update(no_key=True).filter(pk=user_id).values_list("pk"))

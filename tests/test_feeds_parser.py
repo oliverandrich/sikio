@@ -504,3 +504,11 @@ class FieldTest(SimpleTestCase):
     def test_an_excerpt_keeps_words_of_adjacent_paragraphs_apart(self):
         body = podcast_noting("<p>First</p><p>Second, <b>bold</b>.</p>")
         self.assertEqual(entry_of(body).excerpt, "First Second, bold.")
+
+
+class PlainTextTest(SimpleTestCase):
+    def test_joins_text_nodes_with_a_space_and_drops_scripts(self):
+        self.assertEqual(
+            parser.plain_text("<p>One</p><p>two <b>three</b></p><script>x()</script>"),
+            "One two  three",
+        )

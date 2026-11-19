@@ -262,6 +262,11 @@ It sends `Accept-Encoding: identity`, refuses compressed bodies and caps the bod
 `sikio.feeds.parser` reads podcast RSS and YouTube Atom; it refuses any document with `DOCTYPE` or `ENTITY`.
 It parses with expat without namespace processing, so elements keep prefixes such as `itunes:image`.
 Some feeds use a prefix without declaring it, which a namespace-aware parser refuses.
+`sikio.feeds.store.store()` upserts a parsed feed and its entries in one transaction.
+A poll replaces title, media URL and date; an empty value leaves any other stored field as it is.
+It writes only entries whose values changed, and never clears the Shorts flag.
+New entries reach subscriptions with `queue` or `skip` delivery in the same transaction.
+`store.lock_queue()` locks the account row; take it before computing a queue rank.
 The `httpx2` logger stays at `WARNING`: its request lines carry URLs, and private feed URLs may hold tokens.
 
 ## Tests
