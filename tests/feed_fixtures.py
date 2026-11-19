@@ -6,6 +6,9 @@ import re
 PODCAST_SITE = "https://example.org/show"
 PODCAST_PAGE = "https://example.org/episodes/1"
 YOUTUBE_FEED_URL = "https://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv"
+YOUTUBE_SHORTS_URL = (
+    "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSHabcdefghijklmnopqrstuv"
+)
 
 
 def podcast(title: str = "Small Hours") -> str:

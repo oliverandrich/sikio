@@ -41,6 +41,11 @@ def poll(url: str, etag: str = "", last_modified: str = "") -> Polled:
         response = http.get(url, headers={name: value for name, value in headers.items() if value})
     except http.FetchError as error:
         return Polled(error=type(error).__name__)
+    return answered(response)
+
+
+def answered(response: http.Response) -> Polled:
+    """Reads a response to a feed request."""
     if response.status == 304:
         return Polled(not_modified=True, wait=_max_age(response))
     # 404 and 410 are permanent, unlike a temporary outage.

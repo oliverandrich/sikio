@@ -11,11 +11,10 @@ from structlog.testing import capture_logs
 from sikio.feeds import refresh
 from sikio.feeds.parser import ParsedFeed
 from sikio.models import Entry, Feed, FeedKind
-from tests.feed_fixtures import YOUTUBE_FEED_URL, podcast, youtube
+from tests.feed_fixtures import YOUTUBE_FEED_URL, YOUTUBE_SHORTS_URL, podcast, youtube
 from tests.utils import feed_server
 
 URL = "https://example.org/feed.xml"
-SHORTS_URL = "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSHabcdefghijklmnopqrstuv"
 
 
 def answering(status: int = 200, body: str = "", **headers: str):
@@ -133,7 +132,7 @@ class PollTest(TestCase):
 
     def test_marks_the_channels_shorts(self):
         def handler(request):
-            if str(request.url) == SHORTS_URL:
+            if str(request.url) == YOUTUBE_SHORTS_URL:
                 shorts = (
                     youtube()
                     .replace("abcdefghijk", "shortshort1")
@@ -156,7 +155,7 @@ class PollTest(TestCase):
 
     def test_a_failed_shorts_fetch_marks_nothing(self):
         def handler(request):
-            if str(request.url) == SHORTS_URL:
+            if str(request.url) == YOUTUBE_SHORTS_URL:
                 return httpx2.Response(404)
             return httpx2.Response(200, text=youtube())
 

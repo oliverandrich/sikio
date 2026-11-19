@@ -273,6 +273,10 @@ The `@cron` task `claim_due_feeds` runs every five minutes and claims due feeds 
 It sets `refresh_claimed_at` and enqueues one `refresh_feed` task per feed.
 `refresh_feed` releases the claim; a claim older than an hour counts as lost.
 Tasks are never retried; the feed's `next_check_at` is the schedule.
+`sikio.feeds.discovery` turns a pasted link or a search term into feeds; it raises `DiscoveryError`.
+It reads feed URLs, links in web pages, YouTube channels, handles and videos, and Apple Podcasts links.
+Requests for YouTube pages carry `Cookie: SOCS=CAI`; without it, YouTube sends a consent page in the EU.
+`store()` enqueues `fetch_artwork` for a podcast without artwork, which asks Apple's directory.
 The `httpx2` logger stays at `WARNING`: its request lines carry URLs, and private feed URLs may hold tokens.
 
 ## Tests

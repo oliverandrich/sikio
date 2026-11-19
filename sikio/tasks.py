@@ -12,7 +12,7 @@ from django.tasks import DEFAULT_TASK_BACKEND_ALIAS, task, task_backends
 from django.utils import timezone
 from django_tasks_db import DatabaseBackend
 
-from sikio.feeds import refresh
+from sikio.feeds import discovery, refresh, store
 from sikio.models import Feed, Subscription
 
 # A claim older than this counts as lost, such as after a worker crash.
@@ -81,3 +81,23 @@ def refresh_feed(feed_id: int) -> None:
             refresh.refresh(feed)
     finally:
         Feed.objects.filter(pk=feed_id).update(refresh_claimed_at=None)
+
+
+@task
+def fetch_artwork(feed_id: int) -> None:
+    """Takes a podcast's artwork from Apple's directory when its feed carries none.
+
+    Some publishers send an empty channel image. A feed that brings its own artwork later
+    replaces this one on the next poll. An unreachable directory is asked again on the next store.
+    """
+    feed = Feed.objects.filter(pk=feed_id).first()
+    if not feed or not store.needs_artwork(feed):
+        return
+    try:
+        artwork = discovery.directory_artwork(feed.title, feed.url)
+    except discovery.DiscoveryError:
+        return
+    # A poll may have stored the feed's own artwork meanwhile; that artwork stays.
+    Feed.objects.filter(pk=feed_id, icon_url="").update(
+        icon_url=artwork, artwork_checked_at=timezone.now()
+    )

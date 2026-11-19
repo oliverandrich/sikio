@@ -8,7 +8,8 @@ between accounts.
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
+from functools import partial
 
 from django.conf import settings
 from django.db import transaction
@@ -24,6 +25,7 @@ from sikio.models import (
     Entry,
     Feed,
     FeedAlias,
+    FeedKind,
     PlaybackState,
     PlaybackStatus,
     Subscription,
@@ -43,6 +45,8 @@ FEED_FIELDS = [
 REPLACED = ("title", "media_url", "video_id", "published_at")
 # A poll that omits these keeps the stored value, so a trimmed document erases nothing.
 KEPT = ("page_url", "image_url", "chapters_url", "excerpt", "duration", "chapters")
+# A podcast Apple's directory does not list is asked about again after this time.
+ARTWORK_RETRY = timedelta(days=30)
 WRITTEN = [*REPLACED, *KEPT, "description", "description_format", "short", "search_text"]
 
 
@@ -75,7 +79,22 @@ def store(
         new = _store_entries(feed, parsed.entries, now)
         deliver(feed, new)
         Feed.objects.filter(pk=feed.pk).update(next_check_at=next_check_at(feed, now, wait))
-        return Stored(Feed.objects.get(pk=feed.pk), [entry.pk for entry in new])
+        stored = Feed.objects.get(pk=feed.pk)
+        if needs_artwork(stored):
+            # tasks imports this module through refresh, so the import waits until here.
+            from sikio import tasks  # noqa: PLC0415
+
+            # A task asks Apple's directory, so no poll waits for it.
+            transaction.on_commit(partial(tasks.fetch_artwork.enqueue, stored.pk))
+        return Stored(stored, [entry.pk for entry in new])
+
+
+def needs_artwork(feed: Feed) -> bool:
+    """Whether a podcast without artwork is due to ask Apple's directory for some."""
+    if feed.kind != FeedKind.PODCAST or feed.icon_url:
+        return False
+    checked = feed.artwork_checked_at
+    return checked is None or timezone.now() - checked >= ARTWORK_RETRY
 
 
 def _upsert_feed(parsed: ParsedFeed, now: datetime, etag: str, last_modified: str) -> Feed:

@@ -1,0 +1,450 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Resolves a pasted link or a search term into feeds to subscribe to.
+
+A link may name a feed, a podcast's website, a YouTube channel, handle or video, or a show in
+Apple Podcasts. No personal API key is required.
+"""
+
+import json
+import re
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, replace
+from html.parser import HTMLParser
+from typing import Any
+from urllib.parse import parse_qs, urlencode, urlsplit
+
+from sikio.feeds import http, refresh
+from sikio.feeds.parser import YOUTUBE_CHANNEL, YOUTUBE_HOSTS, YOUTUBE_VIDEO, ParsedFeed
+from sikio.models import Feed
+
+# Hosts of YouTube links people paste; parser.YOUTUBE_HOSTS serve the pages and feeds.
+YOUTUBE_LINK_HOSTS = (
+    "youtube.com",
+    "www.youtube.com",
+    "m.youtube.com",
+    "music.youtube.com",
+    "youtu.be",
+    "www.youtu.be",
+)
+# The consent choice "reject all". In the EU, YouTube answers every page with a consent page
+# without it.
+YOUTUBE_CONSENT = {"Cookie": "SOCS=CAI"}
+APPLE_HOSTS = ("podcasts.apple.com", "itunes.apple.com")
+APPLE_ORIGIN = "https://itunes.apple.com"
+# A link has a scheme, or is one word with a dot and two or more letters, like a host.
+HOST_LIKE = re.compile(r"\A[^\s/]+\.[a-z]{2,}(?:[/?#:]\S*)?\Z", re.IGNORECASE)
+FEED_TYPES = ("application/rss+xml", "application/atom+xml")
+FEED_PATH = re.compile(r"(?:\.(?:rss|xml)|/(?:feed|rss)/?)\Z", re.IGNORECASE)
+INITIAL_DATA = re.compile(r"(?:var\s+)?ytInitialData\s*=\s*(\{.*\});?\s*\Z", re.DOTALL)
+APPLE_ID = re.compile(r"/id(\d+)(?:/|\Z)")
+# Link discovery fetches at most this many candidates, to bound requests to a third party.
+MAX_CANDIDATES = 5
+SEARCH_HITS = 50
+JSON_BYTES = 1_000_000
+
+
+class DiscoveryError(Exception):
+    """A link or search that gave no feed. `reason` names why."""
+
+    def __init__(self, reason: str) -> None:
+        super().__init__(reason)
+        self.reason = reason
+
+
+@dataclass(frozen=True)
+class Found:
+    """A feed ready for `store.store()`, with the validators of its response."""
+
+    feed: ParsedFeed
+    etag: str = ""
+    last_modified: str = ""
+    # The other URLs that led to the feed.
+    aliases: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    url: str
+    title: str
+    author: str
+    icon_url: str
+
+
+def intent(text: str) -> tuple[str, str] | None:
+    """Classifies one input line as ("link", address), ("search", term) or None when empty."""
+    text = text.strip()
+    if not text:
+        return None
+    if "://" in text or HOST_LIKE.match(text):
+        return ("link", text)
+    return ("search", text)
+
+
+def discover(url: str) -> list[Found]:
+    """The feeds a pasted link leads to. Raises DiscoveryError."""
+    try:
+        url = http.normalize(url)
+    except http.UnsafeURLError as error:
+        raise DiscoveryError(type(error).__name__) from error
+    host = urlsplit(url).hostname
+    if host in YOUTUBE_LINK_HOSTS:
+        return [_youtube(url)]
+    if host in APPLE_HOSTS:
+        return [_apple_link(url)]
+    return _webpage(url)
+
+
+def fetch(url: str) -> Found:
+    """Fetches a known feed URL. Raises DiscoveryError with the reason of the failed poll."""
+    polled = refresh.poll(url)
+    if polled.feed is None:
+        raise DiscoveryError(polled.error)
+    return _settled(polled, url)
+
+
+def _settled(polled: refresh.Polled, requested: str) -> Found:
+    """The feed at its self URL when that holds it, with the other URLs as aliases."""
+    assert polled.feed is not None
+    found = Found(polled.feed, polled.etag, polled.last_modified)
+    named = _at_self_url(found, requested)
+    # A page or a directory may link the requested URL or the redirect target, so both stay.
+    aliases = dict.fromkeys(url for url in (requested, found.feed.url) if url != named.feed.url)
+    return replace(named, aliases=tuple(aliases))
+
+
+def _at_self_url(found: Found, requested: str) -> Found:
+    """Feeds are stored by URL, and a feed may answer at two URLs of its host.
+
+    A new feed is fetched at its self URL, so both URLs lead to one row. A feed there with another
+    self URL, kind or set of entries is another feed, and so is a self URL that redirects. A feed
+    already stored at the requested or the redirected URL keeps that URL.
+    """
+    feed = found.feed
+    if not feed.self_url or feed.self_url == feed.url:
+        return found
+    if Feed.objects.filter(url__in=[requested, feed.url]).exists():
+        return found
+    polled = refresh.poll(feed.self_url)
+    named = polled.feed
+    if (
+        named is None
+        or named.url != feed.self_url
+        or named.self_url != feed.self_url
+        or named.kind != feed.kind
+        or _external_ids(named) != _external_ids(feed)
+    ):
+        return found
+    return Found(named, polled.etag, polled.last_modified)
+
+
+def _external_ids(feed: ParsedFeed) -> set[str]:
+    return {entry.external_id for entry in feed.entries}
+
+
+def _webpage(url: str) -> list[Found]:
+    """A feed the URL answers with, else the feeds its page links."""
+    try:
+        response = http.get(url)
+    except http.FetchError as error:
+        raise DiscoveryError(type(error).__name__) from error
+    polled = refresh.answered(response)
+    if polled.feed:
+        return [_settled(polled, url)]
+    if response.status != 200:
+        raise DiscoveryError(polled.error)
+    return _linked_feeds(_Page.read(response.body), response.url)
+
+
+def _linked_feeds(page: _Page, base: str) -> list[Found]:
+    candidates = dict.fromkeys(filter(None, (http.resolve(href, base) for href in page.feed_hrefs)))
+    urls = list(candidates)[:MAX_CANDIDATES]
+    # The candidates are fetched at once, so discovery waits for the slowest, not their sum.
+    with ThreadPoolExecutor(max_workers=MAX_CANDIDATES) as pool:
+        answers = list(pool.map(refresh.poll, urls))
+    # Two links may lead to one feed, such as through a redirect; it is settled once.
+    fetched: dict[str, tuple[str, refresh.Polled]] = {}
+    for url, polled in zip(urls, answers, strict=True):
+        if polled.feed:
+            fetched.setdefault(polled.feed.url, (url, polled))
+    if not fetched:
+        raise DiscoveryError("not_found")
+    # Settling reads the database, so it runs here and not in the pool's threads.
+    return [_settled(polled, url) for url, polled in fetched.values()]
+
+
+def _youtube(url: str) -> Found:
+    parts = urlsplit(url)
+    path = [part for part in parts.path.split("/") if part]
+    query = parse_qs(parts.query)
+    match path:
+        case ["feeds", "videos.xml"]:
+            return _channel_feed(_youtube_feed_channel(url))
+        case ["channel", channel_id, *_]:
+            return _channel_feed(channel_id)
+        case [handle, *_] if handle.startswith("@"):
+            return _channel_page(f"https://www.youtube.com/{handle}")
+        case ["c" | "user" as prefix, name, *_]:
+            return _channel_page(f"https://www.youtube.com/{prefix}/{name}")
+    return _video_channel(_video_id(parts.hostname or "", path, query))
+
+
+def _video_id(host: str, path: list[str], query: dict[str, list[str]]) -> str:
+    match path:
+        case [video_id] if host in ("youtu.be", "www.youtu.be"):
+            return video_id
+        case ["shorts" | "live" | "embed", video_id, *_]:
+            return video_id
+        case ["watch"]:
+            return query.get("v", [""])[0]
+    return ""
+
+
+def _video_channel(video_id: str) -> Found:
+    """The channel that published a video, as oEmbed names it.
+
+    The watch page also links recommended channels, so reading it could pick the wrong one.
+    """
+    if not YOUTUBE_VIDEO.match(video_id):
+        raise DiscoveryError("not_found")
+    query = urlencode({"url": f"https://www.youtube.com/watch?v={video_id}", "format": "json"})
+    try:
+        author = http.normalize(str(_json(f"https://www.youtube.com/oembed?{query}")["author_url"]))
+    except (DiscoveryError, http.UnsafeURLError, KeyError) as error:
+        raise DiscoveryError("youtube_unavailable") from error
+    parts = urlsplit(author)
+    if parts.hostname not in YOUTUBE_HOSTS or not parts.path.startswith(
+        ("/channel/", "/@", "/user/", "/c/")
+    ):
+        raise DiscoveryError("youtube_unavailable")
+    return _youtube(author)
+
+
+def _channel_page(url: str) -> Found:
+    try:
+        page = _youtube_page(url)
+    except DiscoveryError as error:
+        raise DiscoveryError("youtube_unavailable") from error
+    if not (channel_id := page.channel_id()):
+        raise DiscoveryError("youtube_unavailable")
+    return _channel_feed(channel_id, page.picture(url))
+
+
+def _channel_feed(channel_id: str, picture: str | None = None) -> Found:
+    """The channel's feed. YouTube's feed has no artwork, so it comes from the channel page.
+
+    A caller that already read that page passes its picture, so the page is not read twice.
+    """
+    if not YOUTUBE_CHANNEL.match(channel_id):
+        raise DiscoveryError("not_found")
+    feed_url = f"https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}"
+    if picture is not None:
+        found = fetch(feed_url)
+    else:
+        # The page is read beside the feed fetch; neither waits for the other.
+        with ThreadPoolExecutor(max_workers=1) as pool:
+            reading = pool.submit(_channel_picture, channel_id)
+            found = fetch(feed_url)
+            picture = reading.result()
+    found.feed.icon_url = picture
+    return found
+
+
+def _channel_picture(channel_id: str) -> str:
+    """The picture is optional; a failure gives none, and the subscription proceeds."""
+    url = f"https://www.youtube.com/channel/{channel_id}"
+    try:
+        return _youtube_page(url).picture(url)
+    except DiscoveryError:
+        return ""
+
+
+def _apple_link(url: str) -> Found:
+    """The feed of an Apple Podcasts show, which the lookup API names; the page holds none."""
+    if not (match := APPLE_ID.search(urlsplit(url).path)):
+        raise DiscoveryError("not_found")
+    try:
+        feed_url = _json(f"{APPLE_ORIGIN}/lookup?id={match[1]}")["results"][0]["feedUrl"]
+    except (DiscoveryError, KeyError, IndexError, TypeError) as error:
+        raise DiscoveryError("not_found") from error
+    return fetch(str(feed_url))
+
+
+def search(term: str) -> list[SearchResult]:
+    """Podcasts in Apple's directory whose names match `term`, each feed once."""
+    term = term.strip()
+    if not 2 <= len(term) <= 120:
+        raise DiscoveryError("invalid_search")
+    try:
+        hits = _directory(term)
+    except DiscoveryError as error:
+        raise DiscoveryError("directory_unavailable") from error
+    results: dict[str, SearchResult] = {}
+    for result in filter(None, map(_search_result, hits)):
+        results.setdefault(result.url, result)
+    return list(results.values())[:SEARCH_HITS]
+
+
+def _search_result(hit: Any) -> SearchResult | None:
+    try:
+        url = http.normalize(hit["feedUrl"])
+        title = hit["collectionName"]
+    except http.UnsafeURLError, KeyError, TypeError, AttributeError:
+        return None
+    if not isinstance(title, str):
+        return None
+    return SearchResult(
+        url=url,
+        title=title[:512],
+        author=str(hit.get("artistName") or ""),
+        # The 100 px cover fills a 48 px row at twice the pixel density.
+        icon_url=_directory_picture(hit.get("artworkUrl100")),
+    )
+
+
+def directory_artwork(title: str, feed_url: str) -> str:
+    """The artwork Apple's directory lists for the podcast at `feed_url`, or "" when none.
+
+    Only a show with the same normalised feed URL counts, so a namesake's artwork never lands on
+    the feed. Raises DiscoveryError "unavailable" when the directory did not answer.
+    """
+    term = title.strip()[:120]
+    if len(term) < 2:
+        return ""
+    try:
+        feed_url = http.normalize(feed_url)
+    except http.UnsafeURLError:
+        return ""
+    for hit in _directory(term):
+        result = _search_result(hit)
+        if result and result.url == feed_url:
+            return _directory_picture(hit.get("artworkUrl600"))
+    return ""
+
+
+def _directory(term: str) -> list:
+    query = urlencode(
+        {
+            "term": term,
+            "media": "podcast",
+            "entity": "podcast",
+            "country": "DE",
+            "limit": SEARCH_HITS,
+        }
+    )
+    results = _json(f"{APPLE_ORIGIN}/search?{query}").get("results")
+    if not isinstance(results, list):
+        raise DiscoveryError("unavailable")
+    return results
+
+
+def _directory_picture(url: Any) -> str:
+    """A picture URL from Apple's directory, or "" for a missing or unsafe one."""
+    return http.resolve(url, APPLE_ORIGIN) or "" if isinstance(url, str) else ""
+
+
+def _json(url: str) -> dict:
+    try:
+        response = http.get(url, max_bytes=JSON_BYTES)
+        if response.status != 200:
+            raise DiscoveryError("unavailable")
+        data = json.loads(response.body)
+    except (http.FetchError, ValueError) as error:
+        raise DiscoveryError("unavailable") from error
+    if not isinstance(data, dict):
+        raise DiscoveryError("unavailable")
+    return data
+
+
+def _youtube_page(url: str) -> _Page:
+    """A YouTube page read for what its head and scripts name. Raises DiscoveryError."""
+    try:
+        response = http.get(url, headers=YOUTUBE_CONSENT)
+    except http.FetchError as error:
+        raise DiscoveryError(type(error).__name__) from error
+    if response.status != 200:
+        raise DiscoveryError("unavailable" if http.transient(response) else "not_found")
+    return _Page.read(response.body)
+
+
+class _Page(HTMLParser):
+    """The parts of an HTML page discovery reads: feed links, pictures and YouTube metadata."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        # Feed links in document order: `<link rel=alternate>` with a feed type, or an `<a>`
+        # whose path looks like a feed.
+        self.feed_hrefs: list[str] = []
+        # Open Graph images come before `image_src`, wherever each stands.
+        self.og_images: list[str] = []
+        self.image_srcs: list[str] = []
+        self.channel_ids: list[str] = []
+        self.initial_data = ""
+        self._script: list[str] | None = None
+
+    @classmethod
+    def read(cls, body: bytes) -> _Page:
+        page = cls()
+        page.feed(body.decode("utf-8", "replace"))
+        page.close()
+        return page
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        values = {name: (value or "").strip() for name, value in attrs}
+        rel = values.get("rel", "").lower().split()
+        href = values.get("href", "")
+        if tag == "link" and "alternate" in rel:
+            if values.get("type", "").lower() in FEED_TYPES:
+                self.feed_hrefs.append(href)
+            self.channel_ids.append(_youtube_feed_channel(href))
+        elif tag == "a" and FEED_PATH.search(urlsplit(href).path):
+            self.feed_hrefs.append(href)
+        elif tag == "link" and "image_src" in rel:
+            self.image_srcs.append(href)
+        elif tag == "meta":
+            # The Open Graph property is meant for `property`; some pages name it with `name`.
+            if "og:image" in (values.get("property"), values.get("name")):
+                self.og_images.append(values.get("content", ""))
+            if values.get("itemprop") == "channelId":
+                self.channel_ids.append(values.get("content", ""))
+        elif tag == "script" and not self.initial_data:
+            # Only YouTube's `ytInitialData` script is read; after it, scripts are skipped.
+            self._script = []
+
+    def handle_data(self, data: str) -> None:
+        if self._script is not None:
+            self._script.append(data)
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "script" and self._script is not None:
+            text = "".join(self._script)
+            if not self.initial_data and "ytInitialData" in text:
+                self.initial_data = text
+            self._script = None
+
+    def picture(self, base: str) -> str:
+        return next(
+            filter(None, (http.resolve(href, base) for href in self.og_images + self.image_srcs)),
+            "",
+        )
+
+    def channel_id(self) -> str:
+        """The channel id from the feed link, the metadata tag or `ytInitialData`, in that order."""
+        return next(filter(None, self.channel_ids), "") or self._metadata_id()
+
+    def _metadata_id(self) -> str:
+        if not (match := INITIAL_DATA.search(self.initial_data.strip())):
+            return ""
+        try:
+            data = json.loads(match[1])
+            channel_id = data["metadata"]["channelMetadataRenderer"]["externalId"]
+        except ValueError, KeyError, TypeError:
+            return ""
+        return channel_id if isinstance(channel_id, str) else ""
+
+
+def _youtube_feed_channel(href: str) -> str:
+    """The channel id of a YouTube channel feed URL, or ""."""
+    parts = urlsplit(href)
+    if parts.hostname in YOUTUBE_HOSTS and parts.path == "/feeds/videos.xml":
+        return parse_qs(parts.query).get("channel_id", [""])[0]
+    return ""
