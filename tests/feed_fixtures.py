@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Feed documents as publishers send them."""
+
+import re
+
+PODCAST_SITE = "https://example.org/show"
+PODCAST_PAGE = "https://example.org/episodes/1"
+YOUTUBE_FEED_URL = "https://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv"
+
+
+def podcast(title: str = "Small Hours") -> str:
+    return f"""<?xml version="1.0"?><rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd" xmlns:content="http://purl.org/rss/1.0/modules/content/">
+<channel><title>{title}</title><link>{PODCAST_SITE}</link><description>A thoughtful podcast</description>
+<itunes:image href="https://img.example.org/show.jpg" />
+<item><guid>episode-1</guid><title>One &amp; two</title><link>{PODCAST_PAGE}</link><pubDate>Fri, 18 Sep 2026 09:00:00 GMT</pubDate>
+<itunes:image href="https://img.example.org/1.jpg" />
+<itunes:duration>01:02:03</itunes:duration>
+<description>Plain summary</description>
+<content:encoded><![CDATA[<p>Notes with a <a href="https://example.org">link</a>.</p><script>alert(1)</script>]]></content:encoded>
+<enclosure url="https://audio.example.org/1.mp3" type="audio/mpeg" length="12" /></item></channel></rss>
+"""  # noqa: E501
+
+
+def thin_podcast() -> str:
+    """The podcast without links, episode image, duration, description or show notes."""
+    body = podcast()
+    for removed in (
+        f"<link>{PODCAST_SITE}</link>",
+        f"<link>{PODCAST_PAGE}</link>",
+        '<itunes:image href="https://img.example.org/1.jpg" />',
+        "<itunes:duration>01:02:03</itunes:duration>",
+        "<description>Plain summary</description>",
+    ):
+        body = body.replace(removed, "")
+    return without_notes(body)
+
+
+def without_notes(body: str) -> str:
+    return re.sub(r"<content:encoded>.*?</content:encoded>", "", body, flags=re.S)
+
+
+def podcast_naming(href: str) -> str:
+    """The podcast with `href` in `atom:link rel="self"`."""
+    feed = podcast().replace(
+        '<rss version="2.0"', '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"'
+    )
+    return feed.replace("<channel>", f'<channel><atom:link rel="self" href="{href}" />')
+
+
+def podcast_noting(notes: str) -> str:
+    """The podcast with `notes` as the episode's HTML show notes."""
+    return re.sub(r"<!\[CDATA\[.*?\]\]>", lambda _: f"<![CDATA[{notes}]]>", podcast(), flags=re.S)
+
+
+def podcast_lasting(duration: str) -> str:
+    return podcast().replace(
+        "<itunes:duration>01:02:03</itunes:duration>",
+        f"<itunes:duration>{duration}</itunes:duration>",
+    )
+
+
+def podcast_published(date: str) -> str:
+    return podcast().replace(
+        "<pubDate>Fri, 18 Sep 2026 09:00:00 GMT</pubDate>", f"<pubDate>{date}</pubDate>"
+    )
+
+
+def youtube() -> str:
+    return """<feed xmlns="http://www.w3.org/2005/Atom" xmlns:yt="http://www.youtube.com/xml/schemas/2015" xmlns:media="http://search.yahoo.com/mrss/">
+  <title>Good Channel</title><yt:channelId>abcdefghijklmnopqrstuv</yt:channelId>
+  <entry><id>yt:video:abcdefghijk</id><yt:videoId>abcdefghijk</yt:videoId><title>A good video</title>
+  <link rel="alternate" href="https://www.youtube.com/watch?v=abcdefghijk"/>
+  <published>2026-09-17T12:00:00+00:00</published>
+  <media:group>
+    <media:thumbnail url="https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg" width="480" height="360" />
+    <media:description>What the video is about.</media:description>
+  </media:group>
+  </entry>
+</feed>
+"""  # noqa: E501

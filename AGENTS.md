@@ -259,6 +259,9 @@ Its `PublicBackend` resolves each host where it connects and refuses it unless e
 Only ports 80 and 443 pass; TLS verifies the host name.
 `http.get()` follows up to four redirects and checks each one like the first URL.
 It sends `Accept-Encoding: identity`, refuses compressed bodies and caps the body at 8 MB by default.
+`sikio.feeds.parser` reads podcast RSS and YouTube Atom; it refuses any document with `DOCTYPE` or `ENTITY`.
+It parses with expat without namespace processing, so elements keep prefixes such as `itunes:image`.
+Some feeds use a prefix without declaring it, which a namespace-aware parser refuses.
 The `httpx2` logger stays at `WARNING`: its request lines carry URLs, and private feed URLs may hold tokens.
 
 ## Tests

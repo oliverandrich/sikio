@@ -1,0 +1,415 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Parses podcast RSS and YouTube Atom.
+
+Feed documents are untrusted, so a document with a DTD or entity declaration is refused.
+Expat reads the document without namespace processing: elements keep their prefix, such as
+`itunes:image`, and an undeclared prefix, which some feeds have, is no error.
+YouTube Atom must come from a YouTube host. Generic blog feeds are refused, because the player
+cannot play them. PeerTube feeds are refused until Sikio plays them.
+"""
+
+import hashlib
+import re
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass, field
+from itertools import islice
+from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
+from html.parser import HTMLParser
+from urllib.parse import urlsplit
+from xml.etree.ElementTree import Element, TreeBuilder
+from xml.parsers import expat
+
+from sikio.feeds import http
+from sikio.models import DescriptionFormat, FeedKind
+
+ATOM = "http://www.w3.org/2005/Atom"
+YOUTUBE_HOSTS = ("www.youtube.com", "youtube.com")
+YOUTUBE_CHANNEL = re.compile(r"\AUC[A-Za-z0-9_-]{22}\Z")
+YOUTUBE_VIDEO = re.compile(r"\A[A-Za-z0-9_-]{11}\Z")
+MAX_ENTRIES = 500
+MAX_CHAPTERS = 500
+MAX_VALUE = 512
+MAX_NOTES = 20_000
+MAX_EXCERPT = 300
+# Text read for an excerpt, before whitespace collapses; and HTML fed to the parser at once.
+EXCERPT_SOURCE = MAX_EXCERPT + 100
+EXCERPT_CHUNK = 2000
+# A guid longer than this is hashed: the external id has an index, and long ids differ at the end.
+MAX_EXTERNAL_ID = 2000
+# Upper bound for runtimes and chapter starts.
+LONGEST_RUNTIME = 7 * 24 * 60 * 60
+PLAY_TIME_PART = re.compile(r"\A\d{1,6}(\.\d*)?\Z")
+DURATION_PART = re.compile(r"\A\d{1,10}\Z")
+
+
+class InvalidFeedError(Exception):
+    pass
+
+
+@dataclass
+class ParsedEntry:
+    external_id: str
+    title: str
+    description_format: DescriptionFormat
+    media_url: str = ""
+    video_id: str = ""
+    page_url: str = ""
+    image_url: str = ""
+    chapters_url: str = ""
+    description: str = ""
+    excerpt: str = ""
+    published_at: datetime | None = None
+    duration: int | None = None
+    # A list of {"at": seconds, "title": text}, or None to leave room for the chapters file.
+    chapters: list[dict] | None = None
+
+
+@dataclass
+class ParsedFeed:
+    url: str
+    title: str
+    kind: FeedKind
+    page_url: str = ""
+    icon_url: str = ""
+    # The https URL the feed names for itself, on its own host; discovery fetches that instead.
+    self_url: str = ""
+    # Minutes the channel may be cached, from <ttl>.
+    ttl: int | None = None
+    entries: list[ParsedEntry] = field(default_factory=list)
+
+
+def parse(body: bytes | str, url: str) -> ParsedFeed:
+    """Parses a fetched document. Raises InvalidFeedError for anything but a playable feed."""
+    root = _tree(body.encode() if isinstance(body, str) else body)
+    if root.tag == "rss":
+        feed = _rss(root, url)
+    elif root.tag == "feed":
+        feed = _youtube(root, url)
+    else:
+        raise InvalidFeedError(root.tag)
+    if not feed.title:
+        raise InvalidFeedError("no title")
+    return feed
+
+
+def _first_entries(items: Iterable[Element], read: Callable[[Element], ParsedEntry | None]):
+    """The first MAX_ENTRIES entries that `read` accepts. Later items are never read."""
+    return list(islice(filter(None, map(read, items)), MAX_ENTRIES))
+
+
+def _refuse_declaration(*args) -> None:
+    raise InvalidFeedError("document type declaration")
+
+
+def _tree(data: bytes) -> Element:
+    reader = expat.ParserCreate()
+    # Expat reports a DOCTYPE before it reads any declaration in it, in whatever encoding.
+    reader.StartDoctypeDeclHandler = _refuse_declaration
+    builder = TreeBuilder()
+    reader.StartElementHandler = builder.start
+    reader.EndElementHandler = builder.end
+    reader.CharacterDataHandler = builder.data
+    try:
+        reader.Parse(data, True)
+    except expat.ExpatError as error:
+        raise InvalidFeedError(str(error)) from error
+    return builder.close()
+
+
+def _rss(root: Element, url: str) -> ParsedFeed:
+    channel = _child(root, "channel")
+    if channel is None:
+        raise InvalidFeedError("no channel")
+    items = _children(channel, "item")
+    # PeerTube RSS declares the podcast namespace too, so it is told apart first.
+    if _value(channel, "generator").startswith("PeerTube"):
+        raise InvalidFeedError("PeerTube")
+    if not any(_podcast_item(item) for item in items):
+        if any(_peertube_item(item) for item in items):
+            raise InvalidFeedError("PeerTube")
+        # A show that has not published yet looks like a blog whose items were all refused.
+        if not {"xmlns:itunes", "xmlns:podcast"} & set(root.keys()):
+            raise InvalidFeedError("no playable items")
+    return ParsedFeed(
+        url=url,
+        title=_value(channel, "title"),
+        kind=FeedKind.PODCAST,
+        page_url=_page(channel, url),
+        icon_url=_image(channel, url),
+        self_url=_self_url(root, channel, url),
+        ttl=_ttl(channel),
+        entries=_first_entries(items, lambda item: _podcast_entry(item, url)),
+    )
+
+
+def _youtube(root: Element, url: str) -> ParsedFeed:
+    channel_id = _value(root, "yt:channelId")
+    # The feed's channel id may omit the UC prefix that entries and channel URLs carry.
+    if len(channel_id) == 22:
+        channel_id = "UC" + channel_id
+    # The id is polled later, and any other server could name any channel.
+    if not YOUTUBE_CHANNEL.match(channel_id) or urlsplit(url).hostname not in YOUTUBE_HOSTS:
+        raise InvalidFeedError("not a YouTube channel feed")
+    return ParsedFeed(
+        url=url,
+        title=_value(root, "title"),
+        kind=FeedKind.YOUTUBE,
+        # Built from the validated id, not from a link in the document.
+        page_url=f"https://www.youtube.com/channel/{channel_id}",
+        entries=_first_entries(_children(root, "entry"), lambda item: _youtube_entry(item, url)),
+    )
+
+
+def _enclosure_type(item: Element) -> str:
+    return _attr(_child(item, "enclosure"), "type")
+
+
+def _podcast_item(item: Element) -> bool:
+    kind = _enclosure_type(item)
+    return kind.startswith("audio/") or kind == "application/ogg"
+
+
+def _peertube_item(item: Element) -> bool:
+    embedded = _attr(_child(item, "media:embed"), "url") != ""
+    return embedded and _enclosure_type(item).startswith("video/")
+
+
+def _podcast_entry(item: Element, feed_url: str) -> ParsedEntry | None:
+    title = _value(item, "title")
+    media_url = http.resolve(_attr(_child(item, "enclosure"), "url"), feed_url)
+    if not _podcast_item(item) or not title or not media_url:
+        return None
+    notes, kind = _notes(
+        item,
+        [
+            ("content:encoded", DescriptionFormat.HTML),
+            ("description", DescriptionFormat.HTML),
+            ("itunes:summary", DescriptionFormat.TEXT),
+        ],
+    )
+    return ParsedEntry(
+        external_id=external_id(_text(_child(item, "guid")).strip() or media_url),
+        title=title,
+        media_url=media_url,
+        page_url=_page(item, feed_url),
+        chapters=_listed_chapters(item),
+        chapters_url=_chapters_url(item, feed_url),
+        published_at=parse_date(_value(item, "pubDate")),
+        image_url=_image(item, feed_url),
+        duration=duration(_value(item, "itunes:duration")),
+        description=notes,
+        description_format=kind,
+        excerpt=excerpt(notes, kind),
+    )
+
+
+def _youtube_entry(item: Element, feed_url: str) -> ParsedEntry | None:
+    video_id = _value(item, "yt:videoId")
+    title = _value(item, "title")
+    if not YOUTUBE_VIDEO.match(video_id) or not title:
+        return None
+    group = _child(item, "media:group")
+    notes, kind = _notes(group, [("media:description", DescriptionFormat.TEXT)])
+    alternate = next(
+        (
+            _attr(link, "href")
+            for link in _children(item, "link")
+            if _attr(link, "rel") == "alternate"
+        ),
+        "",
+    )
+    return ParsedEntry(
+        external_id=f"yt:video:{video_id}",
+        title=title,
+        video_id=video_id,
+        page_url=http.resolve(alternate, feed_url) or "",
+        published_at=parse_date(_value(item, "published")),
+        image_url=_image(group, feed_url),
+        description=notes,
+        description_format=kind,
+        excerpt=excerpt(notes, kind),
+    )
+
+
+def _self_url(root: Element, channel: Element, url: str) -> str:
+    """The https URL in an Atom `<link rel="self">` on the feed's own host, or "".
+
+    Feed content is shared between accounts, so a URL on another host is ignored. The port must
+    match, or the feed came over http on port 80 and the URL names 443. Feeds bind Atom to
+    `atom`, `atom10` or no prefix; an inner `xmlns` declaration overrides an outer one.
+    """
+    at = urlsplit(url)
+    for node in channel:
+        if node.tag == "link":
+            key = "xmlns"
+        elif node.tag.endswith(":link"):
+            key = "xmlns:" + node.tag.removesuffix(":link")
+        else:
+            continue
+        namespace = next(
+            (scope.get(key) for scope in (node, channel, root) if key in scope.keys()), None
+        )
+        if namespace != ATOM or _attr(node, "rel").strip().lower() != "self":
+            continue
+        href = http.resolve(_attr(node, "href"), url)
+        if not href:
+            continue
+        target = urlsplit(href)
+        if target.scheme == "https" and target.hostname == at.hostname:
+            port = target.port or http.default_port(target.scheme)
+            fetched = at.port or http.default_port(at.scheme)
+            over_http = at.scheme == "http" and fetched == 80
+            if port == fetched or (over_http and port == 443):
+                return href
+    return ""
+
+
+def _ttl(channel: Element) -> int | None:
+    value = _value(channel, "ttl")
+    return int(value) if value.isascii() and value.isdigit() and int(value) > 0 else None
+
+
+def _page(node: Element, feed_url: str) -> str:
+    """The page from `<link>`, checked like artwork: it is untrusted and rendered as a link."""
+    return http.resolve(_text(_child(node, "link")), feed_url) or ""
+
+
+def _image(node: Element | None, feed_url: str) -> str:
+    """Artwork from one of the three elements publishers use."""
+    href = (
+        _attr(_child(node, "itunes:image"), "href")
+        or _attr(_child(node, "media:thumbnail"), "url")
+        or _value(_child(node, "image"), "url")
+    )
+    return http.resolve(href, feed_url) or ""
+
+
+def _chapters_url(item: Element, feed_url: str) -> str:
+    """Podcasting 2.0 links a JSON chapters file with `url`. Podigee writes `href`."""
+    link = _child(item, "podcast:chapters")
+    return http.resolve(_attr(link, "url") or _attr(link, "href"), feed_url) or ""
+
+
+def _listed_chapters(item: Element) -> list[dict] | None:
+    """Podlove Simple Chapters in time order. Fewer than two count as none."""
+    chapters = [
+        {"at": at, "title": title}
+        for chapter in _children(_child(item, "psc:chapters"), "psc:chapter")
+        if (at := play_time(_attr(chapter, "start"))) is not None
+        and (title := _attr(chapter, "title").strip())
+    ]
+    chapters.sort(key=lambda chapter: chapter["at"])
+    return chapters[:MAX_CHAPTERS] if len(chapters) >= 2 else None
+
+
+def _clock(value: str, part: re.Pattern) -> float | None:
+    """Seconds of SS, MM:SS or HH:MM:SS when every part matches `part`."""
+    parts = value.strip().split(":")
+    if len(parts) > 3 or not all(part.match(each) for each in parts):
+        return None
+    seconds = 0.0
+    for each in parts:
+        seconds = seconds * 60 + float(each)
+    return seconds
+
+
+def play_time(value: str) -> int | None:
+    """Seconds of a Normal Play Time start, which may carry a fraction, up to one week."""
+    seconds = _clock(value, PLAY_TIME_PART)
+    return int(seconds) if seconds is not None and seconds <= LONGEST_RUNTIME else None
+
+
+def duration(value: str) -> int | None:
+    """Seconds of an `itunes:duration`, from one second to one week."""
+    seconds = _clock(value, DURATION_PART)
+    return int(seconds) if seconds is not None and 1 <= seconds <= LONGEST_RUNTIME else None
+
+
+def parse_date(value: str) -> datetime | None:
+    """ISO 8601 or RFC 2822 in any form the standard library reads. Without a zone, UTC."""
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        try:
+            parsed = parsedate_to_datetime(value)
+        except TypeError, ValueError, IndexError:
+            return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=UTC)
+
+
+def external_id(guid: str) -> str:
+    if len(guid.encode()) > MAX_EXTERNAL_ID:
+        return "sha256:" + hashlib.sha256(guid.encode()).hexdigest()
+    return guid
+
+
+def _notes(
+    node: Element | None, names: list[tuple[str, DescriptionFormat]]
+) -> tuple[str, DescriptionFormat]:
+    """The first non-empty element and the format its specification defines. Never guessed."""
+    for name, kind in names:
+        if notes := _text(_child(node, name)).strip():
+            return notes[:MAX_NOTES], kind
+    return "", names[0][1]
+
+
+class _TextOf(HTMLParser):
+    SKIPPED = ("script", "style")
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.parts: list[str] = []
+        self.skipping = 0
+
+    def handle_starttag(self, tag, attrs) -> None:
+        self.skipping += tag in self.SKIPPED
+
+    def handle_endtag(self, tag) -> None:
+        if tag in self.SKIPPED and self.skipping:
+            self.skipping -= 1
+
+    def handle_data(self, data) -> None:
+        if not self.skipping:
+            self.parts.append(data)
+
+
+def excerpt(notes: str, kind: str) -> str:
+    """Plain text under a title in lists, at most 300 characters."""
+    if kind == DescriptionFormat.HTML:
+        reader = _TextOf()
+        # Read in parts until enough text is in: an HTML parse of 20,000 characters is slow.
+        # The parser holds text back until the next tag, so a part never splits a word.
+        for start in range(0, len(notes), EXCERPT_CHUNK):
+            reader.feed(notes[start : start + EXCERPT_CHUNK])
+            if sum(map(len, reader.parts)) > EXCERPT_SOURCE:
+                break
+        reader.close()
+        # Text nodes are joined with a space, so adjacent paragraphs do not merge into one word.
+        notes = " ".join(reader.parts)
+    text = re.sub(r"\s+", " ", notes[:EXCERPT_SOURCE])
+    # The joining space also lands before punctuation after a link.
+    text = re.sub(r" ([.,;:!?)\]])", r"\1", text)
+    return text.strip()[:MAX_EXCERPT].rstrip()
+
+
+def _children(node: Element | None, name: str) -> list[Element]:
+    return [child for child in node if child.tag == name] if node is not None else []
+
+
+def _child(node: Element | None, name: str) -> Element | None:
+    return next((child for child in node if child.tag == name), None) if node is not None else None
+
+
+def _text(node: Element | None) -> str:
+    return "".join(node.itertext()) if node is not None else ""
+
+
+def _value(node: Element | None, name: str) -> str:
+    return _text(_child(node, name)).strip()[:MAX_VALUE]
+
+
+def _attr(node: Element | None, name: str) -> str:
+    return node.get(name, "") if node is not None else ""

@@ -86,7 +86,7 @@ def normalize(url: str) -> str:
         url = f"https://{url}"
     try:
         parts = urlsplit(url)
-        default = 443 if parts.scheme == "https" else 80
+        default = default_port(parts.scheme)
         port = parts.port or default
     except ValueError as error:
         raise UnsafeURLError(url) from error
@@ -102,6 +102,10 @@ def normalize(url: str) -> str:
     if port != default:
         netloc = f"{netloc}:{port}"
     return urlunsplit((parts.scheme, netloc, parts.path or "/", parts.query, ""))
+
+
+def default_port(scheme: str) -> int:
+    return 443 if scheme == "https" else 80
 
 
 def resolve(href: str, base: str) -> str | None:
