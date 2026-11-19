@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Fetches a stored feed again with a conditional GET and stores the result."""
+
+import re
+from dataclasses import dataclass
+from datetime import datetime
+from email.utils import parsedate_to_datetime
+from urllib.parse import urlsplit
+
+import structlog
+from django.utils import timezone
+
+from sikio.feeds import http, parser, store
+from sikio.feeds.parser import ParsedFeed
+from sikio.models import Feed, FeedKind
+
+logger = structlog.get_logger(__name__)
+
+MAX_AGE = re.compile(r"(?:^|[,\s])max-age=(\d+)", re.IGNORECASE)
+SHORTS_PLAYLIST = "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH"
+
+
+@dataclass(frozen=True)
+class Polled:
+    """One fetch of a feed: a parsed feed, a 304, or an error."""
+
+    feed: ParsedFeed | None = None
+    not_modified: bool = False
+    # The reason of a failed fetch, such as "gone", "unavailable" or an exception's name.
+    error: str = ""
+    # Seconds the server asked to wait before the next fetch.
+    wait: int | None = None
+    etag: str = ""
+    last_modified: str = ""
+
+
+def poll(url: str, etag: str = "", last_modified: str = "") -> Polled:
+    """Fetches `url`, sending the stored validators, and parses a 200 response."""
+    headers = {"If-None-Match": etag, "If-Modified-Since": last_modified}
+    try:
+        response = http.get(url, headers={name: value for name, value in headers.items() if value})
+    except http.FetchError as error:
+        return Polled(error=type(error).__name__)
+    if response.status == 304:
+        return Polled(not_modified=True, wait=_max_age(response))
+    # 404 and 410 are permanent, unlike a temporary outage.
+    if response.status in (404, 410):
+        return Polled(error="gone")
+    if response.status in (429, 503):
+        return Polled(error="unavailable", wait=_retry_after(response))
+    if response.status != 200:
+        return Polled(error="unavailable")
+    try:
+        # Relative links resolve against the URL that answered, after any redirect.
+        parsed = parser.parse(response.body, response.url)
+    except parser.InvalidFeedError:
+        return Polled(error="InvalidFeedError")
+    _mark_shorts(parsed)
+    ttl = parsed.ttl * 60 if parsed.ttl else None
+    return Polled(
+        feed=parsed,
+        wait=max(filter(None, (_max_age(response), ttl)), default=None),
+        etag=response.headers.get("etag", ""),
+        last_modified=response.headers.get("last-modified", ""),
+    )
+
+
+def refresh(feed: Feed) -> None:
+    """Polls `feed` and stores the result, a 304 or the failure."""
+    polled = poll(feed.url, feed.etag, feed.last_modified)
+    if polled.feed:
+        # A redirect leaves the feed at the URL it was subscribed under.
+        polled.feed.url = feed.url
+        store.store(
+            polled.feed, wait=polled.wait, etag=polled.etag, last_modified=polled.last_modified
+        )
+        return
+    now = timezone.now()
+    if polled.not_modified:
+        last_error, next_check = "", store.next_check_at(feed, now, polled.wait)
+    else:
+        # A private feed URL may carry a token, so the log names only its host.
+        logger.warning(
+            "feed refresh failed",
+            feed_id=feed.pk,
+            feed_title=feed.title,
+            host=urlsplit(feed.url).hostname,
+            reason=polled.error,
+        )
+        # A failure carries no publishing date, so the retry waits the base interval.
+        last_error = polled.error
+        next_check = store.next_check_at(feed, now, polled.wait, paced=False)
+    Feed.objects.filter(pk=feed.pk).update(
+        last_checked_at=now, last_error=last_error, next_check_at=next_check
+    )
+
+
+def _mark_shorts(parsed: ParsedFeed) -> None:
+    """Marks the Shorts of a YouTube channel feed, which the feed itself does not mark.
+
+    The channel's Shorts playlist has its own feed. A failed fetch of it marks nothing.
+    """
+    if parsed.kind != FeedKind.YOUTUBE:
+        return
+    # The parser builds the page URL from the validated channel id, "UC" and 22 characters.
+    channel_id = parsed.page_url.rpartition("/")[2]
+    shorts = _poll_shorts(SHORTS_PLAYLIST + channel_id.removeprefix("UC"))
+    for entry in parsed.entries:
+        entry.short = entry.video_id in shorts
+
+
+def _poll_shorts(url: str) -> set[str]:
+    try:
+        response = http.get(url)
+        return {entry.video_id for entry in parser.parse(response.body, response.url).entries}
+    except http.FetchError, parser.InvalidFeedError:
+        return set()
+
+
+def _max_age(response: http.Response) -> int | None:
+    match = MAX_AGE.search(",".join(response.headers.get_list("cache-control")))
+    return int(match[1]) if match else None
+
+
+def _retry_after(response: http.Response) -> int | None:
+    """`Retry-After` as seconds from now; the header holds seconds or an HTTP date."""
+    value = response.headers.get("retry-after", "").strip()
+    if value.isdigit():
+        return int(value)
+    try:
+        at: datetime = parsedate_to_datetime(value)
+    except TypeError, ValueError:
+        return None
+    return max(int((at - timezone.now()).total_seconds()), 0) if at.tzinfo else None

@@ -267,6 +267,12 @@ A poll replaces title, media URL and date; an empty value leaves any other store
 It writes only entries whose values changed, and never clears the Shorts flag.
 New entries reach subscriptions with `queue` or `skip` delivery in the same transaction.
 `store.lock_queue()` locks the account row; take it before computing a queue rank.
+`sikio.feeds.refresh.refresh()` fetches a stored feed with a conditional GET.
+A failure sets `last_error` and retries after `FEED_POLL_MINUTES`, or later when the server asks.
+The `@cron` task `claim_due_feeds` runs every five minutes and claims due feeds with `SKIP LOCKED`.
+It sets `refresh_claimed_at` and enqueues one `refresh_feed` task per feed.
+`refresh_feed` releases the claim; a claim older than an hour counts as lost.
+Tasks are never retried; the feed's `next_check_at` is the schedule.
 The `httpx2` logger stays at `WARNING`: its request lines carry URLs, and private feed URLs may hold tokens.
 
 ## Tests

@@ -1,10 +1,23 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tasks of the project. `manage.py crontask` imports this module to register `@cron` schedules."""
 
+from datetime import timedelta
+from functools import partial
+
 from crontask import cron
 from django.core.management import call_command
+from django.db import transaction
+from django.db.models import Exists, OuterRef, Q
 from django.tasks import DEFAULT_TASK_BACKEND_ALIAS, task, task_backends
+from django.utils import timezone
 from django_tasks_db import DatabaseBackend
+
+from sikio.feeds import refresh
+from sikio.models import Feed, Subscription
+
+# A claim older than this counts as lost, such as after a worker crash.
+# It must outlast the wait of a refresh task in a full queue, or a feed is enqueued twice.
+CLAIM_TIMEOUT = timedelta(minutes=60)
 
 
 @cron("0 3 * * *")
@@ -21,3 +34,50 @@ def prune_task_results() -> None:
 def prune_stream_events() -> None:
     """Delete server-sent events older than PG_SSE["RETENTION_HOURS"], the reach of replay."""
     call_command("prune_stream_events", verbosity=0)
+
+
+def active_feeds():
+    """Feeds with at least one unpaused subscription; only these are fetched."""
+    return Feed.objects.filter(
+        Exists(Subscription.objects.filter(feed=OuterRef("pk"), paused=False))
+    )
+
+
+@cron("*/5 * * * *")
+@task
+def claim_due_feeds() -> None:
+    """Claims every due feed with an unpaused subscription and enqueues one refresh for each.
+
+    A feed is stored once, so it is fetched once, however many accounts subscribe to it.
+    """
+    now = timezone.now()
+    with transaction.atomic():
+        due = list(
+            active_feeds()
+            .filter(
+                # Due within the next minute, so a check is not put off by a full interval.
+                Q(next_check_at__isnull=True) | Q(next_check_at__lte=now + timedelta(minutes=1)),
+                Q(refresh_claimed_at__isnull=True) | Q(refresh_claimed_at__lt=now - CLAIM_TIMEOUT),
+            )
+            # A second scheduler run skips the feeds this one holds.
+            .select_for_update(skip_locked=True)
+            .values_list("pk", flat=True)
+        )
+        Feed.objects.filter(pk__in=due).update(refresh_claimed_at=now)
+        # After the commit, so an immediate task backend does not run inside the row locks.
+        for feed_id in due:
+            transaction.on_commit(partial(refresh_feed.enqueue, feed_id))
+
+
+@task
+def refresh_feed(feed_id: int) -> None:
+    """Refreshes a claimed feed and releases its claim.
+
+    It refreshes nothing when every subscription was paused or removed while the task waited.
+    A failed fetch sets the feed's next check, so the task itself is never retried.
+    """
+    try:
+        if feed := active_feeds().filter(pk=feed_id).first():
+            refresh.refresh(feed)
+    finally:
+        Feed.objects.filter(pk=feed_id).update(refresh_claimed_at=None)

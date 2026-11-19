@@ -75,6 +75,16 @@ class FeedTest(TestCase):
         self.assertEqual(again.last_error, "")
         self.assertEqual(Feed.objects.count(), 1)
 
+    def test_replaces_the_validators_even_with_none(self):
+        store.store(feed(), etag='"v1"', last_modified="Fri, 18 Sep 2026 09:00:00 GMT")
+        stored = Feed.objects.get()
+        self.assertEqual(
+            (stored.etag, stored.last_modified), ('"v1"', "Fri, 18 Sep 2026 09:00:00 GMT")
+        )
+        store.store(feed(), etag='"v2"')
+        stored = Feed.objects.get()
+        self.assertEqual((stored.etag, stored.last_modified), ('"v2"', ""))
+
     def test_keeps_artwork_and_page_a_document_omits(self):
         store.store(feed())
         again = store.store(feed(icon_url="", page_url="")).feed

@@ -30,7 +30,15 @@ from sikio.models import (
     User,
 )
 
-FEED_FIELDS = ["title", "kind", "last_checked_at", "last_error", "updated_at"]
+FEED_FIELDS = [
+    "title",
+    "kind",
+    "etag",
+    "last_modified",
+    "last_checked_at",
+    "last_error",
+    "updated_at",
+]
 # A poll always sets these. A changed media URL means the file moved.
 REPLACED = ("title", "media_url", "video_id", "published_at")
 # A poll that omits these keeps the stored value, so a trimmed document erases nothing.
@@ -45,30 +53,35 @@ class Stored:
     new: list[int]
 
 
-def store(parsed: ParsedFeed, *, aliases: Sequence[str] = (), wait: int | None = None) -> Stored:
+def store(
+    parsed: ParsedFeed,
+    *,
+    aliases: Sequence[str] = (),
+    wait: int | None = None,
+    etag: str = "",
+    last_modified: str = "",
+) -> Stored:
     """Upserts `parsed` and delivers its new entries, in one transaction.
 
     `aliases` are other URLs of the feed. `wait` is the delay the server asked for, in seconds.
+    `etag` and `last_modified` are the response's validators for the next conditional GET.
     """
     now = timezone.now()
     with transaction.atomic():
-        feed = _upsert_feed(parsed, now)
+        feed = _upsert_feed(parsed, now, etag, last_modified)
         FeedAlias.objects.bulk_create(
             [FeedAlias(feed=feed, url=url) for url in aliases], ignore_conflicts=True
         )
         new = _store_entries(feed, parsed.entries, now)
         deliver(feed, new)
-        newest = Entry.objects.filter(feed=feed).aggregate(newest=Max("published_at"))["newest"]
-        Feed.objects.filter(pk=feed.pk).update(
-            next_check_at=schedule.spread(
-                now, schedule.next_check(now, newest, settings.FEED_POLL_MINUTES, wait)
-            )
-        )
+        Feed.objects.filter(pk=feed.pk).update(next_check_at=next_check_at(feed, now, wait))
         return Stored(Feed.objects.get(pk=feed.pk), [entry.pk for entry in new])
 
 
-def _upsert_feed(parsed: ParsedFeed, now: datetime) -> Feed:
+def _upsert_feed(parsed: ParsedFeed, now: datetime, etag: str, last_modified: str) -> Feed:
     feed = Feed(
+        etag=etag,
+        last_modified=last_modified,
         url=parsed.url,
         title=parsed.title,
         kind=parsed.kind,
@@ -83,6 +96,17 @@ def _upsert_feed(parsed: ParsedFeed, now: datetime) -> Feed:
         [feed], update_conflicts=True, unique_fields=["url"], update_fields=FEED_FIELDS + kept
     )
     return feed
+
+
+def next_check_at(feed: Feed, now: datetime, wait: int | None, *, paced: bool = True) -> datetime:
+    """The feed's next check, paced by its newest stored entry, with spread.
+
+    Without `paced` it is the base interval, or `wait` when longer.
+    """
+    newest = None
+    if paced:
+        newest = Entry.objects.filter(feed=feed).aggregate(newest=Max("published_at"))["newest"]
+    return schedule.spread(now, schedule.next_check(now, newest, settings.FEED_POLL_MINUTES, wait))
 
 
 def _store_entries(feed: Feed, entries: list[ParsedEntry], now: datetime) -> list[Entry]:
