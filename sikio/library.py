@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from django.db import transaction
 from django.db.models import (
     BooleanField,
+    Count,
     Exists,
     ExpressionWrapper,
     F,
@@ -273,6 +274,57 @@ def _position(entry: Entry, order: Order) -> tuple:
 def count(user: User, filters: Filters) -> int:
     """How many entries the list `filters` selects holds."""
     return filtered(user, filters).count()
+
+
+@dataclass(frozen=True)
+class Tally:
+    """The count of each list, feed and tag a library page links to."""
+
+    lists: dict[str, int]
+    sources: dict[int, int]
+    tags: dict[int, int]
+
+    def total(self, filters: Filters) -> int:
+        """The count of the list `filters` selects, without its search or day."""
+        return self.lists[filters.status or "all"]
+
+
+def tally(user: User, filters: Filters) -> Tally:
+    """Counts each list, feed and tag under the active filters, in two queries.
+
+    Each count applies the other active filters and replaces only its own. Feed and tag counts
+    ignore both the feed and the tag filter; without a status filter they count unfinished
+    entries. Search and day apply to none of them.
+    """
+    by_feed, tagged = _counts(user), _tag_feeds(user)
+    if filters.feed is not None:
+        selected = [by_feed.get(filters.feed, {})]
+    elif filters.tag is not None:
+        selected = [by_feed.get(feed, {}) for feed in tagged.get(filters.tag, [])]
+    else:
+        selected = list(by_feed.values())
+    lists = {name: sum(counts.get(name, 0) for counts in selected) for name in (*LISTS, "all")}
+    within = filters.status or "open"
+    sources = {feed: counts[within] for feed, counts in by_feed.items()}
+    tags = {tag: sum(sources.get(feed, 0) for feed in feeds) for tag, feeds in tagged.items()}
+    return Tally(lists, sources, tags)
+
+
+def _counts(user: User) -> dict[int, dict[str, int]]:
+    """The account's visible entries per feed: how many each list holds, and all of them."""
+    lists = {name: Count("pk", filter=_in_list(name)) for name in LISTS}
+    rows = visible(user).values("feed").annotate(all=Count("pk"), **lists).order_by()
+    return {row.pop("feed"): row for row in rows}
+
+
+def _tag_feeds(user: User) -> dict[int, list[int]]:
+    """The account's tags, each with the feeds of its subscriptions."""
+    feeds: dict[int, list[int]] = {}
+    for tag, feed in Tag.objects.filter(user=user).values_list("pk", "subscriptions__feed"):
+        feeds.setdefault(tag, [])
+        if feed is not None:
+            feeds[tag].append(feed)
+    return feeds
 
 
 def entry(user: User, pk: int | str) -> Entry | None:

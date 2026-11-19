@@ -359,3 +359,83 @@ class OrderTest(LibraryTestCase):
             with self.subTest(earlier=earlier.title, later=later.title):
                 self.assertTrue(library.precedes(earlier, later, ALL))
                 self.assertFalse(library.precedes(later, earlier, ALL))
+
+
+class CountsTest(LibraryTestCase):
+    def setUp(self):
+        super().setUp()
+        self.other = baker.make(Feed, title="Other", url="https://example.org/other.xml")
+        self.quiet = baker.make(Feed, title="Quiet", url="https://example.org/quiet.xml")
+        self.subscribe(self.alice)
+        tagged = self.subscribe(self.alice, self.other)
+        self.subscribe(self.alice, self.quiet)
+        theirs = self.subscribe(self.bob)
+        theirs.tags.add(baker.make(Tag, user=self.bob, name="Talk"))
+        self.tag = baker.make(Tag, user=self.alice, name="Talk")
+        self.empty_tag = baker.make(Tag, user=self.alice, name="Empty")
+        tagged.tags.add(self.tag)
+        heard = {"status": PlaybackStatus.HEARD, "completed_at": START}
+        for feed in (self.feed, self.other):
+            self.episode("New", feed=feed)
+            self.state(self.alice, self.episode("Started", feed=feed), status="in_progress")
+            self.state(self.alice, self.episode("Queued", feed=feed), queue_rank=1)
+            self.state(
+                self.alice,
+                self.episode("Started and queued", feed=feed),
+                status=PlaybackStatus.IN_PROGRESS,
+                queue_rank=2,
+            )
+            self.state(self.alice, self.episode("Heard", feed=feed), **heard)
+            self.state(
+                self.alice, self.episode("Heard and queued", feed=feed), queue_rank=3, **heard
+            )
+            self.state(self.alice, self.episode("Archived", feed=feed), status="archived")
+        starred = self.episode("Starred and archived", feed=self.other)
+        self.state(self.alice, starred, status=PlaybackStatus.ARCHIVED)
+        self.alice.favourites.add(starred)
+        self.alice.saved.add(baker.make(Entry, title="Saved alone"))
+        self.episode("Hidden short", short=True)
+
+    def tally(self, filters: Filters = ALL) -> library.Tally:
+        return library.tally(self.alice, filters)
+
+    def test_counts_take_two_queries(self):
+        with self.assertNumQueries(2):
+            self.tally()
+
+    def test_the_lists_count_their_entries(self):
+        self.assertEqual(
+            self.tally().lists,
+            {"inbox": 3, "queue": 6, "heard": 4, "open": 9, "favourites": 1, "all": 16},
+        )
+
+    def test_each_count_matches_the_list_it_names(self):
+        feeds = [None, self.feed.pk, self.other.pk, self.quiet.pk]
+        tags = [None, self.tag.pk, self.empty_tag.pk]
+        for status in ("", *library.LISTS):
+            for feed in feeds:
+                for tag in tags:
+                    filters = Filters(status=status, feed=feed, tag=tag)
+                    tally = self.tally(filters)
+                    with self.subTest(status=status, feed=feed, tag=tag):
+                        for name in library.LISTS:
+                            listed = Filters(status=name, feed=feed, tag=tag)
+                            self.assertEqual(tally.lists[name], library.count(self.alice, listed))
+                        everything = Filters(feed=feed, tag=tag)
+                        self.assertEqual(tally.lists["all"], library.count(self.alice, everything))
+                        self.assertEqual(tally.total(filters), library.count(self.alice, filters))
+                        within = status or "open"
+                        for each in (self.feed.pk, self.other.pk, self.quiet.pk):
+                            by_feed = Filters(status=within, feed=each)
+                            self.assertEqual(
+                                tally.sources.get(each, 0), library.count(self.alice, by_feed)
+                            )
+                        for each in (self.tag.pk, self.empty_tag.pk):
+                            by_tag = Filters(status=within, tag=each)
+                            self.assertEqual(tally.tags[each], library.count(self.alice, by_tag))
+
+    def test_a_feed_or_tag_without_entries_counts_zero(self):
+        tally = self.tally()
+        self.assertEqual(tally.sources[self.feed.pk], 4)
+        self.assertEqual(tally.sources.get(self.quiet.pk, 0), 0)
+        self.assertEqual(tally.tags, {self.tag.pk: 4, self.empty_tag.pk: 0})
