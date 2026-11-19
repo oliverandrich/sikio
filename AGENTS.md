@@ -277,6 +277,9 @@ Tasks are never retried; the feed's `next_check_at` is the schedule.
 It reads feed URLs, links in web pages, YouTube channels, handles and videos, and Apple Podcasts links.
 Requests for YouTube pages carry `Cookie: SOCS=CAI`; without it, YouTube sends a consent page in the EU.
 `store()` enqueues `fetch_artwork` for a podcast without artwork, which asks Apple's directory.
+`manage.py subscribe <username> <url>` subscribes an account through discovery and `store()`; `--pick` chooses among several feeds.
+Until the library places them, a new subscription shows every listed entry as new.
+`manage.py refresh <feed>` refreshes one feed now, named by its id, its URL or an alias.
 `sikio.feeds.chapters.load()` fetches a chapters file on first use and keeps the result on the entry.
 A failed fetch is not kept; the cache holds the next attempt back for an hour.
 `chapters.of()` returns an entry's chapters and its notes; without two explicit chapters it reads timestamps from the notes.

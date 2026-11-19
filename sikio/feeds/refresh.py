@@ -70,8 +70,8 @@ def answered(response: http.Response) -> Polled:
     )
 
 
-def refresh(feed: Feed) -> None:
-    """Polls `feed` and stores the result, a 304 or the failure."""
+def refresh(feed: Feed) -> Polled:
+    """Polls `feed` and stores the result, a 304 or the failure. Returns the poll."""
     polled = poll(feed.url, feed.etag, feed.last_modified)
     if polled.feed:
         # A redirect leaves the feed at the URL it was subscribed under.
@@ -79,7 +79,7 @@ def refresh(feed: Feed) -> None:
         store.store(
             polled.feed, wait=polled.wait, etag=polled.etag, last_modified=polled.last_modified
         )
-        return
+        return polled
     now = timezone.now()
     if polled.not_modified:
         last_error, next_check = "", store.next_check_at(feed, now, polled.wait)
@@ -98,6 +98,7 @@ def refresh(feed: Feed) -> None:
     Feed.objects.filter(pk=feed.pk).update(
         last_checked_at=now, last_error=last_error, next_check_at=next_check
     )
+    return polled
 
 
 def _mark_shorts(parsed: ParsedFeed) -> None:
