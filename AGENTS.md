@@ -277,6 +277,8 @@ Tasks are never retried; the feed's `next_check_at` is the schedule.
 It reads feed URLs, links in web pages, YouTube channels, handles and videos, and Apple Podcasts links.
 Requests for YouTube pages carry `Cookie: SOCS=CAI`; without it, YouTube sends a consent page in the EU.
 `store()` enqueues `fetch_artwork` for a podcast without artwork, which asks Apple's directory.
+It first claims the feed through `artwork_claimed_at`, so a pending task is not enqueued twice.
+After an unreachable directory the claim stays; the first store after an hour asks again.
 `manage.py subscribe <username> <url>` subscribes an account through discovery and `store()`; `--pick` chooses among several feeds.
 Until the library places them, a new subscription shows every listed entry as new.
 `manage.py refresh <feed>` refreshes one feed now, named by its id, its URL or an alias.

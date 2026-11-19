@@ -13,7 +13,7 @@ from functools import partial
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Max, Q
 from django.utils import timezone
 
 from sikio.feeds import parser, schedule
@@ -47,6 +47,8 @@ REPLACED = ("title", "media_url", "video_id", "published_at")
 KEPT = ("page_url", "image_url", "chapters_url", "excerpt", "duration", "chapters")
 # A podcast Apple's directory does not list is asked about again after this time.
 ARTWORK_RETRY = timedelta(days=30)
+# A claim older than this counts as lost. After an unreachable directory it is the retry delay.
+CLAIM_TIMEOUT = timedelta(hours=1)
 WRITTEN = [*REPLACED, *KEPT, "description", "description_format", "short", "search_text"]
 
 
@@ -79,22 +81,34 @@ def store(
         new = _store_entries(feed, parsed.entries, now)
         deliver(feed, new)
         Feed.objects.filter(pk=feed.pk).update(next_check_at=next_check_at(feed, now, wait))
-        stored = Feed.objects.get(pk=feed.pk)
-        if needs_artwork(stored):
+        # Only a podcast whose document names no artwork can need some; the claim checks the rest.
+        missing = parsed.kind == FeedKind.PODCAST and not parsed.icon_url
+        if missing and _claim_artwork(feed.pk, now):
             # tasks imports this module through refresh, so the import waits until here.
             from sikio import tasks  # noqa: PLC0415
 
             # A task asks Apple's directory, so no poll waits for it.
-            transaction.on_commit(partial(tasks.fetch_artwork.enqueue, stored.pk))
-        return Stored(stored, [entry.pk for entry in new])
+            transaction.on_commit(partial(tasks.fetch_artwork.enqueue, feed.pk))
+        return Stored(Feed.objects.get(pk=feed.pk), [entry.pk for entry in new])
 
 
-def needs_artwork(feed: Feed) -> bool:
-    """Whether a podcast without artwork is due to ask Apple's directory for some."""
-    if feed.kind != FeedKind.PODCAST or feed.icon_url:
-        return False
-    checked = feed.artwork_checked_at
-    return checked is None or timezone.now() - checked >= ARTWORK_RETRY
+def artwork_due(now: datetime) -> Q:
+    """Podcasts without artwork that are due to ask Apple's directory for some."""
+    checked = Q(artwork_checked_at__isnull=True) | Q(artwork_checked_at__lte=now - ARTWORK_RETRY)
+    return Q(kind=FeedKind.PODCAST, icon_url="") & checked
+
+
+def _claim_artwork(feed_id: int, now: datetime) -> bool:
+    """Claims a due feed for one fetch_artwork task. Returns whether this call claimed it."""
+    claimed = Feed.objects.filter(
+        artwork_due(now), unclaimed("artwork_claimed_at", now), pk=feed_id
+    )
+    return claimed.update(artwork_claimed_at=now) == 1
+
+
+def unclaimed(field: str, now: datetime) -> Q:
+    """Rows whose claim in `field` is free or older than CLAIM_TIMEOUT."""
+    return Q(**{f"{field}__isnull": True}) | Q(**{f"{field}__lt": now - CLAIM_TIMEOUT})
 
 
 def _upsert_feed(parsed: ParsedFeed, now: datetime, etag: str, last_modified: str) -> Feed:

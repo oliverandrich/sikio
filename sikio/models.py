@@ -165,6 +165,9 @@ class Feed(models.Model):
     # Set while a refresh task owns the feed, so no second refresh starts.
     refresh_claimed_at = models.DateTimeField(null=True, blank=True)
     artwork_checked_at = models.DateTimeField(null=True, blank=True)
+    # Set while a fetch_artwork task owns the feed, so no store enqueues a second one.
+    # After an unreachable directory it stays until it expires, as the retry delay.
+    artwork_claimed_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

@@ -453,13 +453,25 @@ class ArtworkTaskTest(TestCase):
         values: dict[str, Any] = {"icon_url": "", **fields}
         return baker.make(Feed, url=self.URL, title="Small Hours", kind=FeedKind.PODCAST, **values)
 
-    def test_stores_the_directory_artwork(self):
-        feed = self.feed()
+    def due(self, feed: Feed) -> bool:
+        return Feed.objects.filter(store.artwork_due(timezone.now()), pk=feed.pk).exists()
+
+    def stores(self, times: int = 1) -> int:
+        """Stores the bare podcast `times` times; returns how many tasks were enqueued."""
+        bare = ParsedFeed(url=self.URL, title="Small Hours", kind=FeedKind.PODCAST)
+        with self.captureOnCommitCallbacks() as callbacks:
+            for _ in range(times):
+                store.store(bare)
+        return len(callbacks)
+
+    def test_stores_the_directory_artwork_and_releases_the_claim(self):
+        feed = self.feed(artwork_claimed_at=timezone.now())
         with serve({SEARCH: {"results": [hit()]}}):
             tasks.fetch_artwork.call(feed.pk)
         feed.refresh_from_db()
         self.assertEqual(feed.icon_url, "https://is1-ssl.mzstatic.com/600.jpg")
         self.assertIsNotNone(feed.artwork_checked_at)
+        self.assertIsNone(feed.artwork_claimed_at)
 
     def test_an_unlisted_show_is_asked_again_after_30_days(self):
         feed = self.feed()
@@ -467,17 +479,39 @@ class ArtworkTaskTest(TestCase):
             tasks.fetch_artwork.call(feed.pk)
         feed.refresh_from_db()
         self.assertEqual(feed.icon_url, "")
-        assert feed.artwork_checked_at is not None
-        self.assertFalse(store.needs_artwork(feed))
-        feed.artwork_checked_at -= timedelta(days=30)
-        self.assertTrue(store.needs_artwork(feed))
+        self.assertFalse(self.due(feed))
+        Feed.objects.update(artwork_checked_at=timezone.now() - timedelta(days=30))
+        self.assertTrue(self.due(feed))
 
-    def test_an_unavailable_directory_is_asked_again_next_time(self):
-        feed = self.feed()
+    def test_an_unavailable_directory_is_asked_again_after_an_hour(self):
+        self.assertEqual(self.stores(), 1)
+        feed = Feed.objects.get()
         with serve({SEARCH: httpx2.Response(503)}):
             tasks.fetch_artwork.call(feed.pk)
         feed.refresh_from_db()
         self.assertIsNone(feed.artwork_checked_at)
+        # The claim stays, so the next stores within the hour enqueue nothing.
+        self.assertEqual(self.stores(), 0)
+        Feed.objects.update(artwork_claimed_at=timezone.now() - timedelta(minutes=59))
+        self.assertEqual(self.stores(), 0)
+        Feed.objects.update(artwork_claimed_at=timezone.now() - timedelta(minutes=61))
+        self.assertEqual(self.stores(), 1)
+
+    def test_artwork_a_poll_stores_meanwhile_stays(self):
+        feed = self.feed()
+        own = "https://img.example.org/own.jpg"
+
+        def poll_meanwhile(_request):
+            Feed.objects.update(icon_url=own)
+            return httpx2.Response(200, json={"results": [hit()]})
+
+        with feed_server(poll_meanwhile):
+            tasks.fetch_artwork.call(feed.pk)
+        feed.refresh_from_db()
+        self.assertEqual(feed.icon_url, own)
+
+    def test_a_pending_task_is_not_enqueued_again(self):
+        self.assertEqual(self.stores(3), 1)
 
     def test_leaves_a_feed_with_artwork_or_checked_recently_alone(self):
         # No request is answered, so asking the directory would fail the test.
@@ -490,11 +524,7 @@ class ArtworkTaskTest(TestCase):
                 Feed.objects.all().delete()
                 tasks.fetch_artwork.call(self.feed(**fields).pk)
 
-    def test_storing_a_podcast_without_artwork_asks_for_it(self):
-        bare = ParsedFeed(url=self.URL, title="Small Hours", kind=FeedKind.PODCAST)
-        with self.captureOnCommitCallbacks() as callbacks:
-            store.store(bare)
-        self.assertEqual(len(callbacks), 1)
+    def test_a_feed_with_artwork_or_a_channel_asks_for_none(self):
         with self.captureOnCommitCallbacks() as callbacks:
             store.store(
                 ParsedFeed(
@@ -511,6 +541,6 @@ class ArtworkTaskTest(TestCase):
         feed = self.feed()
         with serve({SEARCH: {"results": [hit()]}}):
             tasks.fetch_artwork.call(feed.pk)
-        store.store(ParsedFeed(url=self.URL, title="Small Hours", kind=FeedKind.PODCAST))
+        self.stores()
         feed.refresh_from_db()
         self.assertEqual(feed.icon_url, "https://is1-ssl.mzstatic.com/600.jpg")

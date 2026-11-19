@@ -7,7 +7,7 @@ from functools import partial
 from crontask import cron
 from django.core.management import call_command
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Case, Exists, F, OuterRef, Q, URLField, Value, When
 from django.tasks import DEFAULT_TASK_BACKEND_ALIAS, task, task_backends
 from django.utils import timezone
 from django_tasks_db import DatabaseBackend
@@ -18,7 +18,6 @@ from sikio.models import Feed, Subscription
 
 # A claim older than this counts as lost, such as after a worker crash.
 # It must outlast the wait of a refresh task in a full queue, or a feed is enqueued twice.
-CLAIM_TIMEOUT = timedelta(minutes=60)
 
 
 @cron("0 3 * * *")
@@ -65,7 +64,7 @@ def claim_due_feeds() -> None:
             .filter(
                 # Due within the next minute, so a check is not put off by a full interval.
                 Q(next_check_at__isnull=True) | Q(next_check_at__lte=now + timedelta(minutes=1)),
-                Q(refresh_claimed_at__isnull=True) | Q(refresh_claimed_at__lt=now - CLAIM_TIMEOUT),
+                store.unclaimed("refresh_claimed_at", now),
             )
             # A second scheduler run skips the feeds this one holds.
             .select_for_update(skip_locked=True)
@@ -96,16 +95,22 @@ def fetch_artwork(feed_id: int) -> None:
     """Takes a podcast's artwork from Apple's directory when its feed carries none.
 
     Some publishers send an empty channel image. A feed that brings its own artwork later
-    replaces this one on the next poll. An unreachable directory is asked again on the next store.
+    replaces this one on the next poll. After an unreachable directory the claim stays, so the
+    first store after store.CLAIM_TIMEOUT asks again.
     """
-    feed = Feed.objects.filter(pk=feed_id).first()
-    if not feed or not store.needs_artwork(feed):
+    now = timezone.now()
+    feed = Feed.objects.filter(store.artwork_due(now), pk=feed_id).first()
+    if not feed:
         return
     try:
         artwork = discovery.directory_artwork(feed.title, feed.url)
     except discovery.DiscoveryError:
         return
-    # A poll may have stored the feed's own artwork meanwhile; that artwork stays.
-    Feed.objects.filter(pk=feed_id, icon_url="").update(
-        icon_url=artwork, artwork_checked_at=timezone.now()
+    Feed.objects.filter(pk=feed_id).update(
+        # A poll may have stored the feed's own artwork meanwhile; that artwork stays.
+        icon_url=Case(
+            When(icon_url="", then=Value(artwork)), default=F("icon_url"), output_field=URLField()
+        ),
+        artwork_checked_at=now,
+        artwork_claimed_at=None,
     )
