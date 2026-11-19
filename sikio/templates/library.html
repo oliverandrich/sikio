@@ -1,0 +1,13 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends "member.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block member %}
+    <section class="px-4 py-6 sm:px-10">
+        <h1 class="text-title font-semibold">{{ title }}</h1>
+        <p id="list-total" class="mt-1 text-label text-muted">
+            {% blocktranslate count total=total %}{{ total }} item{% plural %}{{ total }} items{% endblocktranslate %}
+        </p>
+    </section>
+{% endblock member %}

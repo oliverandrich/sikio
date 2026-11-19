@@ -10,8 +10,8 @@ VENDORED = ("vendor/htmx/htmx.min.js", "vendor/htmx/ext/hx-sse.min.js")
 
 
 class HtmxTest(TestCase):
-    def test_home_page_loads_the_vendored_scripts(self):
-        response = self.client.get("/")
+    def test_pages_load_the_vendored_scripts(self):
+        response = self.client.get("/login/")
         for path in VENDORED:
             self.assertContains(response, f'<script src="{settings.STATIC_URL}{path}" defer>')
 
@@ -25,12 +25,12 @@ class HtmxTest(TestCase):
 
     def test_body_boosts_links_for_all_descendants(self):
         # htmx 4 passes attributes to descendants only with the :inherited suffix.
-        self.assertContains(self.client.get("/"), 'hx-boost:inherited="true"')
+        self.assertContains(self.client.get("/login/"), 'hx-boost:inherited="true"')
 
     def test_csrf_header_follows_the_cookie(self):
         # A token fixed in the page goes stale when login() rotates it; the cookie does not.
         self.assertContains(
-            self.client.get("/"), f'<script src="{settings.STATIC_URL}js/csrf.js" defer>'
+            self.client.get("/login/"), f'<script src="{settings.STATIC_URL}js/csrf.js" defer>'
         )
         path = finders.find("js/csrf.js")
         assert path is not None, "js/csrf.js is not a static file"
@@ -40,14 +40,15 @@ class HtmxTest(TestCase):
 
     def test_fallback_csrf_token_sits_in_a_meta_tag(self):
         # The script reads it from there before Django has set the cookie.
-        self.assertContains(self.client.get("/"), '<meta name="csrf-token" content="')
+        self.assertContains(self.client.get("/login/"), '<meta name="csrf-token" content="')
 
     def test_fallback_csrf_token_passes_the_csrf_check(self):
         client = Client(enforce_csrf_checks=True)
-        page = client.get("/").content.decode()
+        page = client.get("/login/").content.decode()
         # Django renders a masked CSRF token as 64 alphanumeric characters.
         token = re.search(r'"([A-Za-z0-9]{64})"', page)
         assert token is not None, "base.html renders no fallback CSRF token"
-        # 405 comes from the view, so CsrfViewMiddleware let the request through.
+        # The redirect to the login comes from the view, so CsrfViewMiddleware let the request
+        # through.
         response = client.post("/", headers={"X-CSRFToken": token[1]})
-        self.assertEqual(response.status_code, 405)
+        self.assertEqual(response.status_code, 302)

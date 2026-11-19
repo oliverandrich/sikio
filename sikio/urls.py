@@ -8,14 +8,32 @@ from urllib.parse import urlsplit
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.urls import include, path, re_path
+from django.urls import include, path, re_path, register_converter
 from django.views.generic import TemplateView
 
-from sikio import views
+from sikio import paths, views
+
+register_converter(paths.NamedConverter, "named")
+register_converter(paths.ListConverter, "list")
+
+# See sikio.paths for the grammar; paths.library_path() builds these URLs.
+library = [
+    path("", views.library, name="start"),
+    path("<list:status>/", views.library),
+    path("<list:status>/<named:item>/", views.library),
+    path("subscriptions/shown/", views.subscriptions_shown, name="subscriptions-shown"),
+]
+for place in ("feed", "tag"):
+    prefix = f"{place}s/<named:{place}>/"
+    library += [
+        path(prefix, views.library),
+        path(f"{prefix}<list:status>/", views.library),
+        path(f"{prefix}<named:item>/", views.library),
+        path(f"{prefix}<list:status>/<named:item>/", views.library),
+    ]
 
 urlpatterns = [
-    # Our urls
-    path("", TemplateView.as_view(template_name="home.html")),
+    path("", include((library, "library"))),
     path("favicon.ico", views.favicon),
     path("pictures/<str:reference>", views.picture, name="picture"),
     # A template, so the icon URLs carry the static files' hashed names.

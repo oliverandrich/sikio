@@ -19,14 +19,9 @@ class FiltersTest(SimpleTestCase):
 
     def test_the_inbox_of_a_feed_or_tag_is_its_list_of_unfinished_items(self):
         self.assertEqual(self.read(feed="1", status="inbox").status, "open")
-        self.assertEqual(self.read(tag="1", status="new").status, "open")
+        self.assertEqual(self.read(tag="1", status="inbox").status, "open")
         self.assertEqual(self.read(status="open").status, "inbox")
         self.assertEqual(self.read(feed="1", status="heard").status, "heard")
-
-    def test_the_old_names_of_the_lists_still_name_them(self):
-        for old, new in [("new", "inbox"), ("in_progress", "queue"), ("completed", "heard")]:
-            with self.subTest(old):
-                self.assertEqual(self.read(status=old).status, new)
 
     def test_an_unknown_status_lists_everything(self):
         self.assertEqual(self.read(status="nonsense").status, "")

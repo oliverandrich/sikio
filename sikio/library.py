@@ -43,8 +43,6 @@ from sikio.models import (
 )
 
 LISTS = ("inbox", "queue", "heard", "open", "favourites")
-# Former list names, still present in old URLs and links.
-RENAMED = {"new": "inbox", "in_progress": "queue", "completed": "heard"}
 MAX_ID = 2**63 - 1
 MAX_SEARCH = 100
 PAGE = 100
@@ -83,7 +81,6 @@ class Filters:
         """Filters from URL parameters and the reader's IANA time zone; invalid values drop."""
         feed, tag = _id(params.get("feed")), _id(params.get("tag"))
         status = params.get("status", "")
-        status = RENAMED.get(status, status)
         status = status if status in LISTS else ""
         within = feed is not None or tag is not None
         if within and status == "inbox":
@@ -325,6 +322,23 @@ def _tag_feeds(user: User) -> dict[int, list[int]]:
         if feed is not None:
             feeds[tag].append(feed)
     return feeds
+
+
+def place_name(user: User, filters: Filters) -> str | None:
+    """The name of the feed or tag `filters` selects; None when the account cannot reach it.
+
+    A feed is in reach when the account follows it or sees one of its entries, such as a starred
+    one. Another account's feed may be private, so its title stays hidden otherwise.
+    """
+    if filters.feed is not None:
+        followed = Subscription.objects.filter(user=user, feed=filters.feed)
+        if subscription := followed.select_related("feed").first():
+            return str(subscription)
+        entry = visible(user).filter(feed=filters.feed).first()
+        return entry.feed.title if entry else None
+    if filters.tag is not None:
+        return Tag.objects.filter(user=user, pk=filters.tag).values_list("name", flat=True).first()
+    return None
 
 
 def entry(user: User, pk: int | str) -> Entry | None:

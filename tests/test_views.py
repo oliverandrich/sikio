@@ -3,9 +3,5 @@ from test_plus.test import TestCase
 
 
 class SmokeTest(TestCase):
-    def test_home_renders(self):
-        self.get("/")
-        self.assertResponseContains("Your time. Your queue.", html=False)
-
     def test_login_renders(self):
         self.get_check_200("ithibati:login")

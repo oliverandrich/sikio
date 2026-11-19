@@ -149,6 +149,13 @@ The project runs on ASGI under granian, in development and production.
 Write views as sync functions unless they wait, such as a server-sent event stream.
 `mise run runserver` is WSGI and cannot stream an async response.
 
+Member pages extend `member.html`: a sidebar from `lg`, below it a top bar and a tab bar.
+Their views pass `sidebar.sidebar(user, filters)` as `sidebar`; it holds the links and their counts.
+The library's URLs end in a slash; `sikio.paths.library_path()` builds them, and its converters read them.
+Feeds, tags and items appear as their id and a title slug; reading takes the id only.
+`assets/js/time_zone.mjs` stores the reader's IANA time zone in the `tz` cookie.
+Views pass it to `Filters.read()`, which falls back to `TIME_ZONE` for a missing or unknown zone.
+
 The template builtins include `i18n`, `static` and `lucide`, as in `{% lucide "play" size=16 %}`.
 Templates use them without `{% load %}`.
 
@@ -310,6 +317,7 @@ mise pins node; `mise run test` runs the Python suite, then the JavaScript tests
 Changes to templates, CSS and JavaScript are also checked in a browser, with computed values.
 Browser tests carry `@tag("browser")` and run against `StaticLiveServerTestCase` in Chromium.
 `mise run test` leaves them out; `mise run test-browser` runs them, and CI runs both.
+Browser tests subclass `tests.browser.BrowserTestCase`, which opens one page per test.
 Chromium's virtual authenticator holds passkeys from `ithibati.tests.test_backend.enrol`.
 Install the browser once with `uv run python -m playwright install chromium`.
 A bare `playwright` may resolve to the npm package through mise's node.

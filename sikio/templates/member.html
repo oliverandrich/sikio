@@ -1,0 +1,110 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends "base.html" %}
+
+{% block content %}
+    <div class="min-h-svh pb-[calc(var(--nav-bar)+var(--safe-bottom))] lg:grid lg:grid-cols-[256px_minmax(0,1fr)] lg:pb-0">
+        {# Below lg a sticky top bar; from lg a column with the sidebar. #}
+        <header id="app-header"
+                class="sticky top-0 z-30 flex flex-col lg:h-svh lg:gap-5 lg:overflow-y-auto lg:border-r lg:border-line lg:px-3 lg:py-4">
+            {# The translucent background sits here, not on the header: a backdrop-filter there would
+               make the header the containing block of the fixed tab bar. #}
+            <div id="masthead"
+                 class="flex w-full items-center justify-between gap-3 bg-ground/85 px-4 py-1.5 backdrop-blur-md sm:px-10 lg:bg-transparent lg:py-0 lg:pr-0 lg:pl-2.5 lg:backdrop-blur-none">
+                <a href="{% url 'library:start' %}"
+                   aria-label="{% translate 'Sikio home' %}"
+                   class="flex items-center">
+                    <span class="text-2xl leading-none font-bold tracking-tight lg:text-[30px]">sikio<span aria-hidden="true"
+      class="ml-[0.12em] inline-block size-[0.28em] rounded-full bg-signal align-baseline ring-[0.1em] ring-signal/25"></span></span>
+                </a>
+                <details id="user-menu" class="relative shrink-0">
+                    <summary aria-label="{{ user.username }}"
+                             title="{{ user.username }}"
+                             class="flex size-11 cursor-pointer list-none items-center justify-center rounded-control text-muted hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-accent lg:size-7">
+                        {% lucide "settings" size=18 aria_hidden="true" %}
+                    </summary>
+                    <nav aria-label="{% translate 'Your account' %}"
+                         class="absolute top-full right-0 z-40 mt-2 w-56 rounded-control border border-line bg-surface p-1 shadow-lg">
+                        <p class="mb-1 truncate border-b border-line px-3 pt-2 pb-2.5 text-label font-semibold">{{ user.username }}</p>
+                        <form method="post" action="{% url 'ithibati:logout' %}" hx-boost="false">
+                            {% csrf_token %}
+                            <button class="block w-full rounded-control px-3 py-2 text-left text-danger hover:bg-danger-surface">
+                                {% translate "Sign out" %}
+                            </button>
+                        </form>
+                    </nav>
+                </details>
+            </div>
+            <div id="sidebar"
+                 class="hidden flex-col gap-5 lg:-mx-3 lg:flex lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-3 lg:py-1">
+                <nav aria-label="{% translate 'Lists' %}" class="flex flex-col gap-0.5">
+                    {% for view in sidebar.views %}
+                        {% include "_sidebar_link.html" with link=view %}
+                    {% endfor %}
+                </nav>
+                {% if sidebar.tags %}
+                    <nav aria-labelledby="tags-heading" class="flex flex-col gap-0.5">
+                        <h2 id="tags-heading"
+                            class="flex min-h-7 items-center px-2.5 pb-1 text-meta font-semibold tracking-wider text-muted uppercase">
+                            {% translate "Tags" %}
+                        </h2>
+                        {% for tag in sidebar.tags %}
+                            {% include "_sidebar_link.html" with link=tag %}
+                        {% endfor %}
+                    </nav>
+                {% endif %}
+                <nav aria-labelledby="subscriptions-heading" class="flex flex-col gap-0.5">
+                    <div class="flex items-center justify-between pb-1">
+                        <h2 id="subscriptions-heading"
+                            class="flex min-h-7 items-center px-2.5 text-meta font-semibold tracking-wider text-muted uppercase">
+                            {% translate "Subscriptions" %}
+                        </h2>
+                        <form id="subscriptions-shown"
+                              method="post"
+                              action="{% url 'library:subscriptions-shown' %}"
+                              role="group"
+                              aria-label="{% translate 'Subscriptions shown' %}"
+                              class="flex items-center rounded-full bg-line/60 p-0.5 text-meta font-medium">
+                            {% csrf_token %}
+                            <input type="hidden" name="next" value="{{ request.get_full_path }}">
+                            {% for value, label in sidebar.choices %}
+                                <button name="shown"
+                                        value="{{ value }}"
+                                        aria-pressed="{% if value == sidebar.shown %}true{% else %}false{% endif %}"
+                                        class="rounded-full px-2 py-0.5 text-muted aria-pressed:bg-surface aria-pressed:text-ink">
+                                    {{ label }}
+                                </button>
+                            {% endfor %}
+                        </form>
+                    </div>
+                    {% for row in sidebar.subscriptions %}
+                        {% include "_sidebar_link.html" with link=row %}
+                    {% empty %}
+                        {% if sidebar.subscribed %}
+                            <p id="subscriptions-none" class="px-2.5 py-1.5 text-label text-muted">
+                                {% translate "No subscription has new items." %}
+                            </p>
+                        {% endif %}
+                    {% endfor %}
+                </nav>
+            </div>
+            {# The phone's tab bar, at iOS tab bar height above the safe-area inset. #}
+            <nav id="main-navigation"
+                 aria-label="{% translate 'Main navigation' %}"
+                 class="fixed inset-x-0 bottom-0 z-30 flex h-[calc(var(--nav-bar)+var(--safe-bottom))] items-stretch justify-around border-t border-line bg-ground/85 pb-[var(--safe-bottom)] backdrop-blur-md lg:hidden">
+                {# The first two lists: the inbox and the queue. #}
+                {% for tab in sidebar.views|slice:":2" %}
+                    <a id="tab-{{ tab.status }}"
+                       href="{{ tab.url }}"
+                       {% if tab.active %}aria-current="page"{% endif %}
+                       class="flex min-w-16 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-muted aria-[current=page]:text-accent">
+                        {% lucide tab.icon size=24 aria_hidden="true" %}
+                        <span>{{ tab.label }}</span>
+                    </a>
+                {% endfor %}
+            </nav>
+        </header>
+        <div id="member-content" class="min-w-0">
+            {% block member %}{% endblock %}
+        </div>
+    </div>
+{% endblock content %}

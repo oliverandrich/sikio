@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from collections.abc import AsyncIterator, Iterable, Iterator
+from typing import cast
 
 from asgiref.sync import sync_to_async
 from django.contrib.auth.decorators import login_required
@@ -12,10 +13,17 @@ from django.http import (
     HttpResponseRedirect,
     StreamingHttpResponse,
 )
+from django.shortcuts import render
 from django.templatetags.static import static
+from django.urls import reverse
 from django.utils.cache import patch_cache_control
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
 
-from sikio import pictures
+from sikio import library as library_queries
+from sikio import pictures, sidebar
+from sikio.library import Filters
+from sikio.models import SubscriptionsShown, User
 
 
 def favicon(request: HttpRequest) -> HttpResponseRedirect:
@@ -62,3 +70,61 @@ def picture(request: HttpRequest, reference: str) -> HttpResponse:
     # The picture behind a signed reference does not change after the first fetch.
     patch_cache_control(response, private=True, max_age=pictures.BROWSER_MAX_AGE)
     return response
+
+
+def _start(user: User) -> dict[str, str]:
+    """The filters of the account's start page, which `/` shows."""
+    # The foreign key's value, without fetching the tag.
+    if tag := User._meta.get_field("start_tag").value_from_object(user):
+        return {"tag": str(tag), "status": "inbox"}
+    return {"status": user.start_view}
+
+
+@login_required
+def library(
+    request: HttpRequest,
+    status: str | None = None,
+    feed: int | None = None,
+    tag: int | None = None,
+    item: int | None = None,
+) -> HttpResponse:
+    """A list of the account's library, within a feed or tag or not."""
+    user = cast(User, request.user)
+    if status is None and feed is None and tag is None:
+        params = _start(user)
+    else:
+        # Within a feed or tag, no list segment means its unfinished items.
+        params = {"status": "inbox" if status is None else status}
+        params |= {"feed": str(feed or ""), "tag": str(tag or "")}
+    params |= {key: request.GET.get(key, "") for key in ("q", "day")}
+    filters = Filters.read(params, request.COOKIES.get("tz", ""))
+    if filters.feed is None and filters.tag is None:
+        title = sidebar.list_title(filters)
+    elif (title := library_queries.place_name(user, filters)) is None:
+        raise Http404
+    return render(
+        request,
+        "library.html",
+        {
+            "filters": filters,
+            "total": library_queries.count(user, filters),
+            "title": title,
+            "sidebar": sidebar.sidebar(user, filters),
+        },
+    )
+
+
+@require_POST
+@login_required
+def subscriptions_shown(request: HttpRequest) -> HttpResponseRedirect:
+    """Saves which subscriptions the sidebar lists, then returns to the page."""
+    user = cast(User, request.user)
+    shown = request.POST.get("shown", "")
+    if shown in SubscriptionsShown.values:
+        user.subscriptions_shown = shown
+        user.save(update_fields=["subscriptions_shown"])
+    target = request.POST.get("next", "")
+    safe = url_has_allowed_host_and_scheme(
+        target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
+    )
+    return HttpResponseRedirect(target if safe else reverse("library:start"))

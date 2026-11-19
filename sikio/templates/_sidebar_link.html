@@ -1,0 +1,31 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{# One place in the sidebar: a list, a tag or a subscription, with its count. #}
+<a id="{{ link.id }}"
+   href="{{ link.url }}"
+   {% if link.active %}aria-current="page"{% endif %}
+   class="flex min-h-9 items-center justify-between gap-2 rounded-control px-2.5 text-label {% if link.active %}bg-selection font-semibold text-accent{% else %}text-muted hover:bg-surface hover:text-ink{% endif %}">
+    <span class="flex min-w-0 items-center gap-2.5">
+        {% if link.image %}
+            <img src="{{ link.image }}"
+                 alt=""
+                 loading="lazy"
+                 class="size-5 shrink-0 rounded-full bg-line object-cover">
+        {% elif link.icon %}
+            {% lucide link.icon size=16 aria_hidden="true" class="shrink-0" %}
+        {% else %}
+            <span aria-hidden="true"
+                  class="flex size-5 shrink-0 items-center justify-center rounded-full bg-line text-meta font-semibold text-ink">{{ link.label|first|upper }}</span>
+        {% endif %}
+        <span class="min-w-0 truncate">{{ link.label }}</span>
+        {% if link.problem %}
+            <span data-problem title="{{ link.problem }}" class="shrink-0 text-warning">
+                {% lucide "zap" size=14 aria_hidden="true" %}
+                <span class="sr-only">{{ link.problem }}</span>
+            </span>
+        {% endif %}
+    </span>
+    {% if link.count %}
+        <span id="{{ link.id }}-count"
+              class="-mr-1.5 rounded-full px-1.5 font-mono text-meta font-normal {% if link.active %}bg-accent/15{% else %}text-muted{% endif %}">{{ link.count }}</span>
+    {% endif %}
+</a>

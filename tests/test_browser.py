@@ -3,19 +3,17 @@
 
 import base64
 import io
-import os
 
 from cryptography.hazmat.primitives import serialization
 from django.conf import settings
-from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.core.management import call_command
-from django.test import override_settings, tag
+from django.test import override_settings
 from model_bakery import baker
-from playwright.sync_api import sync_playwright
 
 from ithibati.models import Passkey, RecoveryCode
 from ithibati.tests.test_backend import enrol
 from sikio.models import User
+from tests.browser import BrowserTestCase
 
 AUTHENTICATOR = {
     "protocol": "ctap2",
@@ -32,48 +30,29 @@ def b64(data: bytes) -> str:
     return base64.b64encode(data).decode()
 
 
-@tag("browser")
-class PasskeyBrowserTest(StaticLiveServerTestCase):
+class PasskeyBrowserTest(BrowserTestCase):
     host = "localhost"  # WebAuthn needs a secure context; localhost is one without TLS.
 
     @classmethod
     def setUpClass(cls):
-        # Playwright's sync API runs an event loop, which Django would take for async code.
-        os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"] = "true"
         super().setUpClass()
         cls.origin = override_settings(
             ITHIBATI={**settings.ITHIBATI, "ORIGIN": cls.live_server_url}
         )
         cls.origin.enable()
-        cls.playwright = sync_playwright().start()
-        cls.browser = cls.playwright.chromium.launch()
 
     @classmethod
     def tearDownClass(cls):
-        cls.browser.close()
-        cls.playwright.stop()
         cls.origin.disable()
         super().tearDownClass()
-        del os.environ["DJANGO_ALLOW_ASYNC_UNSAFE"]
 
     def setUp(self):
-        self.context = self.browser.new_context()
-        self.page = self.context.new_page()
-        self.page.set_default_timeout(10_000)
-        self.page_errors = []
-        self.page.on("pageerror", lambda error: self.page_errors.append(str(error)))
+        super().setUp()
         self.cdp = self.context.new_cdp_session(self.page)
         self.cdp.send("WebAuthn.enable")
         self.authenticator_id = self.cdp.send(
             "WebAuthn.addVirtualAuthenticator", {"options": AUTHENTICATOR}
         )["authenticatorId"]
-
-    def tearDown(self):
-        self.context.close()
-        self.assertEqual(self.page_errors, [])
-
-    def url(self, path: str) -> str:
-        return f"{self.live_server_url}{path}"
 
     def holds_passkey_of(self, user) -> None:
         """Puts a passkey of `user` into the browser's authenticator."""

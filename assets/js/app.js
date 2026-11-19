@@ -8,6 +8,7 @@ import {
 } from "../ithibati/passkeys.mjs";
 import { register, update } from "./behaviors.mjs";
 import { TARGET, needsFullLoad } from "./page_fallback.mjs";
+import { storeZone } from "./time_zone.mjs";
 
 const hasTarget = (text) =>
   new DOMParser().parseFromString(text, "text/html").querySelector(TARGET) !== null;
@@ -25,3 +26,4 @@ register("[data-passkey-add]", { mount: mountAddPasskey });
 
 document.addEventListener("htmx:after:swap", update);
 update();
+storeZone();

@@ -34,7 +34,7 @@ urlpatterns = [
 
 class ShellTest(TestCase):
     def test_page_content_is_the_swap_target_and_the_history_element(self):
-        page = self.client.get("/")
+        page = self.client.get("/login/")
         self.assertContains(page, '<main id="page-content" hx-history-elt')
         for attribute in (
             'hx-target:inherited="#page-content"',
@@ -44,20 +44,22 @@ class ShellTest(TestCase):
             self.assertContains(page, attribute)
 
     def test_title_carries_the_product_name(self):
-        self.assertContains(self.client.get("/"), " · Sikio</title>")
+        self.assertContains(self.client.get("/login/"), " · Sikio</title>")
 
     def test_head_links_icons_manifest_and_font(self):
-        page = self.client.get("/")
+        page = self.client.get("/login/")
         self.assertContains(page, '<link rel="manifest" href="/manifest.webmanifest">')
         self.assertContains(page, "images/favicon.svg")
         self.assertContains(page, "images/apple-touch-icon.png")
         self.assertContains(page, "fonts/ibm-plex-sans/ibm-plex-sans-latin-wght-normal.woff2")
 
     def test_scripts_load_as_module(self):
-        self.assertContains(self.client.get("/"), '<script type="module" src="/static/js/app.js">')
+        self.assertContains(
+            self.client.get("/login/"), '<script type="module" src="/static/js/app.js">'
+        )
 
     def test_no_player_dock_without_an_account(self):
-        self.assertNotContains(self.client.get("/"), 'id="player-dock"')
+        self.assertNotContains(self.client.get("/login/"), 'id="player-dock"')
 
     def test_player_dock_sits_beside_the_page_content(self):
         self.client.force_login(baker.make("sikio.User"))
