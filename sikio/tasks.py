@@ -12,6 +12,7 @@ from django.tasks import DEFAULT_TASK_BACKEND_ALIAS, task, task_backends
 from django.utils import timezone
 from django_tasks_db import DatabaseBackend
 
+from sikio import pictures
 from sikio.feeds import discovery, refresh, store
 from sikio.models import Feed, Subscription
 
@@ -41,6 +42,13 @@ def active_feeds():
     return Feed.objects.filter(
         Exists(Subscription.objects.filter(feed=OuterRef("pk"), paused=False))
     )
+
+
+@cron("17 3 * * *")
+@task
+def prune_pictures() -> None:
+    """Delete cached pictures not served for pictures.MAX_AGE."""
+    pictures.prune()
 
 
 @cron("*/5 * * * *")

@@ -277,6 +277,12 @@ Tasks are never retried; the feed's `next_check_at` is the schedule.
 It reads feed URLs, links in web pages, YouTube channels, handles and videos, and Apple Podcasts links.
 Requests for YouTube pages carry `Cookie: SOCS=CAI`; without it, YouTube sends a consent page in the EU.
 `store()` enqueues `fetch_artwork` for a podcast without artwork, which asks Apple's directory.
+`sikio.pictures` fetches publisher pictures and caches them in `PICTURE_CACHE_DIR`; pages never load them directly.
+A page links a picture through `pictures.url(candidates)`, a signed reference served by `/pictures/<reference>`.
+Only signed references are fetched, so the view is no open proxy; the fallback is a static file name.
+Only JPEG, PNG, GIF and WebP are cached, detected from their bytes; an SVG could carry script.
+A failed candidate is retried after a day, or after ten minutes when the failure was transient.
+The `@cron` task `prune_pictures` deletes pictures not served for 30 days, daily at 03:17.
 The `httpx2` logger stays at `WARNING`: its request lines carry URLs, and private feed URLs may hold tokens.
 
 ## Tests

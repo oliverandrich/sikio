@@ -17,6 +17,7 @@ urlpatterns = [
     # Our urls
     path("", TemplateView.as_view(template_name="home.html")),
     path("favicon.ico", views.favicon),
+    path("pictures/<str:reference>", views.picture, name="picture"),
     # A template, so the icon URLs carry the static files' hashed names.
     path(
         "manifest.webmanifest",

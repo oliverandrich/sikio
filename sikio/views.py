@@ -2,9 +2,20 @@
 from collections.abc import AsyncIterator, Iterable, Iterator
 
 from asgiref.sync import sync_to_async
+from django.contrib.auth.decorators import login_required
 from django.contrib.staticfiles.views import serve
-from django.http import HttpRequest, HttpResponseBase, HttpResponseRedirect, StreamingHttpResponse
+from django.http import (
+    Http404,
+    HttpRequest,
+    HttpResponse,
+    HttpResponseBase,
+    HttpResponseRedirect,
+    StreamingHttpResponse,
+)
 from django.templatetags.static import static
+from django.utils.cache import patch_cache_control
+
+from sikio import pictures
 
 
 def favicon(request: HttpRequest) -> HttpResponseRedirect:
@@ -34,3 +45,20 @@ async def _read(chunks: Iterator[bytes]) -> AsyncIterator[bytes]:
     # Each read runs in a thread; the file object stays on the response, which closes it.
     while (chunk := await sync_to_async(next)(chunks, None)) is not None:
         yield chunk
+
+
+@login_required
+def picture(request: HttpRequest, reference: str) -> HttpResponse:
+    """The first picture of a signed reference that loads, else a redirect to its fallback."""
+    signed = pictures.verify(reference)
+    if not signed:
+        raise Http404
+    urls, fallback = signed
+    found = pictures.fetch(urls)
+    if not found:
+        return HttpResponseRedirect(static(fallback))
+    # The body stays under pictures.MAX_BYTES, so no streaming response is needed.
+    response = HttpResponse(found.body, content_type=found.type)
+    # The picture behind a signed reference does not change after the first fetch.
+    patch_cache_control(response, private=True, max_age=pictures.BROWSER_MAX_AGE)
+    return response
