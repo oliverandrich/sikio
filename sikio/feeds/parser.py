@@ -378,12 +378,12 @@ class _TextOf(HTMLParser):
             self.parts.append(data)
 
 
-def plain_text(html: str) -> str:
-    """The text of `html` without scripts and styles, its text nodes joined with a space."""
+def plain_text(html: str, separator: str = " ") -> str:
+    """The text of `html` without scripts and styles, its text nodes joined with `separator`."""
     reader = _TextOf()
     reader.feed(html)
     reader.close()
-    return " ".join(reader.parts)
+    return separator.join(reader.parts)
 
 
 def excerpt(notes: str, kind: str) -> str:

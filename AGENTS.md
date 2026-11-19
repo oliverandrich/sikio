@@ -277,6 +277,9 @@ Tasks are never retried; the feed's `next_check_at` is the schedule.
 It reads feed URLs, links in web pages, YouTube channels, handles and videos, and Apple Podcasts links.
 Requests for YouTube pages carry `Cookie: SOCS=CAI`; without it, YouTube sends a consent page in the EU.
 `store()` enqueues `fetch_artwork` for a podcast without artwork, which asks Apple's directory.
+`sikio.feeds.chapters.load()` fetches a chapters file on first use and keeps the result on the entry.
+A failed fetch is not kept; the cache holds the next attempt back for an hour.
+`chapters.of()` returns an entry's chapters and its notes; without two explicit chapters it reads timestamps from the notes.
 `sikio.pictures` fetches publisher pictures and caches them in `PICTURE_CACHE_DIR`; pages never load them directly.
 A page links a picture through `pictures.url(candidates)`, a signed reference served by `/pictures/<reference>`.
 Only signed references are fetched, so the view is no open proxy; the fallback is a static file name.
