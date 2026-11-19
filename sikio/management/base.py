@@ -4,10 +4,10 @@
 Built on django-click rather than Django's own `BaseCommand`, so commands are written as click
 functions:
 
-    # sikio/management/commands/import_things.py
+    # <package>/management/commands/import_things.py
     import djclick as click
 
-    from sikio.management.base import command, pass_logger
+    from <package>.management.base import command, pass_logger
 
 
     @command()

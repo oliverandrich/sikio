@@ -80,6 +80,9 @@ INSTALLED_APPS += [
 # Our apps; ithibati never imports from sikio, so it can leave the repository later.
 INSTALLED_APPS += ["ithibati", "sikio"]
 
+# A project model from the start: swapping it after the first migration breaks the history.
+AUTH_USER_MODEL = "sikio.User"
+
 # Middleware definitions
 # https://docs.djangoproject.com/en/6.1/topics/http/middleware/
 MIDDLEWARE = [
@@ -89,11 +92,12 @@ MIDDLEWARE = [
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # After AuthenticationMiddleware, so request lines carry the user id. Before CommonMiddleware,
+    # so they show the response that goes out, such as the APPEND_SLASH redirect of a 404.
+    "sikio.log_config.RequestMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
-    "django.contrib.auth.middleware.AuthenticationMiddleware",
-    # After AuthenticationMiddleware, so request lines carry the user id.
-    "sikio.log_config.RequestMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django_htmx.middleware.HtmxMiddleware",
@@ -152,8 +156,6 @@ if env.bool("DATABASE_POOL", default=True):
         "max_size": env.int("DATABASE_POOL_MAX_SIZE", default=10),
     }
 
-
-AUTH_USER_MODEL = "sikio.User"
 
 # Passkey-only accounts through the ithibati app.
 ITHIBATI = {"ORIGIN": SITE_URL, "RP_NAME": "Sikio"}
@@ -269,8 +271,9 @@ CACHES = {
     "django_structlog": {
         "BACKEND": "django.core.cache.backends.db.DatabaseCache",
         "LOCATION": "django_structlog_cache",
-        # A task may wait in the queue for a while; its log context must outlive that.
+        # A task that starts later than the default 300 seconds would lose its request_id.
         "TIMEOUT": 60 * 60 * 24,
+        "OPTIONS": {"MAX_ENTRIES": 10000},
     },
 }
 
@@ -333,6 +336,8 @@ LOGGING = {
         "django": {"handlers": [], "level": "INFO"},
         # task_enqueued, task_started and task_succeeded on every task are noise; failures remain.
         "django_structlog.tasks.receivers": {"level": "WARNING"},
+        # django-crontask extends its scheduler lock every few seconds through APScheduler.
+        "apscheduler": {"level": "WARNING"},
         # django-structlog logs every 4xx already; 5xx stay here with their traceback.
         "django.request": {"level": "ERROR"},
     },

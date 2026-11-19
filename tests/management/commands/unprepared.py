@@ -4,9 +4,10 @@
 from importlib import import_module
 
 import djclick as click
+from tests.utils import PACKAGE
 
 # A string, so the template repository stays valid Python before startproject renders it.
-pass_logger = import_module("sikio.management.base").pass_logger
+pass_logger = import_module(f"{PACKAGE}.management.base").pass_logger
 
 
 @click.command()

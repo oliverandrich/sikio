@@ -8,7 +8,6 @@ from urllib.parse import urlsplit
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.contrib.staticfiles.views import serve as serve_static
 from django.urls import include, path, re_path
 from django.views.generic import TemplateView
 
@@ -38,7 +37,7 @@ urlpatterns = [
 # returns 404 without it; granian serves STATIC_ROOT in production.
 if not urlsplit(settings.STATIC_URL).netloc:
     prefix = re.escape(settings.STATIC_URL.lstrip("/"))
-    urlpatterns += [re_path(rf"^{prefix}(?P<path>.*)$", serve_static)]
+    urlpatterns += [re_path(rf"^{prefix}(?P<path>.*)$", views.serve_static)]
 
 if settings.DEBUG:
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

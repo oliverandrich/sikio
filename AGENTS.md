@@ -8,6 +8,7 @@ The project uses the [single folder layout](https://noumenal.es/notes/django/sin
 Models, views, admin, templates and commands live in the project package next to `settings.py`.
 The project package is the directory named after the project.
 It is itself a Django app in `INSTALLED_APPS`; `ithibati` is the only other app of the project.
+`sikio.User`, a subclass of `AbstractUser`, is `AUTH_USER_MODEL`; account fields go there.
 
 Do not create apps by default.
 Run `mise run manage startapp <name>` only when a part needs its own models and boundary.
@@ -266,6 +267,7 @@ A bare `playwright` may resolve to the npm package through mise's node.
 ## Production
 
 The Docker image runs `manage.py serve`, granian over ASGI on port 8000, and migrates on start.
+Before that it runs `check --deploy`, which stops the start on errors but not on warnings.
 Deployments run behind Caddy, which terminates TLS and compresses responses.
 Outside `DEBUG`, granian serves `STATIC_ROOT` itself with a one-year cache.
 `collectstatic` keeps only files with a content hash in their name, plus the manifest.
@@ -282,7 +284,11 @@ granian's default is its backlog of 1024 divided by the workers.
 The arguments `worker` and `scheduler` start the task worker and the scheduler from the same image.
 Only the web process migrates, so start the others after it.
 `SECRET_KEY` and `ALLOWED_HOSTS` must be set outside `DEBUG`.
+
 `GET /health` answers `{"status": "ok"}` without touching the database.
 `GET /health/ready` also checks the database and the cache, and answers 503 when one fails.
-`sikio.health.HealthMiddleware` answers both before host validation, sessions and CSRF.
-A container health check on the loopback therefore passes without listing it in `ALLOWED_HOSTS`.
+`sikio/health.py` answers both before host validation, the HTTPS redirect, sessions and CSRF.
+A health check on the loopback therefore passes without an entry in `ALLOWED_HOSTS`.
+The image sets no `HEALTHCHECK`, because the worker and the scheduler serve no HTTP.
+Set it on the web container only, for example:
+`python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"`.

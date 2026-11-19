@@ -1,9 +1,3 @@
-# This file is rendered twice and must survive both. `django-admin startproject` runs it through
-# Django's template engine (`toml` is in the documented `--extension` list), and mise renders its
-# own config as Tera. Both spell interpolation with doubled braces, so this file must contain
-# none: a Django placeholder here would break `mise run` in the template repository, where
-# nothing substitutes it. template_tests/test_generation.py holds this file to that.
-
 [tools]
 # The range pyproject asks for, not a patch pin: a template goes stale otherwise. Pinned at all
 # because a global mise config may name a newer Python, and `mise which python` would then hand
@@ -12,13 +6,6 @@ python = "3.14"
 uv = "latest"
 # The JavaScript modules are tested with node's own test runner. No npm packages.
 node = "26"
-
-# Task files live in two places. `.mise/tasks` is the default and ships with every generated
-# project; `template_tests/tasks` holds the tasks that only make sense in this repository and is
-# excluded from `startproject`, so a generated project simply finds nothing there — no error, no
-# stray task. Listing `.mise/tasks` is not optional: `includes` replaces the defaults.
-[task_config]
-includes = [".mise/tasks", "template_tests/tasks"]
 
 [env]
 # create = false on purpose: `mise run bootstrap` builds the venv through uv, so mise must not

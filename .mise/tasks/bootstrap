@@ -7,19 +7,6 @@ cd "${MISE_PROJECT_ROOT:-$PWD}"
 
 green() { printf '\033[32m✓\033[0m %s\n' "$1"; }
 
-# Template-only files ship with every project. template_tests/ exists only in the template repository.
-# Each listed *.project.* file replaces the file of the same name without ".project". A list, not a
-# search: bootstrap may run again, and a project's own *.project.* files must survive it.
-if [ ! -d template_tests ]; then
-    rm -f .github/workflows/template.yml
-    for file in CLAUDE.project.md .github/dependabot.project.yml; do
-        if [ -f "$file" ]; then
-            mv "$file" "${file/.project./.}"
-            green "Installed the project's ${file/.project./.}."
-        fi
-    done
-fi
-
 # -f, not -e: the justfile this replaced appended its block unconditionally, so a second run
 # left DEBUG in .env twice.
 if [ ! -f .env ]; then
@@ -44,8 +31,7 @@ fi
 uv run python manage.py tailwind build >/dev/null
 green "Built the initial tailwind.css."
 
-# Guarded, because this task also exists in the template repository, where re-initialising git
-# and committing everything would be destructive rather than helpful.
+# Guarded: bootstrap may run again in a project that already has a history.
 if [ ! -d .git ]; then
     git init --quiet
     git add -A .

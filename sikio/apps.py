@@ -7,12 +7,15 @@ from django.db.models.signals import post_migrate
 
 
 class ProjectConfig(AppConfig):
-    name = "sikio"
+    # The package this module lives in, whatever the project is called.
+    name = __name__.rpartition(".")[0]
 
     def ready(self) -> None:
         import_module(f"{self.name}.scheduler_lock").install()
         checks.register(import_module(f"{self.name}.checks").check_site_url)
         log_config = import_module(f"{self.name}.log_config")
+        # Here, not in settings: evaluating the settings again would replace the processor list
+        # that cached loggers hold.
         log_config.configure()
         log_config.connect()
         cache = import_module(f"{self.name}.cache")
