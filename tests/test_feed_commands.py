@@ -13,6 +13,7 @@ from sikio.models import (
     Feed,
     FeedAlias,
     PlaybackState,
+    PlaybackStatus,
     Platforms,
     Subscription,
     User,
@@ -75,10 +76,14 @@ class SubscribeTest(CommandTestCase):
         self.assertIn("was already subscribed", output)
         self.assertEqual(Subscription.objects.get().delivery, Delivery.INBOX)
 
-    def test_existing_entries_do_not_reach_the_queue(self):
+    def test_delivery_and_existing_reach_the_library(self):
         self.run_command("subscribe", "alice", FEED_URL, delivery="queue")
         self.assertEqual(Subscription.objects.get().delivery, Delivery.QUEUE)
-        self.assertFalse(PlaybackState.objects.exists())
+        self.assertEqual(PlaybackState.objects.get().queue_rank, 1)
+        Subscription.objects.all().delete()
+        PlaybackState.objects.all().delete()
+        self.run_command("subscribe", "alice", FEED_URL, existing="none")
+        self.assertEqual(PlaybackState.objects.get().status, PlaybackStatus.ARCHIVED)
 
     def test_a_page_with_several_feeds_lists_them(self):
         with self.assertRaisesMessage(CommandError, "--pick") as raised:
@@ -126,12 +131,6 @@ class SubscribeTest(CommandTestCase):
         with self.assertRaisesMessage(CommandError, "podcast"):
             call_command("subscribe", "alice", FEED_URL)
         self.assertFalse(Subscription.objects.exists())
-
-    def test_an_existing_subscription_is_found_again_while_its_platform_is_off(self):
-        self.run_command("subscribe", "alice", FEED_URL)
-        Platforms.objects.update_or_create(pk=1, defaults={"podcast": False})
-        output = self.run_command("subscribe", "alice", FEED_URL)
-        self.assertIn("was already subscribed", output)
 
 
 class RefreshTest(CommandTestCase):

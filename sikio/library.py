@@ -11,6 +11,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from django.db import transaction
 from django.db.models import (
     BooleanField,
     Exists,
@@ -20,12 +21,25 @@ from django.db.models import (
     OuterRef,
     Q,
     QuerySet,
+    TextChoices,
     Value,
 )
 from django.db.models.functions import Coalesce, NullIf
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
-from sikio.models import Entry, PlaybackStatus, Subscription, User
+from sikio.feeds import store
+from sikio.feeds.discovery import Found
+from sikio.models import (
+    Delivery,
+    Entry,
+    PlaybackState,
+    PlaybackStatus,
+    Platforms,
+    Subscription,
+    Tag,
+    User,
+)
 
 LISTS = ("inbox", "queue", "heard", "open", "favourites")
 # Former list names, still present in old URLs and links.
@@ -37,6 +51,14 @@ PAGE = 100
 NOT_LISTED = ("description", "search_text", "chapters", "chapters_url")
 
 Order = Literal["queue", "finished", "published"]
+
+
+class Existing(TextChoices):
+    """Which of a feed's present entries a new subscription takes."""
+
+    NEWEST = "newest", _("The newest")
+    ALL = "all", _("All")
+    NONE = "none", _("None")
 
 
 @dataclass(frozen=True)
@@ -259,3 +281,139 @@ def entry(user: User, pk: int | str) -> Entry | None:
     if number is None:
         return None
     return visible(user).filter(pk=number).first()
+
+
+class PlatformOffError(Exception):
+    """The feed's platform takes no new subscriptions."""
+
+    def __init__(self, kind: str) -> None:
+        super().__init__(kind)
+        self.kind = kind
+
+
+def subscribe(
+    user: User,
+    found: Found,
+    *,
+    existing: str = Existing.NEWEST,
+    delivery: str = Delivery.INBOX,
+) -> tuple[Subscription, bool]:
+    """Subscribes the account to a discovered feed; returns the subscription and whether it is new.
+
+    `existing` picks which of the feed's present entries the account receives. They go where
+    `delivery` sends later entries; the account's other present entries are archived.
+    Subscribing again changes nothing. Raises PlatformOffError when the platform is off.
+    """
+    parsed = found.feed
+    following = Subscription.objects.filter(user=user, feed__url=parsed.url).exists()
+    # A feed the account follows is found again whatever the platform switch says now.
+    if not following and not getattr(Platforms.load(), parsed.kind):
+        raise PlatformOffError(parsed.kind)
+    with transaction.atomic():
+        stored = store.store(
+            parsed, aliases=found.aliases, etag=found.etag, last_modified=found.last_modified
+        )
+        # Created after the store, so its delivery does not place the entries the feed lists now.
+        subscription, created = Subscription.objects.get_or_create(
+            user=user, feed=stored.feed, defaults={"delivery": delivery}
+        )
+        if created:
+            _place_present(subscription, existing)
+    return subscription, created
+
+
+def _place_present(subscription: Subscription, existing: str) -> None:
+    """Places the entries the feed holds for a new subscription.
+
+    The taken entries go where the delivery sends later ones, oldest first; the others are
+    archived, so a back catalogue waits in its source. Saved or starred entries and entries with
+    a playback state keep their place.
+    """
+    user = subscription.user.pk
+    present = Entry.objects.filter(feed=subscription.feed)
+    chosen = set(
+        present.filter(Q(saved_by=user) | Q(favoured_by=user)).values_list("pk", flat=True)
+    )
+    if subscription.delivery == Delivery.SKIP:
+        # The archive takes no entry.
+        existing = Existing.NONE
+    if existing != Existing.NONE:
+        # An earlier subscription may have archived entries unplayed; this one decides afresh.
+        PlaybackState.objects.filter(
+            user=user,
+            entry__in=present,
+            status=PlaybackStatus.ARCHIVED,
+            position=0,
+            queue_rank__isnull=True,
+        ).exclude(entry__in=chosen).delete()
+    rows = list(
+        present.annotate(at=Coalesce("published_at", "created_at")).values_list(
+            "pk", "short", "at", "title", named=True
+        )
+    )
+    shown = [row for row in rows if subscription.shorts or not row.short]
+    match existing:
+        case Existing.NEWEST:
+            # Of entries with one date, the one stored last counts as newest.
+            taken = [max(shown, key=lambda row: (row.at, row.pk))] if shown else []
+        case Existing.ALL:
+            taken = sorted(shown, key=lambda row: (row.at, row.title, row.pk))
+        case _:
+            taken = []
+    if subscription.delivery == Delivery.QUEUE:
+        store.append_to_queue(user, [row.pk for row in taken if row.pk not in chosen])
+    kept = chosen | {row.pk for row in taken}
+    store.archive(user, [row.pk for row in rows if row.pk not in kept], timezone.now())
+
+
+def unsubscribe(user: User, pk: int) -> None:
+    """Deletes the account's subscription. The shared feed, its entries and progress remain.
+
+    Raises Subscription.DoesNotExist for another account's subscription.
+    """
+    Subscription.objects.get(user=user, pk=pk).delete()
+
+
+def pause(user: User, pk: int, *, paused: bool) -> None:
+    """Pauses or resumes polling for the account's subscription."""
+    subscription = Subscription.objects.get(user=user, pk=pk)
+    subscription.paused = paused
+    subscription.save(update_fields=["paused", "updated_at"])
+
+
+def configure(
+    user: User, pk: int, *, name: str, delivery: str, shorts: bool, tags: list[str]
+) -> tuple[bool, bool]:
+    """Saves a subscription's settings and replaces its tags by name, in one transaction.
+
+    A blank name uses the feed's title. Returns whether the settings and the tags changed.
+    Raises ValidationError for invalid settings and Subscription.DoesNotExist for another
+    account's subscription.
+    """
+    with transaction.atomic():
+        # The lock makes a concurrent unsubscribe wait, or this finds the subscription gone.
+        subscription = Subscription.objects.select_for_update().get(user=user, pk=pk)
+        after = (name.strip(), delivery, shorts)
+        settings_changed = after != (subscription.name, subscription.delivery, subscription.shorts)
+        if settings_changed:
+            subscription.name, subscription.delivery, subscription.shorts = after
+            subscription.full_clean(exclude=["user", "feed"])
+            subscription.save(update_fields=["name", "delivery", "shorts", "updated_at"])
+        wanted = _tags(user, tags)
+        current = set(subscription.tags.values_list("pk", flat=True))
+        subscription.tags.set(wanted)
+        return settings_changed, current != {tag.pk for tag in wanted}
+
+
+def _tags(user: User, names: list[str]) -> list[Tag]:
+    """The account's tags with these names, ignoring case; missing ones are created."""
+    longest = Tag._meta.get_field("name").max_length
+    cleaned = [name for name in dict.fromkeys(n.strip()[:longest] for n in names) if name]
+    if not cleaned:
+        return []
+    # Of names that differ only in case, the first creates the tag; the others conflict.
+    Tag.objects.bulk_create([Tag(user=user, name=name) for name in cleaned], ignore_conflicts=True)
+    named = Q()
+    for name in cleaned:
+        named |= Q(name__iexact=name)
+    return list(Tag.objects.filter(named, user=user))

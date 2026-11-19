@@ -280,7 +280,8 @@ Requests for YouTube pages carry `Cookie: SOCS=CAI`; without it, YouTube sends a
 It first claims the feed through `artwork_claimed_at`, so a pending task is not enqueued twice.
 After an unreachable directory the claim stays; the first store after an hour asks again.
 `manage.py subscribe <username> <url>` subscribes an account through discovery and `store()`; `--pick` chooses among several feeds.
-Until the library places them, a new subscription shows every listed entry as new.
+`sikio.library.subscribe()` holds the rules: the platform switch, then `store()`, then the subscription.
+A new subscription receives the newest present entry by default and archives the others; `--existing` changes that.
 `manage.py refresh <feed>` refreshes one feed now, named by its id, its URL or an alias.
 `sikio.feeds.chapters.load()` fetches a chapters file on first use and keeps the result on the entry.
 A failed fetch is not kept; the cache holds the next attempt back for an hour.

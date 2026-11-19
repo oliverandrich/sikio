@@ -218,23 +218,46 @@ def deliver(feed: Feed, entries: list[Entry]) -> None:
         .values_list("user", "delivery", "shorts")
     )
     for user_id, delivery, shorts in subscriptions:
-        shown = [entry for entry in entries if shorts or not entry.short]
-        lock_queue(user_id)
+        shown = [entry.pk for entry in entries if shorts or not entry.short]
         if delivery == Delivery.QUEUE:
-            ranked = PlaybackState.objects.filter(user=user_id)
-            last = ranked.aggregate(last=Max("queue_rank"))["last"] or 0.0
-            states = [
-                PlaybackState(user_id=user_id, entry=entry, queue_rank=last + n)
-                for n, entry in enumerate(shown, 1)
-            ]
+            append_to_queue(user_id, shown)
         else:
-            states = [
-                PlaybackState(
-                    user_id=user_id, entry=entry, status=PlaybackStatus.ARCHIVED, completed_at=now
-                )
-                for entry in shown
-            ]
-        PlaybackState.objects.bulk_create(states, ignore_conflicts=True)
+            archive(user_id, shown, now)
+
+
+def append_to_queue(user_id: int, entry_ids: Sequence[int]) -> None:
+    """Appends the entries to the account's queue in the given order.
+
+    An entry with a playback state keeps it. Takes the queue lock.
+    """
+    if not entry_ids:
+        return
+    lock_queue(user_id)
+    last = PlaybackState.objects.filter(user=user_id).aggregate(last=Max("queue_rank"))["last"]
+    last = last or 0.0
+    PlaybackState.objects.bulk_create(
+        [
+            PlaybackState(user_id=user_id, entry_id=entry_id, queue_rank=last + n)
+            for n, entry_id in enumerate(entry_ids, 1)
+        ],
+        ignore_conflicts=True,
+    )
+
+
+def archive(user_id: int, entry_ids: Sequence[int], now: datetime) -> None:
+    """Archives the entries for the account. An entry with a playback state keeps it."""
+    PlaybackState.objects.bulk_create(
+        [
+            PlaybackState(
+                user_id=user_id,
+                entry_id=entry_id,
+                status=PlaybackStatus.ARCHIVED,
+                completed_at=now,
+            )
+            for entry_id in entry_ids
+        ],
+        ignore_conflicts=True,
+    )
 
 
 def lock_queue(user_id: int) -> None:
