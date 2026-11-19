@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+from datetime import datetime
+
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
@@ -223,6 +225,16 @@ class Entry(models.Model):
     short = models.BooleanField(default=False, help_text=_("A YouTube Short."))
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    # Per account, annotated by sikio.library.visible(); declarations for the type checker only.
+    source_name: str
+    followed: bool
+    favourite: bool
+    state_status: str
+    state_position: float | None
+    state_duration: float | None
+    state_queue_rank: float | None
+    state_completed_at: datetime | None
 
     class Meta:
         verbose_name_plural = "entries"
