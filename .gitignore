@@ -83,3 +83,6 @@ yarn-error.log
 # django-tailwind-cli
 .django_tailwind_cli
 assets/css/tailwind.css
+
+# Picture cache in DEBUG
+/cache/

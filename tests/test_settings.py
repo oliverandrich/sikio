@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+from pathlib import Path
+
 from django.core.files.storage import FileSystemStorage, default_storage
 from django.test import SimpleTestCase
 
-from sikio.checks import check_site_url
+from sikio.checks import check_feed_settings, check_site_url
 from tests.utils import PACKAGE, evaluate_settings
 
 
@@ -84,3 +86,42 @@ class SiteUrlCheckTest(SimpleTestCase):
 
     def test_debug_accepts_plain_http(self):
         self.assertEqual(self.errors("http://localhost:8000", debug=True), [])
+
+
+class FeedSettingsTest(SimpleTestCase):
+    def test_feeds_are_checked_hourly_by_default(self):
+        self.assertEqual(evaluate_settings()["FEED_POLL_MINUTES"], 60)
+
+    def test_poll_minutes_come_from_the_environment(self):
+        self.assertEqual(evaluate_settings(FEED_POLL_MINUTES="15")["FEED_POLL_MINUTES"], 15)
+
+    def test_debug_keeps_pictures_in_the_project(self):
+        directory = evaluate_settings(DEBUG="true")["PICTURE_CACHE_DIR"]
+        self.assertEqual(directory, evaluate_settings()["BASE_DIR"] / "cache" / "pictures")
+
+    def test_production_names_no_picture_directory_by_default(self):
+        self.assertIsNone(evaluate_settings(DEBUG="false")["PICTURE_CACHE_DIR"])
+
+    def test_picture_directory_comes_from_the_environment(self):
+        settings = evaluate_settings(DEBUG="false", PICTURE_CACHE_DIR="/var/lib/sikio/pictures")
+        self.assertEqual(settings["PICTURE_CACHE_DIR"], Path("/var/lib/sikio/pictures"))
+
+
+class FeedSettingsCheckTest(SimpleTestCase):
+    def errors(self, minutes: int = 60, directory: Path | None = Path("/srv/pictures")):
+        with self.settings(FEED_POLL_MINUTES=minutes, PICTURE_CACHE_DIR=directory):
+            return [error.id for error in check_feed_settings(None)]
+
+    def test_valid_settings_pass(self):
+        self.assertEqual(self.errors(), [])
+
+    def test_poll_minutes_below_the_scheduler_interval_are_refused(self):
+        # The scheduler runs every five minutes and cannot keep a shorter interval.
+        self.assertEqual(self.errors(minutes=4), ["sikio.E002"])
+        self.assertEqual(self.errors(minutes=5), [])
+
+    def test_a_picture_directory_is_required(self):
+        self.assertEqual(self.errors(directory=None), ["sikio.E003"])
+
+    def test_the_picture_directory_must_be_absolute(self):
+        self.assertEqual(self.errors(directory=Path("pictures")), ["sikio.E003"])

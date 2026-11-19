@@ -12,7 +12,9 @@ class ProjectConfig(AppConfig):
 
     def ready(self) -> None:
         import_module(f"{self.name}.scheduler_lock").install()
-        checks.register(import_module(f"{self.name}.checks").check_site_url)
+        project_checks = import_module(f"{self.name}.checks")
+        checks.register(project_checks.check_site_url)
+        checks.register(project_checks.check_feed_settings)
         log_config = import_module(f"{self.name}.log_config")
         # Here, not in settings: evaluating the settings again would replace the processor list
         # that cached loggers hold.

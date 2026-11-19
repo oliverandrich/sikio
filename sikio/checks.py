@@ -24,3 +24,26 @@ def check_site_url(app_configs, **kwargs) -> list[Error]:
             id="sikio.E001",
         )
     ]
+
+
+def check_feed_settings(app_configs, **kwargs) -> list[Error]:
+    errors = []
+    # The scheduler runs every five minutes and cannot keep a shorter interval.
+    if settings.FEED_POLL_MINUTES < 5:
+        errors.append(
+            Error(
+                f"FEED_POLL_MINUTES must be at least 5, not {settings.FEED_POLL_MINUTES}.",
+                hint="Set the FEED_POLL_MINUTES environment variable, such as 60.",
+                id="sikio.E002",
+            )
+        )
+    directory = settings.PICTURE_CACHE_DIR
+    if directory is None or not directory.is_absolute():
+        errors.append(
+            Error(
+                f"PICTURE_CACHE_DIR must be an absolute path, not {directory!r}.",
+                hint="Set the PICTURE_CACHE_DIR environment variable, such as /srv/pictures.",
+                id="sikio.E003",
+            )
+        )
+    return errors

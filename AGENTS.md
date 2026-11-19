@@ -71,6 +71,11 @@ Do not add a second settings module per environment.
 In `DEBUG` it defaults to `http://localhost:8000`.
 Outside `DEBUG` the system check `sikio.E001` refuses a missing value or one without HTTPS.
 The settings module raises nothing itself, so tests can evaluate it with any environment.
+`FEED_POLL_MINUTES` (default 60) is the shortest interval between checks of a feed.
+`sikio.E002` refuses less than 5, the interval of the scheduler.
+`PICTURE_CACHE_DIR` holds downloaded artwork; in `DEBUG` it defaults to `cache/pictures`.
+Outside `DEBUG` it has no default; `sikio.E003` refuses a missing or relative path.
+Mount it as a volume, so a new image keeps the cache.
 
 PostgreSQL is the only supported database, through psycopg 3.
 `DATABASE_URL` defaults to `postgres:///<package>` over the local Unix socket.

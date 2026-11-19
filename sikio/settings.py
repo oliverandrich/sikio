@@ -163,6 +163,14 @@ LOGIN_URL = "ithibati:login"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "ithibati:login"
 
+# Feeds
+# Minutes between checks of a feed that publishes often. sikio.checks requires at least 5.
+FEED_POLL_MINUTES = env.int("FEED_POLL_MINUTES", default=60)
+# Downloaded artwork. Outside the image in production, so a new release keeps the cache.
+PICTURE_CACHE_DIR = env.path(
+    "PICTURE_CACHE_DIR", default=BASE_DIR / "cache" / "pictures" if DEBUG else None
+)
+
 # Content Security Policy
 # https://docs.djangoproject.com/en/6.1/ref/csp/
 # Every opening beyond 'self' belongs to the player. Templates carry no inline script.
