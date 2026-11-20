@@ -174,6 +174,9 @@ The list head opens dialogs with `?dialog=<name>` into `#dialogs`; `sikio.dialog
 A dialog says where it opens, binds its form to the POST of `action=<name>`, and runs it.
 Success answers with `HX-Location` through the boosted swap; an invalid form shows the dialog again.
 Dialog templates extend `dialogs/base.html`; `assets/js/dialogs.mjs` opens them as modals.
+`library.place()` resolves a feed or tag list to a `Place`: its title, feed, subscription or tag.
+Dialogs, the head's segments and the website link read the place, so they need no lookups of their own.
+A subscribed feed's head opens its settings; `library.configure()` saves what `SubscriptionForm` reads.
 An item that leaves the list gives way to its neighbour, through `HX-Push-Url`.
 `assets/js/time_zone.mjs` stores the reader's IANA time zone in the `tz` cookie.
 Views pass it to `Filters.read()`, which falls back to `TIME_ZONE` for a missing or unknown zone.

@@ -466,3 +466,34 @@ class DialogBrowserTest(LibraryBrowserTestCase):
         self.page.click("#confirm-rename-tag")
         self.page.wait_for_url(self.url(f"/tags/{self.tag.pk}-talks/"))
         self.assertEqual(self.page.locator("h1").inner_text(), "Talks")
+
+
+class SubscriptionBrowserTest(LibraryBrowserTestCase):
+    def setUp(self):
+        super().setUp()
+        Feed.objects.filter(pk=self.feed.pk).update(kind="podcast")
+        daily(self.feed, 1)
+        self.page.set_viewport_size(WIDE)
+        self.page.goto(self.url(f"/feeds/{self.feed.pk}/"))
+
+    def test_the_settings_rename_the_subscription_and_add_a_tag(self):
+        self.page.click("#subscription")
+        dialog = self.page.locator("#subscription-dialog")
+        dialog.locator("input[name=name]").fill("Late Hours")
+        dialog.locator("input[value=queue]").check()
+        dialog.locator("input[name=new]").fill("Talk")
+        self.page.click("#confirm-subscription")
+        self.page.wait_for_url(self.url(f"/feeds/{self.feed.pk}-late-hours/"))
+        self.assertEqual(self.page.locator("h1").inner_text(), "Late Hours")
+        self.page.locator("#sidebar a", has_text="Talk").wait_for()
+        subscription = Subscription.objects.get(user=self.user)
+        self.assertEqual(subscription.delivery, "queue")
+
+    def test_unsubscribing_asks_again_and_leaves_for_the_start(self):
+        self.page.click("#subscription")
+        self.page.click("#open-unsubscribe")
+        self.page.locator("#unsubscribe-dialog").wait_for()
+        self.assertEqual(self.page.locator("#subscription-dialog").count(), 0)
+        self.page.click("#confirm-unsubscribe")
+        self.page.wait_for_url(self.url("/"))
+        self.assertFalse(Subscription.objects.filter(user=self.user).exists())

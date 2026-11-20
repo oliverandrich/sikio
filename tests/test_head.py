@@ -3,7 +3,7 @@ from datetime import UTC, date, datetime
 
 from model_bakery import baker
 
-from sikio import head
+from sikio import head, library
 from sikio.library import Filters
 from sikio.models import Feed, FeedKind, PlaybackStatus, Tag
 from tests.test_library import LibraryTestCase
@@ -68,7 +68,8 @@ class CalendarTest(LibraryTestCase):
 
 class SegmentsTest(LibraryTestCase):
     def labels(self, filters: Filters) -> list[tuple[str, str, bool]]:
-        return [(s.label, s.url, s.active) for s in head.segments(self.alice, filters, name="")]
+        place = library.place(self.alice, filters) or library.Place("")
+        return [(s.label, s.url, s.active) for s in head.segments(self.alice, filters, place)]
 
     def test_a_podcast_offers_unfinished_listened_and_all(self):
         Feed.objects.filter(pk=self.feed.pk).update(kind=FeedKind.PODCAST)
@@ -77,9 +78,9 @@ class SegmentsTest(LibraryTestCase):
         self.assertEqual(
             self.labels(read(feed=str(feed), status="heard")),
             [
-                ("Unfinished", f"/feeds/{feed}/", False),
-                ("Listened", f"/feeds/{feed}/history/", True),
-                ("All items", f"/feeds/{feed}/all/", False),
+                ("Unfinished", f"/feeds/{feed}-small-hours/", False),
+                ("Listened", f"/feeds/{feed}-small-hours/history/", True),
+                ("All items", f"/feeds/{feed}-small-hours/all/", False),
             ],
         )
 
@@ -94,4 +95,6 @@ class SegmentsTest(LibraryTestCase):
         self.assertEqual(self.labels(read(tag=str(tag.pk)))[1][0], "Listened & watched")
 
     def test_lists_outside_a_feed_or_tag_have_none(self):
-        self.assertEqual(head.segments(self.alice, read(status="inbox"), name=""), [])
+        self.assertEqual(
+            head.segments(self.alice, read(status="inbox"), library.Place("Inbox")), []
+        )

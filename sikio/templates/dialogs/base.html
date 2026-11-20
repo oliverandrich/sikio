@@ -9,7 +9,7 @@
         data-modal
         aria-labelledby="{{ dialog.name }}-heading"
         {% if not request.htmx %}open{% endif %}
-        class="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-lg border border-line bg-surface text-ink shadow-2xl outline-none backdrop:bg-black/30">
+        class="m-auto {% block width %}w-[min(28rem,calc(100vw-2rem))]{% endblock %} rounded-lg border border-line bg-surface text-ink shadow-2xl outline-none backdrop:bg-black/30">
     <form method="post"
           action="{{ form_url }}"
           hx-post="{{ form_url }}"
@@ -32,6 +32,7 @@
                     class="inline-flex min-h-10 items-center justify-center rounded-control px-4 text-label font-semibold {% block confirm_class %}bg-accent text-on-accent hover:bg-accent/90{% endblock %}">
                 {% block confirm %}{% endblock %}
             </button>
+            {% block aside %}{% endblock %}
             <button id="cancel-{{ dialog.name }}"
                     type="button"
                     command="close"

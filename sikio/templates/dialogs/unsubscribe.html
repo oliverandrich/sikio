@@ -1,0 +1,12 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends "dialogs/base.html" %}
+
+{% block heading %}{% blocktranslate with name=subscription %}Unsubscribe from {{ name }}?{% endblocktranslate %}{% endblock %}
+
+{% block body %}
+    <p>{% translate "Its items leave your lists. Starred and saved items stay." %}</p>
+{% endblock body %}
+
+{% block confirm_class %}bg-danger text-white hover:bg-danger/90{% endblock %}
+
+{% block confirm %}{% translate "Unsubscribe" %}{% endblock %}

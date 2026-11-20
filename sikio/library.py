@@ -34,10 +34,12 @@ from sikio.feeds.discovery import Found
 from sikio.models import (
     Delivery,
     Entry,
+    Feed,
     PlaybackState,
     PlaybackStatus,
     Platforms,
     Subscription,
+    TAG_NAME_LENGTH,
     Tag,
     User,
 )
@@ -344,8 +346,19 @@ def _tag_feeds(user: User) -> dict[int, list[int]]:
     return feeds
 
 
-def place_name(user: User, filters: Filters) -> str | None:
-    """The name of the feed or tag `filters` selects; None when the account cannot reach it.
+@dataclass(frozen=True)
+class Place:
+    """Where a list is: its title, and the feed, subscription or tag it selects."""
+
+    title: str
+    feed: Feed | None = None
+    # The account's subscription of the feed; None for a feed reached through an entry.
+    subscription: Subscription | None = None
+    tag: Tag | None = None
+
+
+def place(user: User, filters: Filters) -> Place | None:
+    """The feed or tag `filters` selects; None when the account cannot reach it.
 
     A feed is in reach when the account follows it or sees one of its entries, such as a starred
     one. Another account's feed may be private, so its title stays hidden otherwise.
@@ -353,11 +366,12 @@ def place_name(user: User, filters: Filters) -> str | None:
     if filters.feed is not None:
         followed = Subscription.objects.filter(user=user, feed=filters.feed)
         if subscription := followed.select_related("feed").first():
-            return str(subscription)
+            return Place(str(subscription), subscription.feed, subscription)
         entry = visible(user).filter(feed=filters.feed).first()
-        return entry.feed.title if entry else None
+        return Place(entry.feed.title, entry.feed) if entry else None
     if filters.tag is not None:
-        return Tag.objects.filter(user=user, pk=filters.tag).values_list("name", flat=True).first()
+        tag = Tag.objects.filter(user=user, pk=filters.tag).first()
+        return Place(tag.name, tag=tag) if tag else None
     return None
 
 
@@ -493,8 +507,7 @@ def configure(
 
 def _tags(user: User, names: list[str]) -> list[Tag]:
     """The account's tags with these names, ignoring case; missing ones are created."""
-    longest = Tag._meta.get_field("name").max_length
-    cleaned = [name for name in dict.fromkeys(n.strip()[:longest] for n in names) if name]
+    cleaned = [name for name in dict.fromkeys(n.strip()[:TAG_NAME_LENGTH] for n in names) if name]
     if not cleaned:
         return []
     # Of names that differ only in case, the first creates the tag; the others conflict.

@@ -12,7 +12,7 @@ from django.utils.translation import ngettext
 from sikio import library, paths
 from sikio.detail import VIDEO_KINDS
 from sikio.library import Filters
-from sikio.models import Feed, Subscription, User
+from sikio.models import Subscription, User
 
 
 @dataclass(frozen=True)
@@ -22,10 +22,11 @@ class Segment:
     active: bool
 
 
-def segments(user: User, filters: Filters, *, name: str) -> list[Segment]:
+def segments(user: User, filters: Filters, place: library.Place) -> list[Segment]:
     """The lists of a feed or tag: unfinished, finished and all. Elsewhere lists are places."""
-    if filters.feed is not None:
-        kinds = set(Feed.objects.filter(pk=filters.feed).values_list("kind", flat=True))
+    name = place.title
+    if place.feed is not None:
+        kinds = {place.feed.kind}
     elif filters.tag is not None:
         tagged = Subscription.objects.filter(user=user, tags=filters.tag)
         kinds = set(tagged.values_list("feed__kind", flat=True).distinct().order_by())

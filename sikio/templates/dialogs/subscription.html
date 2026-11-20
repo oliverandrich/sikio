@@ -1,0 +1,65 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends "dialogs/base.html" %}
+
+{% block width %}w-[min(34rem,calc(100vw-2rem))]{% endblock %}
+
+{% block heading %}{% blocktranslate with name=subscription %}Settings for {{ name }}{% endblocktranslate %}{% endblock %}
+
+{% block body %}
+    <div class="mt-3 flex flex-col gap-5 text-ink [&_.errorlist]:mt-1 [&_.errorlist]:text-danger">
+        <label class="flex flex-col gap-1.5">
+            <span class="font-semibold">{{ form.name.label }}</span>
+            {{ form.name }}
+            {{ form.name.errors }}
+        </label>
+        <fieldset class="flex flex-col gap-1.5">
+            <legend class="mb-1.5 font-semibold">{{ form.delivery.label }}</legend>
+            {% for choice in form.delivery %}
+                <label class="flex items-center gap-2.5">
+                    {{ choice.tag }}
+                    {{ choice.choice_label }}
+                </label>
+            {% endfor %}
+        </fieldset>
+        {% if form.shorts %}
+            <label class="flex items-center gap-2.5">
+                {{ form.shorts }}
+                {{ form.shorts.label }}
+            </label>
+        {% endif %}
+        <fieldset class="flex flex-col gap-1.5">
+            <legend class="mb-1.5 font-semibold">{{ form.tags.label }}</legend>
+            {% if form.tags.field.choices %}
+                <div class="flex flex-wrap gap-x-4 gap-y-1.5">
+                    {% for choice in form.tags %}
+                        <label class="flex items-center gap-2">
+                            {{ choice.tag }}
+                            {{ choice.choice_label }}
+                        </label>
+                    {% endfor %}
+                </div>
+            {% endif %}
+            <label class="mt-1 flex flex-col gap-1.5">
+                <span class="sr-only">{{ form.new.label }}</span>
+                {{ form.new }}
+                <span class="text-meta text-muted">{{ form.new.help_text }}</span>
+                {{ form.new.errors }}
+            </label>
+        </fieldset>
+    </div>
+{% endblock body %}
+
+{% block confirm %}{% translate "Save" %}{% endblock %}
+
+{% block aside %}
+    {# Unsubscribing asks again, in its own dialog. #}
+    {% querystring dialog="unsubscribe" as unsubscribe %}
+    <a id="open-unsubscribe"
+       href="{{ unsubscribe }}"
+       hx-get="{{ unsubscribe }}"
+       hx-target="#dialogs"
+       hx-swap="innerHTML"
+       class="inline-flex min-h-10 items-center justify-center rounded-control px-4 text-label font-semibold text-danger hover:bg-danger-surface sm:mr-auto">
+        {% translate "Unsubscribe" %}
+    </a>
+{% endblock aside %}

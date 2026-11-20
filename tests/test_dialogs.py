@@ -158,3 +158,61 @@ class DialogMarkupTest(DialogTestCase):
             content,
             r'id="cancel-archive-all"[^>]*command="close"\s+commandfor="archive-all-dialog"',
         )
+
+
+class SubscriptionDialogTest(DialogTestCase):
+    def setUp(self):
+        super().setUp()
+        Feed.objects.filter(pk=self.feed.pk).update(page_url="https://example.org/show")
+        self.place = f"/feeds/{self.feed.pk}/"
+
+    def test_a_subscribed_feed_offers_its_settings_and_website(self):
+        page = self.get(self.place).content.decode()
+        self.assertIn('id="subscription"', page)
+        self.assertRegex(page, r'id="open-website"\s+href="https://example.org/show"')
+        self.assertNotIn('id="unsubscribe"', page)
+
+    def test_a_feed_reached_through_a_star_has_no_settings(self):
+        other = baker.make(Feed, title="Elsewhere", url="https://example.org/e.xml")
+        self.alice.favourites.add(baker.make(Entry, feed=other))
+        self.assertNotContains(self.get(f"/feeds/{other.pk}/all/"), 'id="subscription"')
+        response = self.client.get(f"/feeds/{other.pk}/all/?dialog=subscription", headers=HTMX)
+        self.assertEqual(response.status_code, 404)
+
+    def test_the_settings_show_name_delivery_and_tags(self):
+        content = self.dialog(f"{self.place}?dialog=subscription")
+        self.assertRegex(content, r'name="name"[^>]*placeholder="Small Hours"')
+        self.assertRegex(content, r'name="delivery"[^>]*value="queue"')
+        self.assertRegex(content, r'name="tags"[^>]*value="Talk"[^>]*checked')
+        self.assertIn('hx-get="?dialog=unsubscribe"', content)
+
+    def test_saving_moves_to_the_feeds_new_name(self):
+        response = self.post(self.place, action="subscription", name="Hours", delivery="queue")
+        self.assertEqual(self.location(response), f"/feeds/{self.feed.pk}-hours/")
+        self.subscription.refresh_from_db()
+        self.assertEqual((self.subscription.name, self.subscription.delivery), ("Hours", "queue"))
+        self.assertFalse(self.subscription.tags.exists())
+
+    def test_saving_replaces_the_tags_by_name(self):
+        baker.make(Tag, user=self.alice, name="news")
+        self.post(
+            self.place, action="subscription", delivery="inbox", tags=["news"], new="talk, Late"
+        )
+        names = sorted(self.subscription.tags.values_list("name", flat=True))
+        # "talk" is the existing tag Talk; Late is new.
+        self.assertEqual(names, ["Late", "Talk", "news"])
+        self.assertEqual(Tag.objects.filter(user=self.alice).count(), 3)
+
+    def test_invalid_settings_keep_the_dialog_with_the_error(self):
+        response = self.post(
+            self.place, action="subscription", name="", delivery="inbox", new="x" * 41
+        )
+        self.assertContains(response, "A tag name has at most 40 characters.", status_code=422)
+
+    def test_unsubscribing_returns_to_the_start(self):
+        self.assertIn(
+            "Unsubscribe from Small Hours?", self.dialog(f"{self.place}?dialog=unsubscribe")
+        )
+        response = self.post(self.place, action="unsubscribe")
+        self.assertEqual(self.location(response), "/")
+        self.assertFalse(Subscription.objects.filter(pk=self.subscription.pk).exists())

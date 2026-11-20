@@ -102,8 +102,8 @@ def _place(
     status: str | None,
     feed: int | None,
     tag: int | None,
-) -> tuple[Filters, str]:
-    """The filters and title of a library list, from its URL's arguments and query.
+) -> tuple[Filters, library_queries.Place]:
+    """The filters and place of a library list, from its URL's arguments and query.
 
     Raises Http404 for a feed or tag out of the account's reach.
     """
@@ -116,10 +116,10 @@ def _place(
     params |= {key: query.get(key, "") for key in ("q", "day")}
     filters = Filters.read(params, zone)
     if filters.feed is None and filters.tag is None:
-        return filters, sidebar.list_title(filters)
-    if (title := library_queries.place_name(user, filters)) is None:
+        return filters, library_queries.Place(sidebar.list_title(filters))
+    if (place := library_queries.place(user, filters)) is None:
         raise Http404
-    return filters, title
+    return filters, place
 
 
 class HtmxHttpRequest(HttpRequest):
@@ -145,7 +145,8 @@ def library(
     """
     user = cast(User, request.user)
     zone = request.COOKIES.get("tz", "")
-    filters, title = _place(user, request.GET, zone, status=status, feed=feed, tag=tag)
+    filters, place = _place(user, request.GET, zone, status=status, feed=feed, tag=tag)
+    title = place.title
     context = {"filters": filters, "title": title, "sortable": rows.sortable(filters)}
     code = 200
     shown, bound = None, {}
@@ -154,17 +155,17 @@ def library(
             return _move(request, user, item)
         if item is not None:
             return _act(request, user, filters, title, item)
-        if (shown := dialogs.offered(filters, request.POST.get("action", ""))) is None:
+        if (shown := dialogs.offered(place, filters, request.POST.get("action", ""))) is None:
             return HttpResponseBadRequest()
-        bound = shown.bind(user, filters, request.POST)
-        if (target := shown.run(user, filters, title, bound)) is not None:
+        bound = shown.bind(user, place, request.POST)
+        if (target := shown.run(user, filters, place, bound)) is not None:
             return _load_page(request, target)
         # The form is invalid; the dialog shows again with its errors.
         code = 422
     elif name := request.GET.get("dialog"):
-        if (shown := dialogs.offered(filters, name)) is None:
+        if (shown := dialogs.offered(place, filters, name)) is None:
             raise Http404
-        bound = shown.bind(user, filters, None)
+        bound = shown.bind(user, place, None)
     if shown:
         context |= bound | shown.show(user, filters)
         context |= {"dialog": shown, "form_url": paths.library_path(filters, name=title)}
@@ -211,8 +212,9 @@ def library(
         "search_url": paths.library_path(
             replace(filters, q="", day=None), name=title, item=selected
         ),
-        "segments": head.segments(user, filters, name=title),
-        "offered": dialogs.available(filters),
+        "segments": head.segments(user, filters, place),
+        "offered": dialogs.in_head(place, filters),
+        "website": place.feed and place.feed.page_url,
         "sidebar": sidebar.sidebar(user, filters),
     }
     return render(request, "library.html", context, status=code)

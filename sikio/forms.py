@@ -1,10 +1,19 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The forms of the library's dialogs."""
 
+from typing import Any, cast
+
 from django import forms
+from django.db.models.functions import Lower
 from django.utils.translation import gettext_lazy as _
 
-from sikio.models import Tag
+from sikio.models import TAG_NAME_LENGTH, FeedKind, Subscription, Tag
+
+
+FIELD = (
+    "w-full rounded-control border border-control bg-surface px-3 py-2 text-body text-ink"
+    " placeholder:text-muted focus-visible:outline-2 focus-visible:outline-accent"
+)
 
 
 class ArchiveAllForm(forms.Form):
@@ -30,8 +39,7 @@ class TagForm(forms.ModelForm):
                 attrs={
                     "autofocus": True,
                     "aria-label": _("Name"),
-                    "class": "w-full rounded-control border border-control bg-surface px-3 py-2"
-                    " text-body text-ink focus-visible:outline-2 focus-visible:outline-accent",
+                    "class": FIELD,
                 }
             )
         }
@@ -42,3 +50,51 @@ class TagForm(forms.ModelForm):
         if others.exclude(pk=self.instance.pk).exists():
             raise forms.ValidationError(_("Another tag is called that already."))
         return name
+
+
+class SubscriptionForm(forms.ModelForm):
+    """A subscription's name, delivery, Shorts and tags; `library.configure()` saves them.
+
+    The tags are named: those chosen from the account's tags, and new ones in `new`.
+    """
+
+    tags = forms.MultipleChoiceField(
+        required=False, label=_("Tags"), widget=forms.CheckboxSelectMultiple
+    )
+    new = forms.CharField(
+        required=False,
+        label=_("New tags"),
+        help_text=_("Separate several tags with commas."),
+        widget=forms.TextInput(attrs={"class": FIELD}),
+    )
+
+    class Meta:
+        model = Subscription
+        fields = ["name", "delivery", "shorts"]
+        labels = {"name": _("Name"), "delivery": _("New items go to"), "shorts": _("Show Shorts")}
+        widgets = {
+            "name": forms.TextInput(attrs={"class": FIELD}),
+            "delivery": forms.RadioSelect,
+        }
+
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        subscription = self.instance
+        names = Tag.objects.filter(user=subscription.user).order_by(Lower("name"))
+        tags = cast(forms.MultipleChoiceField, self.fields["tags"])
+        tags.choices = [(name, name) for name in names.values_list("name", flat=True)]
+        if not self.is_bound:
+            self.initial["tags"] = list(subscription.tags.values_list("name", flat=True))
+        # A blank name shows the feed's title.
+        self.fields["name"].widget.attrs["placeholder"] = subscription.feed.title
+        if subscription.feed.kind != FeedKind.YOUTUBE:
+            del self.fields["shorts"]
+
+    def clean_new(self) -> list[str]:
+        names = [name.strip() for name in self.cleaned_data["new"].split(",") if name.strip()]
+        if any(len(name) > TAG_NAME_LENGTH for name in names):
+            raise forms.ValidationError(
+                _("A tag name has at most %(limit)d characters."),
+                params={"limit": TAG_NAME_LENGTH},
+            )
+        return names

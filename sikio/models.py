@@ -274,11 +274,14 @@ class BlockedEntry(models.Model):
         return self.external_id
 
 
+TAG_NAME_LENGTH = 40
+
+
 class Tag(models.Model):
     """An account's label for its subscriptions."""
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="tags")
-    name = models.CharField(max_length=40)
+    name = models.CharField(max_length=TAG_NAME_LENGTH)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
