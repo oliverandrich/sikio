@@ -7,10 +7,12 @@ import {
   unmountSignIn,
 } from "../ithibati/passkeys.mjs";
 import { register, update } from "./behaviors.mjs";
+import { sendToken } from "./csrf.mjs";
 import { TARGET, needsFullLoad } from "./page_fallback.mjs";
 import { openDialog } from "./dialogs.mjs";
 import { markSelected, mountToggle, openList, selectFirst } from "./list.mjs";
 import { mountQueue } from "./queue_sort.mjs";
+import { mountPlayer, onPlayRequest, rejoinPlayer, unmountPlayer } from "./player.mjs";
 import { onReaderKey } from "./reader_keys.mjs";
 import { mountShare } from "./share.mjs";
 import { storeZone } from "./time_zone.mjs";
@@ -18,6 +20,7 @@ import { storeZone } from "./time_zone.mjs";
 const hasTarget = (text) =>
   new DOMParser().parseFromString(text, "text/html").querySelector(TARGET) !== null;
 
+document.addEventListener("htmx:config:request", sendToken);
 document.addEventListener("htmx:after:request", (event) => {
   const { ctx } = event.detail;
   if (!needsFullLoad(ctx, hasTarget)) return;
@@ -35,8 +38,11 @@ register("#item-detail[data-entry-id]", { mount: markSelected });
 register("dialog[data-modal]", { mount: openDialog });
 register("[data-share-url]", { mount: mountShare });
 register("[data-toggle]", { mount: mountToggle });
+register("#player", { mount: mountPlayer, unmount: unmountPlayer });
+register("#player-dock", { mount: rejoinPlayer });
 
 document.addEventListener("htmx:after:swap", update);
 document.addEventListener("keydown", onReaderKey);
+document.addEventListener("htmx:before:request", onPlayRequest);
 update();
 storeZone();

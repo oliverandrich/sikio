@@ -155,17 +155,21 @@ def save(user: User, entry_id: int, session: uuid.UUID | None, sample: Sample) -
         state = _owned(user, entry_id, session)
         if sample.sequence <= state.sequence:
             raise StaleSessionError
-        state.duration = sample.duration or state.duration
-        status = _status(state, sample)
-        if status == PlaybackStatus.HEARD:
-            state.queue_rank = None
-            if state.status != PlaybackStatus.HEARD:
-                state.completed_at = timezone.now()
-        else:
-            state.completed_at = None
-        state.position, state.sequence, state.status = sample.position, sample.sequence, status
+        _apply(state, sample)
         state.save()
         return state
+
+
+def _apply(state: PlaybackState, sample: Sample) -> None:
+    state.duration = sample.duration or state.duration
+    status = _status(state, sample)
+    if status == PlaybackStatus.HEARD:
+        state.queue_rank = None
+        if state.status != PlaybackStatus.HEARD:
+            state.completed_at = timezone.now()
+    else:
+        state.completed_at = None
+    state.position, state.sequence, state.status = sample.position, sample.sequence, status
 
 
 def _status(state: PlaybackState, sample: Sample) -> str:
@@ -180,13 +184,20 @@ def _status(state: PlaybackState, sample: Sample) -> str:
     return state.status
 
 
-def stop(user: User, entry_id: int, session: uuid.UUID | None) -> PlaybackState:
-    """Ends the session and keeps the last saved position. Raises StaleSessionError when
-    another session owns the entry."""
+def stop(
+    user: User, entry_id: int, session: uuid.UUID | None, sample: Sample | None = None
+) -> PlaybackState:
+    """Ends the session, after saving the player's last `sample` when it is newer.
+
+    One request carries both, so the sample cannot arrive after the stop. Raises
+    StaleSessionError when another session owns the entry.
+    """
     with transaction.atomic():
         state = _owned(user, entry_id, session)
+        if sample is not None and sample.sequence > state.sequence:
+            _apply(state, sample)
         state.session_id = None
-        state.save(update_fields=["session_id", "updated_at"])
+        state.save()
         return state
 
 

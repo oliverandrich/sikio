@@ -1,18 +1,52 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% comment %}
+    The dock's content; assets/js/player.mjs plays it and saves its progress.
+    The data attributes carry the endpoints and the notices in the page's language.
+{% endcomment %}
 {% load l10n %}
 {% if state %}
     {% with entry=state.entry %}
-        <div id="player"
-             data-entry="{{ entry.pk }}"
-             data-session="{{ state.session_id }}"
-             data-position="{{ state.position|unlocalize }}"
-             {% if paused %}data-paused{% endif %}>
-            <p>{{ entry.title }}</p>
-            <p>{{ entry.feed.title }}</p>
+        <aside id="player"
+               aria-label="{% translate 'Now playing' %}"
+               data-entry="{{ entry.pk }}"
+               data-session="{{ state.session_id }}"
+               data-position="{{ state.position|unlocalize }}"
+               data-sequence="{{ state.sequence|unlocalize }}"
+               data-progress="{% url 'player:progress' %}"
+               data-next="{% url 'player:next' %}"
+               data-close="{% url 'player:close' %}"
+               data-stale="{{ stale }}"
+               data-trouble="{% translate 'Your progress could not be saved. Sikio keeps trying.' %}"
+               {% if paused %}data-paused{% endif %}
+               class="group flex items-center gap-3 rounded-control border border-line bg-surface p-3 shadow-xl">
+            <button type="button"
+                    data-player-toggle
+                    aria-label="{% translate 'Play or pause' %}"
+                    class="play-button">
+                <span class="group-data-playing:hidden">{% lucide "play" size=20 aria_hidden="true" %}</span>
+                <span class="hidden group-data-playing:inline">{% lucide "pause" size=20 aria_hidden="true" %}</span>
+            </button>
+            <div class="min-w-0 flex-1">
+                <p class="truncate text-meta text-muted">{{ entry.feed.title }}</p>
+                <p class="truncate text-label font-semibold text-ink">{{ entry.title }}</p>
+                <p data-player-notice role="status" class="text-meta text-warning empty:hidden"></p>
+            </div>
+            <button type="button"
+                    data-player-close
+                    aria-label="{% translate 'Close player' %}"
+                    class="flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-ground focus-visible:outline-2 focus-visible:outline-accent">
+                {% lucide "x" size=20 aria_hidden="true" %}
+            </button>
             {% if entry.media_url and not entry.video_id %}
                 <audio src="{{ entry.media_url }}" preload="metadata"></audio>
             {% endif %}
-        </div>
+        </aside>
     {% endwith %}
 {% endif %}
-{% if notice %}<p role="status">{{ notice }}</p>{% endif %}
+{% if notice %}
+    <p id="player-notice"
+       role="status"
+       class="rounded-control border border-line bg-surface p-4 text-label text-warning shadow-xl">
+        {{ notice }}
+    </p>
+{% endif %}

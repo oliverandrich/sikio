@@ -55,6 +55,22 @@
                         {% endif %}
                     </p>
                 </div>
+                {% if detail.entry.media_url and not detail.entry.video_id %}
+                    {% comment %}
+                        assets/js/player.mjs resumes the entry instead when the dock plays it.
+                    {% endcomment %}
+                    <button id="start-playback"
+                            type="button"
+                            hx-post="{% url 'player:start' %}"
+                            hx-vals='{"entry": {{ detail.entry.pk }}}'
+                            hx-target="#player-dock"
+                            hx-swap="innerHTML"
+                            data-play-entry="{{ detail.entry.pk }}"
+                            aria-label="{% translate 'Play' %}"
+                            class="play-button -mt-1">
+                        {% lucide "play" size=20 aria_hidden="true" %}
+                    </button>
+                {% endif %}
                 {% comment %}
                     The header shows the next step for the item; the menu holds the other actions.
                     The forms answer with the next detail, which replaces this one.

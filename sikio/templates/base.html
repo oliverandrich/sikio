@@ -25,7 +25,6 @@
         {# htmx 4, vendored by `mise run update-htmx`. #}
         <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
         <script src="{% static 'vendor/htmx/ext/hx-sse.min.js' %}" defer></script>
-        <script src="{% static 'js/csrf.js' %}" defer></script>
         <script type="module" src="{% static 'js/app.js' %}"></script>
         {% django_htmx_script %}
         {% django_browser_reload_script %}
@@ -46,6 +45,9 @@
                 </p>
             {% endblock source_offer %}
         </main>
-        {% if user.is_authenticated %}<div id="player-dock" hx-boost="false"></div>{% endif %}
+        {% if user.is_authenticated %}<div id="player-dock"
+     hx-boost="false"
+     data-rejoin="{% url 'player:rejoin' %}"
+     class="fixed right-4 bottom-4 left-4 z-40 sm:left-auto sm:w-[400px]"></div>{% endif %}
     </body>
 </html>

@@ -117,7 +117,7 @@ htmx 4 and its hx-sse extension are vendored in `assets/vendor/htmx`.
 django-htmx provides `request.htmx` and, in `DEBUG`, shows error pages for failed htmx requests.
 Do not use its `{% htmx_script %}` tag: it loads the htmx bundled with django-htmx.
 htmx 4 passes attributes to descendants only with the `:inherited` suffix, as in `hx-boost:inherited`.
-`assets/js/csrf.js` sets the `X-CSRFToken` header on every htmx request from the `csrftoken` cookie.
+`assets/js/csrf.mjs` sets the `X-CSRFToken` header on every htmx request from the `csrftoken` cookie.
 The cookie follows the token rotation in `login()`, which a token fixed in the page does not.
 Keep `CSRF_COOKIE_HTTPONLY` off, so the script can read the cookie.
 Before the cookie exists, the script reads the token from `<meta name="csrf-token">` in `base.html`.
@@ -201,6 +201,13 @@ One session owns an entry at a time; each start opens a new one.
 `POST /player/progress/` answers 204, 409 for a stale session, 400 or 404.
 `sendBeacon` cannot set headers, so the final sample sends the CSRF token as `csrfmiddlewaretoken`.
 `GET /player/` rejoins after a reload: paused while the session still owns the entry.
+`next` and `close` carry the player's last sample, so it cannot arrive after the session ended.
+`assets/js/player.mjs` plays `#player`; `assets/js/reporter.mjs` sends its samples.
+The dock renders the stored sequence; a rejoined player counts on from it or from its last beacon's.
+A hidden page or `pagehide` saves by `sendBeacon`; other saves use `fetch`.
+A conflict for a sample older than the last beacon is no takeover.
+The entry and its session stay in `sessionStorage` until the dock closes.
+Browser tests play a silent WAV file written at run time, served as a static file.
 
 ## Accounts
 

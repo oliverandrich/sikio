@@ -115,21 +115,36 @@ class SessionForm(forms.Form):
     session = forms.UUIDField()
 
 
-class ProgressForm(SessionForm):
-    """A player's sample. FloatField refuses NaN and infinity; Sample checks the bounds."""
+class SampleForm(SessionForm):
+    """A player's session and sample. FloatField refuses NaN and infinity; Sample checks the
+    bounds."""
 
-    sequence = forms.IntegerField()
-    position = forms.FloatField()
     duration = forms.FloatField(required=False)
     ended = forms.BooleanField(required=False)
 
     def clean(self) -> dict[str, Any]:
-        """Adds the `sample` the fields describe."""
+        """Adds the `sample` the fields describe, or None without a sequence and position."""
         data = super().clean()
-        if not self.errors:
-            fields = (data["sequence"], data["position"], data["duration"], data["ended"])
-            try:
-                data["sample"] = Sample(*fields)
-            except ValueError:
-                raise forms.ValidationError(_("The sample lies outside the bounds.")) from None
+        data["sample"] = None
+        if self.errors or data.get("sequence") is None or data.get("position") is None:
+            return data
+        fields = (data["sequence"], data["position"], data["duration"], data["ended"])
+        try:
+            data["sample"] = Sample(*fields)
+        except ValueError:
+            raise forms.ValidationError(_("The sample lies outside the bounds.")) from None
         return data
+
+
+class ProgressForm(SampleForm):
+    """A sample, which progress requires."""
+
+    sequence = forms.IntegerField()
+    position = forms.FloatField()
+
+
+class StopForm(SampleForm):
+    """The last sample, which next and close may carry."""
+
+    sequence = forms.IntegerField(required=False)
+    position = forms.FloatField(required=False)

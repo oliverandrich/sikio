@@ -105,10 +105,19 @@ class NextViewTest(PlayerViewTestCase):
         self.ranked(self.one, self.two)
         self.start()
 
-    def next(self, session: str | None = None):
-        return self.client.post(
-            "/player/next/", {"entry": self.one.pk, "session": session or self.session()}
-        )
+    def next(self, session: str | None = None, **sample):
+        fields = {"entry": self.one.pk, "session": session or self.session()}
+        return self.client.post("/player/next/", fields | sample)
+
+    def test_the_last_sample_ends_the_entry_before_the_next_starts(self):
+        page = self.next(sequence="1", position="3600", duration="3600", ended="true")
+        self.assertEqual(self.stored(self.one).status, PlaybackStatus.HEARD)
+        self.assertContains(page, "Episode 2")
+
+    def test_an_invalid_last_sample_still_ends_the_session(self):
+        self.next(sequence="1", position="-5")
+        self.assertIsNone(self.stored(self.one).session_id)
+        self.assertEqual(self.stored(self.one).position, 0)
 
     def test_the_next_queued_entry_starts_when_play_on_is_set(self):
         session = self.session()
@@ -147,6 +156,13 @@ class CloseViewTest(PlayerViewTestCase):
         self.assertNotContains(page, "data-session")
         self.assertIsNone(self.stored(self.one).session_id)
 
+    def test_a_close_saves_its_last_sample(self):
+        self.start()
+        fields = {"entry": self.one.pk, "session": self.session(), "sequence": 1, "position": 77}
+        self.client.post("/player/close/", fields)
+        self.assertEqual(self.stored(self.one).position, 77)
+        self.assertIsNone(self.stored(self.one).session_id)
+
     def test_a_stale_close_keeps_the_other_session(self):
         self.start()
         stale = self.session()
@@ -167,7 +183,13 @@ class RejoinViewTest(PlayerViewTestCase):
         page = self.rejoin(self.session())
         self.assertContains(page, f'data-session="{self.session()}"')
         self.assertContains(page, 'data-position="80.0"')
+        self.assertContains(page, 'data-sequence="0"')
         self.assertContains(page, "data-paused")
+
+    def test_the_dock_carries_the_stored_sequence(self):
+        self.start()
+        self.progress(sequence=9)
+        self.assertContains(self.rejoin(self.session()), 'data-sequence="9"')
 
     def test_a_german_page_keeps_a_decimal_point_in_the_position(self):
         self.start()

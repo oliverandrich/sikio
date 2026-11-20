@@ -138,6 +138,26 @@
 
 /* Links in running text get an amber underline, since black text alone is not recognisable as
    a link. On hover the underline takes the text colour. */
+/* The round play button of the detail and the dock. */
+@utility play-button {
+  display: flex;
+  width: --spacing(11);
+  height: --spacing(11);
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: calc(infinity * 1px);
+  background-color: var(--color-accent);
+  color: var(--color-ground);
+  &:hover { background-color: color-mix(in oklab, var(--color-accent) 90%, transparent); }
+  &:focus-visible {
+    outline-style: solid;
+    outline-width: 2px;
+    outline-offset: 2px;
+    outline-color: var(--color-accent);
+  }
+}
+
 @utility text-link {
   color: var(--color-accent);
   text-decoration-line: underline;

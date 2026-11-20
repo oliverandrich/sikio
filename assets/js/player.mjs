@@ -1,0 +1,180 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The player in #player-dock. The dock sits outside the swap target, so navigation keeps it
+// playing. The entry and its session stay in sessionStorage; after a reload, GET /player/
+// brings the dock back paused while that session still owns the entry.
+import { csrfToken } from "./csrf.mjs";
+import { createReporter } from "./reporter.mjs";
+
+const KEY = "sikio:player";
+
+// sessionStorage can be missing or refuse access, as in private windows of some browsers.
+const storage = {
+  read() {
+    try {
+      return JSON.parse(globalThis.sessionStorage?.getItem(KEY) ?? "null");
+    } catch {
+      return null;
+    }
+  },
+  write(value) {
+    try {
+      if (value) globalThis.sessionStorage?.setItem(KEY, JSON.stringify(value));
+      else globalThis.sessionStorage?.removeItem(KEY);
+    } catch {
+      // Without storage, a reload only loses the paused dock.
+    }
+  },
+};
+
+// The sequence a player counts on from: the one the dock rendered, or a beacon's of the same
+// session, which may reach the server after the dock was rendered.
+export function startSequence(dataset, stored) {
+  const rendered = Number(dataset.sequence) || 0;
+  const beaconed = stored?.session === dataset.session ? Number(stored.sequence) || 0 : 0;
+  return Math.max(rendered, beaconed);
+}
+
+// Request fields without the empty ones.
+export function fields(values) {
+  return Object.fromEntries(
+    Object.entries(values).filter(([, value]) => value !== null && value !== undefined),
+  );
+}
+
+const asForm = (values) => new URLSearchParams(fields(values));
+
+const dockAjax = (method, url, values = {}) =>
+  globalThis.htmx.ajax(method, url, {
+    source: "#player-dock",
+    target: "#player-dock",
+    swap: "innerHTML",
+    values: fields(values),
+  });
+
+// The controls of the player in the dock; #player is unique.
+let current = null;
+
+export function mountPlayer(player) {
+  const audio = player.querySelector("audio");
+  if (!audio) return;
+  const ids = { entry: player.dataset.entry, session: player.dataset.session };
+  const notice = player.querySelector("[data-player-notice]");
+  const say = (text) => {
+    if (notice) notice.textContent = text;
+  };
+  // The session is no longer this player's: it ended here, or another player took it over.
+  let finished = false;
+  // The dock asked for its replacement already.
+  let leaving = false;
+  const sequence = startSequence(player.dataset, storage.read());
+  storage.write(ids);
+
+  const post = (url, sample) =>
+    fetch(url, {
+      method: "POST",
+      body: asForm({ ...ids, ...sample }),
+      headers: { "X-CSRFToken": csrfToken() },
+      credentials: "same-origin",
+      keepalive: true,
+    });
+  const reporter = createReporter({
+    read: () => ({ position: audio.currentTime, duration: audio.duration }),
+    send: (sample) => post(player.dataset.progress, sample).then((response) => response.status),
+    onStale: () => {
+      finished = true;
+      audio.pause();
+      storage.write(null);
+      say(player.dataset.stale);
+    },
+    onTrouble: (trouble) => say(trouble ? player.dataset.trouble : ""),
+    sequence,
+  });
+
+  // next and close carry the last sample, so it cannot arrive after the session ended. After a
+  // takeover they carry none, and the server leaves the other player's session alone.
+  const finish = (url, options = {}) => {
+    if (leaving) return;
+    leaving = true;
+    const last = finished ? null : reporter.last(options);
+    finished = true;
+    audio.pause();
+    storage.write(null);
+    dockAjax("POST", url, { ...ids, ...last });
+  };
+  // sendBeacon cannot set headers, so the token travels in the body.
+  const leave = () => {
+    if (finished) return;
+    const sample = reporter.beacon();
+    if (sample) storage.write({ ...ids, sequence: sample.sequence });
+    const body = asForm({ ...ids, ...sample, csrfmiddlewaretoken: csrfToken() });
+    navigator.sendBeacon?.(player.dataset.progress, body);
+  };
+
+  const listeners = [
+    [audio, "play", () => (player.dataset.playing = "")],
+    [
+      audio,
+      "pause",
+      () => {
+        delete player.dataset.playing;
+        reporter.save({ force: true });
+      },
+    ],
+    [audio, "seeked", () => reporter.save({ force: true })],
+    // Fires only while playing; the reporter saves every five seconds at most.
+    [audio, "timeupdate", () => reporter.save()],
+    [audio, "ended", () => finish(player.dataset.next, { ended: true })],
+    // A hidden tab may be closed without pagehide, and WebKit drops a fetch with keepalive on
+    // pagehide; a beacon arrives in every engine.
+    [document, "visibilitychange", () => document.hidden && leave()],
+    [window, "pagehide", () => leave()],
+  ];
+  for (const [target, name, listener] of listeners) target.addEventListener(name, listener);
+  player
+    .querySelector("[data-player-toggle]")
+    ?.addEventListener("click", () => (audio.paused ? play() : audio.pause()));
+  player
+    .querySelector("[data-player-close]")
+    ?.addEventListener("click", () => finish(player.dataset.close));
+
+  const play = () => audio.play().catch(() => {});
+  audio.currentTime = Number(player.dataset.position) || 0;
+  if (!("paused" in player.dataset)) play();
+
+  current = {
+    entry: ids.entry,
+    play,
+    // A new start replaced the dock: the old session ends with its last sample.
+    unmount() {
+      for (const [target, name, listener] of listeners) {
+        target.removeEventListener(name, listener);
+      }
+      audio.pause();
+      if (!finished) post(player.dataset.close, reporter.last()).catch(() => {});
+    },
+  };
+}
+
+export function unmountPlayer() {
+  current?.unmount();
+  current = null;
+}
+
+// After a reload the dock is empty; GET /player/ brings the stored player back paused.
+export function rejoinPlayer(dock) {
+  const stored = storage.read();
+  if (!stored || dock.querySelector("#player")) return;
+  const query = new URLSearchParams(fields({ entry: stored.entry, session: stored.session }));
+  // A notice instead of the player must not ask again after the next reload.
+  dockAjax("GET", `${dock.dataset.rejoin}?${query}`).then(() => {
+    if (!dock.querySelector("#player")) storage.write(null);
+  });
+}
+
+// A play button of the entry in the dock resumes it instead of starting a new session.
+export function onPlayRequest(event) {
+  const button = event.target.closest?.("[data-play-entry]");
+  if (!button || current?.entry !== button.dataset.playEntry) return;
+  event.preventDefault();
+  current.play();
+}

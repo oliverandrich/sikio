@@ -158,6 +158,18 @@ class StopTest(SaveTestCase):
         with self.assertRaises(StaleSessionError):
             self.save(sample(2, 400))
 
+    def test_a_stop_saves_its_last_sample_first(self):
+        self.save(sample(1, 300))
+        state = playback.stop(self.alice, self.one.pk, self.session, sample(2, 3600, ended=True))
+        self.assertEqual((state.position, state.status), (3600, PlaybackStatus.HEARD))
+        self.assertIsNone(state.session_id)
+        self.assertEqual(self.stored(self.one).status, PlaybackStatus.HEARD)
+
+    def test_a_stop_ignores_a_sample_it_saved_already(self):
+        self.save(sample(2, 300))
+        state = playback.stop(self.alice, self.one.pk, self.session, sample(2, 400))
+        self.assertEqual((state.position, state.session_id), (300, None))
+
     def test_a_stale_stop_changes_nothing(self):
         playback.start(self.alice, self.one.pk)
         with self.assertRaises(StaleSessionError):

@@ -6,7 +6,7 @@ for an entry out of reach. The browser's sendBeacon cannot set headers, so the f
 carries its CSRF token in the body as csrfmiddlewaretoken.
 """
 
-from typing import cast
+from typing import Any, cast
 
 from django.contrib.auth.decorators import login_required
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
@@ -15,7 +15,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_POST
 
 from sikio import playback
-from sikio.forms import ProgressForm, SessionForm, StartForm
+from sikio.forms import ProgressForm, SessionForm, StartForm, StopForm
 from sikio.models import Entry, PlaybackState, User
 from sikio.playback import StaleSessionError
 
@@ -35,7 +35,7 @@ def _dock(
     notice: str = "",
     paused: bool = False,
 ) -> HttpResponse:
-    context = {"state": state, "notice": notice, "paused": paused}
+    context = {"state": state, "notice": notice, "paused": paused, "stale": _interrupted()}
     return render(request, "_player.html", context)
 
 
@@ -93,13 +93,13 @@ def progress(request: HttpRequest) -> HttpResponse:
 @login_required
 def next_entry(request: HttpRequest) -> HttpResponse:
     """Ends the entry's session and, with play_on, starts the next queued entry."""
-    form = SessionForm(request.POST)
-    if not form.is_valid():
+    data = _stopping(request)
+    if data is None:
         return _dock(request)
     user = cast(User, request.user)
-    entry_id = form.cleaned_data["entry"]
+    entry_id = data["entry"]
     try:
-        playback.stop(user, entry_id, form.cleaned_data["session"])
+        playback.stop(user, entry_id, data["session"], data["sample"])
     except StaleSessionError:
         return _dock(request, notice=_interrupted())
     except Entry.DoesNotExist:
@@ -117,11 +117,22 @@ def next_entry(request: HttpRequest) -> HttpResponse:
 @login_required
 def close(request: HttpRequest) -> HttpResponse:
     """Ends the session if it still owns the entry, and empties the dock either way."""
-    form = SessionForm(request.POST)
-    if form.is_valid():
+    data = _stopping(request)
+    if data is not None:
         try:
-            data = form.cleaned_data
-            playback.stop(cast(User, request.user), data["entry"], data["session"])
+            user = cast(User, request.user)
+            playback.stop(user, data["entry"], data["session"], data["sample"])
         except StaleSessionError, Entry.DoesNotExist:
             pass
     return _dock(request)
+
+
+def _stopping(request: HttpRequest) -> dict[str, Any] | None:
+    """The session a stop names and its last sample; an invalid sample counts as none."""
+    session = SessionForm(request.POST)
+    if not session.is_valid():
+        return None
+    stop = StopForm(request.POST)
+    return session.cleaned_data | {
+        "sample": stop.cleaned_data["sample"] if stop.is_valid() else None
+    }
