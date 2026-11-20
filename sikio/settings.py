@@ -39,6 +39,9 @@ else:
 # The public origin, such as https://sikio.example. Passkeys are bound to its host.
 # checks.check_site_url refuses a missing or plain-HTTP value outside DEBUG.
 SITE_URL = env.str("SITE_URL", default="http://localhost:8000" if DEBUG else "").rstrip("/")
+# AGPL section 13: every page offers the source of the running code; a modified deployment
+# sets its own. checks.check_source_url refuses anything but an http(s) URL.
+SOURCE_URL = env.str("SOURCE_URL", default="https://github.com/oliverandrich/sikio")
 
 # A list of strings representing the host/domain names that this Django site can serve.
 # https://docs.djangoproject.com/en/6.1/ref/settings/#allowed-hosts
@@ -124,6 +127,7 @@ TEMPLATES = [
                 "django.template.context_processors.media",
                 "django.template.context_processors.request",
                 "django.template.context_processors.static",
+                "sikio.context_processors.source",
             ],
             "builtins": [
                 # "django.contrib.humanize.templatetags.humanize",

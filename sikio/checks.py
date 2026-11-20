@@ -47,3 +47,17 @@ def check_feed_settings(app_configs, **kwargs) -> list[Error]:
             )
         )
     return errors
+
+
+def check_source_url(app_configs, **kwargs) -> list[Error]:
+    """SOURCE_URL must be an absolute http or https URL, so the source offer leads somewhere."""
+    url = urlsplit(settings.SOURCE_URL)
+    if url.scheme in ("http", "https") and url.hostname:
+        return []
+    return [
+        Error(
+            f"SOURCE_URL must be the address of Sikio's source, not {settings.SOURCE_URL!r}.",
+            hint="Set the SOURCE_URL environment variable, such as https://github.com/you/sikio.",
+            id="sikio.E004",
+        )
+    ]

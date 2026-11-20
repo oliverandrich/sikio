@@ -34,6 +34,7 @@
                                 class="block w-full rounded-control px-3 py-2 text-left hover:bg-ground">
                             {% translate "Keyboard shortcuts" %}
                         </button>
+                        {% include "_source_link.html" with id="menu-source" class="block rounded-control px-3 py-2 hover:bg-ground lg:hidden" %}
                         <form method="post" action="{% url 'ithibati:logout' %}" hx-boost="false">
                             {% csrf_token %}
                             <button class="block w-full rounded-control px-3 py-2 text-left text-danger hover:bg-danger-surface">
@@ -44,6 +45,13 @@
                 </details>
             </div>
             {% include "_sidebar.html" %}
+            {# AGPL section 13: the source of the running code; below lg the account menu offers it. #}
+            <p id="colophon"
+               class="hidden text-meta text-muted lg:block lg:px-2.5 lg:pb-1">
+                {% translate "Sikio is free and open source software under the AGPL-3.0." %}
+                <span aria-hidden="true">·</span>
+                {% include "_source_link.html" with class="font-semibold text-link" %}
+            </p>
             {# The phone's tab bar, at iOS tab bar height above the safe-area inset. #}
             <nav id="main-navigation"
                  aria-label="{% translate 'Main navigation' %}"
@@ -66,3 +74,5 @@
     </div>
     {% include "_shortcuts.html" %}
 {% endblock content %}
+
+{% block source_offer %}{% endblock %}

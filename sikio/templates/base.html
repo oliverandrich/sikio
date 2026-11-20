@@ -39,6 +39,12 @@
           hx-boost:inherited="target:#page-content select:#page-content swap:outerHTML">
         <main id="page-content" hx-history-elt>
             {% block content %}{% endblock %}
+            {# AGPL section 13: the source of the running code; member.html offers it itself. #}
+            {% block source_offer %}
+                <p class="py-8 text-center text-meta text-muted">
+                    {% include "_source_link.html" with class="text-link" %}
+                </p>
+            {% endblock source_offer %}
         </main>
         {% if user.is_authenticated %}<div id="player-dock" hx-boost="false"></div>{% endif %}
     </body>

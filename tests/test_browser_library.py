@@ -53,6 +53,15 @@ class MemberLayoutBrowserTest(LibraryBrowserTestCase):
         width = self.page.locator("#app-header").evaluate("element => element.offsetWidth")
         self.assertEqual(width, 256)
 
+    def test_the_source_offer_sits_in_the_sidebar_or_the_menu(self):
+        self.page.set_viewport_size(WIDE)
+        self.page.goto(self.url("/inbox/"))
+        self.assertTrue(self.page.locator("#colophon").is_visible())
+        self.page.set_viewport_size(PHONE)
+        self.assertTrue(self.page.locator("#colophon").is_hidden())
+        self.page.click("#user-menu summary")
+        self.assertTrue(self.page.locator("#menu-source").is_visible())
+
     def test_phones_show_the_tab_bar_and_no_sidebar(self):
         self.page.set_viewport_size(PHONE)
         self.page.goto(self.url("/inbox/"))

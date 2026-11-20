@@ -73,6 +73,9 @@ Outside `DEBUG` the system check `sikio.E001` refuses a missing value or one wit
 The settings module raises nothing itself, so tests can evaluate it with any environment.
 `FEED_POLL_MINUTES` (default 60) is the shortest interval between checks of a feed.
 `sikio.E002` refuses less than 5, the interval of the scheduler.
+`SOURCE_URL` is the address of the running code's source, which every page offers under AGPL section 13.
+It defaults to the upstream repository; a deployment of modified code sets its own.
+`sikio.E004` refuses anything but an absolute http or https URL.
 `PICTURE_CACHE_DIR` holds downloaded artwork; in `DEBUG` it defaults to `cache/pictures`.
 Outside `DEBUG` it has no default; `sikio.E003` refuses a missing or relative path.
 Mount it as a volume, so a new image keeps the cache.

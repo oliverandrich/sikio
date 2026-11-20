@@ -4,7 +4,7 @@ from pathlib import Path
 from django.core.files.storage import FileSystemStorage, default_storage
 from django.test import SimpleTestCase
 
-from sikio.checks import check_feed_settings, check_site_url
+from sikio.checks import check_feed_settings, check_site_url, check_source_url
 from tests.utils import PACKAGE, evaluate_settings
 
 
@@ -125,3 +125,24 @@ class FeedSettingsCheckTest(SimpleTestCase):
 
     def test_the_picture_directory_must_be_absolute(self):
         self.assertEqual(self.errors(directory=Path("pictures")), ["sikio.E003"])
+
+
+class SourceUrlTest(SimpleTestCase):
+    def errors(self, source_url: str) -> list[str | None]:
+        with self.settings(SOURCE_URL=source_url):
+            return [error.id for error in check_source_url(None)]
+
+    def test_defaults_to_the_project_and_comes_from_the_environment(self):
+        self.assertEqual(
+            evaluate_settings()["SOURCE_URL"], "https://github.com/oliverandrich/sikio"
+        )
+        source_url = evaluate_settings(SOURCE_URL="https://code.example/sikio")["SOURCE_URL"]
+        self.assertEqual(source_url, "https://code.example/sikio")
+
+    def test_must_be_an_absolute_http_or_https_url(self):
+        # AGPL section 13: a link that goes nowhere offers no source.
+        self.assertEqual(self.errors("https://code.example/sikio"), [])
+        self.assertEqual(self.errors("http://code.example/sikio"), [])
+        for invalid in ("", "code.example/sikio", "ftp://code.example/sikio", "https://"):
+            with self.subTest(invalid or "empty"):
+                self.assertEqual(self.errors(invalid), ["sikio.E004"])
