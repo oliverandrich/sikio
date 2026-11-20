@@ -36,6 +36,21 @@
                         </p>
                     {% endpartialdef total %}
                     <div class="flex shrink-0 items-center gap-1">
+                        {% for opens in offered %}
+                            {% if total or not opens.needs_items %}
+                                {% querystring dialog=opens.name as url %}
+                                <a id="{{ opens.name }}"
+                                   href="{{ url }}"
+                                   hx-get="{{ url }}"
+                                   hx-target="#dialogs"
+                                   hx-swap="innerHTML"
+                                   aria-label="{{ opens.label }}"
+                                   title="{{ opens.label }}"
+                                   class="flex size-9 items-center justify-center rounded-full text-muted hover:bg-ground hover:text-ink">
+                                    {% lucide opens.icon size=18 aria_hidden="true" %}
+                                </a>
+                            {% endif %}
+                        {% endfor %}
                     {% if month.clear_url %}
                         {# With a day selected, closing the calendar shows every day again. #}
                         <a id="toggle-calendar"
@@ -156,5 +171,11 @@
             {% endpartialdef scroll %}
         </div>
         {% include "_detail.html" %}
+    </div>
+    {# The list head's dialogs load here. #}
+    <div id="dialogs">
+        {% if dialog %}
+            {% include dialog.template %}
+        {% endif %}
     </div>
 {% endblock member %}

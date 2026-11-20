@@ -1,0 +1,12 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends "dialogs/base.html" %}
+
+{% block heading %}{% blocktranslate with name=tag.name %}Delete {{ name }}?{% endblocktranslate %}{% endblock %}
+
+{% block body %}
+    <p>{% translate "The subscriptions stay; only the tag goes." %}</p>
+{% endblock body %}
+
+{% block confirm_class %}bg-danger text-white hover:bg-danger/90{% endblock %}
+
+{% block confirm %}{% translate "Delete tag" %}{% endblock %}

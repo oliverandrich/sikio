@@ -13,7 +13,6 @@ from django.http import (
     HttpResponse,
     HttpResponseBadRequest,
     HttpResponseBase,
-    HttpResponseNotAllowed,
     HttpResponseRedirect,
     QueryDict,
     StreamingHttpResponse,
@@ -26,10 +25,11 @@ from django.utils.cache import patch_cache_control
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods, require_POST
 from django.views.decorators.vary import vary_on_headers
+from django_htmx.http import HttpResponseLocation
 from django_htmx.middleware import HtmxDetails
 
 from sikio import library as library_queries
-from sikio import detail, head, paths, pictures, playback, rows, sidebar
+from sikio import detail, dialogs, head, paths, pictures, playback, rows, sidebar
 from sikio.library import Filters
 from sikio.models import Entry, PlaybackStatus, SubscriptionsShown, User
 
@@ -146,13 +146,30 @@ def library(
     user = cast(User, request.user)
     zone = request.COOKIES.get("tz", "")
     filters, title = _place(user, request.GET, zone, status=status, feed=feed, tag=tag)
-    if request.method == "POST":
-        if item is None:
-            return HttpResponseNotAllowed(["GET", "HEAD"])
-        if request.POST.get("action") == "move":
-            return _move(request, user, item)
-        return _act(request, user, filters, title, item)
     context = {"filters": filters, "title": title, "sortable": rows.sortable(filters)}
+    code = 200
+    shown, bound = None, {}
+    if request.method == "POST":
+        if item is not None and request.POST.get("action") == "move":
+            return _move(request, user, item)
+        if item is not None:
+            return _act(request, user, filters, title, item)
+        if (shown := dialogs.offered(filters, request.POST.get("action", ""))) is None:
+            return HttpResponseBadRequest()
+        bound = shown.bind(user, filters, request.POST)
+        if (target := shown.run(user, filters, title, bound)) is not None:
+            return _load_page(request, target)
+        # The form is invalid; the dialog shows again with its errors.
+        code = 422
+    elif name := request.GET.get("dialog"):
+        if (shown := dialogs.offered(filters, name)) is None:
+            raise Http404
+        bound = shown.bind(user, filters, None)
+    if shown:
+        context |= bound | shown.show(user, filters)
+        context |= {"dialog": shown, "form_url": paths.library_path(filters, name=title)}
+        if request.htmx:
+            return render(request, shown.template, context, status=code)
     if "after" in request.GET or "before" in request.GET:
         # A sentinel loads the batch past one end of the list; an unknown cursor ends it.
         after, before = request.GET.get("after"), request.GET.get("before")
@@ -195,14 +212,25 @@ def library(
             replace(filters, q="", day=None), name=title, item=selected
         ),
         "segments": head.segments(user, filters, name=title),
+        "offered": dialogs.available(filters),
         "sidebar": sidebar.sidebar(user, filters),
     }
-    return render(request, "library.html", context)
+    return render(request, "library.html", context, status=code)
 
 
 def _month(value: str) -> date | None:
     """The first day of a month written as YYYY-MM, or None."""
     return library_queries.parse_day(f"{value}-01") if len(value) == 7 else None
+
+
+def _load_page(request: HtmxHttpRequest, path: str) -> HttpResponse:
+    """Loads the page at `path` after a dialog; without htmx, a redirect to it."""
+    if not request.htmx:
+        return HttpResponseRedirect(path, status=303)
+    # The boosted swap keeps the player beside #page-content playing.
+    return HttpResponseLocation(
+        path, target="#page-content", select="#page-content", swap="outerHTML"
+    )
 
 
 # The actions on an item: each runs a playback function on the account, the id and the form.

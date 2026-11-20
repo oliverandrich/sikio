@@ -1,0 +1,13 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends "dialogs/base.html" %}
+
+{% block heading %}{% blocktranslate with name=tag.name %}Rename {{ name }}{% endblocktranslate %}{% endblock %}
+
+{% block body %}
+    <div class="[&_.errorlist]:mt-2 [&_.errorlist]:text-danger">
+        {{ form.name }}
+        {{ form.name.errors }}
+    </div>
+{% endblock body %}
+
+{% block confirm %}{% translate "Rename" %}{% endblock %}

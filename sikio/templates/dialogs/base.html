@@ -1,0 +1,44 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% comment %}
+    A dialog of the list head; sikio.dialogs defines each. assets/js/dialogs.mjs opens it as a
+    modal; without JavaScript the page renders it open. The form posts its action to the
+    list's URL; the answer loads the page the dialog leaves the reader on, or renders the
+    dialog again with its errors.
+{% endcomment %}
+<dialog id="{{ dialog.name }}-dialog"
+        data-modal
+        aria-labelledby="{{ dialog.name }}-heading"
+        {% if not request.htmx %}open{% endif %}
+        class="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-lg border border-line bg-surface text-ink shadow-2xl outline-none backdrop:bg-black/30">
+    <form method="post"
+          action="{{ form_url }}"
+          hx-post="{{ form_url }}"
+          hx-target="#dialogs"
+          hx-swap="innerHTML">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="{{ dialog.name }}">
+        <div class="p-5 sm:p-6">
+            <h2 id="{{ dialog.name }}-heading" class="text-[17px] leading-6 font-semibold">
+                {% block heading %}{% endblock %}
+            </h2>
+            <div class="mt-2 text-label text-muted">
+                {% block body %}{% endblock %}
+            </div>
+        </div>
+        {# Below sm the buttons stack with the confirmation on top. #}
+        <div id="{{ dialog.name }}-actions"
+             class="flex flex-col gap-2 rounded-b-lg border-t border-line bg-ground px-5 py-4 sm:flex-row-reverse sm:items-center sm:gap-3 sm:px-6">
+            <button id="confirm-{{ dialog.name }}"
+                    class="inline-flex min-h-10 items-center justify-center rounded-control px-4 text-label font-semibold {% block confirm_class %}bg-accent text-on-accent hover:bg-accent/90{% endblock %}">
+                {% block confirm %}{% endblock %}
+            </button>
+            <button id="cancel-{{ dialog.name }}"
+                    type="button"
+                    command="close"
+                    commandfor="{{ dialog.name }}-dialog"
+                    class="inline-flex min-h-10 items-center justify-center rounded-control border border-line bg-surface px-4 text-label font-semibold text-ink hover:bg-ground">
+                {% translate "Cancel" %}
+            </button>
+        </div>
+    </form>
+</dialog>

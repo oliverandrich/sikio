@@ -1,0 +1,22 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends "dialogs/base.html" %}
+
+{% block heading %}{% translate "Archive everything here?" %}{% endblock %}
+
+{% block body %}
+    {# Both counts are rendered; the checkbox shows the one it stands for. #}
+    <div class="group">
+        <p id="archive-all-count" class="hidden group-has-checked:block">
+            {% blocktranslate count count=count %}{{ count }} item in this list will be archived. It stays out of your history.{% plural %}{{ count }} items in this list will be archived. They stay out of your history.{% endblocktranslate %}
+        </p>
+        <p id="archive-all-unstarted" class="group-has-checked:hidden">
+            {% blocktranslate count count=unstarted %}{{ count }} item in this list will be archived. It stays out of your history.{% plural %}{{ count }} items in this list will be archived. They stay out of your history.{% endblocktranslate %}
+        </p>
+        <label class="mt-4 flex items-center gap-2.5 text-label text-ink">
+            {{ form.in_progress }}
+            {{ form.in_progress.label }}
+        </label>
+    </div>
+{% endblock body %}
+
+{% block confirm %}{% translate "Archive" %}{% endblock %}

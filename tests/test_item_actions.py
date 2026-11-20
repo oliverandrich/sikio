@@ -94,7 +94,7 @@ class ActionTest(ActionTestCase):
 
     def test_unknown_actions_and_lists_without_an_item_are_refused(self):
         self.assertEqual(self.act(self.a, "explode").status_code, 400)
-        self.assertEqual(self.client.post("/inbox/", {"action": "queue"}).status_code, 405)
+        self.assertEqual(self.client.post("/inbox/", {"action": "queue"}).status_code, 400)
 
     def test_without_htmx_the_answer_returns_to_the_list(self):
         response = self.act(self.a, "mark", listed="/all/?q=x", htmx=False, status="heard")

@@ -10,7 +10,7 @@ from model_bakery import baker
 from playwright.sync_api import Locator, ViewportSize
 
 from sikio import playback, rows
-from sikio.models import Entry, Feed, PlaybackState, Subscription, User
+from sikio.models import Entry, Feed, PlaybackState, Subscription, Tag, User
 from tests.browser import BrowserTestCase
 from tests.test_library import daily
 
@@ -413,3 +413,56 @@ class ListHeadBrowserTest(LibraryBrowserTestCase):
         self.page.click("nav[aria-label=Status] >> text=Listened")
         self.page.wait_for_url(self.url(f"/feeds/{self.feed.pk}-small-hours/history/"))
         self.assertEqual(self.shown(), 3)
+
+
+class DialogBrowserTest(LibraryBrowserTestCase):
+    def setUp(self):
+        super().setUp()
+        self.items = daily(self.feed, 2)
+        PlaybackState.objects.create(
+            user=self.user, entry=self.items[1], status="in_progress", position=30
+        )
+        self.tag = baker.make(Tag, user=self.user, name="Talk")
+        Subscription.objects.get(user=self.user).tags.add(self.tag)
+        baker.make(Tag, user=self.user, name="News")
+        self.page.set_viewport_size(WIDE)
+
+    def modal(self, name: str) -> bool:
+        return self.page.locator(f"#{name}-dialog").evaluate("dialog => dialog.matches(':modal')")
+
+    def test_archive_all_counts_and_archives(self):
+        self.page.goto(self.url(f"/feeds/{self.feed.pk}/"))
+        self.page.click("#archive-all")
+        self.page.locator("#archive-all-dialog").wait_for()
+        self.assertTrue(self.modal("archive-all"))
+        self.assertIn("2 items", self.page.locator("#archive-all-count").inner_text())
+        self.page.uncheck("#archive-all-dialog input[type=checkbox]")
+        self.assertTrue(self.page.locator("#archive-all-count").is_hidden())
+        self.assertIn("1 item", self.page.locator("#archive-all-unstarted").inner_text())
+        self.page.click("#confirm-archive-all")
+        self.page.locator("#list-total", has_text="1 item").wait_for()
+        self.assertEqual(self.page.locator("#archive-all-dialog").count(), 0)
+
+    def test_escape_closes_a_dialog_and_returns_the_focus(self):
+        self.page.goto(self.url(f"/tags/{self.tag.pk}/"))
+        self.page.click("#delete-tag")
+        self.page.locator("#delete-tag-dialog").wait_for()
+        self.page.keyboard.press("Escape")
+        self.assertFalse(self.page.locator("#delete-tag-dialog").is_visible())
+        self.assertEqual(self.page.evaluate("document.activeElement.id"), "delete-tag")
+        self.page.click("#delete-tag")
+        self.page.click("#cancel-delete-tag")
+        self.assertFalse(self.page.locator("#delete-tag-dialog").is_visible())
+
+    def test_renaming_shows_errors_in_place_and_then_the_new_name(self):
+        self.page.goto(self.url(f"/tags/{self.tag.pk}/"))
+        self.page.click("#rename-tag")
+        field = self.page.locator("#rename-tag-dialog input[name=name]")
+        field.fill("news")
+        self.page.click("#confirm-rename-tag")
+        self.page.locator("#rename-tag-dialog .errorlist").wait_for()
+        self.assertTrue(self.modal("rename-tag"))
+        self.page.locator("#rename-tag-dialog input[name=name]").fill("Talks")
+        self.page.click("#confirm-rename-tag")
+        self.page.wait_for_url(self.url(f"/tags/{self.tag.pk}-talks/"))
+        self.assertEqual(self.page.locator("h1").inner_text(), "Talks")

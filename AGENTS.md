@@ -170,6 +170,10 @@ A filtered queue has no handles: its indexes would count only the rows it shows.
 The search field sends `q` as one types and replaces `#list-scroll` alone, through `list_scroll.html`.
 `sikio.head` builds the list head: status segments within a feed or tag, and the history's month calendar.
 The calendar loads another month with `?month=YYYY-MM`; its days link to `?day=`.
+The list head opens dialogs with `?dialog=<name>` into `#dialogs`; `sikio.dialogs` defines each one.
+A dialog says where it opens, binds its form to the POST of `action=<name>`, and runs it.
+Success answers with `HX-Location` through the boosted swap; an invalid form shows the dialog again.
+Dialog templates extend `dialogs/base.html`; `assets/js/dialogs.mjs` opens them as modals.
 An item that leaves the list gives way to its neighbour, through `HX-Push-Url`.
 `assets/js/time_zone.mjs` stores the reader's IANA time zone in the `tz` cookie.
 Views pass it to `Filters.read()`, which falls back to `TIME_ZONE` for a missing or unknown zone.
