@@ -23,6 +23,7 @@ dependencies = [
   "lucide[django]>=1.1.4",
   "webauthn>=3.0.1",
   "httpx2>=2.16.2",
+  "nh3>=0.3.8",
 ]
 
 [dependency-groups]

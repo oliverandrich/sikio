@@ -1,12 +1,14 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
 {# A list row: picture, source, title and playback status. #}
-<article id="{{ row.id }}"
-         data-status="{{ row.status }}"
-         class="border-b border-line {% if row.selected %}bg-selection{% endif %}">
+{# The link loads the detail beside the list; assets/js/list.mjs moves the selection. #}
+<article id="{{ row.id }}" data-status="{{ row.status }}" class="border-b border-line">
     <a id="play-{{ row.entry.pk }}"
        href="{{ row.url }}"
+       hx-target="#item-detail"
+       hx-select="#item-detail"
+       hx-swap="outerHTML"
        {% if row.selected %}aria-current="true"{% endif %}
-       class="flex min-w-0 grow gap-3 px-6 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent sm:px-12 lg:px-4 {% if not row.selected %}hover:bg-ground/50{% endif %}">
+       class="flex min-w-0 grow gap-3 px-6 py-3 hover:bg-ground/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent aria-[current=true]:bg-selection sm:px-12 lg:px-4">
         <span class="relative h-21 w-28 shrink-0 overflow-hidden rounded-lg bg-line">
             <img src="{{ row.picture }}"
                  alt=""

@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The member layout in Chromium. Run with `mise run test-browser`."""
 
+import time
+
 from django.conf import settings
 from django.test import Client
 from model_bakery import baker
@@ -107,26 +109,43 @@ class ListBrowserTest(LibraryBrowserTestCase):
         self.assertEqual(len(set(loaded)), len(loaded))
         self.assertEqual(self.page.url, self.url("/inbox/"))
 
-    def test_a_deep_link_shows_its_item_while_the_rows_above_load(self):
+    def test_a_deep_link_shows_its_item_in_a_window(self):
         item = self.items[2 * rows.BATCH]
+        # A late app.js lets htmx watch the sentinels before the item scrolls into view.
+        self.page.route("**/js/app.js", lambda route: (time.sleep(0.5), route.continue_()))
         self.page.goto(self.url(f"/inbox/{item.pk}-e/"))
         self.page.wait_for_load_state("networkidle")
         link = self.page.locator(f"#play-{item.pk}")
         self.assertEqual(link.get_attribute("aria-current"), "true")
         box = link.bounding_box()
         assert box
-        # Scroll anchoring keeps the item in view when a batch above arrives.
         self.assertTrue(0 <= box["y"] <= WIDE["height"] - box["height"])
-        self.assertNotEqual(self.loaded()[0], f"entries-{self.items[0].pk}")
+        self.assertEqual(self.loaded()[0], f"entries-{self.items[rows.BATCH].pk}")
+
+    def test_rows_loaded_above_keep_the_rows_on_screen_in_place(self):
+        self.page.goto(self.url(f"/inbox/{self.items[2 * rows.BATCH].pk}-e/"))
+        top = self.row(rows.BATCH)
+        # The sentinel above the first row comes into view.
+        top.evaluate(
+            """row => {
+                const pane = row.closest("#list-scroll");
+                const offset = row.getBoundingClientRect().top - pane.getBoundingClientRect().top;
+                pane.scrollTop += offset - 50;
+            }"""
+        )
+        self.row(rows.BATCH - 1).wait_for(state="attached")
+        self.page.wait_for_load_state("networkidle")
+        box = top.bounding_box()
+        assert box
+        self.assertTrue(0 <= box["y"] <= WIDE["height"])
 
     def test_scrolling_up_loads_every_row_above(self):
         self.page.goto(self.url(f"/inbox/{self.items[-1].pk}-e/"))
         for _ in range(len(self.items)):
-            earlier = self.page.locator("#rows-earlier")
-            if not earlier.count():
-                break
-            earlier.scroll_into_view_if_needed()
             self.page.wait_for_load_state("networkidle")
+            if not self.page.locator("#rows-earlier").count():
+                break
+            self.page.locator("#list-scroll").evaluate("pane => pane.scrollTop = 0")
         loaded = self.loaded()
         self.assertEqual(loaded[0], f"entries-{self.items[0].pk}")
         self.assertEqual(len(loaded), len(self.items))
@@ -140,3 +159,67 @@ class ListBrowserTest(LibraryBrowserTestCase):
         heading = self.page.locator("#list h2").first
         position = heading.evaluate("element => getComputedStyle(element).position")
         self.assertEqual(position, "sticky")
+
+
+class DetailBrowserTest(LibraryBrowserTestCase):
+    def setUp(self):
+        super().setUp()
+        self.items = daily(self.feed, rows.BATCH * 2)
+        Entry.objects.update(description="<p>Notes of the item</p>")
+
+    def scroll_top(self, selector: str) -> float:
+        return self.page.locator(selector).evaluate("element => element.scrollTop")
+
+    def test_a_row_loads_its_detail_beside_the_list(self):
+        self.page.set_viewport_size(WIDE)
+        self.page.goto(self.url("/inbox/"))
+        self.page.locator("#list-scroll").evaluate("element => element.scrollTop = 600")
+        item = self.items[8]
+        self.page.click(f"#play-{item.pk}")
+        self.page.locator(f'#item-detail[data-entry-id="{item.pk}"]').wait_for()
+        self.assertEqual(self.page.url, self.url(f"/inbox/{item.pk}-e8/"))
+        self.assertEqual(self.page.title(), "e8 · Sikio")
+        self.assertEqual(self.scroll_top("#list-scroll"), 600)
+        current = self.page.locator("#list [aria-current=true]")
+        self.assertEqual(current.get_attribute("id"), f"play-{item.pk}")
+        self.assertEqual(self.page.locator("#item-notes").inner_text(), "Notes of the item")
+
+    def test_a_clicked_row_does_not_pull_the_list_back(self):
+        self.page.set_viewport_size(WIDE)
+        self.page.goto(self.url("/inbox/"))
+        self.page.click(f"#play-{self.items[0].pk}")
+        self.page.locator(f'#item-detail[data-entry-id="{self.items[0].pk}"]').wait_for()
+        self.page.locator("#rows-later").scroll_into_view_if_needed()
+        self.page.locator(f"#entries-{self.items[rows.BATCH].pk}").wait_for()
+        self.page.wait_for_load_state("networkidle")
+        self.assertGreater(self.scroll_top("#list-scroll"), WIDE["height"])
+
+    def test_wide_screens_scroll_list_and_detail_apart(self):
+        self.page.set_viewport_size(WIDE)
+        self.page.goto(self.url(f"/inbox/{self.items[3].pk}/"))
+        for pane in ("#list-scroll", "#item-detail"):
+            with self.subTest(pane):
+                overflow = self.page.locator(pane).evaluate(
+                    "element => getComputedStyle(element).overflowY"
+                )
+                self.assertEqual(overflow, "auto")
+        height = self.page.evaluate("document.documentElement.scrollHeight")
+        self.assertEqual(height, WIDE["height"])
+        self.page.locator("#rows-later").scroll_into_view_if_needed()
+        self.page.locator(f"#entries-{self.items[rows.BATCH].pk}").wait_for()
+
+    def test_phones_show_the_detail_instead_of_the_list(self):
+        self.page.set_viewport_size(PHONE)
+        self.page.goto(self.url("/inbox/"))
+        self.assertEqual(self.display("#item-detail"), "none")
+        self.page.click(f"#play-{self.items[0].pk}")
+        self.page.locator("#item-notes").wait_for()
+        self.assertEqual(self.display("#list-pane"), "none")
+        self.page.click("#item-back")
+        self.page.locator("#list").wait_for()
+        self.assertEqual(self.display("#list-pane"), "block")
+        self.assertEqual(self.display("#item-detail"), "none")
+        self.assertEqual(self.page.url, self.url("/inbox/"))
+
+    def display(self, selector: str) -> str:
+        return self.page.locator(selector).evaluate("element => getComputedStyle(element).display")

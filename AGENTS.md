@@ -156,11 +156,15 @@ Feeds, tags and items appear as their id and a title slug; reading takes the id 
 A list loads `sikio.rows.BATCH` rows at a time; `rows.py` adds the date headings of `date_groups.py`.
 Sentinels at both ends request `?after=<id>` or `?before=<id>`, which renders the partial `library.html#rows`.
 An item in the URL opens a window around it; the queue loads every row above it.
+A row loads its item into `#item-detail` beside the list; the view then renders `item_detail.html` alone.
+`sikio.detail.read()` prepares the detail; `sikio.notes.render()` sanitises show notes with nh3 at render time.
+Images in notes load through the picture view; other images are dropped.
 `assets/js/time_zone.mjs` stores the reader's IANA time zone in the `tz` cookie.
 Views pass it to `Filters.read()`, which falls back to `TIME_ZONE` for a missing or unknown zone.
 
 The template builtins include `i18n`, `static` and `lucide`, as in `{% lucide "play" size=16 %}`.
 Templates use them without `{% load %}`.
+`{# … #}` comments end on their line; a comment over several lines needs `{% comment %}`.
 
 ## Accounts
 

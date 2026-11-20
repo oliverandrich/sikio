@@ -6,8 +6,10 @@
         {# Below lg a sticky top bar; from lg a column with the sidebar. #}
         <header id="app-header"
                 class="sticky top-0 z-30 flex flex-col lg:h-svh lg:gap-5 lg:overflow-y-auto lg:border-r lg:border-line lg:px-3 lg:py-4">
-            {# The translucent background sits here, not on the header: a backdrop-filter there would
-               make the header the containing block of the fixed tab bar. #}
+            {% comment %}
+                The translucent background sits here, not on the header: a backdrop-filter there would
+                make the header the containing block of the fixed tab bar.
+            {% endcomment %}
             <div id="masthead"
                  class="flex w-full items-center justify-between gap-3 bg-ground/85 px-4 py-1.5 backdrop-blur-md sm:px-10 lg:bg-transparent lg:py-0 lg:pr-0 lg:pl-2.5 lg:backdrop-blur-none">
                 <a href="{% url 'library:start' %}"

@@ -8,7 +8,7 @@ import {
 } from "../ithibati/passkeys.mjs";
 import { register, update } from "./behaviors.mjs";
 import { TARGET, needsFullLoad } from "./page_fallback.mjs";
-import { revealSelected } from "./list.mjs";
+import { markSelected, openList } from "./list.mjs";
 import { storeZone } from "./time_zone.mjs";
 
 const hasTarget = (text) =>
@@ -24,7 +24,8 @@ document.addEventListener("htmx:after:request", (event) => {
 register("[data-passkey-sign-in]", { mount: mountSignIn, unmount: unmountSignIn });
 register("[data-passkey-register]", { mount: mountRegister });
 register("[data-passkey-add]", { mount: mountAddPasskey });
-register("#list [aria-current=true]", { mount: revealSelected });
+register("#list", { mount: openList });
+register("#item-detail[data-entry-id]", { mount: markSelected });
 
 document.addEventListener("htmx:after:swap", update);
 update();

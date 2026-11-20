@@ -1,10 +1,12 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
 {% extends "member.html" %}
 
-{% block title %}{{ title }}{% endblock %}
+{% block title %}{% if detail %}{{ detail.entry.title }}{% else %}{{ title }}{% endif %}{% endblock %}
 
-{# A sentinel loads the next batch when it scrolls into view. Its own target, select and
-   swap override the page's boosted defaults. #}
+{% comment %}
+    A sentinel loads the next batch when it scrolls into view. Its own target, select and
+    swap override the page's boosted defaults.
+{% endcomment %}
 {% partialdef sentinel %}
     <div id="{{ id }}"
          hx-get="{% querystring after=after before=before %}"
@@ -12,51 +14,68 @@
          hx-target="this"
          hx-select=""
          hx-swap="outerHTML"
+         {% if held %}hidden{% endif %}
          aria-hidden="true"
          class="h-px"></div>
 {% endpartialdef sentinel %}
 
 {% block member %}
-    <section class="px-4 py-6 sm:px-10">
-        <h1 class="text-title font-semibold">{{ title }}</h1>
-        <p id="list-total" class="mt-1 text-label text-muted">
-            {% blocktranslate count total=total %}{{ total }} item{% plural %}{{ total }} items{% endblocktranslate %}
-        </p>
-    </section>
-    {% if empty %}
-        {# The empty state names what the list would hold and gives no instructions. #}
-        <section id="list-empty"
-                 role="status"
-                 class="border-t border-line px-6 py-12 text-center sm:px-12 lg:px-4">
-            <p class="font-semibold text-ink">{{ empty.0 }}</p>
-            {% if empty.1 %}<p class="mt-1 text-label text-muted">{{ empty.1 }}</p>{% endif %}
-        </section>
-    {% else %}
-        <div id="list" class="border-t border-line">
-            {% partialdef rows inline %}
-                {% if window.earlier %}
-                    {% with id="rows-earlier" before=window.entries.0.pk after=None %}
-                        {% partial sentinel %}
-                    {% endwith %}
+    {% comment %}
+        From lg the page does not scroll: the list and the detail scroll on their own. Below lg the
+        detail replaces the list while it shows an item, also after a row loads it in place.
+    {% endcomment %}
+    <div id="library"
+         class="group/library lg:grid lg:h-svh lg:grid-cols-[28rem_minmax(0,1fr)]">
+        <div id="list-pane"
+             class="min-w-0 lg:flex lg:h-svh lg:flex-col lg:border-r lg:border-line lg:bg-surface max-lg:group-has-[[data-entry-id]]/library:hidden">
+            <div id="list-head" class="px-6 pt-6 pb-4 sm:px-12 lg:px-4 lg:pt-5 lg:pb-3">
+                <h1 class="text-title font-semibold">{{ title }}</h1>
+                <p id="list-total" class="mt-1 font-mono text-meta tracking-tighter text-muted">
+                    {% blocktranslate count total=total %}{{ total }} item{% plural %}{{ total }} items{% endblocktranslate %}
+                </p>
+            </div>
+            <div id="list-scroll"
+                 tabindex="0"
+                 class="border-t border-line focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-none">
+                {% if empty %}
+                    {# The empty state names what the list would hold and gives no instructions. #}
+                    <section id="list-empty"
+                             role="status"
+                             class="px-6 py-12 text-center sm:px-12 lg:px-4">
+                        <p class="font-semibold text-ink">{{ empty.0 }}</p>
+                        {% if empty.1 %}<p class="mt-1 text-label text-muted">{{ empty.1 }}</p>{% endif %}
+                    </section>
+                {% else %}
+                    {# assets/js/list.mjs keeps the scroll position, in every browser. #}
+                    <div id="list" class="[overflow-anchor:none]">
+                        {% partialdef rows inline %}
+                            {% if window.earlier %}
+                                {% with id="rows-earlier" before=window.entries.0.pk after=None held=detail %}
+                                    {% partial sentinel %}
+                                {% endwith %}
+                            {% endif %}
+                            {% for row in rows %}
+                                {% if row.key %}
+                                    <h2 id="{{ row.id }}"
+                                        class="border-b border-line bg-surface px-6 pt-4 pb-1.5 text-meta font-semibold tracking-wider text-muted uppercase sm:px-12 lg:sticky lg:top-0 lg:z-[5] lg:px-4">
+                                        {{ row.label }}
+                                    </h2>
+                                {% else %}
+                                    {% include "_entry_row.html" %}
+                                {% endif %}
+                            {% endfor %}
+                            {% if window.later %}
+                                {% with last=window.entries|last %}
+                                    {% with id="rows-later" after=last.pk before=None %}
+                                        {% partial sentinel %}
+                                    {% endwith %}
+                                {% endwith %}
+                            {% endif %}
+                        {% endpartialdef rows %}
+                    </div>
                 {% endif %}
-                {% for row in rows %}
-                    {% if row.key %}
-                        <h2 id="{{ row.id }}"
-                            class="border-b border-line bg-surface px-6 pt-4 pb-1.5 text-meta font-semibold tracking-wider text-muted uppercase sm:px-12 lg:sticky lg:top-0 lg:z-[5] lg:px-4">
-                            {{ row.label }}
-                        </h2>
-                    {% else %}
-                        {% include "_entry_row.html" %}
-                    {% endif %}
-                {% endfor %}
-                {% if window.later %}
-                    {% with last=window.entries|last %}
-                        {% with id="rows-later" after=last.pk before=None %}
-                            {% partial sentinel %}
-                        {% endwith %}
-                    {% endwith %}
-                {% endif %}
-            {% endpartialdef rows %}
+            </div>
         </div>
-    {% endif %}
+        {% include "_detail.html" %}
+    </div>
 {% endblock member %}

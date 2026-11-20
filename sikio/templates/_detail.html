@@ -1,0 +1,89 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{# The detail beside the list. A row replaces it in place; see _entry_row.html. #}
+<section id="item-detail"
+         {% if detail %}data-entry-id="{{ detail.entry.pk }}"{% endif %}
+         aria-label="{% translate 'Selected item' %}"
+         tabindex="0"
+         class="min-w-0 px-6 py-6 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent sm:px-12 lg:h-svh lg:overflow-y-auto lg:overscroll-none lg:px-7 {% if not detail %}hidden lg:block{% endif %}">
+    {% if detail %}
+        <a id="item-back"
+           href="{{ list_url }}"
+           class="mb-4 inline-flex min-h-11 items-center gap-1 text-label text-muted hover:text-ink lg:hidden">
+            {% lucide "chevron-left" size=18 aria_hidden="true" %}
+            {{ title }}
+        </a>
+        <article class="flex flex-col gap-4 lg:rounded-xl lg:bg-surface lg:p-6 lg:ring-1 lg:ring-line">
+            <div class="flex items-start gap-3">
+                <span id="item-source-mark"
+                      aria-hidden="true"
+                      class="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent/15 text-meta font-semibold text-accent">
+                    {% if detail.icon %}
+                        <img src="{{ detail.icon }}" alt="" class="size-full object-cover">
+                    {% else %}
+                        {{ detail.entry.source_name|first|upper }}
+                    {% endif %}
+                </span>
+                <div class="flex min-w-0 flex-1 flex-col">
+                    <p class="truncate text-label font-semibold text-ink">{{ detail.entry.source_name }}</p>
+                    <p id="playback-status"
+                       class="flex flex-wrap items-center gap-x-1.5 text-meta text-muted">
+                        {% if detail.original %}
+                            <a href="{{ detail.original.0 }}"
+                               target="_blank"
+                               rel="noopener noreferrer"
+                               title="{{ detail.original.1 }}"
+                               class="text-link">{{ detail.medium }}</a>
+                        {% else %}
+                            <span>{{ detail.medium }}</span>
+                        {% endif %}
+                        {% if detail.date %}
+                            <span aria-hidden="true">·</span>
+                            <span class="font-mono tracking-tighter">{{ detail.date }}</span>
+                        {% endif %}
+                        {% if detail.runtime %}
+                            <span aria-hidden="true">·</span>
+                            <span class="font-mono tracking-tighter">{{ detail.runtime }}</span>
+                        {% endif %}
+                        <span aria-hidden="true">·</span>
+                        <span>{% if detail.status == "in_progress" %}{{ detail.time_left }}{% else %}{{ detail.status_label }}{% endif %}</span>
+                        {% if detail.queued %}
+                            <span aria-hidden="true">·</span>
+                            <span title="{% translate 'In the queue' %}">
+                                {% lucide "list-ordered" size=14 aria_hidden="true" %}
+                                <span class="sr-only">{% translate "In the queue" %}</span>
+                            </span>
+                        {% endif %}
+                    </p>
+                </div>
+            </div>
+            {# Title and notes share one centred column of at most 80ch. #}
+            <section class="mx-auto flex w-full max-w-[80ch] flex-col gap-3 pt-2">
+                <h2 class="text-[26px] leading-tight font-semibold">{{ detail.entry.title }}</h2>
+                {% if detail.chapters %}
+                    <nav id="item-chapters"
+                         aria-label="{% translate 'Chapters' %}"
+                         class="rounded-xl bg-ground p-2">
+                        <ol class="flex flex-col">
+                            {% for chapter in detail.chapters %}
+                                <li {% if forloop.counter0 == detail.current %}aria-current="true"{% endif %}
+                                    class="flex items-baseline gap-3 rounded-lg px-2 py-1.5 text-label aria-[current]:bg-surface aria-[current]:font-semibold aria-[current]:text-accent">
+                                    <span class="w-14 shrink-0 font-mono text-meta text-muted tabular-nums">{{ chapter.time }}</span>
+                                    <span>{{ chapter.title }}</span>
+                                </li>
+                            {% endfor %}
+                        </ol>
+                    </nav>
+                {% endif %}
+                <div class="border-t border-line pt-4">
+                    {% if detail.notes %}
+                        <div id="item-notes" class="notes text-body text-ink">{{ detail.notes }}</div>
+                    {% else %}
+                        <p id="item-no-notes" class="text-muted">{% translate "The publisher sent no notes for this item." %}</p>
+                    {% endif %}
+                </div>
+            </section>
+        </article>
+    {% else %}
+        <p id="item-none" class="py-12 text-center text-muted">{% translate "Choose an item to read its notes." %}</p>
+    {% endif %}
+</section>

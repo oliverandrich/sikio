@@ -16,12 +16,12 @@ from django.http import (
 from django.shortcuts import render
 from django.templatetags.static import static
 from django.urls import reverse
-from django.utils.cache import patch_cache_control
+from django.utils.cache import patch_cache_control, patch_vary_headers
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from sikio import library as library_queries
-from sikio import pictures, rows, sidebar
+from sikio import detail, paths, pictures, rows, sidebar
 from sikio.library import Filters
 from sikio.models import SubscriptionsShown, User
 
@@ -72,6 +72,10 @@ def picture(request: HttpRequest, reference: str) -> HttpResponse:
     return response
 
 
+# htmx names a request's target by its tag and id.
+DETAIL_TARGET = "#item-detail"
+
+
 def _start(user: User) -> dict[str, str]:
     """The filters of the account's start page, which `/` shows."""
     # The foreign key's value, without fetching the tag.
@@ -109,12 +113,19 @@ def library(
         window = rows.batch(user, filters, after=after, before=before)
         context |= {"window": window, "rows": rows.rows(window, filters, name=title, selected=item)}
         return render(request, "library.html#rows", context)
-    if item is None:
-        window = rows.first(user, filters)
-    elif selected := library_queries.entry(user, item):
-        window = rows.around(user, filters, selected)
-    else:
+    selected = None
+    if item is not None and (selected := library_queries.entry(user, item)) is None:
         raise Http404
+    context |= {
+        "detail": selected and detail.read(selected, filters),
+        "list_url": paths.library_path(filters, name=title),
+    }
+    if request.headers.get("HX-Target", "").endswith(DETAIL_TARGET):
+        # A row loads its detail beside the list, which stays as it is.
+        response = render(request, "item_detail.html", context)
+        patch_vary_headers(response, ("HX-Target",))
+        return response
+    window = rows.around(user, filters, selected) if selected else rows.first(user, filters)
     context |= {
         "window": window,
         "rows": rows.rows(window, filters, name=title, selected=item),
@@ -122,7 +133,9 @@ def library(
         "total": library_queries.count(user, filters),
         "sidebar": sidebar.sidebar(user, filters),
     }
-    return render(request, "library.html", context)
+    response = render(request, "library.html", context)
+    patch_vary_headers(response, ("HX-Target",))
+    return response
 
 
 @require_POST

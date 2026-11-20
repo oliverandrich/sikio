@@ -109,19 +109,26 @@ class Heading:
         return f"group-{self.key}"
 
 
+def clock(seconds: int) -> str:
+    """`m:ss`, or `h:mm:ss` from one hour."""
+    hours, rest = divmod(seconds, 3600)
+    minutes, seconds = divmod(rest, 60)
+    return f"{hours}:{minutes:02}:{seconds:02}" if hours else f"{minutes}:{seconds:02}"
+
+
+def length(entry: Entry) -> int | None:
+    """The duration the player measured, else the feed's; YouTube feeds give none."""
+    measured = entry.state_duration
+    return int(measured) if measured else entry.duration
+
+
 @dataclass(frozen=True)
-class Item:
-    """A row for one entry, with what it shows."""
+class Shown:
+    """What a row and the detail show of an entry from `library.visible()`."""
 
     entry: Entry
-    url: str
-    selected: bool
-    picture: str
+    # The publication day in the reader's zone; empty without one.
     date: str
-
-    @property
-    def id(self) -> str:
-        return f"entries-{self.entry.pk}"
 
     @property
     def status(self) -> str:
@@ -133,17 +140,11 @@ class Item:
 
     @property
     def length(self) -> int | None:
-        """The duration the player measured, else the feed's; YouTube feeds give none."""
-        measured = self.entry.state_duration
-        return int(measured) if measured else self.entry.duration
+        return length(self.entry)
 
     @property
     def runtime(self) -> str | None:
-        if not self.length:
-            return None
-        hours, rest = divmod(self.length, 3600)
-        minutes, seconds = divmod(rest, 60)
-        return f"{hours}:{minutes:02}:{seconds:02}" if hours else f"{minutes}:{seconds:02}"
+        return clock(self.length) if self.length else None
 
     @property
     def time_left(self) -> str:
@@ -163,6 +164,19 @@ class Item:
     @property
     def medium(self) -> str:
         return str(FeedKind(self.entry.feed.kind).label)
+
+
+@dataclass(frozen=True)
+class Item(Shown):
+    """A row for one entry, with what it shows."""
+
+    url: str
+    selected: bool
+    picture: str
+
+    @property
+    def id(self) -> str:
+        return f"entries-{self.entry.pk}"
 
 
 def rows(

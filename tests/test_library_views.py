@@ -93,6 +93,11 @@ class LibraryPageTest(LibraryViewTestCase):
         self.client.cookies["tz"] = "Europe/Berlin"
         self.assertEqual(self.get(path).context["total"], 1)
 
+    def test_no_template_comment_reaches_the_page(self):
+        for path in ("/inbox/", f"/inbox/{self.new.pk}/"):
+            with self.subTest(path.strip("/")):
+                self.assertNotContains(self.get(path), "{#")
+
     def test_a_search_counts_its_matches(self):
         Entry.objects.filter(pk=self.new.pk).update(search_text="new one")
         self.assertEqual(self.get("/all/?q=new").context["total"], 1)
@@ -242,3 +247,64 @@ class EmptyListTest(LibraryViewTestCase):
 
     def test_a_list_with_items_has_no_empty_state(self):
         self.assertNotContains(self.get("/inbox/"), 'id="list-empty"')
+
+
+class DetailViewTest(LibraryViewTestCase):
+    def test_an_item_page_shows_the_list_and_the_detail(self):
+        Entry.objects.filter(pk=self.new.pk).update(description="<p>Some notes</p>")
+        page = self.get(f"/inbox/{self.new.pk}-new-one/")
+        self.assertContains(page, f'data-entry-id="{self.new.pk}"')
+        self.assertContains(page, 'id="item-notes"')
+        self.assertContains(page, "Some notes")
+        # The source has no icon, so it shows its initial.
+        self.assertRegex(page.content.decode(), r'id="item-source-mark"[^>]*>\s*S\s*</span>')
+        self.assertContains(page, 'id="list"')
+        self.assertContains(page, "<title>New one · Sikio</title>", html=False)
+        self.assertRegex(page.content.decode(), r'id="item-back"\s+href="/inbox/"')
+
+    def test_a_list_page_has_an_empty_detail(self):
+        page = self.get("/inbox/")
+        self.assertContains(page, 'id="item-detail"')
+        self.assertNotContains(page, 'data-entry-id="')
+
+    def test_a_request_for_the_detail_renders_it_alone(self):
+        page = self.client.get(
+            f"/inbox/{self.new.pk}/",
+            headers={"HX-Request": "true", "HX-Target": "section#item-detail"},
+        )
+        content = page.content.decode()
+        self.assertTrue(content.lstrip().startswith("<title>New one · Sikio</title>"))
+        self.assertIn(f'data-entry-id="{self.new.pk}"', content)
+        self.assertNotIn('id="list"', content)
+        self.assertNotIn('id="sidebar"', content)
+
+    def test_both_answers_vary_on_the_target(self):
+        for target in ("section#item-detail", ""):
+            with self.subTest(target or "page"):
+                page = self.client.get(f"/inbox/{self.new.pk}/", headers={"HX-Target": target})
+                self.assertIn("HX-Target", page["Vary"])
+
+    def test_a_boosted_request_renders_the_page(self):
+        page = self.client.get(
+            f"/inbox/{self.new.pk}/",
+            headers={"HX-Request": "true", "HX-Target": "main#page-content"},
+        )
+        self.assertContains(page, 'id="list"')
+
+    def test_an_item_without_notes_says_so(self):
+        Entry.objects.filter(pk=self.new.pk).update(description="")
+        self.assertContains(self.get(f"/inbox/{self.new.pk}/"), 'id="item-no-notes"')
+
+    def test_the_chapters_list_their_times(self):
+        chapters = [{"at": 0, "title": "Opening"}, {"at": 125, "title": "Talk"}]
+        Entry.objects.filter(pk=self.new.pk).update(chapters=chapters)
+        page = self.get(f"/inbox/{self.new.pk}/")
+        self.assertContains(page, 'id="item-chapters"')
+        self.assertContains(page, "2:05")
+
+    def test_the_rows_load_their_detail_in_place(self):
+        page = self.get("/inbox/")
+        self.assertRegex(
+            page.content.decode(),
+            rf'id="play-{self.new.pk}"[^>]*hx-target="#item-detail"',
+        )
