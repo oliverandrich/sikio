@@ -442,3 +442,43 @@ class CountsTest(LibraryTestCase):
         self.assertEqual(tally.sources[self.feed.pk], 4)
         self.assertEqual(tally.sources.get(self.quiet.pk, 0), 0)
         self.assertEqual(tally.tags, {self.tag.pk: 4, self.empty_tag.pk: 0})
+
+
+class HeardDaysTest(LibraryTestCase):
+    def setUp(self):
+        super().setUp()
+        self.subscribe(self.alice)
+
+    def heard(self, title: str, at: datetime, user: User | None = None, **fields) -> Entry:
+        entry = self.episode(title, **fields)
+        self.state(user or self.alice, entry, status=PlaybackStatus.HEARD, completed_at=at)
+        return entry
+
+    def days(self, zone: str = "UTC", month: date = date(2026, 10, 1), **params: str):
+        filters = Filters.read({"status": "heard", **params}, zone)
+        return library.heard_days(self.alice, filters, month, date(2026, 11, 1))
+
+    def test_counts_heard_items_per_local_day_of_the_month(self):
+        self.heard("a", datetime(2026, 10, 6, 23, 30, tzinfo=UTC))
+        self.heard("b", datetime(2026, 10, 7, 8, tzinfo=UTC))
+        self.heard("c", datetime(2026, 9, 30, 23, 30, tzinfo=UTC))
+        self.heard("d", datetime(2026, 11, 1, 0, 30, tzinfo=UTC))
+        self.assertEqual(self.days(), {date(2026, 10, 6): 1, date(2026, 10, 7): 1})
+        # In Berlin the first is 7 October and the third is 1 October; the fourth is November.
+        self.assertEqual(self.days("Europe/Berlin"), {date(2026, 10, 1): 1, date(2026, 10, 7): 2})
+
+    def test_the_other_filters_apply_and_the_day_does_not(self):
+        other = baker.make(Feed, title="Other", url="https://example.org/o.xml")
+        self.subscribe(self.alice, other)
+        self.heard("mine", datetime(2026, 10, 7, 8, tzinfo=UTC), search_text="bridges")
+        self.heard("other", datetime(2026, 10, 8, 8, tzinfo=UTC), feed=other)
+        self.assertEqual(self.days(q="bridges"), {date(2026, 10, 7): 1})
+        self.assertEqual(self.days(feed=str(other.pk)), {date(2026, 10, 8): 1})
+        self.assertEqual(len(self.days(day="2026-10-07")), 2)
+
+    def test_only_the_accounts_history_counts(self):
+        self.subscribe(self.bob)
+        self.heard("bobs", datetime(2026, 10, 7, 8, tzinfo=UTC), user=self.bob)
+        entry = self.episode("unfinished")
+        self.state(self.alice, entry, status=PlaybackStatus.IN_PROGRESS)
+        self.assertEqual(self.days(), {})

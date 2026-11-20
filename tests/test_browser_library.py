@@ -2,6 +2,7 @@
 """The member layout in Chromium. Run with `mise run test-browser`."""
 
 import time
+from datetime import UTC, datetime
 
 from django.conf import settings
 from django.test import Client
@@ -320,3 +321,95 @@ class QueueBrowserTest(LibraryBrowserTestCase):
         self.assertEqual(self.shown(), self.ids(0, 1, 2))
         # The page swapped its content, so the player beside it kept running.
         self.assertEqual(self.page.evaluate("window.loaded"), "once")
+
+
+class SearchBrowserTest(LibraryBrowserTestCase):
+    def setUp(self):
+        super().setUp()
+        self.items = daily(self.feed, 3)
+        for entry in self.items:
+            Entry.objects.filter(pk=entry.pk).update(search_text=f"episode {entry.title}")
+        self.page.set_viewport_size(WIDE)
+        self.page.goto(self.url("/all/"))
+
+    def shown(self) -> list[str]:
+        return self.page.locator("#list article").evaluate_all("rows => rows.map(r => r.id)")
+
+    def test_typing_searches_the_list_and_keeps_the_field(self):
+        self.page.click("#toggle-search")
+        field = self.page.locator("#search-input")
+        self.assertTrue(field.evaluate("input => input === document.activeElement"))
+        with self.page.expect_response(lambda response: "q=e1" in response.url):
+            field.type("e1")
+        self.page.wait_for_load_state("networkidle")
+        self.assertEqual(self.shown(), [rows.row_id(self.items[1].pk)])
+        self.assertIn("1 item", self.page.locator("#list-total").inner_text())
+        self.assertEqual(self.page.url, self.url("/all/?q=e1"))
+        self.assertTrue(field.evaluate("input => input === document.activeElement"))
+
+    def test_closing_the_search_lists_everything_again(self):
+        self.page.goto(self.url("/all/?q=e1"))
+        self.assertEqual(len(self.shown()), 1)
+        with self.page.expect_response(lambda response: "q=" in response.url):
+            self.page.click("#toggle-search")
+        self.page.wait_for_load_state("networkidle")
+        self.assertEqual(len(self.shown()), 3)
+        self.assertTrue(self.page.locator("#search-form").is_hidden())
+
+
+class ListHeadBrowserTest(LibraryBrowserTestCase):
+    def setUp(self):
+        super().setUp()
+        Feed.objects.filter(pk=self.feed.pk).update(kind="podcast")
+        self.items = daily(self.feed, 3)
+        for day, entry in zip((7, 8, 8), self.items, strict=True):
+            at = datetime(2026, 10, day, 12, tzinfo=UTC)
+            PlaybackState.objects.create(
+                user=self.user, entry=entry, status="heard", completed_at=at
+            )
+        self.page.set_viewport_size(WIDE)
+
+    def shown(self) -> int:
+        return self.page.locator("#list article").count()
+
+    def test_the_calendar_steps_back_and_filters_a_day(self):
+        self.page.goto(self.url("/history/?month=2026-11"))
+        self.page.locator("#history-calendar").wait_for()
+        self.page.click("#calendar-previous")
+        self.page.locator("#calendar-month", has_text="October 2026").wait_for()
+        dots = self.page.locator("#calendar-day-2026-10-08 [data-dot]")
+        self.assertEqual(dots.count(), 2)
+        self.page.click("#calendar-day-2026-10-08")
+        self.page.wait_for_url(self.url("/history/?day=2026-10-08"))
+        self.assertEqual(self.shown(), 2)
+        self.page.click("#calendar-clear")
+        self.page.wait_for_url(self.url("/history/"))
+        self.assertEqual(self.shown(), 3)
+        self.assertTrue(self.page.locator("#history-calendar").is_hidden())
+
+    def test_the_calendar_button_shows_and_hides_it(self):
+        self.page.goto(self.url("/history/"))
+        calendar = self.page.locator("#history-calendar")
+        self.assertTrue(calendar.is_hidden())
+        self.page.click("#toggle-calendar")
+        self.assertTrue(calendar.is_visible())
+        self.page.click("#toggle-calendar")
+        self.assertTrue(calendar.is_hidden())
+
+    def test_a_search_counts_the_open_calendar_again(self):
+        self.page.goto(self.url("/history/?month=2026-10"))
+        self.assertEqual(self.page.locator("#history-calendar [data-dot]").count(), 3)
+        self.page.click("#toggle-search")
+        with self.page.expect_response(lambda response: "q=zzz" in response.url):
+            self.page.locator("#search-input").type("zzz")
+        self.page.wait_for_load_state("networkidle")
+        self.assertTrue(self.page.locator("#history-calendar").is_visible())
+        self.assertEqual(self.page.locator("#calendar-month").inner_text(), "October 2026")
+        self.assertEqual(self.page.locator("#history-calendar [data-dot]").count(), 0)
+
+    def test_the_segments_switch_the_feeds_list(self):
+        self.page.goto(self.url(f"/feeds/{self.feed.pk}/"))
+        self.assertEqual(self.shown(), 0)
+        self.page.click("nav[aria-label=Status] >> text=Listened")
+        self.page.wait_for_url(self.url(f"/feeds/{self.feed.pk}-small-hours/history/"))
+        self.assertEqual(self.shown(), 3)

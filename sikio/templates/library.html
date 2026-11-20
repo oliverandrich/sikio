@@ -27,14 +27,91 @@
              class="min-w-0 lg:flex lg:h-svh lg:flex-col lg:border-r lg:border-line lg:bg-surface max-lg:group-has-[[data-entry-id]]/library:hidden">
             <div id="list-head" class="px-6 pt-6 pb-4 sm:px-12 lg:px-4 lg:pt-5 lg:pb-3">
                 <h1 class="text-title font-semibold">{{ title }}</h1>
-                {% partialdef total inline %}
-                    <p id="list-total"
-                       {% if oob %}hx-swap-oob="true"{% endif %}
-                       class="mt-1 font-mono text-meta tracking-tighter text-muted">
-                        {% blocktranslate count total=total %}{{ total }} item{% plural %}{{ total }} items{% endblocktranslate %}
-                    </p>
-                {% endpartialdef total %}
+                <div class="mt-1 flex min-h-9 items-center justify-between gap-3">
+                    {% partialdef total inline %}
+                        <p id="list-total"
+                           {% if oob %}hx-swap-oob="true"{% endif %}
+                           class="font-mono text-meta tracking-tighter text-muted">
+                            {% blocktranslate count total=total %}{{ total }} item{% plural %}{{ total }} items{% endblocktranslate %}
+                        </p>
+                    {% endpartialdef total %}
+                    <div class="flex shrink-0 items-center gap-1">
+                    {% if month.clear_url %}
+                        {# With a day selected, closing the calendar shows every day again. #}
+                        <a id="toggle-calendar"
+                           href="{{ month.clear_url }}"
+                           aria-expanded="true"
+                           aria-label="{% translate 'Calendar' %}"
+                           title="{% translate 'Calendar' %}"
+                           class="flex size-9 items-center justify-center rounded-full text-muted hover:bg-ground hover:text-ink aria-expanded:text-accent">
+                            {% lucide "calendar-days" size=18 aria_hidden="true" %}
+                        </a>
+                    {% elif month %}
+                        <button id="toggle-calendar"
+                                type="button"
+                                data-toggle
+                                aria-controls="history-calendar"
+                                aria-expanded="{{ calendar_open|yesno:'true,false' }}"
+                                aria-label="{% translate 'Calendar' %}"
+                                title="{% translate 'Calendar' %}"
+                                class="flex size-9 items-center justify-center rounded-full text-muted hover:bg-ground hover:text-ink aria-expanded:text-accent">
+                            {% lucide "calendar-days" size=18 aria_hidden="true" %}
+                        </button>
+                    {% endif %}
+                    <button id="toggle-search"
+                            data-toggle
+                            type="button"
+                            aria-controls="search-form"
+                            aria-expanded="{{ filters.q|yesno:'true,false' }}"
+                            aria-label="{% translate 'Search' %}"
+                            title="{% translate 'Search' %}"
+                            class="flex size-9 shrink-0 items-center justify-center rounded-full text-muted hover:bg-ground hover:text-ink aria-expanded:text-accent">
+                        {% lucide "search" size=18 aria_hidden="true" %}
+                    </button>
+                    </div>
+                </div>
+                {% comment %}
+                    The field searches as one types and replaces the list alone, so it keeps its
+                    focus. assets/js/list.mjs opens it, and empties the search when it closes.
+                {% endcomment %}
+                <form id="search-form"
+                      role="search"
+                      action="{{ search_url }}"
+                      hx-get="{{ search_url }}"
+                      hx-trigger="input changed delay:300ms from:#search-input, search from:#search-input, submit"
+                      hx-target="#list-scroll"
+                      hx-swap="outerHTML"
+                      hx-replace-url="true"
+                      {% if not filters.q %}hidden{% endif %}
+                      class="mt-2">
+                    {% if filters.day %}<input type="hidden" name="day" value="{{ filters.day|date:'Y-m-d' }}">{% endif %}
+                    {% blocktranslate asvar placeholder %}Search in {{ title }}{% endblocktranslate %}
+                    <input id="search-input"
+                           type="search"
+                           name="q"
+                           value="{{ filters.q }}"
+                           placeholder="{{ placeholder }}"
+                           aria-label="{{ placeholder }}"
+                           autocomplete="off"
+                           class="w-full rounded-full border border-control bg-surface px-4 py-2 text-label text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-accent">
+                </form>
+                {% if month %}
+                    {% include "_calendar.html" %}
+                {% endif %}
+                {% if segments %}
+                    {# A feed or tag shows its lists here; elsewhere lists are places in the sidebar. #}
+                    <nav aria-label="{% translate 'Status' %}" class="mt-3 flex flex-wrap gap-2">
+                        {% for segment in segments %}
+                            <a href="{{ segment.url }}"
+                               {% if segment.active %}aria-current="page"{% endif %}
+                               class="inline-flex min-h-8 items-center rounded-full border border-line bg-surface px-3 text-label text-ink hover:bg-ground aria-[current=page]:border-transparent aria-[current=page]:bg-accent aria-[current=page]:font-semibold aria-[current=page]:text-on-accent">
+                                {{ segment.label }}
+                            </a>
+                        {% endfor %}
+                    </nav>
+                {% endif %}
             </div>
+            {% partialdef scroll inline %}
             <div id="list-scroll"
                  tabindex="0"
                  class="border-t border-line focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-none">
@@ -76,6 +153,7 @@
                     </div>
                 {% endif %}
             </div>
+            {% endpartialdef scroll %}
         </div>
         {% include "_detail.html" %}
     </div>

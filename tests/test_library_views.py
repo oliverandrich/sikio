@@ -308,3 +308,117 @@ class DetailViewTest(LibraryViewTestCase):
             page.content.decode(),
             rf'id="play-{self.new.pk}"[^>]*hx-target="#item-detail"',
         )
+
+
+def opening_tag(page: str, start: str) -> str:
+    """The opening tag that begins with `start`."""
+    tag = page[page.index(start) :]
+    return tag[: tag.index(">")]
+
+
+class SearchViewTest(LibraryViewTestCase):
+    def setUp(self):
+        super().setUp()
+        Entry.objects.filter(pk=self.new.pk).update(search_text="new one")
+        Entry.objects.filter(pk=self.queued.pk).update(search_text="queued one")
+
+    def search(self, path: str) -> str:
+        page = self.client.get(path, headers={"HX-Request": "true", "HX-Target": "div#list-scroll"})
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("HX-Target", page["Vary"])
+        return page.content.decode()
+
+    def test_the_field_opens_with_a_search(self):
+        closed = self.get("/all/").content.decode()
+        self.assertRegex(closed, r'id="toggle-search"[^>]*aria-expanded="false"')
+        self.assertRegex(closed, r'<form id="search-form"[^>]*hidden')
+        opened = self.get("/all/?q=new").content.decode()
+        self.assertRegex(opened, r'id="toggle-search"[^>]*aria-expanded="true"')
+        self.assertNotRegex(opened, r'<form id="search-form"[^>]*hidden')
+        self.assertRegex(opened, r'name="q"[^>]*value="new"')
+
+    def test_the_field_searches_the_list_as_one_types(self):
+        form = opening_tag(self.get("/all/").content.decode(), '<form id="search-form"')
+        self.assertIn('hx-get="/all/"', form)
+        self.assertIn('hx-target="#list-scroll"', form)
+        self.assertIn("delay:300ms", form)
+        self.assertIn('hx-replace-url="true"', form)
+
+    def test_a_search_renders_the_list_alone(self):
+        content = self.search("/all/?q=new")
+        self.assertIn('id="list-scroll"', content)
+        self.assertIn(f'id="entries-{self.new.pk}"', content)
+        self.assertNotIn(f'id="entries-{self.queued.pk}"', content)
+        self.assertRegex(content, r'id="list-total"[^>]*hx-swap-oob="true"')
+        self.assertNotIn('id="sidebar"', content)
+        self.assertNotIn('id="item-detail"', content)
+
+    def test_a_search_without_matches_says_so(self):
+        self.assertIn("Nothing matches “bridges”.", self.search("/all/?q=bridges"))
+
+    def test_a_search_keeps_the_shown_item_and_the_day(self):
+        page = self.get(f"/history/{self.new.pk}/?day=2026-10-07").content.decode()
+        form = opening_tag(page, '<form id="search-form"')
+        self.assertIn(f'hx-get="/history/{self.new.pk}-new-one/"', form)
+        self.assertRegex(page, r'name="day"\s+value="2026-10-07"')
+        # The calendar's month belongs to the search form as well.
+        self.assertRegex(page, r'name="month"\s+value="2026-10"\s+form="search-form"')
+
+
+class ListHeadTest(LibraryViewTestCase):
+    def setUp(self):
+        super().setUp()
+        state = PlaybackState.objects.get(entry=self.queued)
+        state.status = PlaybackStatus.HEARD
+        state.completed_at = datetime(2026, 10, 7, 12, tzinfo=UTC)
+        state.save()
+
+    def test_the_history_offers_a_closed_calendar(self):
+        content = self.get("/history/").content.decode()
+        self.assertRegex(content, r'<button id="toggle-calendar"[^>]*aria-expanded="false"')
+        self.assertRegex(content, r'<div id="history-calendar"\s+hidden')
+        self.assertNotIn('id="history-calendar"', self.get("/inbox/").content.decode())
+
+    def test_a_day_opens_the_calendar_on_its_month(self):
+        content = self.get("/history/?day=2026-10-07").content.decode()
+        self.assertNotRegex(content, r'<div id="history-calendar"\s+hidden')
+        self.assertRegex(content, r'id="calendar-month"[^>]*>\s*October 2026')
+        self.assertRegex(
+            content, r'id="calendar-day-2026-10-07"\s+href="/history/"\s+aria-current="date"'
+        )
+        self.assertRegex(content, r'<a id="toggle-calendar"\s+href="/history/"')
+
+    def test_a_month_loads_alone_for_the_calendar(self):
+        page = self.client.get(
+            "/history/?month=2026-10",
+            headers={"HX-Request": "true", "HX-Target": "div#history-calendar"},
+        )
+        content = page.content.decode()
+        self.assertIn('<div id="history-calendar"', content)
+        self.assertNotIn('id="list-head"', content)
+        self.assertIn('href="/history/?day=2026-10-07"', content)
+        self.assertIn('hx-get="?month=2026-09"', content)
+        self.assertNotIn('id="list"', content)
+
+    def test_an_invalid_month_shows_this_month(self):
+        for month in ("2026-13", "x", "2026-1"):
+            with self.subTest(month):
+                self.assertEqual(self.get(f"/history/?month={month}").status_code, 200)
+
+    def test_a_feed_offers_its_lists(self):
+        content = self.get(f"/feeds/{self.feed.pk}/").content.decode()
+        self.assertRegex(
+            content, rf'href="/feeds/{self.feed.pk}-small-hours/"\s+aria-current="page"'
+        )
+        self.assertIn(f'href="/feeds/{self.feed.pk}-small-hours/history/"', content)
+        self.assertNotIn('aria-label="Status"', self.get("/inbox/").content.decode())
+
+    def test_a_search_in_the_history_counts_the_calendar_again(self):
+        page = self.client.get(
+            "/history/?q=nothing&month=2026-10",
+            headers={"HX-Request": "true", "HX-Target": "div#list-scroll"},
+        )
+        content = page.content.decode()
+        self.assertRegex(content, r'id="history-calendar"[^>]*hx-swap-oob="innerHTML"')
+        self.assertNotIn("calendar-day-2026-10-07", content)
+        self.assertNotIn('id="list-scroll" hx-swap-oob', content)

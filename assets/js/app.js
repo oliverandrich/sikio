@@ -8,7 +8,7 @@ import {
 } from "../ithibati/passkeys.mjs";
 import { register, update } from "./behaviors.mjs";
 import { TARGET, needsFullLoad } from "./page_fallback.mjs";
-import { markSelected, openList } from "./list.mjs";
+import { markSelected, openList, togglePanel } from "./list.mjs";
 import { mountQueue } from "./queue_sort.mjs";
 import { storeZone } from "./time_zone.mjs";
 
@@ -28,6 +28,9 @@ register("[data-passkey-add]", { mount: mountAddPasskey });
 register("#list", { mount: openList });
 register("#list[data-sortable]", { mount: mountQueue });
 register("#item-detail[data-entry-id]", { mount: markSelected });
+register("[data-toggle]", {
+  mount: (button) => button.addEventListener("click", () => togglePanel(button)),
+});
 
 document.addEventListener("htmx:after:swap", update);
 update();

@@ -167,6 +167,9 @@ Without htmx it redirects to the list.
 The whole queue's rows carry a drag handle; `assets/js/queue_sort.mjs` moves the row and posts `action=move` with its index.
 That answer is 204; after a refused move the page loads again through its boosted swap.
 A filtered queue has no handles: its indexes would count only the rows it shows.
+The search field sends `q` as one types and replaces `#list-scroll` alone, through `list_scroll.html`.
+`sikio.head` builds the list head: status segments within a feed or tag, and the history's month calendar.
+The calendar loads another month with `?month=YYYY-MM`; its days link to `?day=`.
 An item that leaves the list gives way to its neighbour, through `HX-Push-Url`.
 `assets/js/time_zone.mjs` stores the reader's IANA time zone in the `tz` cookie.
 Views pass it to `Filters.read()`, which falls back to `TIME_ZONE` for a missing or unknown zone.

@@ -1,0 +1,9 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{# The list alone, for the search field, with its count and calendar out of band. #}
+{% include "library.html#scroll" %}
+{% with oob=True %}
+    {% include "library.html#total" %}
+    {% if month %}
+        {% include "_calendar.html" %}
+    {% endif %}
+{% endwith %}

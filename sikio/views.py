@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from collections.abc import AsyncIterator, Callable, Iterable, Iterator, Mapping
+from dataclasses import replace
+from datetime import date
 from typing import cast
 
 from asgiref.sync import sync_to_async
@@ -19,13 +21,15 @@ from django.http import (
 from django.shortcuts import render
 from django.templatetags.static import static
 from django.urls import reverse
-from django.utils.cache import patch_cache_control, patch_vary_headers
+from django.utils import timezone
+from django.utils.cache import patch_cache_control
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods, require_POST
+from django.views.decorators.vary import vary_on_headers
 from django_htmx.middleware import HtmxDetails
 
 from sikio import library as library_queries
-from sikio import detail, paths, pictures, playback, rows, sidebar
+from sikio import detail, head, paths, pictures, playback, rows, sidebar
 from sikio.library import Filters
 from sikio.models import Entry, PlaybackStatus, SubscriptionsShown, User
 
@@ -78,6 +82,8 @@ def picture(request: HttpRequest, reference: str) -> HttpResponse:
 
 # htmx names a request's target by its tag and id.
 DETAIL_TARGET = "#item-detail"
+LIST_TARGET = "#list-scroll"
+CALENDAR_TARGET = "#history-calendar"
 
 
 def _start(user: User) -> dict[str, str]:
@@ -124,6 +130,8 @@ class HtmxHttpRequest(HttpRequest):
 
 @require_http_methods(["GET", "HEAD", "POST"])
 @login_required
+# The same URL answers with a page or a part of it, by the htmx target.
+@vary_on_headers("HX-Target")
 def library(
     request: HtmxHttpRequest,
     status: str | None = None,
@@ -154,27 +162,47 @@ def library(
     selected = None
     if item is not None and (selected := library_queries.entry(user, item)) is None:
         raise Http404
-    context |= {
-        "detail": selected and detail.read(selected, filters),
+    target = request.htmx.target or ""
+    links = {
         "list_url": paths.library_path(filters, name=title),
         "item_url": paths.library_path(filters, name=title, item=selected),
     }
-    if (request.htmx.target or "").endswith(DETAIL_TARGET):
+    if target.endswith(DETAIL_TARGET):
         # A row loads its detail beside the list, which stays as it is.
-        response = render(request, "item_detail.html", context)
-        patch_vary_headers(response, ("HX-Target",))
-        return response
+        shown = {"detail": selected and detail.read(selected, filters)}
+        return render(request, "item_detail.html", context | links | shown)
+    if filters.status == "heard":
+        today = timezone.localdate(timezone.now(), filters.zone)
+        month = _month(request.GET.get("month", ""))
+        calendar = head.calendar(user, filters, name=title, shown=month, today=today)
+        context |= {"month": calendar, "calendar_open": bool(month or filters.day)}
+        if target.endswith(CALENDAR_TARGET):
+            return render(request, "_calendar.html", context)
     window = rows.around(user, filters, selected) if selected else rows.first(user, filters)
     context |= {
         "window": window,
         "rows": rows.rows(window, filters, name=title, selected=item),
         "empty": None if window.entries else rows.nothing(filters),
         "total": library_queries.count(user, filters),
+    }
+    if target.endswith(LIST_TARGET):
+        # The search field reads the list as one types, beside the shown item.
+        return render(request, "list_scroll.html", context)
+    context |= links | {
+        "detail": selected and detail.read(selected, filters),
+        # The field sends `q`; hidden fields keep the day and the calendar's month.
+        "search_url": paths.library_path(
+            replace(filters, q="", day=None), name=title, item=selected
+        ),
+        "segments": head.segments(user, filters, name=title),
         "sidebar": sidebar.sidebar(user, filters),
     }
-    response = render(request, "library.html", context)
-    patch_vary_headers(response, ("HX-Target",))
-    return response
+    return render(request, "library.html", context)
+
+
+def _month(value: str) -> date | None:
+    """The first day of a month written as YYYY-MM, or None."""
+    return library_queries.parse_day(f"{value}-01") if len(value) == 7 else None
 
 
 # The actions on an item: each runs a playback function on the account, the id and the form.

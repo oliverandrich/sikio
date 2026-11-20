@@ -6,7 +6,7 @@ saved entries. Every entry query of a library page starts at `visible()`.
 """
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -25,7 +25,7 @@ from django.db.models import (
     TextChoices,
     Value,
 )
-from django.db.models.functions import Coalesce, NullIf
+from django.db.models.functions import Coalesce, NullIf, TruncDate
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -92,7 +92,7 @@ class Filters:
             feed=feed,
             tag=tag,
             q=params.get("q", "").strip()[:MAX_SEARCH],
-            day=_day(params.get("day")) if status == "heard" else None,
+            day=parse_day(params.get("day")) if status == "heard" else None,
             zone=_zone(zone),
         )
 
@@ -111,7 +111,8 @@ def _id(value: str | None) -> int | None:
     return number if 0 < number <= MAX_ID else None
 
 
-def _day(value: str | None) -> date | None:
+def parse_day(value: str | None) -> date | None:
+    """The date written as YYYY-MM-DD, or None."""
     try:
         return date.fromisoformat(value or "")
     except ValueError:
@@ -266,6 +267,25 @@ def _position(entry: Entry, order: Order) -> tuple:
         return (value is None, value or 0, entry.pk)
     # Newest first, undated last; among equal dates the higher id first.
     return (value is None, -value.timestamp() if value else 0, -entry.pk)
+
+
+def heard_days(user: User, filters: Filters, first: date, end: date) -> dict[date, int]:
+    """How many items the history holds per local day from `first` up to `end`.
+
+    The other filters apply, the day filter excepted. Days without heard items are absent.
+    """
+    days = (
+        filtered(user, replace(filters, status="heard", day=None))
+        .filter(
+            state_completed_at__gte=datetime.combine(first, time(), filters.zone),
+            state_completed_at__lt=datetime.combine(end, time(), filters.zone),
+        )
+        .annotate(local=TruncDate("state_completed_at", tzinfo=filters.zone))
+        .values("local")
+        .annotate(heard=Count("pk"))
+        .order_by()
+    )
+    return {day["local"]: day["heard"] for day in days}
 
 
 def count(user: User, filters: Filters) -> int:

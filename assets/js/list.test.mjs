@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { markSelected, openList } from "./list.mjs";
+import { markSelected, openList, togglePanel } from "./list.mjs";
 
 const view = (overflowY = "auto") => {
   const scrolled = [];
@@ -109,4 +109,51 @@ test("clears the selection when the item is not listed", () => {
   const rows = { querySelectorAll: () => [old], querySelector: () => null };
   markSelected({ dataset: { entryId: "9" } }, rows);
   assert.equal(old.getAttribute("aria-current"), null);
+});
+
+// A search button, its form and field; `events` records what the field dispatched.
+const search = ({ open = false, value = "" } = {}) => {
+  const events = [];
+  const attributes = new Map([["aria-expanded", String(open)]]);
+  const input = { value, focused: false, focus: () => (input.focused = true), dispatchEvent: (e) => events.push(e.type) };
+  const form = { hidden: !open, querySelector: () => input };
+  const button = {
+    getAttribute: (name) => attributes.get(name),
+    setAttribute: (name, v) => attributes.set(name, v),
+  };
+  return { button, form, input, events };
+};
+
+test("opening the search shows the field and focuses it", () => {
+  const { button, form, input, events } = search();
+  togglePanel(button, form);
+  assert.equal(form.hidden, false);
+  assert.equal(button.getAttribute("aria-expanded"), "true");
+  assert.equal(input.focused, true);
+  assert.deepEqual(events, []);
+});
+
+test("closing the search empties it and searches again", () => {
+  const { button, form, input, events } = search({ open: true, value: "bridges" });
+  togglePanel(button, form);
+  assert.equal(form.hidden, true);
+  assert.equal(button.getAttribute("aria-expanded"), "false");
+  assert.equal(input.value, "");
+  assert.deepEqual(events, ["search"]);
+});
+
+test("a panel without a search field only shows and hides", () => {
+  const { button } = search();
+  const panel = { hidden: true, querySelector: () => null };
+  togglePanel(button, panel);
+  assert.equal(panel.hidden, false);
+  togglePanel(button, panel);
+  assert.equal(panel.hidden, true);
+  assert.equal(button.getAttribute("aria-expanded"), "false");
+});
+
+test("closing an empty search sends nothing", () => {
+  const { button, form, events } = search({ open: true });
+  togglePanel(button, form);
+  assert.deepEqual(events, []);
 });

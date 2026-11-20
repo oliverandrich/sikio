@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The scroll position of a library list. It scrolls in its pane from lg, and with the page
-// below lg. Scroll anchoring is off for the list, so these functions alone move it.
+// A library list: its scroll position, its selected row and the panels of its head.
+// The list scrolls in its pane from lg, and with the page below lg. Scroll anchoring is off
+// for the list, so these functions alone move it.
 
 // On load, an item opened by URL may lie outside the viewport; a visible one stays where it is.
 // The server holds back the sentinel above that item: shown before the scroll, it would load
@@ -43,4 +44,24 @@ export function markSelected(detail, list = document.querySelector("#list")) {
     current.removeAttribute("aria-current");
   }
   list.querySelector(`#play-${detail.dataset.entryId}`)?.setAttribute("aria-current", "true");
+}
+
+// Shows or hides the panel a button controls, such as the search field or the calendar.
+// A search field takes the focus when it opens; closing it empties the search, and the
+// field's `search` event lists everything again.
+export function togglePanel(
+  button,
+  panel = document.getElementById(button.getAttribute("aria-controls")),
+) {
+  const opening = panel.hidden;
+  panel.hidden = !opening;
+  button.setAttribute("aria-expanded", String(opening));
+  const input = panel.querySelector("[type=search]");
+  if (!input) return;
+  if (opening) {
+    input.focus();
+  } else if (input.value) {
+    input.value = "";
+    input.dispatchEvent(new Event("search"));
+  }
 }

@@ -1,0 +1,68 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{# The history's month: days with heard items link to that day's history. #}
+{# Out of band only its content changes, so it stays open or closed. #}
+<div id="history-calendar"
+     {% if oob %}hx-swap-oob="innerHTML"{% elif not calendar_open %}hidden{% endif %}
+     class="mt-3">
+    {# The search sends the shown month, so the calendar stays on it. #}
+    <input type="hidden" name="month" value="{{ month.first|date:'Y-m' }}" form="search-form">
+    <div class="flex items-center justify-between">
+        {% partialdef step %}
+            {% querystring month=step as url %}
+            <a id="calendar-{{ direction }}"
+               href="{{ url }}"
+               hx-get="{{ url }}"
+               hx-target="#history-calendar"
+               hx-swap="outerHTML"
+               aria-label="{{ label }}"
+               title="{{ label }}"
+               class="flex size-9 items-center justify-center rounded-full text-muted hover:bg-ground hover:text-ink">
+                {% lucide icon size=18 aria_hidden="true" %}
+            </a>
+        {% endpartialdef step %}
+        {% translate "Previous month" as label %}
+        {% with step=month.previous direction="previous" icon="chevron-left" %}
+            {% partial step %}
+        {% endwith %}
+        <h2 id="calendar-month" aria-live="polite" class="text-label font-semibold">
+            {{ month.first|date:"YEAR_MONTH_FORMAT" }}
+        </h2>
+        {% if month.next %}
+            {% translate "Next month" as label %}
+            {% with step=month.next direction="next" icon="chevron-right" %}
+                {% partial step %}
+            {% endwith %}
+        {% else %}
+            <span class="size-9"></span>
+        {% endif %}
+    </div>
+    <div class="mt-1 grid grid-cols-7 gap-y-1 text-center">
+        {% for name in month.weekdays %}<span aria-hidden="true" class="text-meta text-muted">{{ name }}</span>{% endfor %}
+        {% for _ in month.blanks %}<span></span>{% endfor %}
+        {% for day in month.days %}
+            {% if day.url %}
+                <a id="calendar-day-{{ day.date|date:'Y-m-d' }}"
+                   href="{{ day.url }}"
+                   {% if day.selected %}aria-current="date"{% endif %}
+                   aria-label="{{ day.label }}"
+                   class="mx-auto flex size-9 flex-col items-center justify-center rounded-full text-label font-semibold text-ink hover:bg-ground aria-[current=date]:bg-accent aria-[current=date]:text-on-accent">
+                    {{ day.date.day }}
+                    <span aria-hidden="true" class="flex gap-0.5">
+                        {% for _ in day.dots %}<span data-dot class="size-1 rounded-full bg-current"></span>{% endfor %}
+                    </span>
+                </a>
+            {% else %}
+                <span class="mx-auto flex size-9 items-center justify-center text-label text-muted">{{ day.date.day }}</span>
+            {% endif %}
+        {% endfor %}
+    </div>
+    {% if month.clear_url %}
+        <a id="calendar-clear"
+           href="{{ month.clear_url }}"
+           class="mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-full bg-accent px-3 text-label font-semibold text-on-accent">
+            {{ filters.day|date:"MONTH_DAY_FORMAT" }}
+            {% lucide "x" size=14 aria_hidden="true" %}
+            <span class="sr-only">{% translate "Show all days" %}</span>
+        </a>
+    {% endif %}
+</div>
