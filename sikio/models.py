@@ -7,7 +7,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 from django.contrib.postgres.indexes import GinIndex
 from django.db import models
-from django.db.models import Q
+from django.db.models import F, Q
 from django.db.models.functions import Lower
 from django.utils.translation import gettext_lazy as _
 
@@ -245,8 +245,17 @@ class Entry(models.Model):
                 name="entry_description_format_valid",
             ),
         ]
+        # Both follow library._ordering(): newest first, undated last, the id breaking ties.
         indexes = [
-            models.Index(fields=["feed", "-published_at"], name="entry_feed_published"),
+            models.Index(
+                F("published_at").desc(nulls_last=True), F("id").desc(), name="entry_published"
+            ),
+            models.Index(
+                "feed",
+                F("published_at").desc(nulls_last=True),
+                F("id").desc(),
+                name="entry_feed_published",
+            ),
             # Serves search_text__contains, which compiles to LIKE '%…%'.
             GinIndex(
                 fields=["search_text"], opclasses=["gin_trgm_ops"], name="entry_search_text_trgm"
@@ -349,6 +358,14 @@ class PlaybackState(models.Model):
             models.CheckConstraint(
                 condition=Q(duration__isnull=True) | Q(duration__gt=0, duration__lte=LONGEST),
                 name="playback_duration_valid",
+            ),
+        ]
+        indexes = [
+            # The queue: its order, and the first and last rank.
+            models.Index(
+                fields=["user", "queue_rank"],
+                condition=Q(queue_rank__isnull=False),
+                name="playback_state_queue",
             ),
         ]
 
