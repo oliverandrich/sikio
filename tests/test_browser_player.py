@@ -595,6 +595,37 @@ class CueBrowserTest(PlayerBrowserTestCase):
         expect(self.page.locator("#player[data-playing]")).to_be_attached()
         self.assertLess(self.page.locator("#player audio").evaluate("a => a.currentTime"), 1)
 
+    def test_a_chapter_starts_the_entry_at_its_start(self):
+        self.page.locator("#item-chapters [data-chapter-at='2']").click()
+        expect(self.page.locator("#player[data-playing]")).to_be_attached()
+        self.assertGreaterEqual(
+            self.page.locator("#player audio").evaluate("a => a.currentTime"), 2
+        )
+        expect(self.page.locator("#item-chapters [data-chapter-at='2']")).to_have_attribute(
+            "aria-current", "true"
+        )
+
+    def test_a_chapter_of_the_playing_entry_moves_its_player_there(self):
+        self.page.locator("#start-playback").click()
+        expect(self.page.locator("#player[data-playing]")).to_be_attached()
+        self.pause()
+        session = self.page.locator("#player").get_attribute("data-session")
+        self.page.locator("#item-chapters [data-chapter-at='2']").click()
+        # A jump, not the playback running there: the file is paused near its start.
+        self.page.wait_for_function(
+            "() => document.querySelector('#player audio').currentTime >= 2", timeout=500
+        )
+        expect(self.page.locator("#player[data-playing]")).to_be_attached()
+        self.assertEqual(self.page.locator("#player").get_attribute("data-session"), session)
+
+    def test_the_marked_chapter_follows_the_playback(self):
+        self.page.locator("#start-playback").click()
+        first = self.page.locator("#item-chapters [data-chapter-at='0']")
+        expect(first).to_have_attribute("aria-current", "true")
+        second = self.page.locator("#item-chapters [data-chapter-at='2']")
+        expect(second).to_have_attribute("aria-current", "true", timeout=5000)
+        expect(first).not_to_have_attribute("aria-current", "true")
+
     def test_the_label_and_the_marks_follow_the_playback(self):
         self.page.locator("#start-playback").click()
         chapter = self.page.locator("#player [data-audio-chapter]")

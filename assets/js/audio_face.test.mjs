@@ -5,6 +5,7 @@ import { test } from "node:test";
 import {
   chapterAt,
   clock,
+  currentChapter,
   left,
   nextSpeed,
   paint,
@@ -111,4 +112,17 @@ test("while the pointer hovers the bar, the label keeps the hovered chapter", ()
   sample.parts.chapter.textContent = "Intro";
   paint(sample, 90, 600);
   assert.equal(sample.parts.chapter.textContent, "Intro");
+});
+
+test("the current chapter is the last one begun", () => {
+  const starts = [0, 60, 300];
+  assert.equal(currentChapter(starts, 0), 0);
+  assert.equal(currentChapter(starts, 59.9), 0);
+  assert.equal(currentChapter(starts, 60), 1);
+  assert.equal(currentChapter(starts, 4000), 2);
+});
+
+test("before the first chapter none is current", () => {
+  assert.equal(currentChapter([10, 60], 5), -1);
+  assert.equal(currentChapter([], 5), -1);
 });

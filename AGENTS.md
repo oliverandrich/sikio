@@ -221,6 +221,7 @@ A pinned player sticks to the detail column's top from lg, and below the top bar
 `compact`: from lg elsewhere, a window at the bottom left; sidebar and list pad their end for it.
 `floating`: below lg elsewhere, the capsule above the tab bar with a progress line.
 The cue sticks like a pinned player, so neither moves when playback starts.
+The detail's chapters play their entry from their start; `assets/js/chapters.mjs` marks the one at the position.
 The player never moves in the DOM, since a moved iframe loads again.
 A YouTube entry plays in the youtube-nocookie embed, with `origin` from `SITE_URL`.
 `assets/js/youtube.mjs` wraps the IFrame API in `YouTubeMedia`, which acts like a media element.

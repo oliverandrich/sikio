@@ -160,15 +160,24 @@
                      class="mx-auto flex w-full max-w-[80ch] flex-col gap-3 pt-2">
                 <h2 class="text-[26px] leading-tight font-semibold">{{ detail.entry.title }}</h2>
                 {% if detail.chapters %}
+                    {% comment %}
+                        A chapter plays the entry from its start; while the dock plays it, the
+                        list marks the chapter at the position. See assets/js/chapters.mjs.
+                    {% endcomment %}
                     <nav id="item-chapters"
+                         data-entry="{{ detail.entry.pk }}"
                          aria-label="{% translate 'Chapters' %}"
                          class="rounded-xl bg-ground p-2">
                         <ol class="flex flex-col">
                             {% for chapter in detail.chapters %}
-                                <li {% if forloop.counter0 == detail.current %}aria-current="true"{% endif %}
-                                    class="flex items-baseline gap-3 rounded-lg px-2 py-1.5 text-label aria-[current]:bg-surface aria-[current]:font-semibold aria-[current]:text-accent">
-                                    <span class="w-14 shrink-0 font-mono text-meta text-muted tabular-nums">{{ chapter.time }}</span>
-                                    <span>{{ chapter.title }}</span>
+                                <li>
+                                    <button type="button"
+                                            data-chapter-at="{{ chapter.at }}"
+                                            {% if forloop.counter0 == detail.current %}aria-current="true"{% endif %}
+                                            class="flex w-full items-baseline gap-3 rounded-lg px-2 py-1.5 text-left text-label hover:bg-surface focus-visible:outline-2 focus-visible:outline-accent aria-[current]:bg-surface aria-[current]:font-semibold aria-[current]:text-accent">
+                                        <span class="w-14 shrink-0 font-mono text-meta text-muted tabular-nums">{{ chapter.time }}</span>
+                                        <span>{{ chapter.title }}</span>
+                                    </button>
                                 </li>
                             {% endfor %}
                         </ol>

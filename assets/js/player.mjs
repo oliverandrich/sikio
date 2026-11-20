@@ -4,6 +4,7 @@
 // brings the dock back paused while that session still owns the entry.
 import { bindCue } from "./audio_cue.mjs";
 import { bindFace } from "./audio_face.mjs";
+import { markChapter } from "./chapters.mjs";
 import { csrfToken } from "./csrf.mjs";
 import { announce } from "./media_session.mjs";
 import { YouTubeMedia, connect } from "./youtube.mjs";
@@ -129,6 +130,9 @@ export function mountPlayer(player) {
     reporter.save({ force: true });
   });
   on(media, "seeked", () => reporter.save({ force: true }));
+  for (const name of ["timeupdate", "seeked"]) {
+    on(media, name, () => markChapter(ids.entry, media.currentTime));
+  }
   // Fires only while playing; the reporter saves every five seconds at most. The capsule's
   // progress line reads --played.
   on(media, "timeupdate", () => {

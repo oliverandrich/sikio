@@ -9,6 +9,7 @@ import {
 import { register, update } from "./behaviors.mjs";
 import { sendToken } from "./csrf.mjs";
 import { TARGET, needsFullLoad } from "./page_fallback.mjs";
+import { mountChapters } from "./chapters.mjs";
 import { openDialog } from "./dialogs.mjs";
 import { schedulePlacement, unwatchPlayer, watchPlayer } from "./dock_place.mjs";
 import { markSelected, mountToggle, openList, selectFirst } from "./list.mjs";
@@ -18,6 +19,7 @@ import {
   mountPlayer,
   mountVideoCue,
   rejoinPlayer,
+  startEntry,
   unmountPlayer,
 } from "./player.mjs";
 import { onReaderKey } from "./reader_keys.mjs";
@@ -48,6 +50,7 @@ register("[data-toggle]", { mount: mountToggle });
 register("#player", { mount: mountPlayer, unmount: unmountPlayer });
 register("#player-dock", { mount: rejoinPlayer });
 register("#audio-cue", { mount: mountAudioCue });
+register("#item-chapters", { mount: (list) => mountChapters(list, startEntry) });
 register(".video-cue[data-play-entry]", { mount: mountVideoCue });
 register("#player", { mount: watchPlayer, unmount: unwatchPlayer });
 

@@ -117,6 +117,13 @@ class CueTest(PlayerViewTestCase):
         self.assertNotIn("disabled", seek)
         self.assertIn('value="125"', seek)
 
+    def test_each_chapter_plays_from_its_start(self):
+        chapters = [{"at": 0, "title": "Opening"}, {"at": 60, "title": "News"}]
+        Entry.objects.filter(pk=self.one.pk).update(chapters=chapters)
+        page = self.client.get(f"/queue/{self.one.pk}/")
+        self.assertRegex(page.content.decode(), rf'id="item-chapters"\s+data-entry="{self.one.pk}"')
+        self.assertContains(page, 'data-chapter-at="60"')
+
     def test_a_heard_entry_cues_from_the_start(self):
         Entry.objects.filter(pk=self.one.pk).update(duration=600)
         self.state(self.alice, self.one, position=590, status=PlaybackStatus.HEARD)

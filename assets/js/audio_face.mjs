@@ -66,10 +66,19 @@ const write = (element, text) => {
 export const part = (face, name) => face.querySelector(`[data-audio-${name}]`);
 const marks = (face) => [...face.querySelectorAll("[data-audio-mark]")];
 
+// The index of the last chapter begun at `position`; -1 before the first.
+export function currentChapter(starts, position) {
+  return starts.findLastIndex((start) => start <= position);
+}
+
 // The title of the chapter at `position`; empty before the first or without chapters.
 export function chapterAt(face, position) {
-  const begun = marks(face).filter((mark) => Number(mark.dataset.at) <= position);
-  return begun.at(-1)?.dataset.title ?? "";
+  const listed = marks(face);
+  const index = currentChapter(
+    listed.map((mark) => Number(mark.dataset.at)),
+    position,
+  );
+  return listed[index]?.dataset.title ?? "";
 }
 
 // Places the marks for `duration`; a mark at 0 or at or past the end is hidden.
