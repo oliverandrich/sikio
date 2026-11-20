@@ -180,6 +180,10 @@ def library(
     selected = None
     if item is not None and (selected := library_queries.entry(user, item)) is None:
         raise Http404
+    if selected and request.GET.get("part") == "reading":
+        # The detail came without a chapters file; this request waits for its fetch.
+        reading = {"detail": detail.read(selected, filters, fetch=True)}
+        return render(request, "_detail.html#reading", context | reading)
     target = request.htmx.target or ""
     links = {
         "list_url": paths.library_path(filters, name=title),

@@ -2,10 +2,12 @@
 from datetime import UTC, datetime
 from unittest import mock
 
+import httpx2
 from model_bakery import baker
 from test_plus.test import TestCase
 
 from sikio import rows
+from tests.utils import feed_server
 from sikio.models import (
     Entry,
     Feed,
@@ -438,3 +440,25 @@ class TotalTest(LibraryViewTestCase):
         Entry.objects.filter(pk=self.new.pk).update(search_text="new one")
         self.assertEqual(self.get("/all/?q=new").context["total"], 1)
         self.assertEqual(self.get("/history/?day=2026-10-07").context["total"], 0)
+
+
+class ReadingTest(LibraryViewTestCase):
+    def setUp(self):
+        super().setUp()
+        Entry.objects.filter(pk=self.new.pk).update(chapters_url="https://example.org/c.json")
+
+    def test_a_pending_chapters_file_loads_after_the_detail(self):
+        content = self.get(f"/inbox/{self.new.pk}/").content.decode()
+        self.assertRegex(
+            content,
+            rf'id="item-reading"\s+hx-get="/inbox/{self.new.pk}-new-one/"[^>]*hx-trigger="load"',
+        )
+
+    def test_the_reading_part_fetches_the_chapters(self):
+        body = b'{"chapters": [{"startTime": 0, "title": "A"}, {"startTime": 75, "title": "B"}]}'
+        with feed_server(lambda request: httpx2.Response(200, content=body)):
+            part = self.get(f"/inbox/{self.new.pk}/?part=reading")
+        content = part.content.decode()
+        self.assertTrue(content.lstrip().startswith('<section id="item-reading"'))
+        self.assertIn('id="item-chapters"', content)
+        self.assertNotIn('hx-trigger="load"', content)

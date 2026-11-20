@@ -22,10 +22,12 @@ class DetailTestCase(LibraryTestCase):
         Feed.objects.filter(pk=self.feed.pk).update(kind=FeedKind.PODCAST)
         self.subscribe(self.alice)
 
-    def read(self, entry: Entry, filters: Filters = UTC_FILTERS) -> detail.Detail:
+    def read(
+        self, entry: Entry, filters: Filters = UTC_FILTERS, *, fetch: bool = False
+    ) -> detail.Detail:
         found = library.entry(self.alice, entry.pk)
         assert found
-        return detail.read(found, filters)
+        return detail.read(found, filters, fetch=fetch)
 
 
 class ChaptersAndNotesTest(DetailTestCase):
@@ -43,14 +45,27 @@ class ChaptersAndNotesTest(DetailTestCase):
         self.assertEqual([c["title"] for c in shown.chapters], ["One", "Two"])
         self.assertIn("Middle", shown.notes or "")
 
-    def test_a_chapters_file_loads_on_first_view(self):
+    def test_a_chapters_file_waits_for_its_own_request(self):
+        # The test runner refuses every network request, so a fetch here would fail the test.
+        shown = self.read(self.episode("a", chapters_url="https://example.org/c.json"))
+        self.assertTrue(shown.pending)
+        self.assertEqual(shown.chapters, [])
+
+    def test_a_chapters_file_loads_when_asked(self):
         body = b'{"chapters": [{"startTime": 0, "title": "A"}, {"startTime": 75, "title": "B"}]}'
         entry = self.episode("a", chapters_url="https://example.org/c.json")
         with feed_server(lambda request: httpx2.Response(200, content=body)):
-            shown = self.read(entry)
+            shown = self.read(entry, fetch=True)
         self.assertEqual([c["time"] for c in shown.chapters], ["0:00", "1:15"])
+        self.assertFalse(shown.pending)
         entry.refresh_from_db()
         self.assertEqual(len(entry.chapters or []), 2)
+
+    def test_a_failed_chapters_file_is_not_pending(self):
+        entry = self.episode("a", chapters_url="https://example.org/c.json")
+        with feed_server(lambda request: httpx2.Response(404)):
+            self.assertFalse(self.read(entry, fetch=True).pending)
+        self.assertFalse(self.read(entry).pending)
 
     def test_the_current_chapter_follows_the_position(self):
         entry = self.episode("a", description=LISTED, duration=600)

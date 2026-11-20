@@ -34,6 +34,8 @@ class Detail(rows.Shown):
     current: int | None
     # The picture view's URL of the feed icon; empty when the source shows its initial.
     icon: str
+    # Its chapters file waits for its first fetch.
+    pending: bool
 
     @property
     def queued(self) -> bool:
@@ -76,9 +78,13 @@ class Detail(rows.Shown):
         return None
 
 
-def read(entry: Entry, filters: Filters) -> Detail:
-    """The detail of `entry`. The first call fetches a missing chapters file."""
-    chapters.load(entry)
+def read(entry: Entry, filters: Filters, *, fetch: bool = False) -> Detail:
+    """The detail of `entry`; with `fetch`, a chapters file that was never fetched loads first.
+
+    Without it the detail is `pending` and loads its chapters and notes in a request of its own.
+    """
+    if fetch:
+        chapters.load(entry)
     found, text = chapters.of(entry, rows.length(entry))
     icons = pictures.source_icons(entry.feed)
     published = entry.published_at
@@ -89,6 +95,7 @@ def read(entry: Entry, filters: Filters) -> Detail:
         current=_current(entry, found),
         notes=notes.render(text, entry.description_format),
         icon=pictures.url(icons) if icons else "",
+        pending=chapters.pending(entry),
     )
 
 

@@ -45,14 +45,10 @@ def load(entry: Entry) -> list[dict] | None:
     The file is fetched on the first call and kept on the shared entry. A file without chapters
     is kept as an empty list. A failed fetch is not kept; the next attempt waits RETRY_AFTER.
     """
-    if entry.chapters is not None:
+    if not pending(entry):
         return entry.chapters
     url = entry.chapters_url
-    if not url:
-        return None
-    failed = f"chapters-failed:{entry.pk}:{hashlib.sha256(url.encode()).hexdigest()}"
-    if cache.get(failed):
-        return None
+    failed = _failed(entry)
     try:
         response = http.get(url, max_bytes=MAX_BYTES, timeout=FETCH_TIMEOUT)
     except http.FetchError:
@@ -64,6 +60,21 @@ def load(entry: Entry) -> list[dict] | None:
     # A refresh may have changed the chapters file meanwhile; its chapters load on the next call.
     Entry.objects.filter(pk=entry.pk, chapters_url=url).update(chapters=entry.chapters)
     return entry.chapters
+
+
+def pending(entry: Entry) -> bool:
+    """Whether the entry's chapters file waits for its first fetch.
+
+    After a failed fetch it does not, until RETRY_AFTER has passed.
+    """
+    if entry.chapters is not None or not entry.chapters_url:
+        return False
+    return not cache.get(_failed(entry))
+
+
+def _failed(entry: Entry) -> str:
+    # The cache key of a failed fetch, for this entry and this address.
+    return f"chapters-failed:{entry.pk}:{hashlib.sha256(entry.chapters_url.encode()).hexdigest()}"
 
 
 def from_json(body: bytes) -> list[dict]:

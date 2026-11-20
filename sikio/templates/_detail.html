@@ -128,8 +128,15 @@
                     </details>
                 </div>
             </div>
-            {# Title and notes share one centred column of at most 80ch. #}
-            <section class="mx-auto flex w-full max-w-[80ch] flex-col gap-3 pt-2">
+            {% comment %}
+                Title, chapters and notes, in one centred column of at most 80ch. A chapters
+                file that was never fetched loads in a request of its own, so the detail does
+                not wait for it.
+            {% endcomment %}
+            {% partialdef reading inline %}
+            <section id="item-reading"
+                     {% if detail.pending %}hx-get="{{ item_url }}" hx-vals='{"part": "reading"}' hx-trigger="load" hx-swap="outerHTML"{% endif %}
+                     class="mx-auto flex w-full max-w-[80ch] flex-col gap-3 pt-2">
                 <h2 class="text-[26px] leading-tight font-semibold">{{ detail.entry.title }}</h2>
                 {% if detail.chapters %}
                     <nav id="item-chapters"
@@ -154,6 +161,7 @@
                     {% endif %}
                 </div>
             </section>
+            {% endpartialdef reading %}
         </article>
     {% elif missing %}
         <p id="item-missing" role="alert" class="py-12 text-center text-muted">

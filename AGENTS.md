@@ -326,6 +326,7 @@ Administrators remove shared content in the admin: deleting a feed cascades to e
 Deleting an entry goes through `store.remove_entries()`, which also blocks it in its feed.
 `store()` skips blocked entries; deleting the `BlockedEntry` lets a refresh add the entry again.
 `sikio.feeds.chapters.load()` fetches a chapters file on first use and keeps the result on the entry.
+The detail renders without a pending file; `#item-reading` then loads it with `?part=reading`.
 A failed fetch is not kept; the cache holds the next attempt back for an hour.
 `chapters.of()` returns an entry's chapters and its notes; without two explicit chapters it reads timestamps from the notes.
 `sikio.pictures` fetches publisher pictures and caches them in `PICTURE_CACHE_DIR`; pages never load them directly.

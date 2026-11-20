@@ -7,11 +7,13 @@ from datetime import UTC, datetime
 from django.conf import settings
 from django.test import Client
 from model_bakery import baker
+import httpx2
 from playwright.sync_api import Locator, ViewportSize
 
 from sikio import playback, rows
 from sikio.models import Entry, Feed, PlaybackState, Subscription, Tag, User
 from tests.browser import BrowserTestCase
+from tests.utils import feed_server
 from tests.test_library import daily
 
 PHONE = ViewportSize(width=390, height=844)
@@ -204,6 +206,16 @@ class DetailBrowserTest(LibraryBrowserTestCase):
         self.page.locator(f"#entries-{self.items[rows.BATCH].pk}").wait_for()
         self.page.wait_for_load_state("networkidle")
         self.assertGreater(self.scroll_top("#list-scroll"), WIDE["height"])
+
+    def test_a_chapters_file_loads_after_the_detail(self):
+        chapters = '[{"startTime": 0, "title": "Opening"}, {"startTime": 75, "title": "Talk"}]'
+        body = f'{{"chapters": {chapters}}}'.encode()
+        Entry.objects.filter(pk=self.items[0].pk).update(chapters_url="https://example.org/c.json")
+        self.page.set_viewport_size(WIDE)
+        with feed_server(lambda request: httpx2.Response(200, content=body)):
+            self.page.goto(self.url(f"/inbox/{self.items[0].pk}/"))
+            self.page.locator("#item-chapters", has_text="Talk").wait_for()
+        self.assertEqual(self.page.locator("#item-notes").inner_text(), "Notes of the item")
 
     def test_wide_screens_scroll_list_and_detail_apart(self):
         self.page.set_viewport_size(WIDE)
