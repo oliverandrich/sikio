@@ -21,5 +21,6 @@ class ProjectConfig(AppConfig):
         # that cached loggers hold.
         log_config.configure()
         log_config.connect()
+        import_module(f"{self.name}.receivers").connect()
         cache = import_module(f"{self.name}.cache")
         post_migrate.connect(cache.create_cache_tables, sender=self)

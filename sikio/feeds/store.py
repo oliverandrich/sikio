@@ -204,15 +204,15 @@ def search_text(entry: Entry) -> str:
 def deliver(feed: Feed, entries: list[Entry]) -> None:
     """Applies each subscription's delivery to new entries of `feed`, oldest first.
 
-    `queue` appends them to the account's queue and `skip` archives them. `inbox` needs no row:
-    an entry without a playback state is new. Runs inside the transaction that stores them.
+    `inbox` gives them the status new, `queue` appends them to the account's queue and `skip`
+    archives them. A Short the subscription hides gets no state until it shows; see
+    library.configure(). Runs inside the transaction that stores them.
     """
     if not entries:
         return
     now = timezone.now()
     subscriptions = (
         Subscription.objects.filter(feed=feed)
-        .exclude(delivery=Delivery.INBOX)
         # Queue locks are held until the store commits; a fixed order prevents deadlocks.
         .order_by("user")
         .values_list("user", "delivery", "shorts")
@@ -221,8 +221,10 @@ def deliver(feed: Feed, entries: list[Entry]) -> None:
         shown = [entry.pk for entry in entries if shorts or not entry.short]
         if delivery == Delivery.QUEUE:
             append_to_queue(user_id, shown)
-        else:
+        elif delivery == Delivery.SKIP:
             archive(user_id, shown, now)
+        else:
+            add_new(user_id, shown)
 
 
 def append_to_queue(user_id: int, entry_ids: Sequence[int]) -> None:
@@ -240,6 +242,17 @@ def append_to_queue(user_id: int, entry_ids: Sequence[int]) -> None:
             PlaybackState(user_id=user_id, entry_id=entry_id, queue_rank=last + n)
             for n, entry_id in enumerate(entry_ids, 1)
         ],
+        ignore_conflicts=True,
+    )
+
+
+def add_new(user_id: int, entry_ids: Sequence[int]) -> None:
+    """Gives the entries the status new for the account. An entry with a playback state keeps it.
+
+    Every entry an account sees has a state, so library.tally() counts states alone.
+    """
+    PlaybackState.objects.bulk_create(
+        [PlaybackState(user_id=user_id, entry_id=entry_id) for entry_id in entry_ids],
         ignore_conflicts=True,
     )
 

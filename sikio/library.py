@@ -150,6 +150,7 @@ def visible(user: User) -> QuerySet[Entry]:
             source_name=Coalesce(NullIf("sub__name", Value("")), "feed__title"),
             followed=ExpressionWrapper(Q(sub__isnull=False), output_field=BooleanField()),
             favourite=favourite,
+            # Every entry shown has a state; this covers a database before migration 0009.
             state_status=Coalesce("state__status", Value(PlaybackStatus.NEW)),
             state_position=F("state__position"),
             state_duration=F("state__duration"),
@@ -295,34 +296,36 @@ def count(user: User, filters: Filters) -> int:
     return filtered(user, filters).count()
 
 
+# The lists tally() counts: those of unfinished entries, which a page's sidebar shows.
+COUNTED = ("inbox", "queue", "open")
+
+
 @dataclass(frozen=True)
 class Tally:
-    """The count of each list, feed and tag a library page links to."""
+    """The count of the unfinished lists, and the unfinished entries per feed and tag."""
 
     lists: dict[str, int]
     sources: dict[int, int]
     tags: dict[int, int]
-    # Each list's count per feed, and each tag's feeds, from which the counts above are summed.
+    # Each counted list per feed, and each tag's feeds, from which the counts above are summed.
     by_feed: dict[int, dict[str, int]]
     tagged: dict[int, list[int]]
 
     def total(self, filters: Filters) -> int:
-        """The count of the list `filters` selects, without its search or day."""
-        return _sum(_within(self.by_feed, self.tagged, filters), filters.status or "all")
+        """The count of the list `filters` selects, which is one of COUNTED, without its search
+        or day."""
+        return _sum(_within(self.by_feed, self.tagged, filters), filters.status)
 
 
-def tally(user: User, filters: Filters) -> Tally:
-    """Counts each list, feed and tag under the active filters, in two queries.
+def tally(user: User) -> Tally:
+    """Counts the unfinished lists of the account, per feed and per tag, in two queries.
 
-    Each count applies the other active filters and replaces only its own. Feed and tag counts
-    ignore both the feed and the tag filter; without a status filter they count unfinished
-    entries. Search and day apply to none of them.
+    Every entry the account sees has a playback state, so the count starts at the states of
+    unfinished entries, not at every entry the account sees.
     """
     by_feed, tagged = _counts(user), _tag_feeds(user)
-    selected = _within(by_feed, tagged, filters)
-    lists = {name: _sum(selected, name) for name in (*LISTS, "all")}
-    within = filters.status or "open"
-    sources = {feed: counts[within] for feed, counts in by_feed.items()}
+    lists = {name: _sum(list(by_feed.values()), name) for name in COUNTED}
+    sources = {feed: counts["open"] for feed, counts in by_feed.items()}
     tags = {tag: sum(sources.get(feed, 0) for feed in feeds) for tag, feeds in tagged.items()}
     return Tally(lists, sources, tags, by_feed, tagged)
 
@@ -343,10 +346,37 @@ def _sum(selected: list[dict[str, int]], name: str) -> int:
 
 
 def _counts(user: User) -> dict[int, dict[str, int]]:
-    """The account's visible entries per feed: how many each list holds, and all of them."""
-    lists = {name: Count("pk", filter=_in_list(name)) for name in LISTS}
-    rows = visible(user).values("feed").annotate(all=Count("pk"), **lists).order_by()
-    return {row.pop("feed"): row for row in rows}
+    """The account's unfinished entries per feed, by the list each is in.
+
+    The conditions match _in_list() and visible(), with the state's own columns.
+    """
+    new = PlaybackStatus.NEW
+    unfinished = Q(status__in=[new, PlaybackStatus.IN_PROGRESS])
+    queued = Q(queue_rank__isnull=False)
+    rows = (
+        PlaybackState.objects.filter(unfinished | queued, _seen(user), user=user)
+        .values("entry__feed")
+        .annotate(
+            inbox=Count("pk", filter=Q(status=new, queue_rank__isnull=True)),
+            queue=Count("pk", filter=queued),
+            open=Count("pk", filter=unfinished),
+        )
+        .order_by()
+    )
+    return {row.pop("entry__feed"): row for row in rows}
+
+
+def _seen(user: User) -> Q:
+    """Whether the account sees a state's entry, as visible() decides from the entry's side."""
+    followed = Subscription.objects.filter(user=user, feed=OuterRef("entry__feed"))
+    saved = User.saved.through.objects.filter(user=user, entry=OuterRef("entry"))
+    starred = User.favourites.through.objects.filter(user=user, entry=OuterRef("entry"))
+    return (
+        Q(Exists(followed.filter(shorts=True)))
+        | Q(Exists(followed), entry__short=False)
+        | Q(Exists(saved))
+        | Q(Exists(starred))
+    )
 
 
 def _tag_feeds(user: User) -> dict[int, list[int]]:
@@ -477,14 +507,26 @@ def _place_present(subscription: Subscription, existing: str) -> None:
         store.append_to_queue(user, [row.pk for row in taken if row.pk not in chosen])
     kept = chosen | {row.pk for row in taken}
     store.archive(user, [row.pk for row in rows if row.pk not in kept], timezone.now())
+    store.add_new(user, list(kept))
 
 
 def unsubscribe(user: User, pk: int) -> None:
     """Deletes the account's subscription. The shared feed, its entries and progress remain.
 
-    Raises Subscription.DoesNotExist for another account's subscription.
+    Untouched states go: new, at the start and not queued, of entries neither saved nor starred.
+    They hold nothing, and a new subscription places the present entries afresh. Raises
+    Subscription.DoesNotExist for another account's subscription.
     """
-    Subscription.objects.get(user=user, pk=pk).delete()
+    with transaction.atomic():
+        subscription = Subscription.objects.get(user=user, pk=pk)
+        PlaybackState.objects.filter(
+            user=user,
+            entry__feed__subscriptions=subscription,
+            status=PlaybackStatus.NEW,
+            position=0,
+            queue_rank__isnull=True,
+        ).exclude(entry__saved_by=user).exclude(entry__favoured_by=user).delete()
+        subscription.delete()
 
 
 def pause(user: User, pk: int, *, paused: bool) -> None:
@@ -508,10 +550,15 @@ def configure(
         subscription = Subscription.objects.select_for_update().get(user=user, pk=pk)
         after = (name.strip(), delivery, shorts)
         settings_changed = after != (subscription.name, subscription.delivery, subscription.shorts)
+        shown = shorts and not subscription.shorts
         if settings_changed:
             subscription.name, subscription.delivery, subscription.shorts = after
             subscription.full_clean(exclude=["user", "feed"])
             subscription.save(update_fields=["name", "delivery", "shorts", "updated_at"])
+        if shown:
+            # Hidden Shorts have no state; shown, they need one like every entry shown.
+            hidden = Entry.objects.filter(feed__subscriptions=subscription, short=True)
+            store.add_new(user.pk, list(hidden.values_list("pk", flat=True)))
         wanted = _tags(user, tags)
         current = set(subscription.tags.values_list("pk", flat=True))
         subscription.tags.set(wanted)

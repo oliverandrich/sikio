@@ -60,15 +60,20 @@ class SubscribeTest(SubscriptionTestCase):
         self.assertEqual((subscription.user, subscription.feed), (self.alice, self.feed))
         self.assertEqual(
             self.states(),
-            {"Old": (PlaybackStatus.ARCHIVED, None), "Middle": (PlaybackStatus.ARCHIVED, None)},
+            {
+                "Old": (PlaybackStatus.ARCHIVED, None),
+                "Middle": (PlaybackStatus.ARCHIVED, None),
+                "Newest": (PlaybackStatus.NEW, None),
+            },
         )
-        archived = PlaybackState.objects.filter(user=self.alice).first()
+        archived = PlaybackState.objects.filter(user=self.alice, status="archived").first()
         assert archived
         self.assertIsNotNone(archived.completed_at)
 
     def test_all_entries_stay_new(self):
         self.subscribe(existing="all")
-        self.assertEqual(self.states(), {})
+        new = (PlaybackStatus.NEW, None)
+        self.assertEqual(self.states(), {"Old": new, "Middle": new, "Newest": new})
 
     def test_no_entry_stays_new(self):
         self.subscribe(existing="none")
@@ -107,14 +112,14 @@ class SubscribeTest(SubscriptionTestCase):
         Subscription.objects.all().delete()
         self.subscribe()
         # Of two entries with the newest date, the one stored last counts as newest.
-        self.assertNotIn("Middle", self.states())
+        self.assertEqual(self.states()["Middle"], (PlaybackStatus.NEW, None))
 
     def test_an_undated_entry_counts_from_when_it_was_stored(self):
         undated = self.episode("Undated", None)
         Entry.objects.filter(pk=undated.pk).update(created_at=START + timedelta(days=9))
         self.subscribe()
-        self.assertNotIn("Undated", self.states())
-        self.assertIn("Newest", self.states())
+        self.assertEqual(self.states()["Undated"], (PlaybackStatus.NEW, None))
+        self.assertEqual(self.states()["Newest"], (PlaybackStatus.ARCHIVED, None))
 
     def test_a_short_stays_out_unless_the_subscription_shows_shorts(self):
         self.episode("Short", 4, short=True)
@@ -126,7 +131,14 @@ class SubscribeTest(SubscriptionTestCase):
         self.alice.saved.add(self.old)
         self.alice.favourites.add(self.newest)
         self.subscribe(existing="all", delivery=Delivery.QUEUE)
-        self.assertEqual(self.states(), {"Middle": (PlaybackStatus.NEW, 1)})
+        self.assertEqual(
+            self.states(),
+            {
+                "Middle": (PlaybackStatus.NEW, 1),
+                "Old": (PlaybackStatus.NEW, None),
+                "Newest": (PlaybackStatus.NEW, None),
+            },
+        )
 
     def test_existing_states_stay_and_an_unplayed_archive_is_decided_afresh(self):
         archived = {"status": PlaybackStatus.ARCHIVED, "completed_at": START}
@@ -155,13 +167,24 @@ class SubscribeTest(SubscriptionTestCase):
         self.subscribe(existing="all")
         self.assertEqual(
             self.states(),
-            {"Old": (PlaybackStatus.ARCHIVED, 2), "Middle": (PlaybackStatus.ARCHIVED, None)},
+            {
+                "Old": (PlaybackStatus.ARCHIVED, 2),
+                "Middle": (PlaybackStatus.ARCHIVED, None),
+                "Newest": (PlaybackStatus.NEW, None),
+            },
         )
 
     def test_a_chosen_entry_that_is_not_taken_is_not_archived(self):
         self.alice.saved.add(self.old)
         self.subscribe()
-        self.assertEqual(self.states(), {"Middle": (PlaybackStatus.ARCHIVED, None)})
+        self.assertEqual(
+            self.states(),
+            {
+                "Middle": (PlaybackStatus.ARCHIVED, None),
+                "Old": (PlaybackStatus.NEW, None),
+                "Newest": (PlaybackStatus.NEW, None),
+            },
+        )
 
     def test_none_keeps_an_earlier_archive(self):
         PlaybackState.objects.create(
@@ -185,7 +208,7 @@ class SubscribeTest(SubscriptionTestCase):
         self.subscribe(self.bob)
         self.subscribe()
         self.assertEqual(Subscription.objects.count(), 2)
-        self.assertEqual(len(self.states(self.bob)), 2)
+        self.assertEqual(len(self.states(self.bob)), 3)
 
     def test_a_platform_that_is_off_takes_no_new_subscription(self):
         Platforms.objects.update_or_create(pk=1, defaults={"podcast": False})

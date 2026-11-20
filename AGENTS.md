@@ -306,6 +306,10 @@ A poll replaces title, media URL and date; an empty value leaves any other store
 It writes only entries whose values changed, and never clears the Shorts flag.
 New entries reach subscriptions with `queue` or `skip` delivery in the same transaction.
 `store.lock_queue()` locks the account row; take it before computing a queue rank.
+Every entry an account sees has a `PlaybackState`; `library.tally()` counts unfinished entries from these states alone.
+`deliver()` and `subscribe()` give new entries one, and `configure()` gives Shorts one when a subscription shows them.
+A receiver in `sikio/receivers.py` gives saved and starred entries one, whatever path adds them.
+`unsubscribe()` drops untouched states. Tests that create entries with baker call `tests.utils.give_states()`.
 `sikio.feeds.refresh.refresh()` fetches a stored feed with a conditional GET.
 A failure sets `last_error` and retries after `FEED_POLL_MINUTES`, or later when the server asks.
 The `@cron` task `claim_due_feeds` runs every five minutes and claims due feeds with `SKIP LOCKED`.

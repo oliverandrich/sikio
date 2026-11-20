@@ -16,6 +16,7 @@ from sikio.models import (
     Tag,
     User,
 )
+from tests.utils import give_states
 
 START = datetime(2026, 9, 1, 12, tzinfo=UTC)
 
@@ -32,6 +33,8 @@ class ActionTestCase(TestCase):
             baker.make(Entry, feed=self.feed, title=title, published_at=START - timedelta(n))
             for n, title in enumerate("abc")
         )
+        # The entries come from baker, not from store(); this gives them their states.
+        give_states()
         self.client.force_login(self.alice)
 
     def act(self, entry: Entry, action: str, listed: str = "/inbox/", *, htmx: bool = True, **data):
@@ -153,20 +156,26 @@ class HeaderTest(ActionTestCase):
         self.assertContains(self.get(f"/inbox/{self.a.pk}/"), "Add to queue")
 
     def test_a_queued_item_offers_to_finish_it(self):
-        PlaybackState.objects.create(user=self.alice, entry=self.a, queue_rank=1)
+        PlaybackState.objects.update_or_create(
+            user=self.alice, entry=self.a, defaults={"queue_rank": 1}
+        )
         self.assertEqual(
             self.ids(self.a, "/queue/"), ["archive", "dequeue", "favourite", "mark-completed"]
         )
 
     def test_a_heard_item_offers_to_queue_it_again_or_unmark_it(self):
-        PlaybackState.objects.create(user=self.alice, entry=self.a, status=PlaybackStatus.HEARD)
+        PlaybackState.objects.update_or_create(
+            user=self.alice, entry=self.a, defaults={"status": PlaybackStatus.HEARD}
+        )
         self.assertEqual(self.ids(self.a, "/history/"), ["favourite", "mark-new", "queue"])
         page = self.get(f"/history/{self.a.pk}/")
         self.assertContains(page, "Queue again")
         self.assertContains(page, "Mark as unlistened")
 
     def test_an_archived_item_goes_back_to_the_inbox(self):
-        PlaybackState.objects.create(user=self.alice, entry=self.a, status=PlaybackStatus.ARCHIVED)
+        PlaybackState.objects.update_or_create(
+            user=self.alice, entry=self.a, defaults={"status": PlaybackStatus.ARCHIVED}
+        )
         self.assertIn("mark-new", self.ids(self.a, "/all/"))
         self.assertContains(self.get(f"/all/{self.a.pk}/"), "Back to the inbox")
 
@@ -208,7 +217,9 @@ class MoveTest(ActionTestCase):
     def setUp(self):
         super().setUp()
         for rank, entry in enumerate((self.a, self.b, self.c)):
-            PlaybackState.objects.create(user=self.alice, entry=entry, queue_rank=rank)
+            PlaybackState.objects.update_or_create(
+                user=self.alice, entry=entry, defaults={"queue_rank": rank}
+            )
 
     def test_a_move_reorders_the_queue_and_answers_with_no_content(self):
         response = self.act(self.a, "move", listed="/queue/", index="2")

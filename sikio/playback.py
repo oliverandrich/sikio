@@ -223,11 +223,11 @@ def favourite(user: User, entry_id: int, *, starred: bool) -> None:
     """Stars the entry or takes the star off. Raises Entry.DoesNotExist when out of reach."""
     if not Entry.objects.filter(_reachable(user), pk=entry_id).exists():
         raise Entry.DoesNotExist
-    stars = User.favourites.through.objects
+    # add() fires m2m_changed, whose receiver gives the starred entry a state.
     if starred:
-        stars.bulk_create([stars.model(user=user, entry_id=entry_id)], ignore_conflicts=True)
+        user.favourites.add(entry_id)
     else:
-        stars.filter(user=user, entry=entry_id).delete()
+        user.favourites.remove(entry_id)
 
 
 def remove_entry(user: User, entry_id: int) -> None:

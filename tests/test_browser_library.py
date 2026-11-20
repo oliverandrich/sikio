@@ -13,8 +13,8 @@ from playwright.sync_api import Locator, ViewportSize
 from sikio import playback, rows
 from sikio.models import Entry, Feed, PlaybackState, Subscription, Tag, User
 from tests.browser import BrowserTestCase
-from tests.utils import feed_server
 from tests.test_library import daily
+from tests.utils import feed_server, give_states
 
 PHONE = ViewportSize(width=390, height=844)
 WIDE = ViewportSize(width=1280, height=800)
@@ -42,6 +42,8 @@ class MemberLayoutBrowserTest(LibraryBrowserTestCase):
     def setUp(self):
         super().setUp()
         baker.make(Entry, feed=self.feed, _quantity=3)
+        # The entries come from baker, not from store(); this gives them their states.
+        give_states()
 
     def display(self, selector: str) -> str:
         return self.page.locator(selector).evaluate("element => getComputedStyle(element).display")
@@ -104,6 +106,8 @@ class ListBrowserTest(LibraryBrowserTestCase):
         super().setUp()
         self.items = daily(self.feed, rows.BATCH * 3)
         self.page.set_viewport_size(WIDE)
+        # The entries come from baker, not from store(); this gives them their states.
+        give_states()
 
     def row(self, n: int) -> Locator:
         return self.page.locator(f"#entries-{self.items[n].pk}")
@@ -179,6 +183,8 @@ class DetailBrowserTest(LibraryBrowserTestCase):
         super().setUp()
         self.items = daily(self.feed, rows.BATCH * 2)
         Entry.objects.update(description="<p>Notes of the item</p>")
+        # The entries come from baker, not from store(); this gives them their states.
+        give_states()
 
     def scroll_top(self, selector: str) -> float:
         return self.page.locator(selector).evaluate("element => element.scrollTop")
@@ -253,6 +259,8 @@ class ActionBrowserTest(LibraryBrowserTestCase):
         super().setUp()
         self.items = daily(self.feed, 3)
         self.page.set_viewport_size(WIDE)
+        # The entries come from baker, not from store(); this gives them their states.
+        give_states()
 
     def test_archiving_moves_the_detail_to_the_next_row(self):
         first, second = self.items[0], self.items[1]
@@ -295,6 +303,8 @@ class QueueBrowserTest(LibraryBrowserTestCase):
         for rank, entry in enumerate(self.items):
             PlaybackState.objects.create(user=self.user, entry=entry, queue_rank=rank)
         self.page.set_viewport_size(WIDE)
+        # The entries come from baker, not from store(); this gives them their states.
+        give_states()
         self.page.goto(self.url("/queue/"))
 
     def shown(self) -> list[str]:
@@ -352,6 +362,8 @@ class SearchBrowserTest(LibraryBrowserTestCase):
         for entry in self.items:
             Entry.objects.filter(pk=entry.pk).update(search_text=f"episode {entry.title}")
         self.page.set_viewport_size(WIDE)
+        # The entries come from baker, not from store(); this gives them their states.
+        give_states()
         self.page.goto(self.url("/all/"))
 
     def shown(self) -> list[str]:
@@ -391,6 +403,8 @@ class ListHeadBrowserTest(LibraryBrowserTestCase):
                 user=self.user, entry=entry, status="heard", completed_at=at
             )
         self.page.set_viewport_size(WIDE)
+        # The entries come from baker, not from store(); this gives them their states.
+        give_states()
 
     def shown(self) -> int:
         return self.page.locator("#list article").count()
@@ -449,6 +463,8 @@ class DialogBrowserTest(LibraryBrowserTestCase):
         Subscription.objects.get(user=self.user).tags.add(self.tag)
         baker.make(Tag, user=self.user, name="News")
         self.page.set_viewport_size(WIDE)
+        # The entries come from baker, not from store(); this gives them their states.
+        give_states()
 
     def modal(self, name: str) -> bool:
         return self.page.locator(f"#{name}-dialog").evaluate("dialog => dialog.matches(':modal')")
@@ -497,6 +513,8 @@ class SubscriptionBrowserTest(LibraryBrowserTestCase):
         Feed.objects.filter(pk=self.feed.pk).update(kind="podcast")
         daily(self.feed, 1)
         self.page.set_viewport_size(WIDE)
+        # The entries come from baker, not from store(); this gives them their states.
+        give_states()
         self.page.goto(self.url(f"/feeds/{self.feed.pk}/"))
 
     def test_the_settings_rename_the_subscription_and_add_a_tag(self):
@@ -529,6 +547,8 @@ class KeyboardBrowserTest(LibraryBrowserTestCase):
         self.items = daily(self.feed, 3)
         Entry.objects.filter(pk=self.items[0].pk).update(page_url="https://example.org/e0")
         self.page.set_viewport_size(WIDE)
+        # The entries come from baker, not from store(); this gives them their states.
+        give_states()
 
     def shown(self, n: int) -> None:
         self.page.locator(f'#item-detail[data-entry-id="{self.items[n].pk}"]').wait_for()

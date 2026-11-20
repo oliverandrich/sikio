@@ -210,7 +210,7 @@ def library(
         # The search field reads the list as one types, beside the shown item.
         context["total"] = library_queries.count(user, filters)
         return render(request, "list_scroll.html", context)
-    counts = library_queries.tally(user, Filters())
+    counts = library_queries.tally(user)
     context |= links | {
         "detail": selected and detail.read(selected, filters),
         # The field sends `q`; hidden fields keep the day and the calendar's month.
@@ -227,10 +227,10 @@ def library(
 
 
 def _total(user: User, filters: Filters, counts: library_queries.Tally) -> int:
-    """How many entries the list holds; the sidebar's tally knows it without a search or day."""
-    if filters.q or filters.day:
-        return library_queries.count(user, filters)
-    return counts.total(filters)
+    """How many entries the list holds; the sidebar's tally knows an unfinished list's count."""
+    if filters.status in library_queries.COUNTED and not (filters.q or filters.day):
+        return counts.total(filters)
+    return library_queries.count(user, filters)
 
 
 def _month(value: str) -> date | None:
@@ -303,7 +303,7 @@ def _act(
         return HttpResponseRedirect(list_url, status=303)
     after = library_queries.filtered(user, filters).filter(pk=pk).first()
     shown = after or (before and rows.neighbour(user, filters, before))
-    counts = library_queries.tally(user, Filters())
+    counts = library_queries.tally(user)
     item_url = paths.library_path(filters, name=title, item=shown)
     context |= {
         "gone": None if after else rows.row_id(pk),

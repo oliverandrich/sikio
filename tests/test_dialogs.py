@@ -6,6 +6,7 @@ from model_bakery import baker
 from test_plus.test import TestCase
 
 from sikio.models import Entry, Feed, PlaybackState, PlaybackStatus, Subscription, Tag, User
+from tests.utils import give_states
 
 HTMX = {"HX-Request": "true"}
 
@@ -22,6 +23,8 @@ class DialogTestCase(TestCase):
         PlaybackState.objects.create(
             user=self.alice, entry=self.started, status=PlaybackStatus.IN_PROGRESS, position=30
         )
+        # The entries come from baker, not from store(); this gives them their states.
+        give_states()
         self.client.force_login(self.alice)
 
     def dialog(self, path: str) -> str:

@@ -8,27 +8,27 @@ from sikio import library, paths, pictures
 from sikio.library import Filters
 from sikio.models import Subscription, SubscriptionsShown, Tag, User
 
-# The library's lists: status, label, icon, and whether the sidebar shows a count.
+# The library's lists: status, label and icon. library.COUNTED names those with a count.
 VIEWS = [
-    ("inbox", _("Inbox"), "inbox", True),
-    ("queue", _("Queue"), "list-ordered", True),
-    ("heard", _("History"), "history", False),
-    ("favourites", _("Favourites"), "star", False),
-    ("", _("All items"), "library", False),
+    ("inbox", _("Inbox"), "inbox"),
+    ("queue", _("Queue"), "list-ordered"),
+    ("heard", _("History"), "history"),
+    ("favourites", _("Favourites"), "star"),
+    ("", _("All items"), "library"),
 ]
 CHOICES = [(SubscriptionsShown.NEW, _("New")), (SubscriptionsShown.ALL, _("All"))]
 
 
 def list_title(filters: Filters) -> str:
     """The name of the list `filters` selects, outside a feed or tag."""
-    return next(str(label) for status, label, _, _ in VIEWS if status == filters.status)
+    return next(str(label) for status, label, _ in VIEWS if status == filters.status)
 
 
 def sidebar(user: User, filters: Filters, counts: library.Tally) -> dict:
     """The sidebar's links, each with its count and whether it is the page's place.
 
-    `counts` is `library.tally(user, Filters())`, so they ignore the page's filters: a list
-    counts all its items, a feed or tag its unfinished ones.
+    `counts` is `library.tally(user)`, so they ignore the page's filters: a list counts all
+    its items, a feed or tag its unfinished ones.
     """
     within = filters.feed is None and filters.tag is None
     views = [
@@ -38,10 +38,10 @@ def sidebar(user: User, filters: Filters, counts: library.Tally) -> dict:
             "label": label,
             "icon": icon,
             "url": paths.library_path(Filters(status=status)),
-            "count": counts.lists[status or "all"] if counted else 0,
+            "count": counts.lists.get(status, 0),
             "active": within and filters.status == status,
         }
-        for status, label, icon, counted in VIEWS
+        for status, label, icon in VIEWS
     ]
     tags = [
         {

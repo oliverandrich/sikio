@@ -286,10 +286,10 @@ class DeliveryTest(TestCase):
             .values_list("entry__external_id", "status", "queue_rank")
         )
 
-    def test_the_inbox_needs_no_playback_state(self):
+    def test_the_inbox_gives_new_entries_the_status_new(self):
         self.subscribe(Delivery.INBOX)
         store.store(feed(entry()))
-        self.assertEqual(self.states(), [])
+        self.assertEqual(self.states(), [("episode-1", PlaybackStatus.NEW, None)])
 
     def test_queues_new_entries_oldest_first_after_the_queue(self):
         self.subscribe(Delivery.QUEUE)
@@ -317,6 +317,7 @@ class DeliveryTest(TestCase):
         self.subscribe(Delivery.QUEUE)
         self.subscribe(Delivery.QUEUE, shorts=True, user=fan)
         store.store(feed(entry("short", short=True), entry("long")))
+        # A hidden Short gets no state until its subscription shows Shorts.
         self.assertEqual([s[0] for s in self.states()], ["long"])
         self.assertEqual([s[0] for s in self.states(fan)], ["long", "short"])
 

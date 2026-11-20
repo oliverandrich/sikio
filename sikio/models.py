@@ -367,6 +367,12 @@ class PlaybackState(models.Model):
                 condition=Q(queue_rank__isnull=False),
                 name="playback_state_queue",
             ),
+            # library.tally() counts these states of each account.
+            models.Index(
+                fields=["user", "entry"],
+                condition=Q(status__in=["new", "in_progress"]) | Q(queue_rank__isnull=False),
+                name="playback_state_unfinished",
+            ),
         ]
 
     def __str__(self) -> str:

@@ -7,7 +7,6 @@ from model_bakery import baker
 from test_plus.test import TestCase
 
 from sikio import rows
-from tests.utils import feed_server
 from sikio.models import (
     Entry,
     Feed,
@@ -19,8 +18,8 @@ from sikio.models import (
     Tag,
     User,
 )
-
 from tests.test_library import daily
+from tests.utils import feed_server, give_states
 
 
 class LibraryViewTestCase(TestCase):
@@ -35,6 +34,8 @@ class LibraryViewTestCase(TestCase):
         self.new = baker.make(Entry, feed=self.feed, title="New one")
         self.queued = baker.make(Entry, feed=self.feed, title="Queued one")
         PlaybackState.objects.create(user=self.alice, entry=self.queued, queue_rank=1)
+        # The entries come from baker, not from store(); this gives them their states.
+        give_states()
         self.client.force_login(self.alice)
 
 
@@ -435,6 +436,15 @@ class TotalTest(LibraryViewTestCase):
             self.client.post(f"/inbox/{self.new.pk}/", action, headers={"HX-Request": "true"})
         count.assert_not_called()
         self.assertEqual(page.context["total"], 1)
+
+    def test_the_lists_of_finished_entries_count_on_their_own(self):
+        for path in ("/history/", "/favourites/", "/all/"):
+            with (
+                self.subTest(path.strip("/")),
+                mock.patch("sikio.views.library_queries.count", return_value=7) as count,
+            ):
+                self.assertEqual(self.get(path).context["total"], 7)
+                count.assert_called_once()
 
     def test_a_search_or_a_day_counts_on_its_own(self):
         Entry.objects.filter(pk=self.new.pk).update(search_text="new one")

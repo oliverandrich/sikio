@@ -44,3 +44,18 @@ def feed_server(handler):
 
     client = httpx2.Client(transport=httpx2.MockTransport(streamed))
     return mock.patch.object(http, "client", lambda: client)
+
+
+def give_states() -> None:
+    """Gives entries made with baker the playback states that store() and subscribe() give.
+
+    Every entry an account sees has a state; see migration 0009, whose backfill this runs.
+    """
+    from importlib import import_module
+    from types import SimpleNamespace
+
+    from django.apps import apps
+    from django.db import connection
+
+    migration = import_module(f"{PACKAGE}.migrations.0009_unfinished_states")
+    migration.backfill(apps, SimpleNamespace(connection=connection))
