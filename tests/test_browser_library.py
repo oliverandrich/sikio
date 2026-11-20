@@ -223,3 +223,43 @@ class DetailBrowserTest(LibraryBrowserTestCase):
 
     def display(self, selector: str) -> str:
         return self.page.locator(selector).evaluate("element => getComputedStyle(element).display")
+
+
+class ActionBrowserTest(LibraryBrowserTestCase):
+    def setUp(self):
+        super().setUp()
+        self.items = daily(self.feed, 3)
+        self.page.set_viewport_size(WIDE)
+
+    def test_archiving_moves_the_detail_to_the_next_row(self):
+        first, second = self.items[0], self.items[1]
+        self.page.goto(self.url(f"/inbox/{first.pk}-e0/"))
+        self.page.click("#archive")
+        self.page.locator(f'#item-detail[data-entry-id="{second.pk}"]').wait_for()
+        self.assertEqual(self.page.locator(f"#entries-{first.pk}").count(), 0)
+        self.assertEqual(self.page.url, self.url(f"/inbox/{second.pk}-e1/"))
+        self.assertEqual(self.page.locator("#view-inbox-count").inner_text(), "2")
+        self.assertIn("2 items", self.page.locator("#list-total").inner_text())
+        current = self.page.locator("#list [aria-current=true]")
+        self.assertEqual(current.get_attribute("id"), f"play-{second.pk}")
+
+    def test_the_star_toggles_in_place(self):
+        first = self.items[0]
+        self.page.goto(self.url(f"/all/{first.pk}/"))
+        self.page.click("#favourite")
+        self.page.locator('#favourite[aria-pressed="true"]').wait_for()
+        self.page.locator(f"#entries-{first.pk} [data-favourite]").wait_for()
+        self.page.click("#favourite")
+        self.page.locator('#favourite[aria-pressed="false"]').wait_for()
+        self.assertEqual(self.page.url, self.url(f"/all/{first.pk}/"))
+
+    def test_the_menu_queues_and_dequeues(self):
+        first = self.items[0]
+        self.page.goto(self.url(f"/all/{first.pk}/"))
+        self.page.click("#queue")
+        self.page.locator("#mark-completed").wait_for()
+        self.assertEqual(self.page.locator("#view-queue-count").inner_text(), "1")
+        self.page.click("#item-more summary")
+        self.page.click("#dequeue")
+        self.page.locator("#queue").wait_for()
+        self.assertEqual(self.page.locator("#view-queue-count").count(), 0)

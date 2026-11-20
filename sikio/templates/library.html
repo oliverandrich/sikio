@@ -4,15 +4,12 @@
 {% block title %}{% if detail %}{{ detail.entry.title }}{% else %}{{ title }}{% endif %}{% endblock %}
 
 {% comment %}
-    A sentinel loads the next batch when it scrolls into view. Its own target, select and
-    swap override the page's boosted defaults.
+    A sentinel loads the next batch when it scrolls into view and gives way to it.
 {% endcomment %}
 {% partialdef sentinel %}
     <div id="{{ id }}"
          hx-get="{% querystring after=after before=before %}"
          hx-trigger="revealed"
-         hx-target="this"
-         hx-select=""
          hx-swap="outerHTML"
          {% if held %}hidden{% endif %}
          aria-hidden="true"
@@ -30,9 +27,13 @@
              class="min-w-0 lg:flex lg:h-svh lg:flex-col lg:border-r lg:border-line lg:bg-surface max-lg:group-has-[[data-entry-id]]/library:hidden">
             <div id="list-head" class="px-6 pt-6 pb-4 sm:px-12 lg:px-4 lg:pt-5 lg:pb-3">
                 <h1 class="text-title font-semibold">{{ title }}</h1>
-                <p id="list-total" class="mt-1 font-mono text-meta tracking-tighter text-muted">
-                    {% blocktranslate count total=total %}{{ total }} item{% plural %}{{ total }} items{% endblocktranslate %}
-                </p>
+                {% partialdef total inline %}
+                    <p id="list-total"
+                       {% if oob %}hx-swap-oob="true"{% endif %}
+                       class="mt-1 font-mono text-meta tracking-tighter text-muted">
+                        {% blocktranslate count total=total %}{{ total }} item{% plural %}{{ total }} items{% endblocktranslate %}
+                    </p>
+                {% endpartialdef total %}
             </div>
             <div id="list-scroll"
                  tabindex="0"

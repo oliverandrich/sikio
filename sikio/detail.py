@@ -20,6 +20,8 @@ ORIGINAL_LABELS = {
     FeedKind.MEDIATHEK: _("Open in the Mediathek"),
 }
 
+VIDEO_KINDS = (FeedKind.YOUTUBE, FeedKind.PEERTUBE, FeedKind.MEDIATHEK)
+
 
 @dataclass(frozen=True)
 class Detail(rows.Shown):
@@ -36,6 +38,31 @@ class Detail(rows.Shown):
     @property
     def queued(self) -> bool:
         return self.entry.state_queue_rank is not None
+
+    @property
+    def archivable(self) -> bool:
+        """Whether the header offers Archive: for an unfinished entry outside the queue."""
+        unfinished = self.status in (PlaybackStatus.NEW, PlaybackStatus.IN_PROGRESS)
+        return unfinished and not self.queued
+
+    @property
+    def queue_label(self) -> str:
+        return str(_("Queue again") if self.status == PlaybackStatus.HEARD else _("Add to queue"))
+
+    @property
+    def video(self) -> bool:
+        return self.entry.feed.kind in VIDEO_KINDS
+
+    @property
+    def done_label(self) -> str:
+        return str(_("Mark as watched") if self.video else _("Mark as listened"))
+
+    @property
+    def new_label(self) -> str:
+        """The label that takes a heard or archived entry back to the new ones."""
+        if self.status != PlaybackStatus.HEARD:
+            return str(_("Back to the inbox"))
+        return str(_("Mark as unwatched") if self.video else _("Mark as unlistened"))
 
     @property
     def original(self) -> tuple[str, str] | None:

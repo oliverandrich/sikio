@@ -25,7 +25,7 @@ class HtmxTest(TestCase):
 
     def test_body_boosts_links_for_all_descendants(self):
         # htmx 4 passes attributes to descendants only with the :inherited suffix.
-        self.assertContains(self.client.get("/login/"), 'hx-boost:inherited="true"')
+        self.assertContains(self.client.get("/login/"), 'hx-boost:inherited="target:')
 
     def test_csrf_header_follows_the_cookie(self):
         # A token fixed in the page goes stale when login() rotates it; the cookie does not.

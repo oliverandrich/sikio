@@ -1,0 +1,15 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{# The answer to an item action: the detail the list shows next, and the parts that changed. #}
+<title>{% if detail %}{{ detail.entry.title }}{% else %}{{ title }}{% endif %} · Sikio</title>
+{% include "_detail.html" %}
+{% if not missing %}
+    {% with oob=True %}
+        {% if row %}
+            {% include "_entry_row.html" %}
+        {% else %}
+            <article id="{{ gone }}" hx-swap-oob="delete"></article>
+        {% endif %}
+        {% include "library.html#total" %}
+        {% include "_sidebar.html" %}
+    {% endwith %}
+{% endif %}

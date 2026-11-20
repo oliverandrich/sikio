@@ -36,12 +36,11 @@ class ShellTest(TestCase):
     def test_page_content_is_the_swap_target_and_the_history_element(self):
         page = self.client.get("/login/")
         self.assertContains(page, '<main id="page-content" hx-history-elt')
-        for attribute in (
-            'hx-target:inherited="#page-content"',
-            'hx-select:inherited="#page-content"',
-            'hx-swap:inherited="outerHTML"',
-        ):
-            self.assertContains(page, attribute)
+        # Boosted requests alone swap it; other htmx requests keep their own target.
+        self.assertContains(
+            page, 'hx-boost:inherited="target:#page-content select:#page-content swap:outerHTML"'
+        )
+        self.assertNotContains(page, "hx-target:inherited")
 
     def test_title_carries_the_product_name(self):
         self.assertContains(self.client.get("/login/"), " · Sikio</title>")

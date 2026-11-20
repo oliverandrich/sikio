@@ -109,6 +109,11 @@ class Heading:
         return f"group-{self.key}"
 
 
+def row_id(pk: int) -> str:
+    """The HTML id of an entry's row."""
+    return f"entries-{pk}"
+
+
 def clock(seconds: int) -> str:
     """`m:ss`, or `h:mm:ss` from one hour."""
     hours, rest = divmod(seconds, 3600)
@@ -176,7 +181,7 @@ class Item(Shown):
 
     @property
     def id(self) -> str:
-        return f"entries-{self.entry.pk}"
+        return row_id(self.entry.pk)
 
 
 def rows(
@@ -247,3 +252,12 @@ def nothing(filters: Filters) -> tuple[str, str]:
         case "favourites":
             return _("No favourites yet."), _("Star an item to keep it here.")
     return _("No items yet."), _("New items arrive as your sources publish them.")
+
+
+def neighbour(user: User, filters: Filters, entry: Entry) -> Entry | None:
+    """The entry below `entry` in the list, else the one above; None in an otherwise empty list.
+
+    `entry` carries its annotations from before it left the list, which place it there.
+    """
+    below = library.entries(user, filters, after=entry, limit=1)
+    return (below or library.entries(user, filters, before=entry, limit=1) or [None])[0]

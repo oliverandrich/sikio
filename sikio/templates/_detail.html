@@ -55,6 +55,62 @@
                         {% endif %}
                     </p>
                 </div>
+                {% comment %}
+                    The header shows the next step for the item; the menu holds the other actions.
+                    The forms answer with the next detail, which replaces this one.
+                {% endcomment %}
+                <div id="item-actions"
+                     hx-target:inherited="#item-detail"
+                     hx-swap:inherited="outerHTML"
+                     class="-mt-1 -mr-2 flex shrink-0 items-center gap-1">
+                    {% if not detail.queued %}
+                        {% include "_item_action.html" with id="queue" action="queue" icon="list-plus" label=detail.queue_label %}
+                    {% elif detail.status != "heard" %}
+                        {% include "_item_action.html" with id="mark-completed" action="mark" field="status" value="heard" icon="check" label=detail.done_label %}
+                    {% endif %}
+                    {% if detail.archivable %}
+                        {% translate "Archive" as archive %}
+                        {% include "_item_action.html" with id="archive" action="mark" field="status" value="archived" icon="archive" label=archive %}
+                    {% endif %}
+                    {% translate "Favourite" as favourite %}
+                    {% include "_item_action.html" with id="favourite" action="star" field="starred" value=detail.entry.favourite|yesno:"false,true" icon="star" label=favourite pressed=detail.entry.favourite|yesno:"true,false" icon_class=detail.entry.favourite|yesno:"fill-current,shrink-0" %}
+                    <details id="item-more" class="relative">
+                        <summary aria-label="{% translate 'More actions' %}"
+                                 title="{% translate 'More actions' %}"
+                                 class="flex size-9 cursor-pointer list-none items-center justify-center rounded-full text-muted hover:bg-ground hover:text-ink">
+                            {% lucide "ellipsis" size=18 aria_hidden="true" %}
+                        </summary>
+                        <div class="absolute top-full right-0 z-20 mt-1 w-64 rounded-control border border-line bg-surface p-1 shadow-lg">
+                            {% if detail.queued %}
+                                {% translate "Remove from the queue" as dequeue %}
+                                {% include "_item_action.html" with id="dequeue" action="dequeue" icon="list-x" label=dequeue menu=True %}
+                            {% elif detail.status != "heard" %}
+                                {% include "_item_action.html" with id="mark-completed" action="mark" field="status" value="heard" icon="check" label=detail.done_label menu=True %}
+                            {% endif %}
+                            {% if detail.queued and detail.status != "heard" %}
+                                {% translate "Archive" as archive %}
+                                {% include "_item_action.html" with id="archive" action="mark" field="status" value="archived" icon="archive" label=archive menu=True %}
+                            {% endif %}
+                            {% if detail.status == "heard" or detail.status == "archived" %}
+                                {% include "_item_action.html" with id="mark-new" action="mark" field="status" value="new" icon="inbox" label=detail.new_label menu=True %}
+                            {% endif %}
+                            {% if detail.original %}
+                                <a id="open-original"
+                                   href="{{ detail.original.0 }}"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   class="flex items-center gap-2.5 rounded-control px-3 py-2 text-label hover:bg-ground">
+                                    {% lucide "external-link" size=16 aria_hidden="true" class="shrink-0 text-muted" %}
+                                    {{ detail.original.1 }}
+                                </a>
+                            {% endif %}
+                            {% if not detail.entry.followed %}
+                                {% translate "Remove from library" as remove %}
+                                {% include "_item_action.html" with id="remove-entry" action="remove" icon="trash-2" label=remove menu=True %}
+                            {% endif %}
+                        </div>
+                    </details>
+                </div>
             </div>
             {# Title and notes share one centred column of at most 80ch. #}
             <section class="mx-auto flex w-full max-w-[80ch] flex-col gap-3 pt-2">
@@ -83,6 +139,10 @@
                 </div>
             </section>
         </article>
+    {% elif missing %}
+        <p id="item-missing" role="alert" class="py-12 text-center text-muted">
+            {% translate "This item is no longer in your library." %}
+        </p>
     {% else %}
         <p id="item-none" class="py-12 text-center text-muted">{% translate "Choose an item to read its notes." %}</p>
     {% endif %}

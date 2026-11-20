@@ -136,6 +136,8 @@ IBM Plex Sans and Mono are self-hosted in `assets/fonts`, under the SIL Open Fon
 
 `base.html` enables `hx-boost` for the whole page.
 Every boosted request swaps `<main id="page-content">`, which is also the `hx-history-elt`.
+The value of `hx-boost` configures that swap; other htmx requests keep htmx's own target and swap.
+A link or form with its own `hx-get` or `hx-post` is not boosted.
 `#player-dock` sits beside it, outside the swap target, so navigation never moves the player.
 Every page, error pages included, extends `base.html`.
 A response without `#page-content` is loaded as a full page instead, by `assets/js/app.js`.
@@ -159,6 +161,10 @@ An item in the URL opens a window around it; the queue loads every row above it.
 A row loads its item into `#item-detail` beside the list; the view then renders `item_detail.html` alone.
 `sikio.detail.read()` prepares the detail; `sikio.notes.render()` sanitises show notes with nh3 at render time.
 Images in notes load through the picture view; other images are dropped.
+The detail's actions post the field `action` to the item's URL; the URL names the list as well.
+`views._act()` answers with the next detail and sends the row, the count and the sidebar out of band.
+Without htmx it redirects to the list.
+An item that leaves the list gives way to its neighbour, through `HX-Push-Url`.
 `assets/js/time_zone.mjs` stores the reader's IANA time zone in the `tz` cookie.
 Views pass it to `Filters.read()`, which falls back to `TIME_ZONE` for a missing or unknown zone.
 

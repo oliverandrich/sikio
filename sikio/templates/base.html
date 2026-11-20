@@ -31,12 +31,12 @@
         {% django_browser_reload_script %}
         {% block extra_head %}{% endblock %}
     </head>
-    {# Every boosted request swaps #page-content, so the player dock beside it keeps playing. #}
+    {% comment %}
+        Every boosted request swaps #page-content, so the player dock beside it keeps playing.
+        The value configures boosted requests alone; other htmx requests keep htmx's defaults.
+    {% endcomment %}
     <body class="min-h-screen bg-ground text-body text-ink antialiased"
-          hx-boost:inherited="true"
-          hx-target:inherited="#page-content"
-          hx-select:inherited="#page-content"
-          hx-swap:inherited="outerHTML">
+          hx-boost:inherited="target:#page-content select:#page-content swap:outerHTML">
         <main id="page-content" hx-history-elt>
             {% block content %}{% endblock %}
         </main>
