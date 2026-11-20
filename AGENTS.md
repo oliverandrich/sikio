@@ -153,6 +153,9 @@ Member pages extend `member.html`: a sidebar from `lg`, below it a top bar and a
 Their views pass `sidebar.sidebar(user, filters)` as `sidebar`; it holds the links and their counts.
 The library's URLs end in a slash; `sikio.paths.library_path()` builds them, and its converters read them.
 Feeds, tags and items appear as their id and a title slug; reading takes the id only.
+A list loads `sikio.rows.BATCH` rows at a time; `rows.py` adds the date headings of `date_groups.py`.
+Sentinels at both ends request `?after=<id>` or `?before=<id>`, which renders the partial `library.html#rows`.
+An item in the URL opens a window around it; the queue loads every row above it.
 `assets/js/time_zone.mjs` stores the reader's IANA time zone in the `tz` cookie.
 Views pass it to `Filters.read()`, which falls back to `TIME_ZONE` for a missing or unknown zone.
 

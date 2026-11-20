@@ -21,7 +21,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from sikio import library as library_queries
-from sikio import pictures, sidebar
+from sikio import pictures, rows, sidebar
 from sikio.library import Filters
 from sikio.models import SubscriptionsShown, User
 
@@ -102,16 +102,27 @@ def library(
         title = sidebar.list_title(filters)
     elif (title := library_queries.place_name(user, filters)) is None:
         raise Http404
-    return render(
-        request,
-        "library.html",
-        {
-            "filters": filters,
-            "total": library_queries.count(user, filters),
-            "title": title,
-            "sidebar": sidebar.sidebar(user, filters),
-        },
-    )
+    context = {"filters": filters, "title": title}
+    if "after" in request.GET or "before" in request.GET:
+        # A sentinel loads the batch past one end of the list; an unknown cursor ends it.
+        after, before = request.GET.get("after"), request.GET.get("before")
+        window = rows.batch(user, filters, after=after, before=before)
+        context |= {"window": window, "rows": rows.rows(window, filters, name=title, selected=item)}
+        return render(request, "library.html#rows", context)
+    if item is None:
+        window = rows.first(user, filters)
+    elif selected := library_queries.entry(user, item):
+        window = rows.around(user, filters, selected)
+    else:
+        raise Http404
+    context |= {
+        "window": window,
+        "rows": rows.rows(window, filters, name=title, selected=item),
+        "empty": None if window.entries else rows.nothing(filters),
+        "total": library_queries.count(user, filters),
+        "sidebar": sidebar.sidebar(user, filters),
+    }
+    return render(request, "library.html", context)
 
 
 @require_POST

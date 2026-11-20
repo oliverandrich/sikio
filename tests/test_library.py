@@ -13,6 +13,14 @@ START = datetime(2026, 9, 1, 12, tzinfo=UTC)
 ALL = Filters.read({}, "UTC")
 
 
+def daily(feed: Feed, count: int) -> list[Entry]:
+    """`count` entries titled e0, e1, … published a day apart, e0 the newest."""
+    return [
+        baker.make(Entry, feed=feed, title=f"e{n}", published_at=START - timedelta(days=n))
+        for n in range(count)
+    ]
+
+
 class FiltersTest(SimpleTestCase):
     def read(self, zone: str = "", **params: str) -> Filters:
         return Filters.read(params, zone)

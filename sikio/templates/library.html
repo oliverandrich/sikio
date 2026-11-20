@@ -3,6 +3,19 @@
 
 {% block title %}{{ title }}{% endblock %}
 
+{# A sentinel loads the next batch when it scrolls into view. Its own target, select and
+   swap override the page's boosted defaults. #}
+{% partialdef sentinel %}
+    <div id="{{ id }}"
+         hx-get="{% querystring after=after before=before %}"
+         hx-trigger="revealed"
+         hx-target="this"
+         hx-select=""
+         hx-swap="outerHTML"
+         aria-hidden="true"
+         class="h-px"></div>
+{% endpartialdef sentinel %}
+
 {% block member %}
     <section class="px-4 py-6 sm:px-10">
         <h1 class="text-title font-semibold">{{ title }}</h1>
@@ -10,4 +23,40 @@
             {% blocktranslate count total=total %}{{ total }} item{% plural %}{{ total }} items{% endblocktranslate %}
         </p>
     </section>
+    {% if empty %}
+        {# The empty state names what the list would hold and gives no instructions. #}
+        <section id="list-empty"
+                 role="status"
+                 class="border-t border-line px-6 py-12 text-center sm:px-12 lg:px-4">
+            <p class="font-semibold text-ink">{{ empty.0 }}</p>
+            {% if empty.1 %}<p class="mt-1 text-label text-muted">{{ empty.1 }}</p>{% endif %}
+        </section>
+    {% else %}
+        <div id="list" class="border-t border-line">
+            {% partialdef rows inline %}
+                {% if window.earlier %}
+                    {% with id="rows-earlier" before=window.entries.0.pk after=None %}
+                        {% partial sentinel %}
+                    {% endwith %}
+                {% endif %}
+                {% for row in rows %}
+                    {% if row.key %}
+                        <h2 id="{{ row.id }}"
+                            class="border-b border-line bg-surface px-6 pt-4 pb-1.5 text-meta font-semibold tracking-wider text-muted uppercase sm:px-12 lg:sticky lg:top-0 lg:z-[5] lg:px-4">
+                            {{ row.label }}
+                        </h2>
+                    {% else %}
+                        {% include "_entry_row.html" %}
+                    {% endif %}
+                {% endfor %}
+                {% if window.later %}
+                    {% with last=window.entries|last %}
+                        {% with id="rows-later" after=last.pk before=None %}
+                            {% partial sentinel %}
+                        {% endwith %}
+                    {% endwith %}
+                {% endif %}
+            {% endpartialdef rows %}
+        </div>
+    {% endif %}
 {% endblock member %}

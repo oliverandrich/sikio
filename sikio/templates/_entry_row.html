@@ -1,0 +1,69 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{# A list row: picture, source, title and playback status. #}
+<article id="{{ row.id }}"
+         data-status="{{ row.status }}"
+         class="border-b border-line {% if row.selected %}bg-selection{% endif %}">
+    <a id="play-{{ row.entry.pk }}"
+       href="{{ row.url }}"
+       {% if row.selected %}aria-current="true"{% endif %}
+       class="flex min-w-0 grow gap-3 px-6 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent sm:px-12 lg:px-4 {% if not row.selected %}hover:bg-ground/50{% endif %}">
+        <span class="relative h-21 w-28 shrink-0 overflow-hidden rounded-lg bg-line">
+            <img src="{{ row.picture }}"
+                 alt=""
+                 loading="lazy"
+                 class="size-full object-cover">
+            {% if row.runtime %}
+                <span id="runtime-{{ row.entry.pk }}"
+                      class="absolute right-1 bottom-2 rounded bg-black/75 px-1 font-mono text-[11px] font-medium text-white">{{ row.runtime }}</span>
+            {% endif %}
+            {% if row.percent is not None %}
+                <span role="progressbar"
+                      aria-label="{% translate 'Progress' %}"
+                      aria-valuemin="0"
+                      aria-valuemax="100"
+                      aria-valuenow="{{ row.percent }}"
+                      class="absolute inset-x-0 bottom-0 h-1 bg-black/40">
+                    <span class="block h-full bg-signal" style="width: {{ row.percent }}%"></span>
+                </span>
+            {% endif %}
+        </span>
+        <span class="flex min-w-0 grow flex-col gap-1">
+            {# The star leads the source line, which truncates and so never wraps. #}
+            {# Within its own feed a row names no source. #}
+            {% if filters.feed is None or row.entry.favourite %}
+                <span class="flex min-w-0 items-center gap-1 text-meta font-semibold text-muted">
+                    {% if row.entry.favourite %}
+                        <span data-favourite title="{% translate 'Favourite' %}" class="shrink-0 text-signal">
+                            {% lucide "star" size=14 aria_hidden="true" class="fill-current" %}
+                            <span class="sr-only">{% translate "Favourite" %}</span>
+                        </span>
+                    {% endif %}
+                    {% if filters.feed is None %}<span data-source class="truncate">{{ row.entry.source_name }}</span>{% endif %}
+                </span>
+            {% endif %}
+            <span class="mb-auto line-clamp-2 text-body {% if row.status == 'heard' or row.status == 'archived' %}text-muted{% else %}font-semibold text-ink{% endif %}">{{ row.entry.title }}</span>
+            <span class="flex flex-wrap items-center gap-x-1.5 text-meta text-muted">
+                {% if row.status == "in_progress" %}
+                    <span class="font-mono font-medium text-signal-strong">{{ row.time_left }}</span>
+                {% else %}
+                    <span class="inline-flex items-center gap-1.5">
+                        {% if row.status == "new" %}
+                            <span aria-hidden="true" class="size-1.5 rounded-full bg-signal"></span>
+                        {% elif row.status == "heard" %}
+                            {% lucide "check" size=14 aria_hidden="true" %}
+                        {% elif row.status == "archived" %}
+                            {% lucide "archive" size=14 aria_hidden="true" %}
+                        {% endif %}
+                        {{ row.status_label }}
+                    </span>
+                {% endif %}
+                <span aria-hidden="true">·</span>
+                <span>{{ row.medium }}</span>
+                {% if row.date %}
+                    <span aria-hidden="true">·</span>
+                    <span class="font-mono tracking-tighter">{{ row.date }}</span>
+                {% endif %}
+            </span>
+        </span>
+    </a>
+</article>

@@ -209,9 +209,9 @@ def entries(
     *,
     after: Entry | None = None,
     before: Entry | None = None,
-    limit: int = PAGE,
+    limit: int | None = PAGE,
 ) -> list[Entry]:
-    """The entries of a list in its order, at most `limit`.
+    """The entries of a list in its order, at most `limit`; None means all of them.
 
     `after` takes the last entry a list shows and returns those below it. `before` takes the
     first one and returns those right above it, still in list order. Paging uses the sort key

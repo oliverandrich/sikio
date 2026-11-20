@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from model_bakery import baker
 from test_plus.test import TestCase
 
+from sikio import rows
 from sikio.models import (
     Entry,
     Feed,
@@ -15,6 +16,8 @@ from sikio.models import (
     Tag,
     User,
 )
+
+from tests.test_library import daily
 
 
 class LibraryViewTestCase(TestCase):
@@ -147,3 +150,95 @@ class SidebarTest(LibraryViewTestCase):
         self.alice.refresh_from_db()
         self.assertEqual(self.alice.subscriptions_shown, SubscriptionsShown.ALL)
         self.assertEqual(self.client.get("/subscriptions/shown/").status_code, 405)
+
+
+class ListRowsTest(LibraryViewTestCase):
+    def setUp(self):
+        super().setUp()
+        Entry.objects.all().delete()
+        self.items = daily(self.feed, rows.BATCH * 3)
+
+    def test_a_list_shows_its_first_batch_and_a_sentinel_below(self):
+        page = self.get("/inbox/")
+        self.assertContains(page, f'id="entries-{self.items[0].pk}"')
+        self.assertContains(page, f'id="entries-{self.items[rows.BATCH - 1].pk}"')
+        self.assertNotContains(page, f'id="entries-{self.items[rows.BATCH].pk}"')
+        self.assertContains(page, 'id="group-')
+        last = self.items[rows.BATCH - 1].pk
+        self.assertContains(page, f'hx-get="?after={last}"')
+        self.assertNotContains(page, 'id="rows-earlier"')
+
+    def test_the_sentinel_below_loads_the_next_batch_alone(self):
+        last = self.items[rows.BATCH - 1].pk
+        page = self.get(f"/inbox/?after={last}")
+        self.assertNotContains(page, "<html")
+        self.assertContains(page, f'id="entries-{self.items[rows.BATCH].pk}"')
+        self.assertNotContains(page, f'id="entries-{last}"')
+        self.assertContains(page, f'hx-get="?after={self.items[2 * rows.BATCH - 1].pk}"')
+        end = self.get(f"/inbox/?after={self.items[2 * rows.BATCH - 1].pk}")
+        self.assertNotContains(end, 'id="rows-later"')
+
+    def test_the_sentinel_above_loads_the_batch_above(self):
+        first = self.items[rows.BATCH + 3].pk
+        page = self.get(f"/inbox/?before={first}")
+        self.assertNotContains(page, "<html")
+        self.assertContains(page, f'id="entries-{self.items[3].pk}"')
+        self.assertNotContains(page, f'id="entries-{self.items[2].pk}"')
+        self.assertContains(page, f'hx-get="?before={self.items[3].pk}"')
+        self.assertNotContains(page, 'id="rows-later"')
+
+    def test_the_sentinels_keep_the_search(self):
+        Entry.objects.update(search_text="match")
+        page = self.get("/all/?q=match")
+        self.assertContains(page, f'hx-get="?q=match&amp;after={self.items[rows.BATCH - 1].pk}"')
+
+    def test_an_unknown_cursor_ends_the_list(self):
+        for query in ("after=999999", "before=999999", "after=abc"):
+            with self.subTest(query):
+                page = self.get(f"/inbox/?{query}")
+                self.assertEqual(page.status_code, 200)
+                self.assertNotContains(page, "<html")
+                self.assertNotContains(page, 'id="entries-')
+
+    def test_an_item_opens_a_window_around_it(self):
+        item = self.items[2 * rows.BATCH]
+        page = self.get(f"/inbox/{item.pk}-e/")
+        self.assertRegex(page.content.decode(), rf'id="play-{item.pk}"[^>]*aria-current="true"')
+        self.assertNotContains(page, f'id="entries-{self.items[0].pk}"')
+        self.assertContains(page, f'hx-get="?before={self.items[rows.BATCH].pk}"')
+
+    def test_an_item_out_of_reach_is_not_found(self):
+        bob = baker.make(User, username="bob")
+        private = baker.make(Feed, title="Private", url="https://example.org/p.xml")
+        baker.make(Subscription, user=bob, feed=private)
+        theirs = baker.make(Entry, feed=private)
+        self.assertEqual(self.client.get(f"/inbox/{theirs.pk}/").status_code, 404)
+        self.assertEqual(self.client.get("/inbox/999999/").status_code, 404)
+
+    def test_a_row_shows_its_source_outside_the_feed(self):
+        item = self.items[0]
+        self.assertContains(self.get("/inbox/"), "data-source")
+        within = self.get(f"/feeds/{self.feed.pk}/")
+        self.assertNotContains(within, "data-source")
+        self.assertContains(within, f'href="/feeds/{self.feed.pk}-small-hours/{item.pk}-e0/"')
+
+
+class EmptyListTest(LibraryViewTestCase):
+    def test_an_empty_list_says_what_it_would_hold(self):
+        Entry.objects.all().delete()
+        for path, text in [
+            ("/inbox/", "Nothing new."),
+            ("/queue/", "Nothing in the queue."),
+            ("/history/", "Nothing heard yet."),
+            ("/favourites/", "No favourites yet."),
+            ("/all/", "No items yet."),
+            (f"/feeds/{self.feed.pk}/", "Nothing unfinished."),
+            ("/all/?q=bridges", "Nothing matches “bridges”."),
+        ]:
+            with self.subTest(text):
+                page = self.get(path)
+                self.assertContains(page, 'id="list-empty"')
+                self.assertContains(page, text)
+
+    def test_a_list_with_items_has_no_empty_state(self):
+        self.assertNotContains(self.get("/inbox/"), 'id="list-empty"')
