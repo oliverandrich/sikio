@@ -408,6 +408,15 @@ body:has(#player[data-place="compact"]) :is(#app-header, #list-pane) {
   .player-panel { padding: .75rem; }
 }
 
+/* Archive all renders four counts; the dialog's checkboxes pick the one that applies. */
+#archive-all-counts > p { display: none; }
+#archive-all-counts:has([name="in_progress"]:checked):not(:has([name="with_playing"]:checked)) #archive-all-count,
+#archive-all-counts:has([name="in_progress"]:checked):has([name="with_playing"]:checked) #archive-all-count-playing,
+#archive-all-counts:not(:has([name="in_progress"]:checked)):not(:has([name="with_playing"]:checked)) #archive-all-unstarted,
+#archive-all-counts:not(:has([name="in_progress"]:checked)):has([name="with_playing"]:checked) #archive-all-unstarted-playing {
+  display: block;
+}
+
 /* Links in running text get an amber underline, since black text alone is not recognisable as
    a link. On hover the underline takes the text colour. */
 @utility text-link {

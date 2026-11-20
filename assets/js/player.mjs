@@ -231,6 +231,11 @@ export function startEntry(entry, position = null) {
   dockAjax("POST", document.getElementById("player-dock").dataset.start, { entry, position });
 }
 
+// Names this tab's playing entry on every htmx request; Archive all spares it.
+export function sendPlaying(event) {
+  if (current) event.detail.ctx.request.headers["X-Playing-Entry"] = current.entry;
+}
+
 // A player key: the dock's player takes it; without one, p starts the detail's entry.
 export function onPlayerKey(event) {
   const command = playerKey(event);

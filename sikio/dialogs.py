@@ -38,8 +38,8 @@ class Dialog:
         """The dialog's form and objects; `data` is the POST, or None to show it unbound."""
         raise NotImplementedError
 
-    def show(self, user: User, filters: Filters) -> dict[str, Any]:
-        """What the dialog shows beyond its form."""
+    def show(self, user: User, filters: Filters, bound: dict[str, Any]) -> dict[str, Any]:
+        """What the dialog shows beyond its form; `bound` is what bind() returned."""
         return {}
 
     def run(self, user: User, filters: Filters, place: Place, bound: dict[str, Any]) -> str | None:
@@ -59,18 +59,19 @@ class ArchiveAll(Dialog):
     def bind(self, user: User, place: Place, data: QueryDict | None) -> dict[str, Any]:
         return {"form": ArchiveAllForm(data)}
 
-    def show(self, user: User, filters: Filters) -> dict[str, Any]:
-        # Both counts show at once; the checkbox picks one of them in CSS.
-        return {
-            "count": playback.markable(user, filters),
-            "unstarted": playback.markable(user, filters, in_progress=False),
-        }
+    def show(self, user: User, filters: Filters, bound: dict[str, Any]) -> dict[str, Any]:
+        """Four counts show at once, with and without items in progress and the item in the
+        player; the checkboxes pick one in CSS. The player's checkbox shows only when it
+        changes a count."""
+        counts = playback.markable_counts(user, filters, keep=bound.get("playing"))
+        return counts | {"offers_playing": counts["count"] != counts["count_playing"]}
 
     def run(self, user: User, filters: Filters, place: Place, bound: dict[str, Any]) -> str | None:
         form = bound["form"]
         if not form.is_valid():
             return None
-        playback.mark_all(user, filters, in_progress=form.cleaned_data["in_progress"])
+        keep = None if form.cleaned_data["with_playing"] else bound.get("playing")
+        playback.mark_all(user, filters, in_progress=form.cleaned_data["in_progress"], keep=keep)
         return paths.library_path(filters, name=place.title)
 
 

@@ -259,6 +259,22 @@ class MarkAllTest(PlaybackTestCase):
             },
         )
 
+    def test_the_four_counts_match_what_mark_all_would_take(self):
+        for keep in (None, self.three.pk, self.one.pk):
+            with self.subTest(keep=keep):
+                counts = playback.markable_counts(self.alice, self.everything, keep=keep)
+                expected = {
+                    "count": playback.markable(self.alice, self.everything, keep=keep),
+                    "count_playing": playback.markable(self.alice, self.everything),
+                    "unstarted": playback.markable(
+                        self.alice, self.everything, in_progress=False, keep=keep
+                    ),
+                    "unstarted_playing": playback.markable(
+                        self.alice, self.everything, in_progress=False
+                    ),
+                }
+                self.assertEqual(counts, expected)
+
     def test_mark_all_leaves_heard_and_archived_entries(self):
         self.state(self.alice, self.one, status=PlaybackStatus.ARCHIVED, completed_at=START)
         every = Filters(feed=self.feed.pk)

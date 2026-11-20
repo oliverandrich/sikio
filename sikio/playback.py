@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from django.db import transaction
-from django.db.models import Exists, Max, Min, OuterRef, Q, QuerySet
+from django.db.models import Count, Exists, Max, Min, OuterRef, Q, QuerySet
 from django.utils import timezone
 
 from sikio import library
@@ -350,6 +350,19 @@ def markable(
 ) -> int:
     """How many entries `mark_all()` would archive with the same arguments."""
     return _markable(user, filters, in_progress=in_progress, keep=keep).count()
+
+
+def markable_counts(user: User, filters: Filters, *, keep: int | None) -> dict[str, int]:
+    """markable() four ways in one query: with and without entries in progress, and with and
+    without sparing `keep`, as `count`, `unstarted` and their `_playing` forms with `keep`."""
+    kept = ~Q(pk=keep) if keep is not None else Q()
+    unstarted = ~Q(state_status=PlaybackStatus.IN_PROGRESS)
+    return _markable(user, filters, in_progress=True, keep=None).aggregate(
+        count=Count("pk", filter=kept),
+        count_playing=Count("pk"),
+        unstarted=Count("pk", filter=unstarted & kept),
+        unstarted_playing=Count("pk", filter=unstarted),
+    )
 
 
 def mark_all(

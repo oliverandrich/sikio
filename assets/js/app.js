@@ -19,6 +19,7 @@ import {
   mountPlayer,
   mountVideoCue,
   onPlayerKey,
+  sendPlaying,
   rejoinPlayer,
   startEntry,
   unmountPlayer,
@@ -31,6 +32,7 @@ const hasTarget = (text) =>
   new DOMParser().parseFromString(text, "text/html").querySelector(TARGET) !== null;
 
 document.addEventListener("htmx:config:request", sendToken);
+document.addEventListener("htmx:config:request", sendPlaying);
 document.addEventListener("htmx:after:request", (event) => {
   const { ctx } = event.detail;
   if (!needsFullLoad(ctx, hasTarget)) return;

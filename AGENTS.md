@@ -180,6 +180,7 @@ Dialog templates extend `dialogs/base.html`; `assets/js/dialogs.mjs` opens them 
 `assets/js/reader_keys.mjs` maps the library's keys (j, k, m, s, f, ?) to the page's own links and buttons.
 `assets/js/player_keys.mjs` maps the player's keys (p, arrows, Shift and arrows, u, x) on every page to the dock's player.
 Without a player, p presses the detail's `#start-playback`. Both key maps skip events that `elsewhere()` names.
+Every htmx request of a tab with a player sends `X-Playing-Entry`; Archive all spares that entry unless its checkbox says otherwise.
 From lg a list without a selection loads its first row's detail and replaces the address; see `list.selectFirst`.
 `_shortcuts.html` lists the keys; `assets/js/share.mjs` shares an item's original or copies it.
 `library.place()` resolves a feed or tag list to a `Place`: its title, feed, subscription or tag.

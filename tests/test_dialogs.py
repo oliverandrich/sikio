@@ -77,6 +77,43 @@ class ArchiveAllTest(DialogTestCase):
         self.post(self.place, action="archive-all")
         self.assertEqual(self.statuses()["Started one"], PlaybackStatus.IN_PROGRESS)
 
+    def playing(self, entry: Entry) -> dict[str, str]:
+        """The headers of a tab whose dock plays `entry`; see assets/js/player.mjs."""
+        return HTMX | {"X-Playing-Entry": str(entry.pk)}
+
+    def test_the_item_in_the_player_stays(self):
+        data = {"action": "archive-all", "in_progress": "on"}
+        self.client.post(self.place, data, headers=self.playing(self.started))
+        self.assertEqual(self.statuses()["Started one"], PlaybackStatus.IN_PROGRESS)
+        self.assertEqual(self.statuses()["New one"], PlaybackStatus.ARCHIVED)
+
+    def test_the_item_in_the_player_goes_too_when_asked(self):
+        data = {"action": "archive-all", "in_progress": "on", "with_playing": "on"}
+        self.client.post(self.place, data, headers=self.playing(self.started))
+        self.assertEqual(self.statuses()["Started one"], PlaybackStatus.ARCHIVED)
+
+    def test_the_dialog_counts_without_the_item_in_the_player_and_offers_it(self):
+        page = self.client.get(f"{self.place}?dialog=archive-all", headers=self.playing(self.new))
+        content = page.content.decode()
+        counts = dict(re.findall(r'id="(archive-all-[a-z-]+)"[^>]*>\s*(\d+) item', content))
+        self.assertEqual(
+            counts,
+            {
+                "archive-all-count": "1",
+                "archive-all-count-playing": "2",
+                "archive-all-unstarted": "0",
+                "archive-all-unstarted-playing": "1",
+            },
+        )
+        self.assertIn('name="with_playing"', content)
+
+    def test_without_a_player_or_with_an_item_elsewhere_nothing_is_offered(self):
+        stranger = baker.make(Entry, title="Elsewhere")
+        for headers in (HTMX, self.playing(stranger), HTMX | {"X-Playing-Entry": "x"}):
+            with self.subTest(headers=headers):
+                page = self.client.get(f"{self.place}?dialog=archive-all", headers=headers)
+                self.assertNotContains(page, 'name="with_playing"')
+
     def test_without_htmx_the_answer_returns_to_the_list(self):
         response = self.post("/inbox/?q=x", htmx=False, action="archive-all")
         self.assertRedirects(

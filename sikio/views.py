@@ -2,7 +2,7 @@
 from collections.abc import AsyncIterator, Callable, Iterable, Iterator, Mapping
 from dataclasses import replace
 from datetime import date
-from typing import cast
+from typing import Any, cast
 
 from asgiref.sync import sync_to_async
 from django.contrib.auth.decorators import login_required
@@ -157,7 +157,7 @@ def library(
             return _act(request, user, filters, title, item)
         if (shown := dialogs.offered(place, filters, request.POST.get("action", ""))) is None:
             return HttpResponseBadRequest()
-        bound = shown.bind(user, place, request.POST)
+        bound = _bind(request, shown, user, place, request.POST)
         if (target := shown.run(user, filters, place, bound)) is not None:
             return _load_page(request, target)
         # The form is invalid; the dialog shows again with its errors.
@@ -165,9 +165,9 @@ def library(
     elif name := request.GET.get("dialog"):
         if (shown := dialogs.offered(place, filters, name)) is None:
             raise Http404
-        bound = shown.bind(user, place, None)
+        bound = _bind(request, shown, user, place, None)
     if shown:
-        context |= bound | shown.show(user, filters)
+        context |= bound | shown.show(user, filters, bound)
         context |= {"dialog": shown, "form_url": paths.library_path(filters, name=title)}
         if request.htmx:
             return render(request, shown.template, context, status=code)
@@ -224,6 +224,20 @@ def library(
         "sidebar": sidebar.sidebar(user, filters, counts),
     }
     return render(request, "library.html", context, status=code)
+
+
+def _bind(
+    request: HttpRequest,
+    dialog: dialogs.Dialog,
+    user: User,
+    place: library_queries.Place,
+    data: QueryDict | None,
+) -> dict[str, Any]:
+    """The dialog's bound objects and `playing`, the entry in this tab's player, which Archive
+    all spares; see assets/js/player.mjs."""
+    playing = request.headers.get("X-Playing-Entry", "")
+    entry = int(playing) if playing.isascii() and playing.isdigit() else None
+    return dialog.bind(user, place, data) | {"playing": entry}
 
 
 def _total(user: User, filters: Filters, counts: library_queries.Tally) -> int:

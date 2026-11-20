@@ -745,3 +745,31 @@ class KeysBrowserTest(PlayerBrowserTestCase):
         expect(overview).to_be_visible()
         expect(overview).to_contain_text("Previous or next chapter")
         expect(overview).to_contain_text("Sound off or on")
+
+
+class ArchiveAllBrowserTest(PlayerBrowserTestCase):
+    def open_dialog(self) -> None:
+        self.page.locator(f"#app-header a[href^='/feeds/{self.feed.pk}']").first.click()
+        self.page.locator("#archive-all").click()
+        expect(self.page.locator("#archive-all-dialog")).to_be_visible()
+
+    def test_the_item_in_the_player_stays_unless_ticked(self):
+        self.play(self.one)
+        self.open_dialog()
+        expect(self.page.locator("#archive-all-count")).to_contain_text("1 item")
+        playing = self.page.locator("[name=with_playing]")
+        playing.check()
+        expect(self.page.locator("#archive-all-count")).to_be_hidden()
+        expect(self.page.locator("#archive-all-count-playing")).to_be_visible()
+        expect(self.page.locator("#archive-all-count-playing")).to_contain_text("2 items")
+        playing.uncheck()
+        self.page.locator("#confirm-archive-all").click()
+        expect(self.page.locator("#archive-all-dialog")).not_to_be_attached()
+        self.eventually(lambda: self.stored(self.two).status == "archived")
+        self.assertNotEqual(self.stored(self.one).status, "archived")
+
+    def test_without_a_player_nothing_is_offered(self):
+        self.page.goto(self.url("/queue/"))
+        self.open_dialog()
+        expect(self.page.locator("#archive-all-count")).to_contain_text("2 items")
+        expect(self.page.locator("[name=with_playing]")).not_to_be_attached()

@@ -17,6 +17,10 @@ FIELD = (
 )
 
 
+# Django copies a widget's attributes per field, so the fields can share them.
+CHECKBOX = {"class": "size-4 accent-accent"}
+
+
 class ArchiveAllForm(forms.Form):
     """Which unfinished items Archive all takes."""
 
@@ -24,7 +28,13 @@ class ArchiveAllForm(forms.Form):
         required=False,
         initial=True,
         label=_("Include items in progress"),
-        widget=forms.CheckboxInput(attrs={"class": "size-4 accent-accent"}),
+        widget=forms.CheckboxInput(attrs=CHECKBOX),
+    )
+    # The item in this tab's player stays unless this is ticked; see dialogs.ArchiveAll.
+    with_playing = forms.BooleanField(
+        required=False,
+        label=_("Also archive the item in the player"),
+        widget=forms.CheckboxInput(attrs=CHECKBOX),
     )
 
 
