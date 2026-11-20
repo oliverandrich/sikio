@@ -1,12 +1,19 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""An account's playback states: marks, the queue and stars.
+"""An account's playback states: marks, the queue, stars and player sessions.
 
 Each change holds a row lock on the state for its transaction. A change of queue rank takes the
 queue lock first, `store.lock_queue()`. Every path takes the two locks in this order, which
 prevents deadlocks.
+
+A player saves its position several times a minute, from any number of tabs and devices, and
+the network may delay or reorder those requests. One session owns an entry at a time; each
+start opens a new one. Samples within a session carry an increasing sequence, so a late sample
+never overwrites a newer one.
 """
 
+import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Literal
 
 from django.db import transaction
@@ -16,11 +23,44 @@ from django.utils import timezone
 from sikio import library
 from sikio.feeds import store
 from sikio.library import Filters
-from sikio.models import Entry, PlaybackState, PlaybackStatus, Subscription, User
+from sikio.models import LONGEST, Entry, PlaybackState, PlaybackStatus, Subscription, User
+
+# The last minute of an entry counts as heard, which skips end credits.
+CREDITS = 60
+# Under ten minutes, 90 % lies past the last minute's start and applies instead.
+HEARD_SHARE = 0.9
 
 
 class NotQueuedError(Exception):
     """The entry is not in the account's queue."""
+
+
+class StaleSessionError(Exception):
+    """The sample or stop belongs to a session that no longer owns the entry, or came late."""
+
+
+@dataclass(frozen=True)
+class Sample:
+    """A player's report: its position and the media's duration in seconds.
+
+    The bounds are the database's; a sample outside them raises ValueError.
+    """
+
+    sequence: int
+    position: float
+    duration: float | None
+    ended: bool = False
+
+    def __post_init__(self) -> None:
+        if self.sequence < 1 or not _valid_position(self.position):
+            raise ValueError(self)
+        if self.duration is not None and not (_valid_position(self.duration) and self.duration > 0):
+            raise ValueError(self)
+
+
+def _valid_position(value: float) -> bool:
+    """Whether `value` fits the database's bounds for a position. NaN fails both comparisons."""
+    return 0 <= value <= LONGEST
 
 
 def _reachable(user: User) -> Q:
@@ -71,6 +111,95 @@ def mark(user: User, entry_id: int, status: str) -> PlaybackState:
         state.completed_at = None if new else timezone.now()
         state.save()
         return state
+
+
+def start(user: User, entry_id: int, at: float | None = None) -> PlaybackState:
+    """Opens a new player session on the entry and replaces any other.
+
+    Playback starts at `at` when it is a valid position, at 0 when it is not, and without `at`
+    at the saved position; a heard entry starts again at 0 and stays heard. As in Castro, a
+    started entry goes to the head of the queue unless it is queued already.
+    """
+    with transaction.atomic():
+        store.lock_queue(user.pk)
+        state = _locked(user, entry_id)
+        if at is not None:
+            state.position = at if _valid_position(at) else 0
+        elif state.status == PlaybackStatus.HEARD:
+            state.position = 0
+        state.session_id, state.sequence = uuid.uuid4(), 0
+        if state.queue_rank is None:
+            state.queue_rank = _rank(user, "first")
+        state.save()
+        return state
+
+
+def save(user: User, entry_id: int, session: uuid.UUID | None, sample: Sample) -> PlaybackState:
+    """Stores a player's sample and derives the status from it.
+
+    Raises StaleSessionError when another session owns the entry or the sample is not newer than
+    the stored one. Heard leaves the queue; only `mark()` takes heard back.
+    """
+    with transaction.atomic():
+        state = _owned(user, entry_id, session)
+        if sample.sequence <= state.sequence:
+            raise StaleSessionError
+        state.duration = sample.duration or state.duration
+        status = _status(state, sample)
+        if status == PlaybackStatus.HEARD:
+            state.queue_rank = None
+            if state.status != PlaybackStatus.HEARD:
+                state.completed_at = timezone.now()
+        else:
+            state.completed_at = None
+        state.position, state.sequence, state.status = sample.position, sample.sequence, status
+        state.save()
+        return state
+
+
+def _status(state: PlaybackState, sample: Sample) -> str:
+    """Samples never lower heard; the end, or the last minute, is heard."""
+    if state.status == PlaybackStatus.HEARD or sample.ended:
+        return PlaybackStatus.HEARD
+    duration = state.duration
+    if duration and sample.position >= max(duration - CREDITS, HEARD_SHARE * duration):
+        return PlaybackStatus.HEARD
+    if sample.position > 0:
+        return PlaybackStatus.IN_PROGRESS
+    return state.status
+
+
+def stop(user: User, entry_id: int, session: uuid.UUID | None) -> PlaybackState:
+    """Ends the session and keeps the last saved position. Raises StaleSessionError when
+    another session owns the entry."""
+    with transaction.atomic():
+        state = _owned(user, entry_id, session)
+        state.session_id = None
+        state.save(update_fields=["session_id", "updated_at"])
+        return state
+
+
+def _owned(user: User, entry_id: int, session: uuid.UUID | None) -> PlaybackState:
+    """The locked state, when `session` owns the entry; else StaleSessionError.
+
+    A stopped entry has no session, which a missing `session` must not match.
+    """
+    state = _locked(user, entry_id)
+    if session is None or state.session_id != session:
+        raise StaleSessionError
+    return state
+
+
+def following(user: User, entry_id: int) -> int | None:
+    """The entry after this one in the visible queue; for an entry outside it, its head."""
+    rank = _queued(user).filter(entry=entry_id).values_list("queue_rank", flat=True).first()
+    later = _queue(user)
+    if rank is not None:
+        # The queue orders by rank, then by id.
+        later = later.filter(
+            Q(state_queue_rank__gt=rank) | Q(state_queue_rank=rank, pk__gt=entry_id)
+        )
+    return later.values_list("pk", flat=True).first()
 
 
 def enqueue(user: User, entry_id: int, at: Literal["first", "last"]) -> PlaybackState:
