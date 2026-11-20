@@ -3,18 +3,15 @@
 // search and ? the overview of the keys. They press the page's own links and buttons, so a key
 // does what a click does.
 
+import { elsewhere } from "./keys.mjs";
+
 const TOGGLES = new Set(["m", "s", "f", "?"]);
-const FIELDS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 // The button each toggle key presses.
 const BUTTONS = { s: "favourite", "?": "show-shortcuts" };
 
-// The library key of a keydown, or null. Keys with a modifier, in a form control or in an open
-// dialog belong elsewhere. A held key repeats a move but not a toggle.
+// The library key of a keydown, or null. A held key repeats a move but not a toggle.
 export function readerKey(event) {
-  const target = event.target;
-  if (event.metaKey || event.ctrlKey || event.altKey) return null;
-  if (target?.isContentEditable || FIELDS.has(target?.tagName)) return null;
-  if (target?.closest?.("dialog[open]")) return null;
+  if (elsewhere(event)) return null;
   if (TOGGLES.has(event.key)) return event.repeat ? null : event.key;
   return event.key === "j" || event.key === "k" ? event.key : null;
 }

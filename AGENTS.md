@@ -178,6 +178,8 @@ A dialog says where it opens, binds its form to the POST of `action=<name>`, and
 Success answers with `HX-Location` through the boosted swap; an invalid form shows the dialog again.
 Dialog templates extend `dialogs/base.html`; `assets/js/dialogs.mjs` opens them as modals.
 `assets/js/reader_keys.mjs` maps the library's keys (j, k, m, s, f, ?) to the page's own links and buttons.
+`assets/js/player_keys.mjs` maps the player's keys (p, arrows, Shift and arrows, u, x) on every page to the dock's player.
+Without a player, p presses the detail's `#start-playback`. Both key maps skip events that `elsewhere()` names.
 From lg a list without a selection loads its first row's detail and replaces the address; see `list.selectFirst`.
 `_shortcuts.html` lists the keys; `assets/js/share.mjs` shares an item's original or copies it.
 `library.place()` resolves a feed or tag list to a `Place`: its title, feed, subscription or tag.

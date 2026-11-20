@@ -14,6 +14,10 @@ const setup = ({ start = 0 } = {}) => {
     getCurrentTime: () => fake.time,
     getDuration: () => 600,
     getPlayerState: () => fake.state,
+    muted: false,
+    isMuted: () => fake.muted,
+    mute: () => (fake.muted = true),
+    unMute: () => (fake.muted = false),
     playVideo: () => calls.push("play"),
     pauseVideo: () => calls.push("pause"),
     seekTo: (seconds, allowAhead) => {
@@ -94,6 +98,17 @@ test("a seek by Sikio sends seeked at once", () => {
   media.currentTime = 120;
   assert.deepEqual(calls.at(-1), ["seek", 120, true]);
   assert.deepEqual(events, ["seeked"]);
+});
+
+test("the sound goes off and on through the player", () => {
+  const { media, fake } = setup();
+  assert.equal(media.muted, false);
+  media.ready(fake);
+  media.muted = true;
+  assert.equal(fake.muted, true);
+  assert.equal(media.muted, true);
+  media.muted = false;
+  assert.equal(fake.muted, false);
 });
 
 test("play and pause go to the player", async () => {

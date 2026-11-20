@@ -6,6 +6,7 @@ for an entry out of reach. The browser's sendBeacon cannot set headers, so the f
 carries its CSRF token in the body as csrfmiddlewaretoken.
 """
 
+import json
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Any, cast
@@ -84,6 +85,11 @@ class Dock:
     @property
     def length(self) -> int | None:
         return known_length(self.state.duration, self.entry.duration)
+
+    @property
+    def chapter_starts(self) -> str:
+        """The chapters' starts in seconds as JSON, for the chapter keys."""
+        return json.dumps([chapter["at"] for chapter in self.face.chapters])
 
     @cached_property
     def face(self) -> Face:

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // A YouTube embed as a media element. YouTubeMedia offers what player.mjs and the reporter read
-// from an <audio>: currentTime, duration, paused, play(), pause() and the events play, pause,
+// from an <audio>: currentTime, duration, paused, muted, play(), pause() and the events play, pause,
 // ended, timeupdate and seeked. The IFrame API reports no position by event, so the adapter
 // reads it once a second until the player's signal aborts.
 
@@ -81,6 +81,15 @@ export class YouTubeMedia extends EventTarget {
   get paused() {
     const state = this.#player?.getPlayerState();
     return state !== STATES.PLAYING && state !== STATES.BUFFERING;
+  }
+
+  get muted() {
+    return this.#player?.isMuted() ?? false;
+  }
+
+  set muted(off) {
+    if (off) this.#player?.mute();
+    else this.#player?.unMute();
   }
 
   play() {

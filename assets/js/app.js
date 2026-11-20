@@ -18,6 +18,7 @@ import {
   mountAudioCue,
   mountPlayer,
   mountVideoCue,
+  onPlayerKey,
   rejoinPlayer,
   startEntry,
   unmountPlayer,
@@ -58,6 +59,7 @@ document.addEventListener("htmx:after:swap", update);
 document.addEventListener("htmx:after:swap", schedulePlacement);
 window.addEventListener("resize", schedulePlacement);
 document.addEventListener("keydown", onReaderKey);
+document.addEventListener("keydown", onPlayerKey);
 update();
 storeZone();
 schedulePlacement();

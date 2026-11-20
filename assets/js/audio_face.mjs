@@ -21,6 +21,10 @@ export function left(position, duration) {
   return `−${clock(Math.max(duration - position, 0))}`;
 }
 
+// The skip buttons' amounts, which the keys and the Media Session use as well.
+export const BACK = -15;
+export const AHEAD = 30;
+
 export function skipped(position, by, duration) {
   const target = Math.max(position + by, 0);
   return Number.isFinite(duration) && duration > 0 ? Math.min(target, duration) : target;

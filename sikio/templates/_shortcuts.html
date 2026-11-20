@@ -1,5 +1,5 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
-{# The keyboard shortcuts; ? opens this overview too, see assets/js/reader_keys.mjs. #}
+{# The keyboard shortcuts; ? opens this overview, see assets/js/reader_keys.mjs and player_keys.mjs. #}
 <dialog id="shortcuts"
         aria-labelledby="shortcuts-heading"
         class="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-lg border border-line bg-surface p-5 text-ink shadow-2xl outline-none backdrop:bg-black/30 sm:p-6">
@@ -26,6 +26,14 @@
         {% with keys="s" meaning=_("Add to or remove from the favourites") %}{% partial keys %}{% endwith %}
         {% with keys="f" meaning=_("Search") %}{% partial keys %}{% endwith %}
         {% with keys="?" meaning=_("This overview") %}{% partial keys %}{% endwith %}
+    </dl>
+    <h3 class="mt-4 mb-2 text-meta font-semibold tracking-wider text-muted uppercase">{% translate "Player" %}</h3>
+    <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-label">
+        {% with keys="p" meaning=_("Play or pause") %}{% partial keys %}{% endwith %}
+        {% with keys="←→" meaning=_("15 seconds back or 30 seconds forward") %}{% partial keys %}{% endwith %}
+        {% with keys="⇧←→" meaning=_("Previous or next chapter") %}{% partial keys %}{% endwith %}
+        {% with keys="u" meaning=_("Sound off or on") %}{% partial keys %}{% endwith %}
+        {% with keys="x" meaning=_("Full screen, for a video") %}{% partial keys %}{% endwith %}
     </dl>
     <p class="mt-4 text-label text-muted">{% translate "Esc closes the search or this overview." %}</p>
 </dialog>

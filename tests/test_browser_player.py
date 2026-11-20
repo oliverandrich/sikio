@@ -307,6 +307,9 @@ window.YT = {
     getDuration() { return 600; }
     getPlayerState() { return this.state; }
     getPlaybackRate() { return 1; }
+    isMuted() { return Boolean(this.muted); }
+    mute() { this.muted = true; }
+    unMute() { this.muted = false; }
     setPlaybackRate() {}
     playVideo() { this.set(1); }
     pauseVideo() { this.set(2); }
@@ -427,6 +430,15 @@ class YouTubeBrowserTest(PlayerBrowserTestCase):
         expect(self.page.locator("#player[data-place=pinned]")).to_be_attached()
         expect(self.page.locator("#player iframe[data-mark=kept]")).to_be_attached()
         self.assertEqual(self.embeds, 1)
+
+    def test_x_fills_the_screen_and_u_turns_the_sound_off(self):
+        self.start()
+        self.page.locator("h2").first.click()
+        self.page.keyboard.press("x")
+        self.page.wait_for_function("() => document.fullscreenElement?.tagName === 'IFRAME'")
+        self.page.keyboard.press("Escape")
+        self.page.keyboard.press("u")
+        self.assertTrue(self.page.evaluate("() => window.__yt.isMuted()"))
 
     def test_a_refused_video_shows_its_notice(self):
         self.start()
@@ -661,3 +673,75 @@ class CapsuleBrowserTest(PlayerBrowserTestCase):
         self.assertLess(art["x"] + art["width"], title["x"])
         self.assertLess(title["x"], play["x"])
         self.assertLessEqual(capsule["height"], art["height"] + 18)
+
+
+class KeysBrowserTest(PlayerBrowserTestCase):
+    def setUp(self):
+        super().setUp()
+        chapters = [{"at": 0, "title": "Opening"}, {"at": 2, "title": "Second half"}]
+        Entry.objects.filter(pk=self.one.pk).update(duration=SECONDS, chapters=chapters)
+
+    def audio(self, script: str):
+        return self.page.locator("#player audio").evaluate(script)
+
+    def playing_paused(self) -> None:
+        self.play(self.one)
+        self.pause()
+        # The keys go to the page, not to the button that has the focus.
+        self.page.locator("h2").first.click()
+
+    def test_p_plays_the_detail_without_a_player_and_then_pauses_and_plays(self):
+        self.page.goto(self.url(f"/queue/{self.one.pk}/"))
+        self.page.keyboard.press("p")
+        expect(self.page.locator("#player[data-playing]")).to_be_attached()
+        self.page.keyboard.press("p")
+        expect(self.page.locator("#player[data-playing]")).not_to_be_attached()
+        self.page.keyboard.press("p")
+        expect(self.page.locator("#player[data-playing]")).to_be_attached()
+
+    def test_the_arrows_skip_back_and_ahead(self):
+        self.playing_paused()
+        self.audio("a => { a.currentTime = 2 }")
+        self.page.keyboard.press("ArrowLeft")
+        self.assertEqual(self.audio("a => a.currentTime"), 0)
+        self.page.keyboard.press("ArrowRight")
+        self.assertAlmostEqual(self.audio("a => a.currentTime"), SECONDS, delta=0.1)
+
+    def test_shift_and_the_arrows_move_between_chapters(self):
+        self.playing_paused()
+        self.audio("a => { a.currentTime = 0.5 }")
+        self.page.keyboard.press("Shift+ArrowRight")
+        self.assertEqual(self.audio("a => a.currentTime"), 2)
+        # Back goes to the current chapter's start, or within 3s of it to the previous one. The
+        # file lasts 4s, so a chapter at 0.5s leaves more than 3s behind its start.
+        self.page.locator("#player").evaluate("p => { p.dataset.chapters = '[0, 0.5]' }")
+        self.audio("a => { a.currentTime = 3.9 }")
+        self.page.keyboard.press("Shift+ArrowLeft")
+        self.assertEqual(self.audio("a => a.currentTime"), 0.5)
+        self.page.keyboard.press("Shift+ArrowLeft")
+        self.assertEqual(self.audio("a => a.currentTime"), 0)
+
+    def test_u_turns_the_sound_off_and_on(self):
+        self.playing_paused()
+        self.page.keyboard.press("u")
+        self.assertTrue(self.audio("a => a.muted"))
+        self.page.keyboard.press("u")
+        self.assertFalse(self.audio("a => a.muted"))
+
+    def test_the_keys_leave_a_field_alone(self):
+        self.playing_paused()
+        self.audio("a => { a.currentTime = 2 }")
+        self.page.locator("#player [data-audio-seek]").focus()
+        self.page.keyboard.press("p")
+        self.assertTrue(self.audio("a => a.paused"))
+        self.page.locator("#toggle-search").click()
+        self.page.locator("#search-input").press("u")
+        self.assertFalse(self.audio("a => a.muted"))
+
+    def test_the_overview_lists_the_player_keys(self):
+        self.page.goto(self.url("/queue/"))
+        self.page.keyboard.press("?")
+        overview = self.page.locator("#shortcuts")
+        expect(overview).to_be_visible()
+        expect(overview).to_contain_text("Previous or next chapter")
+        expect(overview).to_contain_text("Sound off or on")

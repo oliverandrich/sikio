@@ -3,8 +3,9 @@
 // playing. The entry and its session stay in sessionStorage; after a reload, GET /player/
 // brings the dock back paused while that session still owns the entry.
 import { bindCue } from "./audio_cue.mjs";
-import { bindFace } from "./audio_face.mjs";
+import { bindFace, skipped } from "./audio_face.mjs";
 import { markChapter } from "./chapters.mjs";
+import { chapterTarget, playerKey } from "./player_keys.mjs";
 import { csrfToken } from "./csrf.mjs";
 import { announce } from "./media_session.mjs";
 import { YouTubeMedia, connect } from "./youtube.mjs";
@@ -146,7 +147,7 @@ export function mountPlayer(player) {
   on(document, "visibilitychange", () => document.hidden && leave());
   on(window, "pagehide", leave);
   for (const toggle of player.querySelectorAll("[data-player-toggle]")) {
-    on(toggle, "click", () => (media.paused ? play() : media.pause()));
+    on(toggle, "click", playOrPause);
   }
   on(player.querySelector("[data-player-close]"), "click", () => finish(player.dataset.close));
   // The element's duration once known, else the one the feed or a measurement named.
@@ -161,6 +162,10 @@ export function mountPlayer(player) {
   if (youtube) connect(embed, youtube, player.dataset, say, signal);
 
   const play = () => media.play().catch(() => {});
+  function playOrPause() {
+    if (media.paused) play();
+    else media.pause();
+  }
   // The embed plays by its own URL, which starts at the rendered position; a newer beacon's
   // position waits as a seek until the player is ready.
   media.currentTime = position;
@@ -173,6 +178,22 @@ export function mountPlayer(player) {
     seek(seconds) {
       media.currentTime = seconds;
       play();
+    },
+    // A key's command; see player_keys.mjs.
+    command({ name, by, direction }) {
+      if (name === "toggle") {
+        playOrPause();
+      } else if (name === "skip") {
+        media.currentTime = skipped(media.currentTime, by, length());
+      } else if (name === "chapter") {
+        const starts = JSON.parse(player.dataset.chapters || "[]");
+        const at = chapterTarget(starts, media.currentTime, direction);
+        if (at !== null) media.currentTime = at;
+      } else if (name === "mute") {
+        media.muted = !media.muted;
+      } else if (name === "fullscreen") {
+        embed?.requestFullscreen?.().catch(() => {});
+      }
     },
     // A new start replaced the dock: the old session ends with its last sample.
     unmount() {
@@ -208,6 +229,21 @@ export function startEntry(entry, position = null) {
     return;
   }
   dockAjax("POST", document.getElementById("player-dock").dataset.start, { entry, position });
+}
+
+// A player key: the dock's player takes it; without one, p starts the detail's entry.
+export function onPlayerKey(event) {
+  const command = playerKey(event);
+  if (!command) return;
+  if (current) {
+    event.preventDefault();
+    current.command(command);
+  } else if (command.name === "toggle") {
+    const start = document.getElementById("start-playback");
+    if (!start) return;
+    event.preventDefault();
+    start.click();
+  }
 }
 
 // The detail's cue: a video's picture or the audio face before playback.

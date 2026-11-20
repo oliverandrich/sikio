@@ -2,7 +2,7 @@
 // The Media Session for the dock's audio: lock screen, control centre, headphone and media
 // keys. Skips use the action's `seekOffset`, which iOS shows on its buttons, else 15 and 30
 // seconds like the dock's buttons.
-import { skipped } from "./audio_face.mjs";
+import { AHEAD, BACK, skipped } from "./audio_face.mjs";
 
 // The handlers for an audio element, by Media Session action.
 export function actions(audio, length) {
@@ -12,8 +12,8 @@ export function actions(audio, length) {
   return {
     play: () => audio.play().catch(() => {}),
     pause: () => audio.pause(),
-    seekbackward: ({ seekOffset }) => skip(-(seekOffset > 0 ? seekOffset : 15)),
-    seekforward: ({ seekOffset }) => skip(seekOffset > 0 ? seekOffset : 30),
+    seekbackward: ({ seekOffset }) => skip(seekOffset > 0 ? -seekOffset : BACK),
+    seekforward: ({ seekOffset }) => skip(seekOffset > 0 ? seekOffset : AHEAD),
     seekto: ({ seekTime }) => {
       audio.currentTime = seekTime;
     },
