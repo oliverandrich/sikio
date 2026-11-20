@@ -174,6 +174,9 @@ The list head opens dialogs with `?dialog=<name>` into `#dialogs`; `sikio.dialog
 A dialog says where it opens, binds its form to the POST of `action=<name>`, and runs it.
 Success answers with `HX-Location` through the boosted swap; an invalid form shows the dialog again.
 Dialog templates extend `dialogs/base.html`; `assets/js/dialogs.mjs` opens them as modals.
+`assets/js/reader_keys.mjs` maps the library's keys (j, k, m, s, f, ?) to the page's own links and buttons.
+From lg a list without a selection loads its first row's detail and replaces the address; see `list.selectFirst`.
+`_shortcuts.html` lists the keys; `assets/js/share.mjs` shares an item's original or copies it.
 `library.place()` resolves a feed or tag list to a `Place`: its title, feed, subscription or tag.
 Dialogs, the head's segments and the website link read the place, so they need no lookups of their own.
 A subscribed feed's head opens its settings; `library.configure()` saves what `SubscriptionForm` reads.

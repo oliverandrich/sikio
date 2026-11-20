@@ -1,0 +1,31 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{# The keyboard shortcuts; ? opens this overview too, see assets/js/reader_keys.mjs. #}
+<dialog id="shortcuts"
+        aria-labelledby="shortcuts-heading"
+        class="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-lg border border-line bg-surface p-5 text-ink shadow-2xl outline-none backdrop:bg-black/30 sm:p-6">
+    <div class="flex items-center justify-between">
+        <h2 id="shortcuts-heading" class="text-[17px] leading-6 font-semibold">{% translate "Keyboard shortcuts" %}</h2>
+        <button type="button"
+                command="close"
+                commandfor="shortcuts"
+                aria-label="{% translate 'Close' %}"
+                class="flex size-9 items-center justify-center rounded-full text-muted hover:bg-ground hover:text-ink">
+            {% lucide "x" size=18 aria_hidden="true" %}
+        </button>
+    </div>
+    <h3 class="mt-4 mb-2 text-meta font-semibold tracking-wider text-muted uppercase">{% translate "Library" %}</h3>
+    <dl class="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-label">
+        {% partialdef keys %}
+            <dt class="flex gap-1">
+                {% for key in keys %}<kbd class="min-w-6 rounded border border-line bg-ground px-1.5 text-center font-mono text-meta">{{ key }}</kbd>{% endfor %}
+            </dt>
+            <dd>{{ meaning }}</dd>
+        {% endpartialdef keys %}
+        {% with keys="jk" meaning=_("Next or previous item") %}{% partial keys %}{% endwith %}
+        {% with keys="m" meaning=_("Mark as finished, or as new again") %}{% partial keys %}{% endwith %}
+        {% with keys="s" meaning=_("Add to or remove from the favourites") %}{% partial keys %}{% endwith %}
+        {% with keys="f" meaning=_("Search") %}{% partial keys %}{% endwith %}
+        {% with keys="?" meaning=_("This overview") %}{% partial keys %}{% endwith %}
+    </dl>
+    <p class="mt-4 text-label text-muted">{% translate "Esc closes the search or this overview." %}</p>
+</dialog>

@@ -1,6 +1,9 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
 {# A list row: picture, source, title and playback status. #}
-{# The link loads the detail beside the list; assets/js/list.mjs moves the selection. #}
+{% comment %}
+    The link loads the detail beside the list; assets/js/list.mjs moves the selection. A newer
+    detail request replaces one still running, as when j is held.
+{% endcomment %}
 <article id="{{ row.id }}"
          {% if oob %}hx-swap-oob="true"{% endif %}
          data-status="{{ row.status }}"
@@ -11,6 +14,7 @@
        hx-target="#item-detail"
        hx-swap="outerHTML"
        hx-push-url="true"
+       hx-sync="#item-detail:replace"
        {% if row.selected %}aria-current="true"{% endif %}
        class="flex min-w-0 grow gap-3 px-6 py-3 hover:bg-ground/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent aria-[current=true]:bg-selection sm:px-12 lg:px-4">
         <span class="relative h-21 w-28 shrink-0 overflow-hidden rounded-lg bg-line">

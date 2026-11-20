@@ -108,7 +108,8 @@ class ListBrowserTest(LibraryBrowserTestCase):
         loaded = self.loaded()
         self.assertEqual(len(loaded), 2 * rows.BATCH)
         self.assertEqual(len(set(loaded)), len(loaded))
-        self.assertEqual(self.page.url, self.url("/inbox/"))
+        # A batch leaves the address alone; the wide page shows its first item there.
+        self.assertEqual(self.page.url, self.url(f"/inbox/{self.items[0].pk}-e0/"))
 
     def test_a_deep_link_shows_its_item_in_a_window(self):
         item = self.items[2 * rows.BATCH]
@@ -344,7 +345,8 @@ class SearchBrowserTest(LibraryBrowserTestCase):
         self.page.wait_for_load_state("networkidle")
         self.assertEqual(self.shown(), [rows.row_id(self.items[1].pk)])
         self.assertIn("1 item", self.page.locator("#list-total").inner_text())
-        self.assertEqual(self.page.url, self.url("/all/?q=e1"))
+        # The wide page shows the first match, so the address names it within the search.
+        self.page.wait_for_url(self.url(f"/all/{self.items[1].pk}-e1/?q=e1"))
         self.assertTrue(field.evaluate("input => input === document.activeElement"))
 
     def test_closing_the_search_lists_everything_again(self):
@@ -497,3 +499,74 @@ class SubscriptionBrowserTest(LibraryBrowserTestCase):
         self.page.click("#confirm-unsubscribe")
         self.page.wait_for_url(self.url("/"))
         self.assertFalse(Subscription.objects.filter(user=self.user).exists())
+
+
+class KeyboardBrowserTest(LibraryBrowserTestCase):
+    def setUp(self):
+        super().setUp()
+        Feed.objects.filter(pk=self.feed.pk).update(kind="podcast")
+        self.items = daily(self.feed, 3)
+        Entry.objects.filter(pk=self.items[0].pk).update(page_url="https://example.org/e0")
+        self.page.set_viewport_size(WIDE)
+
+    def shown(self, n: int) -> None:
+        self.page.locator(f'#item-detail[data-entry-id="{self.items[n].pk}"]').wait_for()
+
+    def test_a_wide_list_shows_its_first_item_without_a_history_entry(self):
+        self.page.goto(self.url("/inbox/"))
+        before = self.page.evaluate("history.length")
+        self.shown(0)
+        self.page.wait_for_url(self.url(f"/inbox/{self.items[0].pk}-e0/"))
+        self.assertEqual(self.page.evaluate("history.length"), before)
+
+    def test_a_phone_list_selects_nothing(self):
+        self.page.set_viewport_size(PHONE)
+        self.page.goto(self.url("/inbox/"))
+        self.page.wait_for_load_state("networkidle")
+        self.assertEqual(self.page.locator("#item-detail[data-entry-id]").count(), 0)
+
+    def test_j_and_k_move_through_the_list(self):
+        self.page.goto(self.url("/inbox/"))
+        self.shown(0)
+        self.page.keyboard.press("j")
+        self.shown(1)
+        self.page.wait_for_url(self.url(f"/inbox/{self.items[1].pk}-e1/"))
+        self.page.keyboard.press("k")
+        self.shown(0)
+
+    def test_m_marks_and_s_stars_the_item(self):
+        self.page.goto(self.url(f"/all/{self.items[0].pk}/"))
+        self.page.keyboard.press("s")
+        self.page.locator('#favourite[aria-pressed="true"]').wait_for()
+        self.page.keyboard.press("m")
+        self.page.locator(f'#entries-{self.items[0].pk}[data-status="heard"]').wait_for()
+        self.page.keyboard.press("m")
+        self.page.locator(f'#entries-{self.items[0].pk}[data-status="new"]').wait_for()
+
+    def test_f_opens_the_search_and_escape_closes_it(self):
+        self.page.goto(self.url(f"/all/{self.items[0].pk}/"))
+        self.page.keyboard.press("f")
+        field = self.page.locator("#search-input")
+        self.assertTrue(field.evaluate("input => input === document.activeElement"))
+        self.assertEqual(field.input_value(), "")
+        self.page.keyboard.press("Escape")
+        self.assertTrue(self.page.locator("#search-form").is_hidden())
+
+    def test_the_overview_opens_with_a_question_mark_and_from_the_menu(self):
+        self.page.goto(self.url(f"/all/{self.items[0].pk}/"))
+        self.page.keyboard.press("?")
+        self.assertTrue(self.page.locator("#shortcuts").is_visible())
+        self.page.keyboard.press("Escape")
+        self.assertTrue(self.page.locator("#shortcuts").is_hidden())
+        self.page.click("#user-menu summary")
+        self.page.click("#show-shortcuts")
+        self.assertTrue(self.page.locator("#shortcuts").is_visible())
+
+    def test_share_copies_the_original_without_a_share_sheet(self):
+        self.context.grant_permissions(["clipboard-read", "clipboard-write"])
+        self.page.add_init_script("delete Navigator.prototype.share")
+        self.page.goto(self.url(f"/all/{self.items[0].pk}/"))
+        self.page.click("#share")
+        self.page.locator("#share-status", has_text="Link copied.").wait_for()
+        copied = self.page.evaluate("navigator.clipboard.readText()")
+        self.assertEqual(copied, "https://example.org/e0")

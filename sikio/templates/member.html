@@ -27,6 +27,13 @@
                     <nav aria-label="{% translate 'Your account' %}"
                          class="absolute top-full right-0 z-40 mt-2 w-56 rounded-control border border-line bg-surface p-1 shadow-lg">
                         <p class="mb-1 truncate border-b border-line px-3 pt-2 pb-2.5 text-label font-semibold">{{ user.username }}</p>
+                        <button id="show-shortcuts"
+                                type="button"
+                                command="show-modal"
+                                commandfor="shortcuts"
+                                class="block w-full rounded-control px-3 py-2 text-left hover:bg-ground">
+                            {% translate "Keyboard shortcuts" %}
+                        </button>
                         <form method="post" action="{% url 'ithibati:logout' %}" hx-boost="false">
                             {% csrf_token %}
                             <button class="block w-full rounded-control px-3 py-2 text-left text-danger hover:bg-danger-surface">
@@ -57,4 +64,5 @@
             {% block member %}{% endblock %}
         </div>
     </div>
+    {% include "_shortcuts.html" %}
 {% endblock content %}

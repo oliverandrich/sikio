@@ -74,6 +74,22 @@
                     {% endif %}
                     {% translate "Favourite" as favourite %}
                     {% include "_item_action.html" with id="favourite" action="star" field="starred" value=detail.entry.favourite|yesno:"false,true" icon="star" label=favourite pressed=detail.entry.favourite|yesno:"true,false" icon_class=detail.entry.favourite|yesno:"fill-current,shrink-0" %}
+                    {% if detail.original %}
+                        {# Shares the public original, since Sikio's own pages need a sign-in. #}
+                        <button id="share"
+                                type="button"
+                                data-share-url="{{ detail.original.0 }}"
+                                data-share-title="{{ detail.entry.title }}"
+                                data-copied="{% translate 'Link copied.' %}"
+                                data-failed="{% translate 'The link could not be copied.' %}"
+                                aria-controls="share-status"
+                                aria-label="{% translate 'Share' %}"
+                                title="{% translate 'Share' %}"
+                                class="inline-flex size-9 items-center justify-center rounded-full text-muted hover:bg-ground hover:text-ink">
+                            {% lucide "share" size=18 aria_hidden="true" %}
+                        </button>
+                        <span id="share-status" role="status" class="text-meta text-muted empty:hidden"></span>
+                    {% endif %}
                     <details id="item-more" class="relative">
                         <summary aria-label="{% translate 'More actions' %}"
                                  title="{% translate 'More actions' %}"

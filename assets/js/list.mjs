@@ -46,9 +46,35 @@ export function markSelected(detail, list = document.querySelector("#list")) {
   list.querySelector(`#play-${detail.dataset.entryId}`)?.setAttribute("aria-current", "true");
 }
 
+// From lg the detail sits beside the list, so a page without a selection shows its first row.
+// Below lg the detail replaces the list, so nothing is selected by itself. The address is
+// replaced, so Back does not return to the empty detail.
+export function selectFirst(list, view = window) {
+  const first = list.querySelector("a[id^=play-]");
+  if (!first || list.querySelector("[aria-current=true]")) return;
+  if (!view.matchMedia("(width >= 64rem)").matches) return;
+  // With the detail as its source, htmx names the detail as the target, and the view answers
+  // with the detail alone; the row's link would push its address.
+  globalThis.htmx.ajax("GET", first.href, {
+    source: "#item-detail",
+    target: "#item-detail",
+    swap: "outerHTML",
+    replace: first.href,
+  });
+}
+
 // Shows or hides the panel a button controls, such as the search field or the calendar.
 // A search field takes the focus when it opens; closing it empties the search, and the
 // field's `search` event lists everything again.
+export function mountToggle(button) {
+  button.addEventListener("click", () => togglePanel(button));
+  // Escape in the panel's field closes the panel, as a second click on the button does.
+  const panel = document.getElementById(button.getAttribute("aria-controls"));
+  panel?.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !panel.hidden && event.target.matches?.("input")) button.click();
+  });
+}
+
 export function togglePanel(
   button,
   panel = document.getElementById(button.getAttribute("aria-controls")),

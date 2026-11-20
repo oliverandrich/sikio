@@ -180,7 +180,15 @@ class HeaderTest(ActionTestCase):
         self.alice.saved.add(saved)
         self.assertEqual(
             self.ids(saved, "/all/"),
-            ["archive", "favourite", "mark-completed", "open-original", "queue", "remove-entry"],
+            [
+                "archive",
+                "favourite",
+                "mark-completed",
+                "open-original",
+                "queue",
+                "remove-entry",
+                "share",
+            ],
         )
 
     def test_the_star_shows_and_flips_its_state(self):
