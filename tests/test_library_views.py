@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from datetime import UTC, datetime
+from unittest import mock
 
 from model_bakery import baker
 from test_plus.test import TestCase
@@ -422,3 +423,18 @@ class ListHeadTest(LibraryViewTestCase):
         self.assertRegex(content, r'id="history-calendar"[^>]*hx-swap-oob="innerHTML"')
         self.assertNotIn("calendar-day-2026-10-07", content)
         self.assertNotIn('id="list-scroll" hx-swap-oob', content)
+
+
+class TotalTest(LibraryViewTestCase):
+    def test_a_page_takes_its_total_from_the_sidebars_tally(self):
+        with mock.patch("sikio.views.library_queries.count") as count:
+            page = self.get("/queue/")
+            action = {"action": "star", "starred": "true"}
+            self.client.post(f"/inbox/{self.new.pk}/", action, headers={"HX-Request": "true"})
+        count.assert_not_called()
+        self.assertEqual(page.context["total"], 1)
+
+    def test_a_search_or_a_day_counts_on_its_own(self):
+        Entry.objects.filter(pk=self.new.pk).update(search_text="new one")
+        self.assertEqual(self.get("/all/?q=new").context["total"], 1)
+        self.assertEqual(self.get("/history/?day=2026-10-07").context["total"], 0)

@@ -437,6 +437,20 @@ class CountsTest(LibraryTestCase):
                             by_tag = Filters(status=within, tag=each)
                             self.assertEqual(tally.tags[each], library.count(self.alice, by_tag))
 
+    def test_one_tally_counts_every_list_a_page_shows(self):
+        # A page counts its sidebar and its list from the same tally.
+        tally = self.tally()
+        for status in ("", *library.LISTS):
+            for place in (
+                {},
+                {"feed": self.feed.pk},
+                {"feed": self.quiet.pk},
+                {"tag": self.tag.pk},
+            ):
+                filters = Filters(status=status, **place)
+                with self.subTest(status=status, **place):
+                    self.assertEqual(tally.total(filters), library.count(self.alice, filters))
+
     def test_a_feed_or_tag_without_entries_counts_zero(self):
         tally = self.tally()
         self.assertEqual(tally.sources[self.feed.pk], 4)

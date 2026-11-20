@@ -201,11 +201,12 @@ def library(
         "window": window,
         "rows": rows.rows(window, filters, name=title, selected=item),
         "empty": None if window.entries else rows.nothing(filters),
-        "total": library_queries.count(user, filters),
     }
     if target.endswith(LIST_TARGET):
         # The search field reads the list as one types, beside the shown item.
+        context["total"] = library_queries.count(user, filters)
         return render(request, "list_scroll.html", context)
+    counts = library_queries.tally(user, Filters())
     context |= links | {
         "detail": selected and detail.read(selected, filters),
         # The field sends `q`; hidden fields keep the day and the calendar's month.
@@ -215,9 +216,17 @@ def library(
         "segments": head.segments(user, filters, place),
         "offered": dialogs.in_head(place, filters),
         "website": place.feed and place.feed.page_url,
-        "sidebar": sidebar.sidebar(user, filters),
+        "total": _total(user, filters, counts),
+        "sidebar": sidebar.sidebar(user, filters, counts),
     }
     return render(request, "library.html", context, status=code)
+
+
+def _total(user: User, filters: Filters, counts: library_queries.Tally) -> int:
+    """How many entries the list holds; the sidebar's tally knows it without a search or day."""
+    if filters.q or filters.day:
+        return library_queries.count(user, filters)
+    return counts.total(filters)
 
 
 def _month(value: str) -> date | None:
@@ -290,14 +299,15 @@ def _act(
         return HttpResponseRedirect(list_url, status=303)
     after = library_queries.filtered(user, filters).filter(pk=pk).first()
     shown = after or (before and rows.neighbour(user, filters, before))
+    counts = library_queries.tally(user, Filters())
     item_url = paths.library_path(filters, name=title, item=shown)
     context |= {
         "gone": None if after else rows.row_id(pk),
         "row": after and rows.rows(rows.Window([after]), filters, name=title, selected=pk)[-1],
         "detail": shown and detail.read(shown, filters),
         "item_url": item_url,
-        "total": library_queries.count(user, filters),
-        "sidebar": sidebar.sidebar(user, filters),
+        "total": _total(user, filters, counts),
+        "sidebar": sidebar.sidebar(user, filters, counts),
     }
     response = render(request, "item_action.html", context)
     if after is None:

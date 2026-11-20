@@ -302,10 +302,13 @@ class Tally:
     lists: dict[str, int]
     sources: dict[int, int]
     tags: dict[int, int]
+    # Each list's count per feed, and each tag's feeds, from which the counts above are summed.
+    by_feed: dict[int, dict[str, int]]
+    tagged: dict[int, list[int]]
 
     def total(self, filters: Filters) -> int:
         """The count of the list `filters` selects, without its search or day."""
-        return self.lists[filters.status or "all"]
+        return _sum(_within(self.by_feed, self.tagged, filters), filters.status or "all")
 
 
 def tally(user: User, filters: Filters) -> Tally:
@@ -316,17 +319,27 @@ def tally(user: User, filters: Filters) -> Tally:
     entries. Search and day apply to none of them.
     """
     by_feed, tagged = _counts(user), _tag_feeds(user)
-    if filters.feed is not None:
-        selected = [by_feed.get(filters.feed, {})]
-    elif filters.tag is not None:
-        selected = [by_feed.get(feed, {}) for feed in tagged.get(filters.tag, [])]
-    else:
-        selected = list(by_feed.values())
-    lists = {name: sum(counts.get(name, 0) for counts in selected) for name in (*LISTS, "all")}
+    selected = _within(by_feed, tagged, filters)
+    lists = {name: _sum(selected, name) for name in (*LISTS, "all")}
     within = filters.status or "open"
     sources = {feed: counts[within] for feed, counts in by_feed.items()}
     tags = {tag: sum(sources.get(feed, 0) for feed in feeds) for tag, feeds in tagged.items()}
-    return Tally(lists, sources, tags)
+    return Tally(lists, sources, tags, by_feed, tagged)
+
+
+def _within(
+    by_feed: dict[int, dict[str, int]], tagged: dict[int, list[int]], filters: Filters
+) -> list[dict[str, int]]:
+    """The per-feed counts of the feeds `filters` selects; the feed filter takes precedence."""
+    if filters.feed is not None:
+        return [by_feed.get(filters.feed, {})]
+    if filters.tag is not None:
+        return [by_feed.get(feed, {}) for feed in tagged.get(filters.tag, [])]
+    return list(by_feed.values())
+
+
+def _sum(selected: list[dict[str, int]], name: str) -> int:
+    return sum(counts.get(name, 0) for counts in selected)
 
 
 def _counts(user: User) -> dict[int, dict[str, int]]:

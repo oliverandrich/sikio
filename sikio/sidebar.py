@@ -24,13 +24,12 @@ def list_title(filters: Filters) -> str:
     return next(str(label) for status, label, _, _ in VIEWS if status == filters.status)
 
 
-def sidebar(user: User, filters: Filters) -> dict:
+def sidebar(user: User, filters: Filters, counts: library.Tally) -> dict:
     """The sidebar's links, each with its count and whether it is the page's place.
 
-    The counts ignore the page's filters: a list counts all its items, a feed or tag its
-    unfinished ones.
+    `counts` is `library.tally(user, Filters())`, so they ignore the page's filters: a list
+    counts all its items, a feed or tag its unfinished ones.
     """
-    counts = library.tally(user, Filters())
     within = filters.feed is None and filters.tag is None
     views = [
         {
