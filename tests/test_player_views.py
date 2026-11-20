@@ -51,6 +51,43 @@ class StartViewTest(PlayerViewTestCase):
         self.assertContains(self.client.post("/player/start/", {"entry": "x"}), "no longer")
 
 
+class DockContentTest(PlayerViewTestCase):
+    def test_the_title_links_to_the_queue_while_the_entry_is_queued(self):
+        self.assertContains(self.start(), f'href="/queue/{self.one.pk}-episode-1/"')
+
+    def test_the_title_links_to_the_feed_once_the_entry_left_the_queue(self):
+        state = playback.start(self.alice, self.one.pk)
+        playback.dequeue(self.alice, self.one.pk)
+        page = self.client.get("/player/", {"entry": self.one.pk, "session": state.session_id})
+        self.assertContains(
+            page, f'href="/feeds/{self.feed.pk}-small-hours/{self.one.pk}-episode-1/"'
+        )
+
+    def test_the_face_shows_the_position_and_the_time_left(self):
+        Entry.objects.filter(pk=self.one.pk).update(duration=3700)
+        self.state(self.alice, self.one, position=65.4)
+        page = self.start()
+        self.assertContains(page, 'max="3700"')
+        self.assertContains(page, 'value="65"')
+        self.assertContains(page, "1:05")
+        self.assertContains(page, "−1:00:35")
+
+    def test_the_measured_duration_wins_over_the_feeds(self):
+        Entry.objects.filter(pk=self.one.pk).update(duration=3700)
+        self.state(self.alice, self.one, duration=3600.5)
+        self.assertContains(self.start(), 'max="3600"')
+
+    def test_without_a_duration_the_time_left_stays_empty(self):
+        page = self.start()
+        self.assertContains(page, "<span data-audio-left></span>", html=True)
+        # The bar ends at the position until the media names its length.
+        self.assertContains(page, 'max="0"')
+
+    def test_the_dock_names_its_artwork_for_the_media_session(self):
+        Entry.objects.filter(pk=self.one.pk).update(image_url="https://example.org/one.jpg")
+        self.assertContains(self.start(), 'data-artwork="/pictures/')
+
+
 class ProgressViewTest(PlayerViewTestCase):
     def setUp(self):
         super().setUp()

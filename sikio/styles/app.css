@@ -138,8 +138,8 @@
 
 /* Links in running text get an amber underline, since black text alone is not recognisable as
    a link. On hover the underline takes the text colour. */
-/* The round play button of the detail and the dock. */
-@utility play-button {
+/* A round button of 44 px, the shape of the play button and the dock's icon buttons. */
+@utility round-button {
   display: flex;
   width: --spacing(11);
   height: --spacing(11);
@@ -147,15 +147,27 @@
   align-items: center;
   justify-content: center;
   border-radius: calc(infinity * 1px);
+  &:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+}
+
+/* The play button of the detail and the dock. */
+@utility play-button {
+  @apply round-button;
   background-color: var(--color-accent);
   color: var(--color-ground);
   &:hover { background-color: color-mix(in oklab, var(--color-accent) 90%, transparent); }
-  &:focus-visible {
-    outline-style: solid;
-    outline-width: 2px;
-    outline-offset: 2px;
-    outline-color: var(--color-accent);
-  }
+}
+
+/* The dock's icon buttons beside the play button. */
+@utility audio-button {
+  @apply round-button;
+  color: var(--color-muted);
+  &:hover { background-color: var(--color-ground); color: var(--color-ink); }
+}
+
+/* Below lg a playing dock covers the end of the page; the page makes room for it. */
+@media (width < 64rem) {
+  body:has(#player) #page-content { padding-bottom: 5rem; }
 }
 
 @utility text-link {

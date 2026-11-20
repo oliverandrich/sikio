@@ -48,6 +48,6 @@
         {% if user.is_authenticated %}<div id="player-dock"
      hx-boost="false"
      data-rejoin="{% url 'player:rejoin' %}"
-     class="fixed right-4 bottom-4 left-4 z-40 sm:left-auto sm:w-[400px]"></div>{% endif %}
+     class="fixed inset-x-2 bottom-[calc(var(--nav-bar)+var(--safe-bottom)+0.5rem)] z-40 sm:inset-x-auto sm:right-4 sm:w-[400px] lg:bottom-4"></div>{% endif %}
     </body>
 </html>

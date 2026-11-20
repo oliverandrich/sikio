@@ -1,0 +1,40 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% comment %}
+    The dock's controls for an audio element; assets/js/audio_face.mjs binds them.
+    Without a known length the seek bar ends at the position until the media names one.
+{% endcomment %}
+<div data-audio-face
+     data-position-of="{% translate '{position} of {duration}' %}"
+     class="flex items-center gap-2">
+    {% include "_play_toggle.html" %}
+    <div class="min-w-0 flex-1">
+        <input type="range"
+               data-audio-seek
+               aria-label="{% translate 'Position' %}"
+               min="0"
+               max="{{ dock.seek_end }}"
+               value="{{ dock.position }}"
+               step="1"
+               class="block w-full accent-accent">
+        <div class="flex justify-between font-mono text-meta tracking-tighter text-muted">
+            <span data-audio-elapsed>{{ dock.elapsed }}</span>
+            <span data-audio-left>{{ dock.left }}</span>
+        </div>
+    </div>
+    <button type="button"
+            data-audio-skip="-15"
+            aria-label="{% translate '15 seconds back' %}"
+            class="audio-button">
+        {% lucide "rotate-ccw" size=20 aria_hidden="true" %}
+    </button>
+    <button type="button"
+            data-audio-skip="30"
+            aria-label="{% translate '30 seconds forward' %}"
+            class="audio-button">
+        {% lucide "rotate-cw" size=20 aria_hidden="true" %}
+    </button>
+    <button type="button"
+            data-audio-speed
+            aria-label="{% translate 'Playback speed' %}"
+            class="audio-button font-mono text-meta">1×</button>
+</div>

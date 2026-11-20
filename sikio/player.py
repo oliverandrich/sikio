@@ -6,6 +6,8 @@ for an entry out of reach. The browser's sendBeacon cannot set headers, so the f
 carries its CSRF token in the body as csrfmiddlewaretoken.
 """
 
+from dataclasses import dataclass
+from functools import cached_property
 from typing import Any, cast
 
 from django.contrib.auth.decorators import login_required
@@ -14,10 +16,12 @@ from django.shortcuts import render
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_POST
 
-from sikio import playback
+from sikio import paths, pictures, playback
+from sikio.library import Filters
 from sikio.forms import ProgressForm, SessionForm, StartForm, StopForm
 from sikio.models import Entry, PlaybackState, User
 from sikio.playback import StaleSessionError
+from sikio.rows import clock, known_length
 
 
 def _gone() -> str:
@@ -28,6 +32,53 @@ def _interrupted() -> str:
     return _("Your progress changed in another player. Open the item to continue here.")
 
 
+@dataclass(frozen=True)
+class Dock:
+    """What the dock shows of a player's state."""
+
+    state: PlaybackState
+
+    @property
+    def entry(self) -> Entry:
+        return self.state.entry
+
+    @cached_property
+    def link(self) -> str:
+        """The entry in the queue while it is queued, else in its feed."""
+        feed = self.entry.feed
+        within = Filters(status="queue")
+        if self.state.queue_rank is None:
+            within = Filters(status="open", feed=feed.pk)
+        return paths.library_path(within, name=feed.title, item=self.entry)
+
+    @cached_property
+    def artwork(self) -> str:
+        return pictures.url(pictures.candidates(self.entry))
+
+    @property
+    def length(self) -> int | None:
+        return known_length(self.state.duration, self.entry.duration)
+
+    @property
+    def seek_end(self) -> int:
+        """The seek bar's end: the length, or the position until the media names a length."""
+        return self.length or self.position
+
+    @property
+    def position(self) -> int:
+        return int(self.state.position)
+
+    @property
+    def elapsed(self) -> str:
+        return clock(self.position)
+
+    @property
+    def left(self) -> str:
+        """The time left with a U+2212 minus sign; empty without a length."""
+        length = self.length
+        return f"\u2212{clock(max(length - self.position, 0))}" if length else ""
+
+
 def _dock(
     request: HttpRequest,
     state: PlaybackState | None = None,
@@ -35,7 +86,12 @@ def _dock(
     notice: str = "",
     paused: bool = False,
 ) -> HttpResponse:
-    context = {"state": state, "notice": notice, "paused": paused, "stale": _interrupted()}
+    context = {
+        "dock": Dock(state) if state is not None else None,
+        "notice": notice,
+        "paused": paused,
+        "stale": _interrupted(),
+    }
     return render(request, "_player.html", context)
 
 

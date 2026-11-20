@@ -122,9 +122,13 @@ def clock(seconds: int) -> str:
 
 
 def length(entry: Entry) -> int | None:
+    """The length of a listed entry; see `known_length()`."""
+    return known_length(entry.state_duration, entry.duration)
+
+
+def known_length(measured: float | None, declared: int | None) -> int | None:
     """The duration the player measured, else the feed's; YouTube feeds give none."""
-    measured = entry.state_duration
-    return int(measured) if measured else entry.duration
+    return int(measured) if measured else declared
 
 
 @dataclass(frozen=True)

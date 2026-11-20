@@ -2,7 +2,9 @@
 // The player in #player-dock. The dock sits outside the swap target, so navigation keeps it
 // playing. The entry and its session stay in sessionStorage; after a reload, GET /player/
 // brings the dock back paused while that session still owns the entry.
+import { bindFace } from "./audio_face.mjs";
 import { csrfToken } from "./csrf.mjs";
+import { announce } from "./media_session.mjs";
 import { createReporter } from "./reporter.mjs";
 
 const KEY = "sikio:player";
@@ -110,32 +112,40 @@ export function mountPlayer(player) {
     navigator.sendBeacon?.(player.dataset.progress, body);
   };
 
-  const listeners = [
-    [audio, "play", () => (player.dataset.playing = "")],
-    [
-      audio,
-      "pause",
-      () => {
-        delete player.dataset.playing;
-        reporter.save({ force: true });
-      },
-    ],
-    [audio, "seeked", () => reporter.save({ force: true })],
-    // Fires only while playing; the reporter saves every five seconds at most.
-    [audio, "timeupdate", () => reporter.save()],
-    [audio, "ended", () => finish(player.dataset.next, { ended: true })],
-    // A hidden tab may be closed without pagehide, and WebKit drops a fetch with keepalive on
-    // pagehide; a beacon arrives in every engine.
-    [document, "visibilitychange", () => document.hidden && leave()],
-    [window, "pagehide", () => leave()],
-  ];
-  for (const [target, name, listener] of listeners) target.addEventListener(name, listener);
-  player
-    .querySelector("[data-player-toggle]")
-    ?.addEventListener("click", () => (audio.paused ? play() : audio.pause()));
-  player
-    .querySelector("[data-player-close]")
-    ?.addEventListener("click", () => finish(player.dataset.close));
+  // Every listener ends with the player; unmount aborts them together.
+  const done = new AbortController();
+  const { signal } = done;
+  const on = (target, name, listener) => target.addEventListener(name, listener, { signal });
+  on(audio, "play", () => (player.dataset.playing = ""));
+  on(audio, "pause", () => {
+    delete player.dataset.playing;
+    reporter.save({ force: true });
+  });
+  on(audio, "seeked", () => reporter.save({ force: true }));
+  // Fires only while playing; the reporter saves every five seconds at most.
+  on(audio, "timeupdate", () => reporter.save());
+  on(audio, "ended", () => finish(player.dataset.next, { ended: true }));
+  // A hidden tab may be closed without pagehide, and WebKit drops a fetch with keepalive on
+  // pagehide; a beacon arrives in every engine.
+  on(document, "visibilitychange", () => document.hidden && leave());
+  on(window, "pagehide", leave);
+  for (const toggle of player.querySelectorAll("[data-player-toggle]")) {
+    on(toggle, "click", () => (audio.paused ? play() : audio.pause()));
+  }
+  on(player.querySelector("[data-player-close]"), "click", () => finish(player.dataset.close));
+  // Below sm the dock is a capsule; its chevron shows and hides the controls.
+  const expand = player.querySelector("[data-player-expand]");
+  on(expand, "click", () => {
+    const open = player.toggleAttribute("data-expanded");
+    expand.setAttribute("aria-expanded", String(open));
+  });
+  // The element's duration once known, else the one the feed or a measurement named.
+  const length = () =>
+    Number.isFinite(audio.duration) && audio.duration > 0
+      ? audio.duration
+      : Number(player.dataset.length) || Number.NaN;
+  bindFace(audio, player.querySelector("[data-audio-face]"), length, signal);
+  announce(audio, player.dataset, length, signal);
 
   const play = () => audio.play().catch(() => {});
   audio.currentTime = Number(player.dataset.position) || 0;
@@ -146,9 +156,7 @@ export function mountPlayer(player) {
     play,
     // A new start replaced the dock: the old session ends with its last sample.
     unmount() {
-      for (const [target, name, listener] of listeners) {
-        target.removeEventListener(name, listener);
-      }
+      done.abort();
       audio.pause();
       if (!finished) post(player.dataset.close, reporter.last()).catch(() => {});
     },
