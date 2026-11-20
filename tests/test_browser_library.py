@@ -8,8 +8,8 @@ from django.test import Client
 from model_bakery import baker
 from playwright.sync_api import Locator, ViewportSize
 
-from sikio import rows
-from sikio.models import Entry, Feed, Subscription, User
+from sikio import playback, rows
+from sikio.models import Entry, Feed, PlaybackState, Subscription, User
 from tests.browser import BrowserTestCase
 from tests.test_library import daily
 
@@ -22,11 +22,11 @@ class LibraryBrowserTestCase(BrowserTestCase):
 
     def setUp(self):
         super().setUp()
-        user = baker.make(User, username="alice")
+        self.user = baker.make(User, username="alice")
         self.feed = baker.make(Feed, title="Small Hours", url="https://example.org/feed.xml")
-        baker.make(Subscription, user=user, feed=self.feed)
+        baker.make(Subscription, user=self.user, feed=self.feed)
         client = Client()
-        client.force_login(user)
+        client.force_login(self.user)
         session = client.cookies[settings.SESSION_COOKIE_NAME].value
         self.context.add_cookies(
             [{"name": settings.SESSION_COOKIE_NAME, "value": session, "url": self.live_server_url}]
@@ -263,3 +263,60 @@ class ActionBrowserTest(LibraryBrowserTestCase):
         self.page.click("#dequeue")
         self.page.locator("#queue").wait_for()
         self.assertEqual(self.page.locator("#view-queue-count").count(), 0)
+
+
+class QueueBrowserTest(LibraryBrowserTestCase):
+    def setUp(self):
+        super().setUp()
+        self.items = daily(self.feed, 3)
+        for rank, entry in enumerate(self.items):
+            PlaybackState.objects.create(user=self.user, entry=entry, queue_rank=rank)
+        self.page.set_viewport_size(WIDE)
+        self.page.goto(self.url("/queue/"))
+
+    def shown(self) -> list[str]:
+        return self.page.locator("#list article").evaluate_all("rows => rows.map(r => r.id)")
+
+    def ids(self, *numbers: int) -> list[str]:
+        return [rows.row_id(self.items[n].pk) for n in numbers]
+
+    def stored(self) -> list[str]:
+        return [rows.row_id(pk) for pk in playback.queue(self.user)]
+
+    def test_the_arrow_keys_move_a_row(self):
+        handle = self.page.locator(f"#move-{self.items[0].pk}")
+        handle.focus()
+        with self.page.expect_response(lambda response: response.request.method == "POST"):
+            self.page.keyboard.press("ArrowDown")
+        self.assertEqual(self.shown(), self.ids(1, 0, 2))
+        self.assertEqual(self.stored(), self.ids(1, 0, 2))
+        focused = self.page.evaluate("document.activeElement.id")
+        self.assertEqual(focused, f"move-{self.items[0].pk}")
+
+    def test_a_drag_moves_a_row(self):
+        box = self.page.locator(f"#move-{self.items[2].pk}").bounding_box()
+        top = self.page.locator(f"#entries-{self.items[0].pk}").bounding_box()
+        assert box and top
+        self.page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
+        self.page.mouse.down()
+        self.page.mouse.move(box["x"] + box["width"] / 2, top["y"] + 5, steps=5)
+        with self.page.expect_response(lambda response: response.request.method == "POST"):
+            self.page.mouse.up()
+        self.assertEqual(self.shown(), self.ids(2, 0, 1))
+        self.assertEqual(self.stored(), self.ids(2, 0, 1))
+
+    def test_a_refused_move_shows_the_queue_again(self):
+        self.page.route(
+            "**/queue/*/",
+            lambda route: (
+                route.fulfill(status=409) if route.request.method == "POST" else route.continue_()
+            ),
+        )
+        self.page.evaluate("window.loaded = 'once'")
+        self.page.locator(f"#move-{self.items[0].pk}").focus()
+        with self.page.expect_response(lambda response: response.request.method == "GET"):
+            self.page.keyboard.press("ArrowDown")
+        self.page.wait_for_load_state("networkidle")
+        self.assertEqual(self.shown(), self.ids(0, 1, 2))
+        # The page swapped its content, so the player beside it kept running.
+        self.assertEqual(self.page.evaluate("window.loaded"), "once")

@@ -4,7 +4,7 @@
 <article id="{{ row.id }}"
          {% if oob %}hx-swap-oob="true"{% endif %}
          data-status="{{ row.status }}"
-         class="border-b border-line">
+         class="border-b border-line {% if sortable %}flex items-stretch{% endif %}">
     <a id="play-{{ row.entry.pk }}"
        href="{{ row.url }}"
        hx-get="{{ row.url }}"
@@ -72,4 +72,15 @@
             </span>
         </span>
     </a>
+    {% if sortable %}
+        {# A drag handle; the arrow keys move the row one place. See assets/js/queue_sort.mjs. #}
+        <button id="move-{{ row.entry.pk }}"
+                type="button"
+                data-move="{{ row.url }}"
+                aria-label="{% blocktranslate with title=row.entry.title %}Move {{ title }} in the queue{% endblocktranslate %}"
+                title="{% translate 'Drag, or use the arrow keys' %}"
+                class="flex w-11 shrink-0 cursor-grab touch-none items-center justify-center text-muted hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent sm:w-14">
+            {% lucide "grip-vertical" size=20 aria_hidden="true" %}
+        </button>
+    {% endif %}
 </article>

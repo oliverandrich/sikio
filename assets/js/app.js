@@ -9,6 +9,7 @@ import {
 import { register, update } from "./behaviors.mjs";
 import { TARGET, needsFullLoad } from "./page_fallback.mjs";
 import { markSelected, openList } from "./list.mjs";
+import { mountQueue } from "./queue_sort.mjs";
 import { storeZone } from "./time_zone.mjs";
 
 const hasTarget = (text) =>
@@ -25,6 +26,7 @@ register("[data-passkey-sign-in]", { mount: mountSignIn, unmount: unmountSignIn 
 register("[data-passkey-register]", { mount: mountRegister });
 register("[data-passkey-add]", { mount: mountAddPasskey });
 register("#list", { mount: openList });
+register("#list[data-sortable]", { mount: mountQueue });
 register("#item-detail[data-entry-id]", { mount: markSelected });
 
 document.addEventListener("htmx:after:swap", update);

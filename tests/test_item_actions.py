@@ -5,7 +5,17 @@ from datetime import UTC, datetime, timedelta
 from model_bakery import baker
 from test_plus.test import TestCase
 
-from sikio.models import Entry, Feed, FeedKind, PlaybackState, PlaybackStatus, Subscription, User
+from sikio import playback
+from sikio.models import (
+    Entry,
+    Feed,
+    FeedKind,
+    PlaybackState,
+    PlaybackStatus,
+    Subscription,
+    Tag,
+    User,
+)
 
 START = datetime(2026, 9, 1, 12, tzinfo=UTC)
 
@@ -184,3 +194,44 @@ class HeaderTest(ActionTestCase):
         page = self.get(f"/all/{self.a.pk}/?q=a")
         self.assertContains(page, f'hx-post="/all/{self.a.pk}-a/?q=a"')
         self.assertContains(page, 'name="action" value="queue"')
+
+
+class MoveTest(ActionTestCase):
+    def setUp(self):
+        super().setUp()
+        for rank, entry in enumerate((self.a, self.b, self.c)):
+            PlaybackState.objects.create(user=self.alice, entry=entry, queue_rank=rank)
+
+    def test_a_move_reorders_the_queue_and_answers_with_no_content(self):
+        response = self.act(self.a, "move", listed="/queue/", index="2")
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(playback.queue(self.alice), [self.b.pk, self.c.pk, self.a.pk])
+
+    def test_a_move_takes_a_whole_index(self):
+        for index in ("-1", "x", "", "²", "١"):
+            with self.subTest(index or "empty"):
+                response = self.act(self.a, "move", listed="/queue/", index=index)
+                self.assertEqual(response.status_code, 400)
+
+    def test_an_item_outside_the_queue_does_not_move(self):
+        PlaybackState.objects.filter(entry=self.a).update(queue_rank=None)
+        response = self.act(self.a, "move", listed="/all/", index="1")
+        self.assertEqual(response.status_code, 409)
+
+    def test_queue_rows_carry_a_handle(self):
+        page = self.get("/queue/")
+        self.assertContains(page, f'id="move-{self.a.pk}"')
+        self.assertContains(page, f'data-move="/queue/{self.a.pk}-a/"')
+        self.assertContains(page, "data-sortable")
+        self.assertNotContains(self.get("/all/"), "data-move")
+
+    def test_a_filtered_queue_has_no_handles(self):
+        # Its indexes would count only the shown part of the queue.
+        tag = baker.make(Tag, user=self.alice, name="Talk")
+        Subscription.objects.get(user=self.alice).tags.add(tag)
+        Entry.objects.update(search_text="a")
+        for path in (f"/tags/{tag.pk}/queue/", f"/feeds/{self.feed.pk}/queue/", "/queue/?q=a"):
+            with self.subTest(path.strip("/")):
+                page = self.get(path)
+                self.assertNotContains(page, "data-move")
+                self.assertNotContains(page, "data-sortable")

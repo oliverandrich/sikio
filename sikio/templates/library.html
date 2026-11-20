@@ -48,7 +48,7 @@
                     </section>
                 {% else %}
                     {# assets/js/list.mjs keeps the scroll position, in every browser. #}
-                    <div id="list" class="[overflow-anchor:none]">
+                    <div id="list" {% if sortable %}data-sortable{% endif %} class="[overflow-anchor:none]">
                         {% partialdef rows inline %}
                             {% if window.earlier %}
                                 {% with id="rows-earlier" before=window.entries.0.pk after=None held=detail %}

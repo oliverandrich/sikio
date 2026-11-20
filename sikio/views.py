@@ -141,8 +141,10 @@ def library(
     if request.method == "POST":
         if item is None:
             return HttpResponseNotAllowed(["GET", "HEAD"])
+        if request.POST.get("action") == "move":
+            return _move(request, user, item)
         return _act(request, user, filters, title, item)
-    context = {"filters": filters, "title": title}
+    context = {"filters": filters, "title": title, "sortable": rows.sortable(filters)}
     if "after" in request.GET or "before" in request.GET:
         # A sentinel loads the batch past one end of the list; an unknown cursor ends it.
         after, before = request.GET.get("after"), request.GET.get("before")
@@ -188,6 +190,20 @@ ACTIONS: dict[str, Callable[[User, int, QueryDict], object]] = {
 MARKS = (PlaybackStatus.NEW, PlaybackStatus.HEARD, PlaybackStatus.ARCHIVED)
 
 
+def _move(request: HttpRequest, user: User, pk: int) -> HttpResponse:
+    """Moves a queued item to a 0-based index; the page has moved its row already."""
+    index = request.POST.get("index", "")
+    if not (index.isascii() and index.isdigit()):
+        return HttpResponseBadRequest()
+    try:
+        playback.move(user, pk, int(index))
+    except Entry.DoesNotExist:
+        raise Http404 from None
+    except playback.NotQueuedError:
+        return HttpResponse(status=409)
+    return HttpResponse(status=204)
+
+
 def _act(
     request: HtmxHttpRequest, user: User, filters: Filters, title: str, pk: int
 ) -> HttpResponse:
@@ -200,7 +216,12 @@ def _act(
     if action not in ACTIONS or (action == "mark" and request.POST.get("status") not in MARKS):
         return HttpResponseBadRequest()
     list_url = paths.library_path(filters, name=title)
-    context = {"filters": filters, "title": title, "list_url": list_url}
+    context = {
+        "filters": filters,
+        "title": title,
+        "list_url": list_url,
+        "sortable": rows.sortable(filters),
+    }
     # The neighbour is found by the item's place in the list before the action.
     before = library_queries.entry(user, pk) if request.htmx else None
     try:

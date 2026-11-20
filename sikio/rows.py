@@ -254,6 +254,12 @@ def nothing(filters: Filters) -> tuple[str, str]:
     return _("No items yet."), _("New items arrive as your sources publish them.")
 
 
+def sortable(filters: Filters) -> bool:
+    """Whether the list's rows can move: the whole queue, whose indexes `playback.move` takes."""
+    unfiltered = filters.feed is None and filters.tag is None and not filters.q
+    return filters.status == "queue" and unfiltered
+
+
 def neighbour(user: User, filters: Filters, entry: Entry) -> Entry | None:
     """The entry below `entry` in the list, else the one above; None in an otherwise empty list.
 

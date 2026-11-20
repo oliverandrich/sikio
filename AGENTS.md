@@ -164,6 +164,9 @@ Images in notes load through the picture view; other images are dropped.
 The detail's actions post the field `action` to the item's URL; the URL names the list as well.
 `views._act()` answers with the next detail and sends the row, the count and the sidebar out of band.
 Without htmx it redirects to the list.
+The whole queue's rows carry a drag handle; `assets/js/queue_sort.mjs` moves the row and posts `action=move` with its index.
+That answer is 204; after a refused move the page loads again through its boosted swap.
+A filtered queue has no handles: its indexes would count only the rows it shows.
 An item that leaves the list gives way to its neighbour, through `HX-Push-Url`.
 `assets/js/time_zone.mjs` stores the reader's IANA time zone in the `tz` cookie.
 Views pass it to `Filters.read()`, which falls back to `TIME_ZONE` for a missing or unknown zone.
