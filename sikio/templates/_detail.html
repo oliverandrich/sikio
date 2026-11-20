@@ -145,6 +145,11 @@
                 </div>
             </div>
             {% comment %}
+                The playing entry's player lies over this slot; see assets/js/dock_place.mjs.
+                It spans the card's full width and shows only while a player is pinned.
+            {% endcomment %}
+            <div id="player-slot" class="-mx-6 hidden data-pinned:block sm:-mx-12 lg:-mx-6"></div>
+            {% comment %}
                 Title, chapters and notes, in one centred column of at most 80ch. A chapters
                 file that was never fetched loads in a request of its own, so the detail does
                 not wait for it.

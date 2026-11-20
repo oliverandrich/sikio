@@ -99,24 +99,35 @@ class PlayerBrowserTestCase(LibraryBrowserTestCase):
         self.page.locator("#start-playback").click()
         expect(self.page.locator("#player[data-playing]")).to_be_attached()
 
+    def box(self, selector: str) -> FloatRect:
+        box = self.page.locator(selector).bounding_box()
+        assert box is not None, f"{selector} has no box"
+        return box
+
     def pause(self) -> None:
         self.page.locator("[data-player-toggle]:visible").click()
         expect(self.page.locator("#player[data-playing]")).not_to_be_attached()
 
 
 class PlayerBrowserTest(PlayerBrowserTestCase):
+    def test_the_round_buttons_measure_44_pixels(self):
+        self.page.goto(self.url(f"/queue/{self.one.pk}/"))
+        self.assert_round("#start-playback")
+        self.page.locator("#start-playback").click()
+        self.assert_round("[data-audio-face] [data-player-toggle]")
+
+    def assert_round(self, button: str) -> None:
+        size = self.page.locator(button).evaluate(
+            "button => [button.offsetWidth, getComputedStyle(button).borderRadius]"
+        )
+        self.assertEqual(size[0], 44, button)
+        self.assertTrue(size[1].endswith("px") and float(size[1][:-2]) > 22, button)
+
     def test_a_click_plays_the_entry_and_a_pause_saves_its_position(self):
         self.play(self.one)
         expect(self.page.locator("#player")).to_contain_text("Episode one")
         dock = self.page.locator("#player-dock")
         self.assertEqual(dock.evaluate("dock => getComputedStyle(dock).position"), "fixed")
-        self.assertEqual(dock.evaluate("dock => dock.getBoundingClientRect().width"), 400)
-        for button in ("#start-playback", "[data-audio-face] [data-player-toggle]"):
-            size = self.page.locator(button).evaluate(
-                "button => [button.offsetWidth, getComputedStyle(button).borderRadius]"
-            )
-            self.assertEqual(size[0], 44, button)
-            self.assertTrue(size[1].endswith("px") and float(size[1][:-2]) > 22, button)
         self.page.wait_for_timeout(600)
         self.pause()
         self.eventually(lambda: self.stored(self.one).position > 0.3)
@@ -146,7 +157,9 @@ class PlayerBrowserTest(PlayerBrowserTestCase):
 
     def test_leaving_the_page_saves_the_position_reached(self):
         self.play(self.one)
-        self.page.wait_for_timeout(1500)
+        self.page.wait_for_function(
+            "() => document.querySelector('#player audio').currentTime > 1.2"
+        )
         self.page.goto(self.url("/inbox/"))
         self.eventually(lambda: self.stored(self.one).position > 1)
 
@@ -190,6 +203,8 @@ class PlayerBrowserTest(PlayerBrowserTestCase):
         playback.start(self.user, self.one.pk)
         self.pause()
         expect(self.page.locator("[data-player-notice]")).to_contain_text("another player")
+        # The pinned player hides its heading with the close button; the compact window shows it.
+        self.page.locator(f"#play-{self.two.pk}").click()
         self.page.locator("[data-player-close]").click()
         expect(self.page.locator("#player")).not_to_be_attached()
         # The other player keeps its session.
@@ -199,7 +214,8 @@ class PlayerBrowserTest(PlayerBrowserTestCase):
         self.play(self.one)
         self.pause()
         session = self.page.locator("#player").get_attribute("data-session")
-        self.page.locator("#start-playback").click()
+        # A pinned player hides the button; a click before the placement runs still resumes.
+        self.page.locator("#start-playback").dispatch_event("click")
         expect(self.page.locator("#player[data-playing]")).to_be_attached()
         self.assertEqual(self.page.locator("#player").get_attribute("data-session"), session)
 
@@ -266,10 +282,11 @@ class PhoneDockBrowserTest(PlayerBrowserTestCase):
         super().setUp()
         self.page.set_viewport_size(PHONE)
 
-    def box(self, selector: str) -> FloatRect:
-        box = self.page.locator(selector).bounding_box()
-        assert box is not None, f"{selector} has no box"
-        return box
+    def play(self, entry: Entry) -> None:
+        """Plays the entry, then goes back to the list, where the player is the capsule."""
+        super().play(entry)
+        self.page.locator("#item-back").click()
+        expect(self.page.locator("#player[data-place=floating]")).to_be_attached()
 
     def test_the_capsule_sits_above_the_tab_bar_with_its_controls_hidden(self):
         self.play(self.one)
@@ -367,7 +384,8 @@ class YouTubeBrowserTest(PlayerBrowserTestCase):
     def test_on_a_phone_the_capsule_shows_the_video_and_plays_it(self):
         self.page.set_viewport_size(PHONE)
         self.start()
-        expect(self.page.locator("#player iframe")).to_be_visible()
+        self.page.locator("#item-back").click()
+        expect(self.page.locator("#player[data-place=floating] iframe")).to_be_visible()
         expect(self.page.locator("[data-player-expand]")).not_to_be_attached()
         self.page.locator("#capsule-play").click()
         expect(self.page.locator("#player[data-playing]")).to_be_attached()
@@ -389,6 +407,32 @@ class YouTubeBrowserTest(PlayerBrowserTestCase):
         expect(self.page.locator("#player iframe")).to_be_attached()
         self.assertEqual(self.embeds, 1)
 
+    def test_a_stuck_video_shrinks_while_its_slot_keeps_the_notes_in_place(self):
+        Entry.objects.filter(pk=self.one.pk).update(description="<p>Notes.</p>" * 400)
+        self.page.set_viewport_size(ViewportSize(width=1280, height=500))
+        self.start()
+        expect(self.page.locator("#player[data-place=pinned]")).to_be_attached()
+        full = self.box("#player-slot")["height"]
+        self.page.locator("#item-detail").evaluate("detail => { detail.scrollTop = 3000 }")
+        expect(self.page.locator("#player[data-stuck]")).to_be_attached()
+        self.page.wait_for_timeout(200)
+        self.assertLess(self.box("#player")["height"], full - 20)
+        slot = self.page.locator("#player-slot").evaluate("slot => slot.offsetHeight")
+        self.assertAlmostEqual(slot, full, delta=1)
+
+    def test_changing_places_keeps_the_embed_without_loading_it_again(self):
+        self.start()
+        expect(self.page.locator("#player[data-place=pinned]")).to_be_attached()
+        self.page.evaluate(
+            "() => { document.querySelector('#player iframe').dataset.mark = 'kept' }"
+        )
+        self.page.locator(f"#play-{self.two.pk}").click()
+        expect(self.page.locator("#player[data-place=compact]")).to_be_attached()
+        self.page.locator(f"#play-{self.one.pk}").click()
+        expect(self.page.locator("#player[data-place=pinned]")).to_be_attached()
+        expect(self.page.locator("#player iframe[data-mark=kept]")).to_be_attached()
+        self.assertEqual(self.embeds, 1)
+
     def test_a_refused_video_shows_its_notice(self):
         self.start()
         self.youtube("fail(150)")
@@ -400,3 +444,74 @@ class YouTubeBrowserTest(PlayerBrowserTestCase):
         self.page.goto(self.url(f"/queue/{self.one.pk}/"))
         self.page.locator("#start-playback").click()
         expect(self.page.locator("[data-player-notice]")).to_contain_text("did not load")
+
+
+class PlacementBrowserTest(PlayerBrowserTestCase):
+    def test_the_detail_of_the_playing_entry_pins_the_player_over_its_slot(self):
+        self.play(self.one)
+        expect(self.page.locator("#player[data-place=pinned]")).to_be_attached()
+        player, slot = self.box("#player"), self.box("#player-slot")
+        for side in ("x", "y", "width"):
+            self.assertAlmostEqual(player[side], slot[side], delta=1, msg=side)
+        self.assertAlmostEqual(player["height"], slot["height"], delta=1)
+        # The slot spans the card from edge to edge.
+        card = self.box("#item-detail article")
+        self.assertAlmostEqual(slot["x"], card["x"], delta=1)
+        self.assertAlmostEqual(slot["width"], card["width"], delta=1)
+        expect(self.page.locator("#start-playback")).to_be_hidden()
+        expect(self.page.locator("[data-player-heading]")).to_be_hidden()
+
+    def test_another_detail_shows_a_compact_window_at_the_bottom_left(self):
+        self.play(self.one)
+        self.page.locator(f"#play-{self.two.pk}").click()
+        expect(self.page.locator("#player[data-place=compact]")).to_be_attached()
+        player = self.box("#player")
+        self.assertAlmostEqual(player["x"], 12, delta=1)
+        self.assertAlmostEqual(player["y"] + player["height"], WIDE["height"] - 16, delta=1)
+        self.assertAlmostEqual(player["width"], 480, delta=1)
+        for pane in ("#list-pane", "#app-header"):
+            padding = self.page.locator(pane).evaluate("p => getComputedStyle(p).paddingBottom")
+            self.assertAlmostEqual(float(padding[:-2]), player["height"] + 32, delta=1, msg=pane)
+        expect(self.page.locator("#player-slot")).to_be_hidden()
+
+    def test_the_playing_entry_pins_the_player_again(self):
+        self.play(self.one)
+        self.page.locator(f"#play-{self.two.pk}").click()
+        expect(self.page.locator("#player[data-place=compact]")).to_be_attached()
+        self.page.locator(f"#play-{self.one.pk}").click()
+        expect(self.page.locator("#player[data-place=pinned]")).to_be_attached()
+        padding = self.page.locator("#list-pane").evaluate("p => getComputedStyle(p).paddingBottom")
+        self.assertEqual(padding, "0px")
+
+    def test_the_pinned_player_sticks_to_the_column_while_the_notes_scroll(self):
+        Entry.objects.filter(pk=self.one.pk).update(description="<p>Notes.</p>" * 400)
+        self.play(self.one)
+        expect(self.page.locator("#player[data-place=pinned]")).to_be_attached()
+        self.page.locator("#item-detail").evaluate("detail => { detail.scrollTop = 3000 }")
+        expect(self.page.locator("#player[data-stuck]")).to_be_attached()
+        self.assertAlmostEqual(self.box("#player")["y"], 0, delta=1)
+        self.page.locator("#item-detail").evaluate("detail => { detail.scrollTop = 0 }")
+        expect(self.page.locator("#player[data-stuck]")).not_to_be_attached()
+
+    def test_a_stuck_player_leaving_its_slot_is_stuck_no_more(self):
+        Entry.objects.filter(pk=self.one.pk).update(description="<p>Notes.</p>" * 400)
+        self.play(self.one)
+        self.page.locator("#item-detail").evaluate("detail => { detail.scrollTop = 3000 }")
+        expect(self.page.locator("#player[data-stuck]")).to_be_attached()
+        self.page.locator(f"#play-{self.two.pk}").click()
+        expect(self.page.locator("#player[data-place=compact]")).to_be_attached()
+        expect(self.page.locator("#player[data-stuck]")).not_to_be_attached()
+        player = self.box("#player")
+        padding = self.page.locator("#list-pane").evaluate("p => getComputedStyle(p).paddingBottom")
+        self.assertAlmostEqual(float(padding[:-2]), player["height"] + 32, delta=1)
+
+    def test_on_a_phone_the_detail_pins_the_player_below_the_top_bar(self):
+        Entry.objects.filter(pk=self.one.pk).update(description="<p>Notes.</p>" * 400)
+        self.page.set_viewport_size(PHONE)
+        self.play(self.one)
+        expect(self.page.locator("#player[data-place=pinned]")).to_be_attached()
+        expect(self.page.locator("[data-audio-seek]")).to_be_visible()
+        self.page.evaluate("() => window.scrollTo(0, 3000)")
+        expect(self.page.locator("#player[data-stuck]")).to_be_attached()
+        bar = self.box("#masthead")
+        self.assertAlmostEqual(self.box("#player")["y"], bar["y"] + bar["height"], delta=1)

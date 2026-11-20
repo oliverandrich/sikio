@@ -31,7 +31,7 @@
                {% endif %}
                {% if dock.paused %}data-paused{% endif %}
                class="group rounded-control border border-line bg-surface p-3 shadow-xl">
-            <div class="flex items-center gap-3">
+            <div data-player-heading class="flex items-center gap-3">
                 <img src="{{ dock.artwork }}"
                      alt=""
                      class="size-10 shrink-0 rounded-md bg-ground object-cover">
@@ -63,7 +63,7 @@
                     policy withholds; the embed sends its origin.
                 {% endcomment %}
                 {# A hidden embed may not play, so the video shows in the capsule as well. #}
-                <div class="mt-3 aspect-video overflow-hidden rounded-md bg-black">
+                <div data-player-video class="mt-3 aspect-video overflow-hidden rounded-md bg-black">
                     <iframe src="{{ dock.embed }}"
                             title="{{ entry.title }}"
                             allow="autoplay; encrypted-media; picture-in-picture; fullscreen"

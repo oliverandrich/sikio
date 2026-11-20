@@ -165,6 +165,53 @@
   &:hover { background-color: var(--color-ground); color: var(--color-ink); }
 }
 
+/* assets/js/dock_place.mjs sets data-place on #player: pinned over #player-slot in the detail
+   of the playing entry, compact at the bottom left from lg, floating as the capsule below lg.
+   Places restyle the player with CSS only; moving it would load a video again. */
+#player-slot { anchor-name: --player-slot; }
+#player:is([data-place="pinned"], [data-place="compact"]) [data-player-controls] { display: block; }
+#player[data-place="pinned"] {
+  position: fixed; z-index: 20;
+  position-anchor: --player-slot; position-visibility: anchors-visible;
+  top: anchor(top); left: anchor(left);
+  border: 0; border-radius: 0; box-shadow: none; background: transparent; padding: 0;
+}
+/* The detail shows source and title already, and the detail's play button is the player now. */
+#player[data-place="pinned"] [data-player-heading] { display: none; }
+#player[data-place="pinned"] :is([data-player-controls], [data-player-video]) {
+  margin-top: 0; border-radius: 0;
+}
+#item-detail:has(#player-slot[data-pinned]) #start-playback { display: none; }
+/* An audio face keeps the card's side padding: 1.5rem, 3rem from sm, 1.5rem from lg. */
+#player[data-place="pinned"]:has(audio) { padding-inline: 1.5rem; }
+@media (width >= 40rem) and (width < 64rem) {
+  #player[data-place="pinned"]:has(audio) { padding-inline: 3rem; }
+}
+/* The compact window: 480px at the bottom left, so a video stays watchable. */
+#player[data-place="compact"] { position: fixed; left: .75rem; bottom: 1rem; width: 480px; }
+/* Sidebar and list scroll clear of the compact window; dock_place.mjs sets --player-height. */
+body:has(#player[data-place="compact"]) :is(#app-header, #list-pane) {
+  padding-bottom: calc(var(--player-height) + 2rem);
+}
+
+/* From lg the detail column scrolls on its own. A pinned player that scrolled past its slot
+   sticks to the column's top, over the notes; a stuck video takes at most 40 % of the window. */
+@media (width >= 64rem) {
+  #player[data-place="pinned"][data-stuck] {
+    position-visibility: always; top: 0;
+    background: var(--color-surface); border-bottom: 1px solid var(--color-line);
+  }
+  #player[data-place="pinned"][data-stuck] [data-player-video] { max-height: 40dvh; }
+}
+/* Below lg the page scrolls; a pinned player sticks below the top bar and passes under the bars,
+   which sit at z-index 30. */
+@media (width < 64rem) {
+  #player[data-place="pinned"] { position-visibility: always; }
+  #player[data-place="pinned"][data-stuck] {
+    top: calc(var(--top-bar) + var(--safe-top)); background: var(--color-ground);
+  }
+}
+
 /* Below lg a playing dock covers the end of the page; the page makes room for it. */
 @media (width < 64rem) {
   body:has(#player) #page-content { padding-bottom: 5rem; }
