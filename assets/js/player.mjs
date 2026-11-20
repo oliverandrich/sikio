@@ -2,6 +2,7 @@
 // The player in #player-dock. The dock sits outside the swap target, so navigation keeps it
 // playing. The entry and its session stay in sessionStorage; after a reload, GET /player/
 // brings the dock back paused while that session still owns the entry.
+import { bindCue } from "./audio_cue.mjs";
 import { bindFace } from "./audio_face.mjs";
 import { csrfToken } from "./csrf.mjs";
 import { announce } from "./media_session.mjs";
@@ -128,8 +129,13 @@ export function mountPlayer(player) {
     reporter.save({ force: true });
   });
   on(media, "seeked", () => reporter.save({ force: true }));
-  // Fires only while playing; the reporter saves every five seconds at most.
-  on(media, "timeupdate", () => reporter.save());
+  // Fires only while playing; the reporter saves every five seconds at most. The capsule's
+  // progress line reads --played.
+  on(media, "timeupdate", () => {
+    reporter.save();
+    const share = media.currentTime / length();
+    if (Number.isFinite(share)) player.style.setProperty("--played", String(Math.min(share, 1)));
+  });
   on(media, "ended", () => finish(player.dataset.next, { ended: true }));
   // A hidden tab may be closed without pagehide, and WebKit drops a fetch with keepalive on
   // pagehide; a beacon arrives in every engine.
@@ -139,15 +145,6 @@ export function mountPlayer(player) {
     on(toggle, "click", () => (media.paused ? play() : media.pause()));
   }
   on(player.querySelector("[data-player-close]"), "click", () => finish(player.dataset.close));
-  // Below sm an audio dock is a capsule; its chevron shows and hides the controls. A video
-  // shows in the capsule and has no chevron.
-  const expand = player.querySelector("[data-player-expand]");
-  if (expand) {
-    on(expand, "click", () => {
-      const open = player.toggleAttribute("data-expanded");
-      expand.setAttribute("aria-expanded", String(open));
-    });
-  }
   // The element's duration once known, else the one the feed or a measurement named.
   const length = () =>
     Number.isFinite(media.duration) && media.duration > 0
@@ -168,6 +165,11 @@ export function mountPlayer(player) {
   current = {
     entry: ids.entry,
     play,
+    // A seek from the detail's cue or a chapter of the playing entry.
+    seek(seconds) {
+      media.currentTime = seconds;
+      play();
+    },
     // A new start replaced the dock: the old session ends with its last sample.
     unmount() {
       done.abort();
@@ -193,10 +195,22 @@ export function rejoinPlayer(dock) {
   });
 }
 
-// A play button of the entry in the dock resumes it instead of starting a new session.
-export function onPlayRequest(event) {
-  const button = event.target.closest?.("[data-play-entry]");
-  if (!button || current?.entry !== button.dataset.playEntry) return;
-  event.preventDefault();
-  current.play();
+// Plays an entry: the dock's own entry resumes or moves to `position`; another starts a new
+// session there, or at its saved place without one.
+export function startEntry(entry, position = null) {
+  if (current?.entry === String(entry)) {
+    if (position === null) current.play();
+    else current.seek(position);
+    return;
+  }
+  dockAjax("POST", document.getElementById("player-dock").dataset.start, { entry, position });
+}
+
+// The detail's cue: a video's picture or the audio face before playback.
+export function mountVideoCue(button) {
+  button.addEventListener("click", () => startEntry(button.dataset.playEntry));
+}
+
+export function mountAudioCue(face) {
+  bindCue(face, (position) => startEntry(face.dataset.entry, position));
 }

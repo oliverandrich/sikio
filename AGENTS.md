@@ -207,19 +207,24 @@ The dock renders the stored sequence and position; a newer beacon of the same se
 A hidden page or `pagehide` saves by `sendBeacon`; other saves use `fetch`.
 A conflict for a sample older than the last beacon is no takeover.
 The entry and its session stay in `sessionStorage` until the dock closes.
-`sikio.player.Dock` prepares what the dock shows: the link to the entry, artwork, length and times.
-`assets/js/audio_face.mjs` binds the dock's controls; the chosen speed stays in `localStorage`.
+The player follows Sikio's Elixir version: its face, its cue in the detail and its capsule.
+`sikio.face.Face` prepares the audio face: times, chapter marks and the current chapter.
+`_audio_face.html` renders it in the dock and as the detail's cue, so starting playback moves nothing.
+The cue in `#player-slot` loads no media; `assets/js/audio_cue.mjs` starts the player at the chosen place.
+A video's cue is its picture; `startEntry()` in `assets/js/player.mjs` starts or seeks either.
+`sikio.player.Dock` prepares the dock: the link to the entry, artwork, embed and face.
+`assets/js/audio_face.mjs` binds the dock's face; the chosen speed stays in `localStorage`.
 `assets/js/media_session.mjs` announces the entry to the system's Media Session.
-Below `sm` the dock is a capsule above the tab bar; its chevron shows the controls.
 `assets/js/dock_place.mjs` sets `data-place` on `#player`; app.css places it by that attribute.
 `pinned`: the detail shows the playing entry, and the player lies over its `#player-slot` by anchor positioning.
 A pinned player sticks to the detail column's top from lg, and below the top bar on a phone.
 `compact`: from lg elsewhere, a window at the bottom left; sidebar and list pad their end for it.
-`floating`: below lg elsewhere, the capsule above the tab bar.
+`floating`: below lg elsewhere, the capsule above the tab bar with a progress line.
+The cue sticks like a pinned player, so neither moves when playback starts.
 The player never moves in the DOM, since a moved iframe loads again.
 A YouTube entry plays in the youtube-nocookie embed, with `origin` from `SITE_URL`.
 `assets/js/youtube.mjs` wraps the IFrame API in `YouTubeMedia`, which acts like a media element.
-The embed keeps YouTube's controls and Media Session; the capsule shows the video, without a chevron.
+The embed keeps YouTube's controls and Media Session.
 Browser tests answer the IFrame API with a stub through `page.route`, so no request reaches YouTube.
 Browser tests play a silent WAV file written at run time.
 Their static handler answers byte ranges, which Chromium needs to seek.

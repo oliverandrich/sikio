@@ -23,7 +23,9 @@ from sikio.library import Filters
 from sikio.forms import ProgressForm, SessionForm, StartForm, StopForm
 from sikio.models import Entry, PlaybackState, User
 from sikio.playback import StaleSessionError
-from sikio.rows import clock, known_length
+from sikio.face import Face
+from sikio.feeds import chapters
+from sikio.rows import known_length
 
 
 def _gone() -> str:
@@ -71,7 +73,7 @@ class Dock:
             "origin": settings.SITE_URL,
             "playsinline": 1,
             "rel": 0,
-            "start": self.position,
+            "start": int(self.state.position),
         }
         return f"https://www.youtube-nocookie.com/embed/{self.entry.video_id}?{urlencode(query)}"
 
@@ -83,24 +85,11 @@ class Dock:
     def length(self) -> int | None:
         return known_length(self.state.duration, self.entry.duration)
 
-    @property
-    def seek_end(self) -> int:
-        """The seek bar's end: the length, or the position until the media names a length."""
-        return self.length or self.position
-
-    @property
-    def position(self) -> int:
-        return int(self.state.position)
-
-    @property
-    def elapsed(self) -> str:
-        return clock(self.position)
-
-    @property
-    def left(self) -> str:
-        """The time left with a U+2212 minus sign; empty without a length."""
-        length = self.length
-        return f"\u2212{clock(max(length - self.position, 0))}" if length else ""
+    @cached_property
+    def face(self) -> Face:
+        """The audio face; chapters only from what is stored, so the start fetches nothing."""
+        found, _notes = chapters.of(self.entry, self.length)
+        return Face(int(self.state.position), self.length, found)
 
 
 def _dock(

@@ -1,40 +1,76 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
 {% comment %}
-    The dock's controls for an audio element; assets/js/audio_face.mjs binds them.
-    Without a known length the seek bar ends at the position until the media names one.
+    Audio controls, the same markup in the dock and as the detail's cue, so the dock's player
+    replaces the cue without a shift. `face` is a sikio.face.Face. In the dock
+    assets/js/audio_face.mjs binds them to the audio element. `cue` is the detail when the face
+    is its cue, before any audio loads; assets/js/audio_cue.mjs then starts the player at the
+    chosen place. A cue cannot seek without a length.
 {% endcomment %}
+{% load l10n %}
 <div data-audio-face
+     {% if cue %}id="audio-cue" data-entry="{{ cue.entry.pk }}"{% endif %}
+     data-length="{{ face.length|default_if_none:''|unlocalize }}"
      data-position-of="{% translate '{position} of {duration}' %}"
-     class="flex items-center gap-2">
-    {% include "_play_toggle.html" %}
-    <div class="min-w-0 flex-1">
-        <input type="range"
-               data-audio-seek
-               aria-label="{% translate 'Position' %}"
-               min="0"
-               max="{{ dock.seek_end }}"
-               value="{{ dock.position }}"
-               step="1"
-               class="block w-full accent-accent">
-        <div class="flex justify-between font-mono text-meta tracking-tighter text-muted">
-            <span data-audio-elapsed>{{ dock.elapsed }}</span>
-            <span data-audio-left>{{ dock.left }}</span>
+     class="audio-face">
+    <button type="button"
+            data-audio-play
+            {% if cue %}id="start-playback" aria-label="{{ cue.play_label }}"{% else %}data-player-toggle aria-label="{% translate 'Play or pause' %}"{% endif %}
+            class="audio-play">
+        {% lucide "play" size=24 aria_hidden="true" class="audio-icon-play fill-current" %}
+        {% lucide "pause" size=24 aria_hidden="true" class="audio-icon-pause fill-current" %}
+    </button>
+    <div class="audio-track">
+        <div data-audio-bar
+             class="audio-bar"
+             style="--share: {{ face.share|unlocalize }}">
+            <input type="range"
+                   data-audio-seek
+                   aria-label="{% translate 'Position' %}"
+                   min="0"
+                   max="{{ face.seek_end|unlocalize }}"
+                   value="{{ face.position|unlocalize }}"
+                   step="1"
+                   {% if cue and not face.length %}disabled{% endif %}
+                   class="audio-seek">
+            {% comment %}
+                Chapter starts; the range input takes the pointer above them.
+                assets/js/audio_face.mjs places them again once the media names its length.
+            {% endcomment %}
+            {% for mark in face.marks %}
+                <span data-audio-mark
+                      data-at="{{ mark.at|unlocalize }}"
+                      data-title="{{ mark.title }}"
+                      {% if mark.played %}data-played{% endif %}
+                      aria-hidden="true"
+                      {% if not mark.shown %}hidden{% endif %}
+                      {% if mark.share is not None %}style="--at: {{ mark.share|unlocalize }}"{% endif %}
+                      class="audio-mark"></span>
+            {% endfor %}
+        </div>
+        <div class="audio-times">
+            <span data-audio-elapsed>{{ face.elapsed }}</span>
+            <span data-audio-chapter class="audio-chapter">{{ face.chapter }}</span>
+            <span data-audio-left>{{ face.left }}</span>
         </div>
     </div>
     <button type="button"
             data-audio-skip="-15"
             aria-label="{% translate '15 seconds back' %}"
-            class="audio-button">
+            class="audio-skip audio-back">
         {% lucide "rotate-ccw" size=20 aria_hidden="true" %}
+        <span aria-hidden="true">15</span>
     </button>
     <button type="button"
             data-audio-skip="30"
             aria-label="{% translate '30 seconds forward' %}"
-            class="audio-button">
+            class="audio-skip audio-forward">
         {% lucide "rotate-cw" size=20 aria_hidden="true" %}
+        <span aria-hidden="true">30</span>
     </button>
+    {# The cue has no audio element to set; the dock's player sets the speed. #}
     <button type="button"
             data-audio-speed
             aria-label="{% translate 'Playback speed' %}"
-            class="audio-button font-mono text-meta">1×</button>
+            {% if cue %}disabled{% endif %}
+            class="audio-speed">1×</button>
 </div>

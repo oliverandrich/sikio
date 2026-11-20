@@ -105,24 +105,11 @@ class PlayerBrowserTestCase(LibraryBrowserTestCase):
         return box
 
     def pause(self) -> None:
-        self.page.locator("[data-player-toggle]:visible").click()
+        self.page.locator("#player [data-player-toggle]:visible").first.click()
         expect(self.page.locator("#player[data-playing]")).not_to_be_attached()
 
 
 class PlayerBrowserTest(PlayerBrowserTestCase):
-    def test_the_round_buttons_measure_44_pixels(self):
-        self.page.goto(self.url(f"/queue/{self.one.pk}/"))
-        self.assert_round("#start-playback")
-        self.page.locator("#start-playback").click()
-        self.assert_round("[data-audio-face] [data-player-toggle]")
-
-    def assert_round(self, button: str) -> None:
-        size = self.page.locator(button).evaluate(
-            "button => [button.offsetWidth, getComputedStyle(button).borderRadius]"
-        )
-        self.assertEqual(size[0], 44, button)
-        self.assertTrue(size[1].endswith("px") and float(size[1][:-2]) > 22, button)
-
     def test_a_click_plays_the_entry_and_a_pause_saves_its_position(self):
         self.play(self.one)
         expect(self.page.locator("#player")).to_contain_text("Episode one")
@@ -170,7 +157,7 @@ class PlayerBrowserTest(PlayerBrowserTestCase):
         self.eventually(lambda: self.stored(self.one).sequence > 0)
         self.page.reload()
         expect(self.page.locator("#player[data-paused]")).to_be_attached()
-        self.page.locator("[data-player-toggle]:visible").click()
+        self.page.locator("#player [data-player-toggle]:visible").first.click()
         expect(self.page.locator("#player[data-playing]")).to_be_attached()
         self.page.wait_for_timeout(600)
         before = self.stored(self.one).position
@@ -236,24 +223,24 @@ class ControlsBrowserTest(PlayerBrowserTestCase):
     def test_the_seek_bar_moves_the_audio_and_saves_the_position(self):
         self.play(self.one)
         self.pause()
-        self.page.locator("[data-audio-seek]").evaluate(
+        self.page.locator("#player [data-audio-seek]").evaluate(
             "seek => { seek.value = '2'; seek.dispatchEvent(new Event('change')) }"
         )
         self.assertAlmostEqual(self.audio("audio => audio.currentTime"), 2, delta=0.1)
-        expect(self.page.locator("[data-audio-elapsed]")).to_have_text("0:02")
-        expect(self.page.locator("[data-audio-left]")).to_have_text("−0:02")
+        expect(self.page.locator("#player [data-audio-elapsed]")).to_have_text("0:02")
+        expect(self.page.locator("#player [data-audio-left]")).to_have_text("−0:02")
         self.eventually(lambda: abs(self.stored(self.one).position - 2) < 0.1)
 
     def test_a_skip_back_stops_at_the_start(self):
         self.play(self.one)
         self.pause()
         self.audio("audio => { audio.currentTime = 3 }")
-        self.page.locator("[data-audio-skip='-15']").click()
+        self.page.locator("#player [data-audio-skip='-15']").click()
         self.assertEqual(self.audio("audio => audio.currentTime"), 0)
 
     def test_the_speed_steps_and_carries_over_to_the_next_player(self):
         self.play(self.one)
-        speed = self.page.locator("[data-audio-speed]")
+        speed = self.page.locator("#player [data-audio-speed]")
         expect(speed).to_have_text("1×")
         speed.click()
         expect(speed).to_have_text("1.25×")
@@ -261,7 +248,7 @@ class ControlsBrowserTest(PlayerBrowserTestCase):
         self.page.goto(self.url(f"/queue/{self.two.pk}/"))
         self.page.locator("#start-playback").click()
         expect(self.page.locator(f"#player[data-entry='{self.two.pk}']")).to_be_attached()
-        expect(self.page.locator("[data-audio-speed]")).to_have_text("1.25×")
+        expect(self.page.locator("#player [data-audio-speed]")).to_have_text("1.25×")
         self.assertEqual(self.audio("audio => audio.playbackRate"), 1.25)
 
     def test_the_system_knows_what_plays(self):
@@ -294,25 +281,15 @@ class PhoneDockBrowserTest(PlayerBrowserTestCase):
         self.assertLessEqual(dock["y"] + dock["height"], tabs["y"])
         self.assertAlmostEqual(dock["x"], 8, delta=1)
         self.assertAlmostEqual(dock["width"], 390 - 16, delta=1)
-        expect(self.page.locator("[data-player-controls]")).to_be_hidden()
+        expect(self.page.locator("#player .audio-face")).to_be_hidden()
         expect(self.page.locator("#capsule-play")).to_be_visible()
-
-    def test_the_chevron_shows_and_hides_the_controls(self):
-        self.play(self.one)
-        expand = self.page.locator("[data-player-expand]")
-        expand.click()
-        expect(expand).to_have_attribute("aria-expanded", "true")
-        expect(self.page.locator("[data-audio-seek]")).to_be_visible()
-        expect(self.page.locator("#capsule-play")).to_be_hidden()
-        expand.click()
-        expect(self.page.locator("[data-player-controls]")).to_be_hidden()
 
     def test_the_page_makes_room_for_the_capsule(self):
         self.play(self.one)
         padding = self.page.locator("#page-content").evaluate(
             "page => getComputedStyle(page).paddingBottom"
         )
-        self.assertEqual(padding, "80px")
+        self.assertEqual(padding, "96px")
 
 
 # A stand-in for the IFrame API: window.__yt is the player, which a test moves by hand.
@@ -386,7 +363,6 @@ class YouTubeBrowserTest(PlayerBrowserTestCase):
         self.start()
         self.page.locator("#item-back").click()
         expect(self.page.locator("#player[data-place=floating] iframe")).to_be_visible()
-        expect(self.page.locator("[data-player-expand]")).not_to_be_attached()
         self.page.locator("#capsule-play").click()
         expect(self.page.locator("#player[data-playing]")).to_be_attached()
         self.page.locator("#capsule-play").click()
@@ -407,6 +383,16 @@ class YouTubeBrowserTest(PlayerBrowserTestCase):
         expect(self.page.locator("#player iframe")).to_be_attached()
         self.assertEqual(self.embeds, 1)
 
+    def test_the_detail_shows_the_videos_picture_until_it_plays_in_its_place(self):
+        self.page.goto(self.url(f"/queue/{self.one.pk}/"))
+        cue = self.box(".video-cue")
+        self.assertAlmostEqual(cue["height"], cue["width"] * 9 / 16, delta=1)
+        self.page.locator(".video-cue").click()
+        expect(self.page.locator("#player[data-place=pinned]")).to_be_attached()
+        video = self.box("#player .player-video")
+        for side in ("x", "y", "width", "height"):
+            self.assertAlmostEqual(video[side], cue[side], delta=1, msg=side)
+
     def test_a_stuck_video_shrinks_while_its_slot_keeps_the_notes_in_place(self):
         Entry.objects.filter(pk=self.one.pk).update(description="<p>Notes.</p>" * 400)
         self.page.set_viewport_size(ViewportSize(width=1280, height=500))
@@ -416,7 +402,16 @@ class YouTubeBrowserTest(PlayerBrowserTestCase):
         self.page.locator("#item-detail").evaluate("detail => { detail.scrollTop = 3000 }")
         expect(self.page.locator("#player[data-stuck]")).to_be_attached()
         self.page.wait_for_timeout(200)
-        self.assertLess(self.box("#player")["height"], full - 20)
+        player, video = self.box("#player"), self.box("#player .player-video")
+        self.assertLess(player["height"], full - 20)
+        # Centred on black, as in Sikio's Elixir version.
+        self.assertAlmostEqual(
+            video["x"] + video["width"] / 2, player["x"] + player["width"] / 2, delta=1
+        )
+        background = self.page.locator("#player").evaluate(
+            "p => getComputedStyle(p).backgroundColor"
+        )
+        self.assertEqual(background, "rgb(0, 0, 0)")
         slot = self.page.locator("#player-slot").evaluate("slot => slot.offsetHeight")
         self.assertAlmostEqual(slot, full, delta=1)
 
@@ -461,6 +456,17 @@ class PlacementBrowserTest(PlayerBrowserTestCase):
         expect(self.page.locator("#start-playback")).to_be_hidden()
         expect(self.page.locator("[data-player-heading]")).to_be_hidden()
 
+    def test_the_capsule_controls_stay_in_the_capsule(self):
+        self.play(self.one)
+        self.page.locator(f"#play-{self.two.pk}").click()
+        expect(self.page.locator("#player[data-place=compact]")).to_be_attached()
+        self.page.wait_for_timeout(300)
+        for part in ("#capsule-play", "#capsule-art", "[data-player-progress]"):
+            display = self.page.locator(f"#player {part}").evaluate(
+                "e => getComputedStyle(e).display"
+            )
+            self.assertEqual(display, "none", part)
+
     def test_another_detail_shows_a_compact_window_at_the_bottom_left(self):
         self.play(self.one)
         self.page.locator(f"#play-{self.two.pk}").click()
@@ -472,7 +478,7 @@ class PlacementBrowserTest(PlayerBrowserTestCase):
         for pane in ("#list-pane", "#app-header"):
             padding = self.page.locator(pane).evaluate("p => getComputedStyle(p).paddingBottom")
             self.assertAlmostEqual(float(padding[:-2]), player["height"] + 32, delta=1, msg=pane)
-        expect(self.page.locator("#player-slot")).to_be_hidden()
+        expect(self.page.locator("#player-slot[data-pinned]")).not_to_be_attached()
 
     def test_the_playing_entry_pins_the_player_again(self):
         self.play(self.one)
@@ -510,8 +516,117 @@ class PlacementBrowserTest(PlayerBrowserTestCase):
         self.page.set_viewport_size(PHONE)
         self.play(self.one)
         expect(self.page.locator("#player[data-place=pinned]")).to_be_attached()
-        expect(self.page.locator("[data-audio-seek]")).to_be_visible()
+        expect(self.page.locator("#player [data-audio-seek]")).to_be_visible()
         self.page.evaluate("() => window.scrollTo(0, 3000)")
         expect(self.page.locator("#player[data-stuck]")).to_be_attached()
         bar = self.box("#masthead")
         self.assertAlmostEqual(self.box("#player")["y"], bar["y"] + bar["height"], delta=1)
+
+
+class CueBrowserTest(PlayerBrowserTestCase):
+    """The detail's audio face before playback, and the dock's player that replaces it."""
+
+    def setUp(self):
+        super().setUp()
+        chapters = [{"at": 0, "title": "Opening"}, {"at": 2, "title": "Second half"}]
+        Entry.objects.filter(pk=self.one.pk).update(duration=SECONDS, chapters=chapters)
+        self.page.goto(self.url(f"/queue/{self.one.pk}/"))
+
+    def test_the_cue_shows_the_face_in_one_row_without_loading_audio(self):
+        # From 34rem of card width the face takes one row, as in Sikio's Elixir version.
+        self.page.set_viewport_size(ViewportSize(width=1600, height=900))
+        cue = self.page.locator("#audio-cue")
+        expect(cue).to_be_visible()
+        self.assertEqual(self.page.locator("audio").count(), 0)
+        play, bar = self.box("#audio-cue .audio-play"), self.box("#audio-cue .audio-bar")
+        self.assertLess(play["x"] + play["width"], bar["x"])
+        self.assertTrue(play["y"] < bar["y"] < play["y"] + play["height"])
+        expect(cue.locator("[data-audio-left]")).to_have_text("\u22120:04")
+        expect(cue.locator("[data-audio-chapter]")).to_have_text("Opening")
+
+    def test_the_chapter_mark_sits_at_its_place_on_the_bar(self):
+        bar = self.box("#audio-cue .audio-bar")
+        mark = self.box("#audio-cue [data-audio-mark][data-at='2']")
+        middle = mark["x"] + mark["width"] / 2
+        self.assertAlmostEqual(middle, bar["x"] + 6 + 0.5 * (bar["width"] - 12), delta=1)
+        expect(self.page.locator("#audio-cue [data-audio-mark][data-at='0']")).to_be_hidden()
+
+    def test_starting_puts_the_player_exactly_over_the_cue(self):
+        for size in (WIDE, ViewportSize(width=1600, height=900)):
+            with self.subTest(width=size["width"]):
+                self.page.set_viewport_size(size)
+                self.page.goto(self.url(f"/queue/{self.one.pk}/"))
+                self.assert_no_shift()
+                self.page.locator("[data-player-close]").evaluate("button => button.click()")
+                expect(self.page.locator("#player")).not_to_be_attached()
+
+    def assert_no_shift(self) -> None:
+        before = self.box("#audio-cue")
+        self.page.locator("#start-playback").click()
+        expect(self.page.locator("#player[data-place=pinned]")).to_be_attached()
+        after = self.box("#player .audio-face")
+        for side in ("x", "y", "width", "height"):
+            self.assertAlmostEqual(after[side], before[side], delta=1, msg=side)
+
+    def test_the_marks_move_once_the_audio_names_its_length(self):
+        # The feed claims twice the length; the chapter at 2s lies at 25 % until the audio loads.
+        Entry.objects.filter(pk=self.one.pk).update(duration=2 * SECONDS)
+        self.page.reload()
+        self.page.locator("#start-playback").click()
+        expect(self.page.locator("#player[data-playing]")).to_be_attached()
+        bar = self.box("#player .audio-bar")
+        mark = self.box("#player [data-audio-mark][data-at='2']")
+        middle = mark["x"] + mark["width"] / 2
+        self.assertAlmostEqual(middle, bar["x"] + 6 + 0.5 * (bar["width"] - 12), delta=1)
+
+    def test_a_seek_on_the_cue_starts_at_that_place(self):
+        self.page.locator("#audio-cue [data-audio-seek]").evaluate(
+            "seek => { seek.value = '2'; seek.dispatchEvent(new Event('change')) }"
+        )
+        expect(self.page.locator("#player[data-playing]")).to_be_attached()
+        self.assertGreaterEqual(
+            self.page.locator("#player audio").evaluate("a => a.currentTime"), 2
+        )
+
+    def test_a_skip_on_the_cue_starts_from_the_place_shown(self):
+        self.state(self.one, position=3)
+        self.page.reload()
+        self.page.locator("#audio-cue [data-audio-skip='-15']").click()
+        expect(self.page.locator("#player[data-playing]")).to_be_attached()
+        self.assertLess(self.page.locator("#player audio").evaluate("a => a.currentTime"), 1)
+
+    def test_the_label_and_the_marks_follow_the_playback(self):
+        self.page.locator("#start-playback").click()
+        chapter = self.page.locator("#player [data-audio-chapter]")
+        expect(chapter).to_have_text("Opening")
+        expect(chapter).to_have_text("Second half", timeout=5000)
+        expect(
+            self.page.locator("#player [data-audio-mark][data-at='2'][data-played]")
+        ).to_be_attached()
+
+    def state(self, entry: Entry, **fields) -> None:
+        PlaybackState.objects.filter(user=self.user, entry=entry).update(**fields)
+
+
+class CapsuleBrowserTest(PlayerBrowserTestCase):
+    def test_the_capsule_shows_the_progress_along_its_bottom(self):
+        self.page.set_viewport_size(PHONE)
+        self.play(self.one)
+        self.page.locator("#item-back").click()
+        expect(self.page.locator("#player[data-place=floating]")).to_be_attached()
+        self.page.wait_for_function("() => document.querySelector('#player audio').currentTime > 1")
+        line = self.box("#player [data-player-progress]")
+        capsule = self.box("#player")
+        self.assertAlmostEqual(
+            line["y"] + line["height"], capsule["y"] + capsule["height"], delta=1
+        )
+        self.assertGreater(line["width"], capsule["width"] * 0.2)
+        # One row: artwork, title and play side by side, no taller than the artwork with padding.
+        art, title, play = (
+            self.box("#capsule-art"),
+            self.box(".player-title"),
+            self.box("#capsule-play"),
+        )
+        self.assertLess(art["x"] + art["width"], title["x"])
+        self.assertLess(title["x"], play["x"])
+        self.assertLessEqual(capsule["height"], art["height"] + 18)

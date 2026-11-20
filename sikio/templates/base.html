@@ -48,6 +48,7 @@
         {% if user.is_authenticated %}<div id="player-dock"
      hx-boost="false"
      data-rejoin="{% url 'player:rejoin' %}"
-     class="fixed inset-x-2 bottom-[calc(var(--nav-bar)+var(--safe-bottom)+0.5rem)] z-40 sm:inset-x-auto sm:right-4 sm:w-[400px] lg:bottom-4"></div>{% endif %}
+     data-start="{% url 'player:start' %}"
+     class="fixed inset-x-2 bottom-[calc(var(--nav-bar)+var(--safe-bottom)+0.5rem)] z-40 lg:inset-x-auto lg:right-4 lg:bottom-4 lg:w-[400px]"></div>{% endif %}
     </body>
 </html>

@@ -13,7 +13,13 @@ import { openDialog } from "./dialogs.mjs";
 import { schedulePlacement, unwatchPlayer, watchPlayer } from "./dock_place.mjs";
 import { markSelected, mountToggle, openList, selectFirst } from "./list.mjs";
 import { mountQueue } from "./queue_sort.mjs";
-import { mountPlayer, onPlayRequest, rejoinPlayer, unmountPlayer } from "./player.mjs";
+import {
+  mountAudioCue,
+  mountPlayer,
+  mountVideoCue,
+  rejoinPlayer,
+  unmountPlayer,
+} from "./player.mjs";
 import { onReaderKey } from "./reader_keys.mjs";
 import { mountShare } from "./share.mjs";
 import { storeZone } from "./time_zone.mjs";
@@ -41,13 +47,14 @@ register("[data-share-url]", { mount: mountShare });
 register("[data-toggle]", { mount: mountToggle });
 register("#player", { mount: mountPlayer, unmount: unmountPlayer });
 register("#player-dock", { mount: rejoinPlayer });
+register("#audio-cue", { mount: mountAudioCue });
+register(".video-cue[data-play-entry]", { mount: mountVideoCue });
 register("#player", { mount: watchPlayer, unmount: unwatchPlayer });
 
 document.addEventListener("htmx:after:swap", update);
 document.addEventListener("htmx:after:swap", schedulePlacement);
 window.addEventListener("resize", schedulePlacement);
 document.addEventListener("keydown", onReaderKey);
-document.addEventListener("htmx:before:request", onPlayRequest);
 update();
 storeZone();
 schedulePlacement();

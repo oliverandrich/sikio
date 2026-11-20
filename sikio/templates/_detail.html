@@ -12,7 +12,7 @@
             {% lucide "chevron-left" size=18 aria_hidden="true" %}
             {{ title }}
         </a>
-        <article class="flex flex-col gap-4 lg:rounded-xl lg:bg-surface lg:p-6 lg:ring-1 lg:ring-line">
+        <article class="@container flex flex-col gap-4 lg:rounded-xl lg:bg-surface lg:p-6 lg:ring-1 lg:ring-line">
             <div class="flex items-start gap-3">
                 <span id="item-source-mark"
                       aria-hidden="true"
@@ -55,22 +55,6 @@
                         {% endif %}
                     </p>
                 </div>
-                {% if detail.entry.media_url or detail.entry.video_id %}
-                    {% comment %}
-                        assets/js/player.mjs resumes the entry instead when the dock plays it.
-                    {% endcomment %}
-                    <button id="start-playback"
-                            type="button"
-                            hx-post="{% url 'player:start' %}"
-                            hx-vals='{"entry": {{ detail.entry.pk }}}'
-                            hx-target="#player-dock"
-                            hx-swap="innerHTML"
-                            data-play-entry="{{ detail.entry.pk }}"
-                            aria-label="{% translate 'Play' %}"
-                            class="play-button -mt-1">
-                        {% lucide "play" size=20 aria_hidden="true" %}
-                    </button>
-                {% endif %}
                 {% comment %}
                     The header shows the next step for the item; the menu holds the other actions.
                     The forms answer with the next detail, which replaces this one.
@@ -144,11 +128,27 @@
                     </details>
                 </div>
             </div>
-            {% comment %}
-                The playing entry's player lies over this slot; see assets/js/dock_place.mjs.
-                It spans the card's full width and shows only while a player is pinned.
-            {% endcomment %}
-            <div id="player-slot" class="-mx-6 hidden data-pinned:block sm:-mx-12 lg:-mx-6"></div>
+            {% if detail.entry.media_url or detail.entry.video_id %}
+                {% comment %}
+                    Before playback the slot shows Sikio's controls, or a video's picture; neither
+                    loads media. The playing entry's player then lies over the slot, which spans
+                    the card's full width; see assets/js/dock_place.mjs.
+                {% endcomment %}
+                <div id="player-slot" class="-mx-6 sm:-mx-12 lg:-mx-6">
+                    {% if detail.cue %}
+                        {% include "_audio_face.html" with face=detail.cue cue=detail %}
+                    {% else %}
+                        <button id="start-playback"
+                                type="button"
+                                data-play-entry="{{ detail.entry.pk }}"
+                                aria-label="{{ detail.play_label }}"
+                                class="video-cue">
+                            <img src="{{ detail.artwork }}" alt="">
+                            <span aria-hidden="true">{% lucide "play" size=28 aria_hidden="true" class="fill-current" %}</span>
+                        </button>
+                    {% endif %}
+                </div>
+            {% endif %}
             {% comment %}
                 Title, chapters and notes, in one centred column of at most 80ch. A chapters
                 file that was never fetched loads in a request of its own, so the detail does

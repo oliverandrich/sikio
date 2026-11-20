@@ -2,7 +2,8 @@
 {% comment %}
     The dock's content; assets/js/player.mjs plays it and saves its progress.
     The data attributes carry the endpoints and the notices in the page's language.
-    Below sm the dock is a capsule above the tab bar; its chevron shows the controls.
+    app.css styles it by `data-place` from assets/js/dock_place.mjs: pinned in the detail,
+    a compact window, or below lg the capsule above the tab bar.
 {% endcomment %}
 {% load l10n %}
 {% if dock %}
@@ -30,30 +31,28 @@
                    data-youtube-unavailable="{% translate 'The YouTube player did not load. Try again later.' %}"
                {% endif %}
                {% if dock.paused %}data-paused{% endif %}
-               class="group rounded-control border border-line bg-surface p-3 shadow-xl">
-            <div data-player-heading class="flex items-center gap-3">
-                <img src="{{ dock.artwork }}"
-                     alt=""
-                     class="size-10 shrink-0 rounded-md bg-ground object-cover">
-                <div class="min-w-0 flex-1">
-                    <p class="truncate text-meta text-muted">{{ entry.feed.title }}</p>
-                    <a href="{{ dock.link }}"
-                       class="block truncate text-label font-semibold text-ink hover:underline">{{ entry.title }}</a>
+               class="player-panel">
+            {% comment %}
+                The capsule shows the artwork or the video, the title, play and close in one row;
+                the other places show the source and the title above the player.
+            {% endcomment %}
+            <div data-player-heading class="player-heading">
+                <img id="capsule-art" src="{{ dock.artwork }}" alt="">
+                <div class="player-text">
+                    <p class="player-source">{{ entry.feed.title }}</p>
+                    <a href="{{ dock.link }}" class="player-title">{{ entry.title }}</a>
                 </div>
-                {% include "_play_toggle.html" with id="capsule-play" classes="group-data-expanded:hidden sm:hidden" %}
-                {% if not dock.embed %}
-                    <button type="button"
-                            data-player-expand
-                        aria-expanded="false"
-                        aria-label="{% translate 'Show controls' %}"
-                        class="audio-button sm:hidden">
-                        <span class="group-data-expanded:rotate-180">{% lucide "chevron-up" size=20 aria_hidden="true" %}</span>
-                    </button>
-                {% endif %}
+                <button type="button"
+                        id="capsule-play"
+                        data-player-toggle
+                        aria-label="{% translate 'Play or pause' %}">
+                    {% lucide "play" size=20 aria_hidden="true" class="capsule-icon-play fill-current" %}
+                    {% lucide "pause" size=20 aria_hidden="true" class="capsule-icon-pause fill-current" %}
+                </button>
                 <button type="button"
                         data-player-close
                         aria-label="{% translate 'Close player' %}"
-                        class="audio-button">
+                        class="player-close">
                     {% lucide "x" size=20 aria_hidden="true" %}
                 </button>
             </div>
@@ -62,22 +61,20 @@
                     YouTube refuses an embed without a referrer, which the site's same-origin
                     policy withholds; the embed sends its origin.
                 {% endcomment %}
-                {# A hidden embed may not play, so the video shows in the capsule as well. #}
-                <div data-player-video class="mt-3 aspect-video overflow-hidden rounded-md bg-black">
+                <div data-player-video class="player-video">
                     <iframe src="{{ dock.embed }}"
                             title="{{ entry.title }}"
                             allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                             allowfullscreen
-                            referrerpolicy="strict-origin-when-cross-origin"
-                            class="size-full"></iframe>
+                            referrerpolicy="strict-origin-when-cross-origin"></iframe>
                 </div>
             {% else %}
-                <div data-player-controls class="mt-3 hidden group-data-expanded:block sm:block">
-                    {% include "_audio_face.html" %}
-                </div>
+                {% include "_audio_face.html" with face=dock.face %}
                 {% if entry.media_url %}<audio src="{{ entry.media_url }}" preload="metadata"></audio>{% endif %}
             {% endif %}
-            <p data-player-notice role="status" class="mt-2 text-meta text-warning empty:hidden"></p>
+            <p data-player-notice role="status" class="player-notice"></p>
+            {# The capsule's progress, from --played. #}
+            <span data-player-progress aria-hidden="true"></span>
         </aside>
     {% endwith %}
 {% endif %}

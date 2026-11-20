@@ -2,13 +2,15 @@
 """The detail of an entry: its source, its state, its chapters and its notes."""
 
 from dataclasses import dataclass
+from functools import cached_property
 
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.safestring import SafeString
 from django.utils.translation import gettext_lazy as _
 
-from sikio import notes, pictures, rows
+from sikio import notes, pictures, playback, rows
+from sikio.face import Face, current
 from sikio.feeds import chapters
 from sikio.library import Filters
 from sikio.models import Entry, FeedKind, PlaybackStatus
@@ -36,6 +38,25 @@ class Detail(rows.Shown):
     icon: str
     # Its chapters file waits for its first fetch.
     pending: bool
+
+    @cached_property
+    def cue(self) -> Face | None:
+        """The audio face before playback, where playback resumes; a video shows its picture."""
+        if self.entry.video_id:
+            return None
+        position = playback.resume_at(self.status, self.entry.state_position)
+        return Face(int(position), self.length, self.chapters)
+
+    @cached_property
+    def artwork(self) -> str:
+        """The picture view's URL of the entry's picture, for a video's cue."""
+        return pictures.url(pictures.candidates(self.entry))
+
+    @property
+    def play_label(self) -> str:
+        if self.status == PlaybackStatus.HEARD:
+            return str(_("Play again"))
+        return str(_("Resume") if self.entry.state_position else _("Play"))
 
     @property
     def queued(self) -> bool:
@@ -102,5 +123,4 @@ def read(entry: Entry, filters: Filters, *, fetch: bool = False) -> Detail:
 def _current(entry: Entry, found: list[dict]) -> int | None:
     if entry.state_status != PlaybackStatus.IN_PROGRESS:
         return None
-    position = entry.state_position or 0
-    return max((n for n, chapter in enumerate(found) if chapter["at"] <= position), default=None)
+    return current(found, entry.state_position or 0)

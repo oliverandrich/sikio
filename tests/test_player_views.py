@@ -100,6 +100,29 @@ class DockContentTest(PlayerViewTestCase):
         self.assertContains(self.start(), 'data-artwork="/pictures/')
 
 
+class CueTest(PlayerViewTestCase):
+    def seek(self) -> str:
+        page = self.client.get(f"/queue/{self.one.pk}/").content.decode()
+        found = re.search(r"<input[^>]*data-audio-seek[^>]*>", page)
+        assert found is not None, "the detail renders no cue"
+        return found[0]
+
+    def test_a_cue_without_a_length_cannot_seek(self):
+        self.assertIn("disabled", self.seek())
+
+    def test_a_cue_with_a_length_seeks_and_starts_where_playback_resumes(self):
+        Entry.objects.filter(pk=self.one.pk).update(duration=600)
+        self.state(self.alice, self.one, position=125, status=PlaybackStatus.IN_PROGRESS)
+        seek = self.seek()
+        self.assertNotIn("disabled", seek)
+        self.assertIn('value="125"', seek)
+
+    def test_a_heard_entry_cues_from_the_start(self):
+        Entry.objects.filter(pk=self.one.pk).update(duration=600)
+        self.state(self.alice, self.one, position=590, status=PlaybackStatus.HEARD)
+        self.assertIn('value="0"', self.seek())
+
+
 class VideoDockTest(PlayerViewTestCase):
     def setUp(self):
         super().setUp()

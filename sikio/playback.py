@@ -136,13 +136,18 @@ def start(user: User, entry_id: int, at: float | None = None) -> PlaybackState:
         state = _locked(user, entry_id)
         if at is not None:
             state.position = at if _valid_position(at) else 0
-        elif state.status == PlaybackStatus.HEARD:
-            state.position = 0
+        else:
+            state.position = resume_at(state.status, state.position)
         state.session_id, state.sequence = uuid.uuid4(), 0
         if state.queue_rank is None:
             state.queue_rank = _rank(user, "first")
         state.save()
         return state
+
+
+def resume_at(status: str, position: float | None) -> float:
+    """Where playback resumes: the saved position, or 0 for a heard entry, which plays again."""
+    return 0 if status == PlaybackStatus.HEARD else position or 0
 
 
 def save(user: User, entry_id: int, session: uuid.UUID | None, sample: Sample) -> PlaybackState:

@@ -136,87 +136,280 @@
   }
 }
 
-/* Links in running text get an amber underline, since black text alone is not recognisable as
-   a link. On hover the underline takes the text colour. */
-/* A round button of 44 px, the shape of the play button and the dock's icon buttons. */
+/* A round button with its content centred and the accent focus ring; rules set its size. */
 @utility round-button {
-  display: flex;
-  width: --spacing(11);
-  height: --spacing(11);
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: calc(infinity * 1px);
+  display: flex; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 999px;
   &:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 }
 
-/* The play button of the detail and the dock. */
-@utility play-button {
-  @apply round-button;
-  background-color: var(--color-accent);
-  color: var(--color-ground);
-  &:hover { background-color: color-mix(in oklab, var(--color-accent) 90%, transparent); }
+/* The player, ported from Sikio's Elixir version. assets/js/dock_place.mjs sets data-place on
+   #player: pinned over #player-slot in the detail of the playing entry, compact at the bottom
+   left from lg, floating as the capsule below lg. Places restyle the player with CSS only;
+   moving it in the DOM would load a video again. */
+.player-panel {
+  container-type: inline-size; position: relative;
+  max-height: 85dvh; overflow-y: auto; padding: 1.25rem;
+  border: 1px solid var(--color-line); border-radius: var(--radius-control);
+  background: var(--color-surface);
+  box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.1), 0 8px 10px -6px rgb(0 0 0 / 0.1);
 }
+.player-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+.player-text { margin-right: auto; min-width: 0; }
+.player-source { font-size: var(--text-meta); font-weight: 600; color: var(--color-muted); }
+.player-title {
+  display: block; margin-top: .25rem; font-size: var(--text-label); font-weight: 600;
+  line-height: 1.375; overflow-wrap: anywhere;
+}
+.player-title:hover { text-decoration: underline; }
+.player-close, #capsule-play { @apply round-button; width: 2.75rem; height: 2.75rem; color: var(--color-muted); }
+#capsule-play { color: var(--color-ink); }
+/* Artwork, play button and progress line belong to the capsule alone. */
+#capsule-art, #capsule-play, [data-player-progress] { display: none; }
+:is(.player-close, #capsule-play):hover { background: var(--color-ground); }
+.player-video { aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--radius-control); background: black; }
+.player-video iframe { width: 100%; height: 100%; }
+.player-notice { margin-top: .75rem; font-size: var(--text-label); color: var(--color-warning); }
+.player-notice:empty { display: none; }
+/* The play icons follow data-playing, which assets/js/player.mjs sets on #player. */
+.audio-icon-pause, .capsule-icon-pause,
+#player[data-playing] :is(.audio-icon-play, .capsule-icon-play) { display: none; }
+#player[data-playing] :is(.audio-icon-pause, .capsule-icon-pause) { display: block; }
 
-/* The dock's icon buttons beside the play button. */
-@utility audio-button {
-  @apply round-button;
+/* A video's picture before playback; a click starts it. */
+.video-cue { display: block; position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; background: var(--color-line); }
+.video-cue img { width: 100%; height: 100%; object-fit: cover; }
+.video-cue > span {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  background: rgb(0 0 0 / 0.1);
+}
+.video-cue > span > svg {
+  box-sizing: content-box; padding: 1.125rem; border-radius: 999px;
+  background: var(--color-accent); color: var(--color-on-accent);
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+  transition: transform .15s ease;
+}
+.video-cue:hover > span > svg { transform: scale(1.05); }
+.video-cue:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+
+/* The audio face: narrow, the seek bar above the buttons; wide, one row; in the compact window
+   the play button beside the seek bar. */
+.audio-face {
+  display: grid; align-items: center; gap: 1rem .875rem;
+  grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr);
+  grid-template-areas: "track track track track track" "speed back play forward sound";
+}
+.audio-face :is(.audio-speed, .audio-seek):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.audio-play {
+  @apply round-button; grid-area: play; width: 4rem; height: 4rem;
+  background: var(--color-accent); color: var(--color-on-accent);
+  /* Small enough to stay within the face's padding, so no card or panel edge clips it. */
+  box-shadow: 0 3px 8px color-mix(in oklab, var(--color-accent) 25%, transparent);
+  transition: transform .15s ease;
+}
+.audio-play:hover { transform: scale(1.04); }
+.audio-play svg { width: 1.5rem; height: 1.5rem; }
+.audio-track { grid-area: track; display: flex; flex-direction: column; gap: .5rem; min-width: 0; }
+.audio-times {
+  display: flex; justify-content: space-between; gap: .75rem;
+  font-family: var(--font-mono); font-size: var(--text-meta); font-variant-numeric: tabular-nums;
   color: var(--color-muted);
-  &:hover { background-color: var(--color-ground); color: var(--color-ink); }
+}
+/* The current chapter between the two times, truncated with an ellipsis. */
+.audio-chapter {
+  flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  text-align: center; font-family: var(--font-sans);
+}
+.audio-back { grid-area: back; }
+.audio-forward { grid-area: forward; }
+.audio-skip { @apply round-button; flex-direction: column; width: 3rem; height: 3rem; color: var(--color-ink); }
+.audio-skip:hover { background: var(--color-ground); }
+.audio-skip span { margin-top: -2px; font-family: var(--font-mono); font-size: 10px; line-height: 1; }
+.audio-speed {
+  grid-area: speed; justify-self: start; min-width: 4rem; height: 2rem; padding: 0 .75rem;
+  border-radius: 999px; background: var(--color-ground); color: var(--color-ink);
+  font-family: var(--font-mono); font-size: var(--text-label); font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
-/* assets/js/dock_place.mjs sets data-place on #player: pinned over #player-slot in the detail
-   of the playing entry, compact at the bottom left from lg, floating as the capsule below lg.
-   Places restyle the player with CSS only; moving it would load a video again. */
+/* The seek bar has three layers. ::before draws the track, played up to the thumb's centre;
+   assets/js/audio_face.mjs sets --share from 0 to 1. Chapter marks sit above the track. The
+   range input has z-index 1 and shows only its thumb, so the thumb covers a mark. The thumb's
+   centre ranges from 6px to 100% - 6px; the gradient and the marks use the same range. */
+.audio-bar { --share: 0; position: relative; }
+.audio-bar::before {
+  content: ""; position: absolute; inset: 50% 0 auto; height: 6px; transform: translateY(-50%);
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--color-signal) var(--fill), var(--color-track) var(--fill));
+  --fill: calc(6px + var(--share) * (100% - 12px));
+}
+.audio-mark {
+  position: absolute; top: 50%; left: calc(6px + var(--at, 0) * (100% - 12px));
+  width: 6px; height: 6px; transform: translate(-50%, -50%); pointer-events: none;
+  border-radius: 999px; background: var(--color-mark);
+}
+.audio-mark[hidden] { display: none; }
+.audio-mark[data-played] { background: var(--color-mark-played); }
+.audio-seek {
+  --seek-ring: 0 0 0 3px var(--color-signal);
+  position: relative; z-index: 1; appearance: none; -webkit-appearance: none; display: block;
+  width: 100%; height: 1rem; margin: 0; background: transparent; cursor: pointer;
+}
+.audio-seek:disabled { cursor: default; }
+.audio-seek:focus-visible { outline: none; --seek-ring: 0 0 0 3px var(--color-signal), 0 0 0 6px var(--color-accent); }
+/* WebKit and Gecko pseudo-elements cannot share a selector list, so they share --seek-ring. */
+.audio-seek::-webkit-slider-runnable-track { height: 6px; background: transparent; }
+.audio-seek::-moz-range-track { height: 6px; background: transparent; }
+.audio-seek::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 12px; height: 12px; margin-top: -3px;
+  border: 0; border-radius: 999px; background: var(--color-surface); box-shadow: var(--seek-ring);
+}
+.audio-seek::-moz-range-thumb {
+  width: 12px; height: 12px; border: 0; border-radius: 999px; background: var(--color-surface);
+  box-shadow: var(--seek-ring);
+}
+
+/* In the detail, the cue and the pinned player share their styles, so pinning causes no jump:
+   a full-width band with lines above and below, and one row from 34rem. The queries resolve
+   against the player, or for the slot against the card. */
+:is(#player[data-place="pinned"], #player-slot) {
+  .audio-face {
+    padding: .875rem 1rem; background: var(--color-ground); border-block: 1px solid var(--color-line);
+  }
+  .audio-skip:hover { background: var(--color-surface); }
+  .audio-speed { background: var(--color-surface); box-shadow: 0 0 0 1px var(--color-line); }
+  @container (width >= 34rem) {
+    .audio-face {
+      grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+      grid-template-areas: "play track back forward speed";
+      gap: .25rem 1.125rem;
+    }
+    .audio-play { width: 3.5rem; height: 3.5rem; }
+    .audio-play svg { width: 1.375rem; height: 1.375rem; }
+    .audio-skip { width: 2.75rem; height: 2.75rem; }
+    .audio-speed { margin-left: .25rem; }
+  }
+}
+/* Narrow faces outside the compact window. At phone width a smaller column gap, skip buttons
+   and speed button keep the speed button clear of skip back while play stays centred; very
+   narrow, as the detail beside the list at 1024px, the button row uses space-between. */
+:is(#player:not([data-place="compact"]), #player-slot) {
+  @container (20rem <= width < 24rem) {
+    .audio-face { column-gap: .25rem; }
+    .audio-skip { width: 2.75rem; height: 2.75rem; }
+    .audio-speed { min-width: 3.25rem; padding: 0 .5rem; }
+  }
+  @container (width < 20rem) {
+    .audio-face {
+      grid-template-columns: auto auto auto auto; grid-template-areas: "track track track track" "speed back play forward";
+      justify-content: space-between; gap: .75rem .25rem;
+    }
+    .audio-play { width: 3.25rem; height: 3.25rem; }
+    .audio-skip { width: 2.5rem; height: 2.5rem; }
+    .audio-speed { min-width: 0; padding: 0 .5rem; }
+  }
+}
+
+/* Pinned: over #player-slot by anchor positioning; the detail shows source and title. */
 #player-slot { anchor-name: --player-slot; }
-#player:is([data-place="pinned"], [data-place="compact"]) [data-player-controls] { display: block; }
+#player-slot[data-pinned] > * { visibility: hidden; }
 #player[data-place="pinned"] {
-  position: fixed; z-index: 20;
+  position: fixed; z-index: 20; max-height: none; overflow: visible;
   position-anchor: --player-slot; position-visibility: anchors-visible;
   top: anchor(top); left: anchor(left);
   border: 0; border-radius: 0; box-shadow: none; background: transparent; padding: 0;
 }
-/* The detail shows source and title already, and the detail's play button is the player now. */
-#player[data-place="pinned"] [data-player-heading] { display: none; }
-#player[data-place="pinned"] :is([data-player-controls], [data-player-video]) {
-  margin-top: 0; border-radius: 0;
+#player[data-place="pinned"] :is([data-player-heading], .player-notice:empty) { display: none; }
+#player[data-place="pinned"] .player-video { border-radius: 0; }
+#player[data-place="pinned"] .player-notice { margin: .5rem 1rem; }
+
+/* Compact, from lg: a 480px window at the bottom left, so a video stays watchable. Sidebar and
+   list scroll clear of it; dock_place.mjs sets --player-height. */
+#player[data-place="compact"] {
+  position: fixed; left: .75rem; bottom: 1rem; width: 480px; max-height: none; padding: .625rem .75rem;
 }
-#item-detail:has(#player-slot[data-pinned]) #start-playback { display: none; }
-/* An audio face keeps the card's side padding: 1.5rem, 3rem from sm, 1.5rem from lg. */
-#player[data-place="pinned"]:has(audio) { padding-inline: 1.5rem; }
-@media (width >= 40rem) and (width < 64rem) {
-  #player[data-place="pinned"]:has(audio) { padding-inline: 3rem; }
-}
-/* The compact window: 480px at the bottom left, so a video stays watchable. */
-#player[data-place="compact"] { position: fixed; left: .75rem; bottom: 1rem; width: 480px; }
-/* Sidebar and list scroll clear of the compact window; dock_place.mjs sets --player-height. */
 body:has(#player[data-place="compact"]) :is(#app-header, #list-pane) {
   padding-bottom: calc(var(--player-height) + 2rem);
 }
+#player[data-place="compact"] .player-heading { margin-bottom: .5rem; align-items: center; }
+#player[data-place="compact"] .player-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#player[data-place="compact"] .audio-face {
+  grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "play track"; gap: .625rem;
+}
+#player[data-place="compact"] .audio-play { width: 2.25rem; height: 2.25rem; box-shadow: none; }
+#player[data-place="compact"] .audio-play svg { width: .875rem; height: .875rem; }
+#player[data-place="compact"] :is(.audio-skip, .audio-speed) { display: none; }
+#player[data-place="compact"] .audio-track { gap: .25rem; }
+#player[data-place="compact"] .audio-times { font-size: 10px; }
 
-/* From lg the detail column scrolls on its own. A pinned player that scrolled past its slot
-   sticks to the column's top, over the notes; a stuck video takes at most 40 % of the window. */
+/* From lg the detail column scrolls on its own. Before playback the cue sticks to the column's
+   top, and a pinned player that scrolled past its slot does the same, over the notes, so
+   starting playback moves nothing. A stuck video takes at most 40 % of the window, centred on
+   black. */
 @media (width >= 64rem) {
-  #player[data-place="pinned"][data-stuck] {
-    position-visibility: always; top: 0;
-    background: var(--color-surface); border-bottom: 1px solid var(--color-line);
+  /* Sticky offsets count from inside the column's padding, py-6 in _detail.html; the negative
+     top cancels it, so the slot sticks where the player does. */
+  #player-slot:not([data-pinned]):has(#audio-cue) {
+    position: sticky; top: -1.5rem; z-index: 10; background: var(--color-surface);
   }
-  #player[data-place="pinned"][data-stuck] [data-player-video] { max-height: 40dvh; }
+  #player[data-place="pinned"][data-stuck] { position-visibility: always; top: 0; }
+  #player[data-place="pinned"][data-stuck]:has(.player-video) { background: black; }
+  #player[data-place="pinned"][data-stuck] .player-video { max-height: 40dvh; margin-inline: auto; }
 }
-/* Below lg the page scrolls; a pinned player sticks below the top bar and passes under the bars,
-   which sit at z-index 30. */
+
+/* Below lg the page scrolls. The cue and a pinned player stick below the top bar and pass
+   under the bars, which sit at z-index 30. A ground-coloured box-shadow fills the sides, so no
+   text shows beside a stuck audio face. */
 @media (width < 64rem) {
+  #player-slot:not([data-pinned]):has(#audio-cue) {
+    position: sticky; top: calc(var(--top-bar) + var(--safe-top)); z-index: 10;
+    background: var(--color-ground);
+    box-shadow: 0 0 0 100vmax var(--color-ground); clip-path: inset(0 -100vmax);
+  }
   #player[data-place="pinned"] { position-visibility: always; }
-  #player[data-place="pinned"][data-stuck] {
-    top: calc(var(--top-bar) + var(--safe-top)); background: var(--color-ground);
+  #player[data-place="pinned"] .player-video { max-height: var(--between-bars); margin-inline: auto; }
+  #player[data-place="pinned"][data-stuck] { top: calc(var(--top-bar) + var(--safe-top)); }
+  #player[data-place="pinned"][data-stuck]:has(.player-video) { background: black; }
+  #player[data-place="pinned"][data-stuck]:has(audio) {
+    background: var(--color-ground);
+    box-shadow: 0 0 0 100vmax var(--color-ground); clip-path: inset(0 -100vmax);
+  }
+  body:has(#player:not([data-place="pinned"])) #page-content { padding-bottom: 6rem; }
+
+  /* Floating: one row above the tab bar with the artwork or the video, the title, play and
+     close; a 2px line along the bottom shows the progress. display: contents flattens the
+     heading into the row without moving a node. */
+  #player[data-place="floating"] {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .75rem;
+    max-height: none; overflow: hidden; padding: .5rem .25rem .5rem .5rem; border-radius: .875rem;
+  }
+  #player[data-place="floating"] .player-heading { display: contents; }
+  #player[data-place="floating"] :is(#capsule-art, .player-video) { order: -1; flex: none; }
+  #player[data-place="floating"] #capsule-art {
+    display: block; width: 3rem; height: 3rem; border-radius: .5rem; object-fit: cover;
+  }
+  #player[data-place="floating"]:has(.player-video) #capsule-art { display: none; }
+  #player[data-place="floating"] .player-video { width: 96px; height: 54px; border-radius: .375rem; }
+  #player[data-place="floating"] .player-text { display: flex; flex: 1; flex-direction: column; }
+  #player[data-place="floating"] :is(.player-title, .player-source) {
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  #player[data-place="floating"] .player-title { order: -1; margin-top: 0; }
+  #player[data-place="floating"] .player-source { font-weight: 400; }
+  #player[data-place="floating"] .audio-face { display: none; }
+  #player[data-place="floating"] .player-notice { order: 1; flex-basis: 100%; margin: 0; }
+  #player[data-place="floating"] #capsule-play { display: flex; }
+  #player[data-place="floating"] [data-player-progress] {
+    display: block; position: absolute; inset: auto 0 0; height: 2px; background: var(--color-accent);
+    transform-origin: left; transform: scaleX(var(--played, 0));
   }
 }
 
-/* Below lg a playing dock covers the end of the page; the page makes room for it. */
-@media (width < 64rem) {
-  body:has(#player) #page-content { padding-bottom: 5rem; }
+@media (width < 40rem) {
+  .player-panel { padding: .75rem; }
 }
 
+/* Links in running text get an amber underline, since black text alone is not recognisable as
+   a link. On hover the underline takes the text colour. */
 @utility text-link {
   color: var(--color-accent);
   text-decoration-line: underline;
