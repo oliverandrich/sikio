@@ -1,0 +1,217 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+import uuid
+
+from django.test import Client
+from model_bakery import baker
+
+from sikio import playback
+from sikio.models import Entry, PlaybackState, PlaybackStatus, Subscription, User
+from tests.test_playback import PlaybackTestCase
+
+MEDIA = "https://example.org/one.mp3"
+
+
+class PlayerViewTestCase(PlaybackTestCase):
+    def setUp(self):
+        super().setUp()
+        Entry.objects.filter(pk=self.one.pk).update(media_url=MEDIA)
+        self.client.force_login(self.alice)
+
+    def start(self, entry: Entry | None = None, **fields):
+        return self.client.post("/player/start/", {"entry": (entry or self.one).pk, **fields})
+
+    def session(self, entry: Entry | None = None) -> str:
+        return str(PlaybackState.objects.get(user=self.alice, entry=entry or self.one).session_id)
+
+    def progress(self, **fields):
+        sample = {"entry": self.one.pk, "session": self.session(), "sequence": 1, "position": 30}
+        return self.client.post("/player/progress/", sample | fields)
+
+
+class StartViewTest(PlayerViewTestCase):
+    def test_a_start_answers_with_the_dock_of_the_new_session(self):
+        page = self.start(position="45")
+        self.assertEqual(page.status_code, 200)
+        self.assertTemplateUsed(page, "_player.html")
+        self.assertContains(page, f'data-session="{self.session()}"')
+        self.assertContains(page, 'data-position="45.0"')
+        self.assertContains(page, f'src="{MEDIA}"')
+        self.assertContains(page, "Episode 1")
+
+    def test_an_invalid_position_starts_at_the_saved_one(self):
+        self.state(self.alice, self.one, position=12)
+        self.start(position="soon")
+        self.assertEqual(self.stored(self.one).position, 12)
+
+    def test_an_entry_out_of_reach_answers_with_a_notice_and_no_state(self):
+        other = self.elsewhere()
+        page = self.start(other)
+        self.assertContains(page, "no longer in your library")
+        self.assertFalse(PlaybackState.objects.filter(entry=other).exists())
+        self.assertContains(self.client.post("/player/start/", {"entry": "x"}), "no longer")
+
+
+class ProgressViewTest(PlayerViewTestCase):
+    def setUp(self):
+        super().setUp()
+        self.start()
+
+    def test_a_sample_is_saved_without_content(self):
+        answer = self.progress(duration="3600", ended="false")
+        self.assertEqual(answer.status_code, 204)
+        state = self.stored(self.one)
+        self.assertEqual((state.position, state.duration, state.sequence), (30, 3600, 1))
+
+    def test_an_ended_sample_is_heard(self):
+        self.assertEqual(self.progress(ended="true").status_code, 204)
+        self.assertEqual(self.stored(self.one).status, PlaybackStatus.HEARD)
+
+    def test_a_late_sample_or_another_session_conflicts(self):
+        self.progress(sequence=2)
+        self.assertEqual(self.progress(sequence=2).status_code, 409)
+        self.assertEqual(self.progress(sequence=3, session=str(uuid.uuid4())).status_code, 409)
+
+    def test_invalid_values_are_a_bad_request(self):
+        for fields in (
+            {"position": "-1"},
+            {"position": "nan"},
+            {"duration": "0"},
+            {"sequence": "0"},
+            {"session": "x"},
+            {"entry": "x"},
+        ):
+            with self.subTest(fields):
+                self.assertEqual(self.progress(**fields).status_code, 400)
+
+    def test_an_entry_out_of_reach_is_not_found(self):
+        other = self.elsewhere()
+        self.assertEqual(self.progress(entry=other.pk).status_code, 404)
+        self.assertFalse(PlaybackState.objects.filter(entry=other).exists())
+
+    def test_a_beacon_carries_its_csrf_token_in_the_body(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.alice)
+        client.get("/inbox/")
+        token = client.cookies["csrftoken"].value
+        sample = {"entry": self.one.pk, "session": self.session(), "sequence": 1, "position": 9}
+        self.assertEqual(client.post("/player/progress/", sample).status_code, 403)
+        answer = client.post("/player/progress/", sample | {"csrfmiddlewaretoken": token})
+        self.assertEqual(answer.status_code, 204)
+
+
+class NextViewTest(PlayerViewTestCase):
+    def setUp(self):
+        super().setUp()
+        self.ranked(self.one, self.two)
+        self.start()
+
+    def next(self, session: str | None = None):
+        return self.client.post(
+            "/player/next/", {"entry": self.one.pk, "session": session or self.session()}
+        )
+
+    def test_the_next_queued_entry_starts_when_play_on_is_set(self):
+        session = self.session()
+        page = self.next()
+        self.assertContains(page, "Episode 2")
+        self.assertIsNone(self.stored(self.one).session_id)
+        self.assertNotEqual(self.session(self.two), session)
+        self.assertContains(page, f'data-session="{self.session(self.two)}"')
+
+    def test_without_play_on_the_dock_empties(self):
+        User.objects.filter(pk=self.alice.pk).update(play_on=False)
+        page = self.next()
+        self.assertNotContains(page, "data-session")
+        self.assertIsNone(self.stored(self.one).session_id)
+        self.assertIsNone(self.stored(self.two).session_id)
+
+    def test_the_last_entry_empties_the_dock(self):
+        playback.dequeue(self.alice, self.two.pk)
+        self.assertNotContains(self.next(), "data-session")
+
+    def test_a_stale_session_shows_the_interruption_and_starts_nothing(self):
+        stale = self.session()
+        playback.start(self.alice, self.one.pk)
+        page = self.next(stale)
+        self.assertContains(page, "changed in another player")
+        self.assertIsNone(self.stored(self.two).session_id)
+
+
+class CloseViewTest(PlayerViewTestCase):
+    def close(self, session: str):
+        return self.client.post("/player/close/", {"entry": self.one.pk, "session": session})
+
+    def test_a_close_ends_the_session_and_empties_the_dock(self):
+        self.start()
+        page = self.close(self.session())
+        self.assertNotContains(page, "data-session")
+        self.assertIsNone(self.stored(self.one).session_id)
+
+    def test_a_stale_close_keeps_the_other_session(self):
+        self.start()
+        stale = self.session()
+        self.start()
+        page = self.close(stale)
+        self.assertEqual(page.status_code, 200)
+        self.assertNotEqual(self.session(), stale)
+        self.assertIsNotNone(self.stored(self.one).session_id)
+
+
+class RejoinViewTest(PlayerViewTestCase):
+    def rejoin(self, session: str, **kwargs):
+        return self.client.get("/player/", {"entry": self.one.pk, "session": session}, **kwargs)
+
+    def test_the_owning_session_returns_paused_at_its_position(self):
+        self.start()
+        self.state(self.alice, self.one, position=80)
+        page = self.rejoin(self.session())
+        self.assertContains(page, f'data-session="{self.session()}"')
+        self.assertContains(page, 'data-position="80.0"')
+        self.assertContains(page, "data-paused")
+
+    def test_a_german_page_keeps_a_decimal_point_in_the_position(self):
+        self.start()
+        self.state(self.alice, self.one, position=80.5)
+        page = self.rejoin(self.session(), headers={"Accept-Language": "de"})
+        self.assertContains(page, 'data-position="80.5"')
+
+    def test_an_entry_out_of_reach_leaves_the_dock_empty(self):
+        self.start()
+        session = self.session()
+        Subscription.objects.filter(user=self.alice).delete()
+        page = self.rejoin(session)
+        self.assertNotContains(page, "data-session")
+        self.assertNotContains(page, "changed in another player")
+
+    def test_another_session_shows_the_interruption(self):
+        self.start()
+        page = self.rejoin(str(uuid.uuid4()))
+        self.assertContains(page, "changed in another player")
+        self.assertNotContains(page, "data-session")
+
+    def test_an_unknown_entry_leaves_the_dock_empty(self):
+        page = self.client.get("/player/", {"entry": "x", "session": "y"})
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, "data-session")
+        self.assertNotContains(page, "changed in another player")
+
+
+class AccessTest(PlayerViewTestCase):
+    def test_the_player_needs_an_account(self):
+        self.client.logout()
+        self.assertEqual(self.client.get("/player/").status_code, 302)
+        for path in ("/player/start/", "/player/progress/", "/player/next/", "/player/close/"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.post(path).status_code, 302)
+
+    def test_changes_take_posts_only(self):
+        for path in ("/player/start/", "/player/progress/", "/player/next/", "/player/close/"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path).status_code, 405)
+        self.assertEqual(self.client.post("/player/").status_code, 405)
+
+    def test_another_account_cannot_save_into_a_session(self):
+        self.start()
+        bob = baker.make(User, username="bobby")
+        self.client.force_login(bob)
+        self.assertEqual(self.progress().status_code, 404)

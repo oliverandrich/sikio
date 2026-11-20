@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The forms of the library's dialogs."""
+"""The forms of the library's dialogs and of the player."""
 
 from typing import Any, cast
 
@@ -8,6 +8,7 @@ from django.db.models.functions import Lower
 from django.utils.translation import gettext_lazy as _
 
 from sikio.models import TAG_NAME_LENGTH, FeedKind, Subscription, Tag
+from sikio.playback import Sample
 
 
 FIELD = (
@@ -98,3 +99,37 @@ class SubscriptionForm(forms.ModelForm):
                 params={"limit": TAG_NAME_LENGTH},
             )
         return names
+
+
+class StartForm(forms.Form):
+    """The entry a player starts; an invalid position counts as none."""
+
+    entry = forms.IntegerField()
+    position = forms.FloatField(required=False)
+
+
+class SessionForm(forms.Form):
+    """A player's entry and the session it holds."""
+
+    entry = forms.IntegerField()
+    session = forms.UUIDField()
+
+
+class ProgressForm(SessionForm):
+    """A player's sample. FloatField refuses NaN and infinity; Sample checks the bounds."""
+
+    sequence = forms.IntegerField()
+    position = forms.FloatField()
+    duration = forms.FloatField(required=False)
+    ended = forms.BooleanField(required=False)
+
+    def clean(self) -> dict[str, Any]:
+        """Adds the `sample` the fields describe."""
+        data = super().clean()
+        if not self.errors:
+            fields = (data["sequence"], data["position"], data["duration"], data["ended"])
+            try:
+                data["sample"] = Sample(*fields)
+            except ValueError:
+                raise forms.ValidationError(_("The sample lies outside the bounds.")) from None
+        return data

@@ -191,6 +191,17 @@ The template builtins include `i18n`, `static` and `lucide`, as in `{% lucide "p
 Templates use them without `{% load %}`.
 `{# … #}` comments end on their line; a comment over several lines needs `{% comment %}`.
 
+## Player
+
+`sikio.playback` holds player sessions: `start()`, `save()`, `stop()` and `following()`.
+One session owns an entry at a time; each start opens a new one.
+`save()` refuses another session and a sample whose sequence is not above the stored one.
+`Sample` refuses values outside the database bounds.
+`sikio/player.py` serves the endpoints under `/player/`; each answers with `_player.html` for `#player-dock`.
+`POST /player/progress/` answers 204, 409 for a stale session, 400 or 404.
+`sendBeacon` cannot set headers, so the final sample sends the CSRF token as `csrfmiddlewaretoken`.
+`GET /player/` rejoins after a reload: paused while the session still owns the entry.
+
 ## Accounts
 
 Accounts sign in with passkeys only, through the `ithibati` app; every password is unusable.

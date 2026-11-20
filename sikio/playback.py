@@ -83,9 +83,20 @@ def _locked(user: User, entry_id: int) -> PlaybackState:
     )
     # The check sits in the locking query, so an unsubscribe cannot slip in before it. For an
     # entry out of reach, the exception rolls back the state created above.
+    return _reachable_state(user, entry_id, PlaybackState.objects.select_for_update(of=("self",)))
+
+
+def _reachable_state(
+    user: User, entry_id: int, states: QuerySet[PlaybackState] | None = None
+) -> PlaybackState:
+    """The account's state of an entry it can reach, with the entry and its feed.
+
+    Raises Entry.DoesNotExist for an entry out of reach or without a state.
+    """
     reachable = Entry.objects.filter(_reachable(user)).values("pk")
     state = (
-        PlaybackState.objects.select_for_update(of=("self",))
+        (PlaybackState.objects.all() if states is None else states)
+        .select_related("entry__feed")
         .filter(user=user, entry=entry_id, entry__in=reachable)
         .first()
     )
@@ -186,6 +197,18 @@ def _owned(user: User, entry_id: int, session: uuid.UUID | None) -> PlaybackStat
     """
     state = _locked(user, entry_id)
     if session is None or state.session_id != session:
+        raise StaleSessionError
+    return state
+
+
+def rejoin(user: User, entry_id: int, session: uuid.UUID) -> PlaybackState:
+    """The state a player rejoins after a reload, without a lock.
+
+    Raises Entry.DoesNotExist for an entry out of reach and StaleSessionError when another
+    session took over meanwhile.
+    """
+    state = _reachable_state(user, entry_id)
+    if state.session_id != session:
         raise StaleSessionError
     return state
 

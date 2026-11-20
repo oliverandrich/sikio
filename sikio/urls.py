@@ -11,7 +11,7 @@ from django.contrib import admin
 from django.urls import include, path, re_path, register_converter
 from django.views.generic import TemplateView
 
-from sikio import paths, views
+from sikio import paths, player, views
 
 register_converter(paths.NamedConverter, "named")
 register_converter(paths.ListConverter, "list")
@@ -32,7 +32,16 @@ for place in ("feed", "tag"):
         path(f"{prefix}<list:status>/<named:item>/", views.library),
     ]
 
+player_urls = [
+    path("", player.rejoin, name="rejoin"),
+    path("start/", player.start, name="start"),
+    path("progress/", player.progress, name="progress"),
+    path("next/", player.next_entry, name="next"),
+    path("close/", player.close, name="close"),
+]
+
 urlpatterns = [
+    path("player/", include((player_urls, "player"))),
     path("", include((library, "library"))),
     path("favicon.ico", views.favicon),
     path("pictures/<str:reference>", views.picture, name="picture"),

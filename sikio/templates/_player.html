@@ -1,0 +1,18 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% load l10n %}
+{% if state %}
+    {% with entry=state.entry %}
+        <div id="player"
+             data-entry="{{ entry.pk }}"
+             data-session="{{ state.session_id }}"
+             data-position="{{ state.position|unlocalize }}"
+             {% if paused %}data-paused{% endif %}>
+            <p>{{ entry.title }}</p>
+            <p>{{ entry.feed.title }}</p>
+            {% if entry.media_url and not entry.video_id %}
+                <audio src="{{ entry.media_url }}" preload="metadata"></audio>
+            {% endif %}
+        </div>
+    {% endwith %}
+{% endif %}
+{% if notice %}<p role="status">{{ notice }}</p>{% endif %}
