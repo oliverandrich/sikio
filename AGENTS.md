@@ -319,6 +319,9 @@ After an unreachable directory the claim stays; the first store after an hour as
 `sikio.library.subscribe()` holds the rules: the platform switch, then `store()`, then the subscription.
 A new subscription receives the newest present entry by default and archives the others; `--existing` changes that.
 `manage.py refresh <feed>` refreshes one feed now, named by its id, its URL or an alias.
+Administrators remove shared content in the admin: deleting a feed cascades to every library.
+Deleting an entry goes through `store.remove_entries()`, which also blocks it in its feed.
+`store()` skips blocked entries; deleting the `BlockedEntry` lets a refresh add the entry again.
 `sikio.feeds.chapters.load()` fetches a chapters file on first use and keeps the result on the entry.
 A failed fetch is not kept; the cache holds the next attempt back for an hour.
 `chapters.of()` returns an entry's chapters and its notes; without two explicit chapters it reads timestamps from the notes.

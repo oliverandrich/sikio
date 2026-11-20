@@ -1,0 +1,8 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends "admin/delete_selected_confirmation.html" %}
+{% load i18n %}
+
+{% block content %}
+    <p>{% translate "The entries go for everyone and are blocked in their feeds. A refresh does not bring them back." %}</p>
+    {{ block.super }}
+{% endblock content %}

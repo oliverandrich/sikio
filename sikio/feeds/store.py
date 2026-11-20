@@ -13,7 +13,7 @@ from functools import partial
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Max, Q
+from django.db.models import Max, Q, QuerySet
 from django.utils import timezone
 
 from sikio.feeds import parser, schedule
@@ -266,3 +266,21 @@ def lock_queue(user_id: int) -> None:
     Every change that computes a queue rank takes this lock first, so no two assign one rank.
     """
     list(User.objects.select_for_update(no_key=True).filter(pk=user_id).values_list("pk"))
+
+
+def remove_entries(entries: QuerySet[Entry]) -> None:
+    """Deletes the entries for everyone and blocks them, so a refresh does not bring them back.
+
+    Every account's playback, star and saved state for them cascades.
+    """
+    with transaction.atomic():
+        # store() locks the feed row in its upsert and reads the blocks after it. A refresh that
+        # read them before these blocks finishes first; the entries it stored are deleted here.
+        feeds = Feed.objects.filter(pk__in=entries.values("feed")).order_by("pk")
+        list(feeds.select_for_update(no_key=True).values_list("pk"))
+        removed = list(entries.values_list("pk", "feed", "external_id"))
+        BlockedEntry.objects.bulk_create(
+            [BlockedEntry(feed_id=feed, external_id=external) for _, feed, external in removed],
+            ignore_conflicts=True,
+        )
+        Entry.objects.filter(pk__in=[pk for pk, _, _ in removed]).delete()
