@@ -203,7 +203,7 @@ One session owns an entry at a time; each start opens a new one.
 `GET /player/` rejoins after a reload: paused while the session still owns the entry.
 `next` and `close` carry the player's last sample, so it cannot arrive after the session ended.
 `assets/js/player.mjs` plays `#player`; `assets/js/reporter.mjs` sends its samples.
-The dock renders the stored sequence; a rejoined player counts on from it or from its last beacon's.
+The dock renders the stored sequence and position; a newer beacon of the same session in `sessionStorage` wins.
 A hidden page or `pagehide` saves by `sendBeacon`; other saves use `fetch`.
 A conflict for a sample older than the last beacon is no takeover.
 The entry and its session stay in `sessionStorage` until the dock closes.

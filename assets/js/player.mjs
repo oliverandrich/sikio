@@ -29,12 +29,13 @@ const storage = {
   },
 };
 
-// The sequence a player counts on from: the one the dock rendered, or a beacon's of the same
-// session, which may reach the server after the dock was rendered.
-export function startSequence(dataset, stored) {
-  const rendered = Number(dataset.sequence) || 0;
-  const beaconed = stored?.session === dataset.session ? Number(stored.sequence) || 0 : 0;
-  return Math.max(rendered, beaconed);
+// Where a player starts and the sequence it counts on from: what the dock rendered, or the last
+// beacon of the same session when that is newer. A beacon may reach the server after it rendered
+// the dock; the rendered position would then overwrite the beacon's.
+export function resume(dataset, stored) {
+  const rendered = { sequence: Number(dataset.sequence) || 0, position: Number(dataset.position) || 0 };
+  const newer = stored?.session === dataset.session && Number(stored.sequence) > rendered.sequence;
+  return newer ? { sequence: Number(stored.sequence), position: Number(stored.position) || 0 } : rendered;
 }
 
 // Request fields without the empty ones.
@@ -62,7 +63,7 @@ export function mountPlayer(player) {
   const audio = player.querySelector("audio");
   const embed = player.querySelector("iframe");
   if (!audio && !embed) return;
-  const position = Number(player.dataset.position) || 0;
+  const { sequence, position } = resume(player.dataset, storage.read());
   // Every listener and reading ends with the player; unmount aborts them together.
   const done = new AbortController();
   const { signal } = done;
@@ -77,7 +78,6 @@ export function mountPlayer(player) {
   let finished = false;
   // The dock asked for its replacement already.
   let leaving = false;
-  const sequence = startSequence(player.dataset, storage.read());
   storage.write(ids);
 
   const post = (url, sample) =>
@@ -116,7 +116,7 @@ export function mountPlayer(player) {
   const leave = () => {
     if (finished) return;
     const sample = reporter.beacon();
-    if (sample) storage.write({ ...ids, sequence: sample.sequence });
+    if (sample) storage.write({ ...ids, sequence: sample.sequence, position: sample.position });
     const body = asForm({ ...ids, ...sample, csrfmiddlewaretoken: csrfToken() });
     navigator.sendBeacon?.(player.dataset.progress, body);
   };
@@ -160,11 +160,10 @@ export function mountPlayer(player) {
   if (youtube) connect(embed, youtube, player.dataset, say, signal);
 
   const play = () => media.play().catch(() => {});
-  // The embed starts at the position and plays by its own URL.
-  if (audio) {
-    audio.currentTime = position;
-    if (!("paused" in player.dataset)) play();
-  }
+  // The embed plays by its own URL, which starts at the rendered position; a newer beacon's
+  // position waits as a seek until the player is ready.
+  media.currentTime = position;
+  if (audio && !("paused" in player.dataset)) play();
 
   current = {
     entry: ids.entry,

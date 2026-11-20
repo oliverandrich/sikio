@@ -2,20 +2,28 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { fields, startSequence } from "./player.mjs";
+import { fields, resume } from "./player.mjs";
 
-test("a player counts on from the stored sequence", () => {
-  assert.equal(startSequence({ session: "a", sequence: "4" }, null), 4);
-  assert.equal(startSequence({ session: "a" }, null), 0);
+const rendered = { session: "a", sequence: "4", position: "10" };
+
+test("a player resumes where the dock rendered it", () => {
+  assert.deepEqual(resume(rendered, null), { sequence: 4, position: 10 });
+  assert.deepEqual(resume({ session: "a" }, null), { sequence: 0, position: 0 });
 });
 
-test("a beacon the server has not stored yet raises the start", () => {
-  assert.equal(startSequence({ session: "a", sequence: "4" }, { session: "a", sequence: 5 }), 5);
-  assert.equal(startSequence({ session: "a", sequence: "6" }, { session: "a", sequence: 5 }), 6);
+test("a beacon the server had not stored yet wins with its sequence and position", () => {
+  const beacon = { session: "a", sequence: 5, position: 42 };
+  assert.deepEqual(resume(rendered, beacon), { sequence: 5, position: 42 });
+});
+
+test("a beacon the server stored already counts for nothing", () => {
+  const beacon = { session: "a", sequence: 4, position: 42 };
+  assert.deepEqual(resume(rendered, beacon), { sequence: 4, position: 10 });
 });
 
 test("the beacon of another session counts for nothing", () => {
-  assert.equal(startSequence({ session: "a", sequence: "4" }, { session: "b", sequence: 9 }), 4);
+  const beacon = { session: "b", sequence: 9, position: 42 };
+  assert.deepEqual(resume(rendered, beacon), { sequence: 4, position: 10 });
 });
 
 test("request fields leave out empty values", () => {
