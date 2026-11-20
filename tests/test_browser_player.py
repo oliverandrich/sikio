@@ -4,6 +4,8 @@ from collections.abc import Iterable
 from typing import cast
 import time
 import wave
+
+import httpx2
 from pathlib import Path
 
 from django.conf import settings
@@ -16,11 +18,12 @@ from model_bakery import baker
 from playwright.sync_api import FloatRect, ViewportSize, expect
 
 from sikio import playback
-from sikio.models import Entry, PlaybackState
+from sikio.models import Entry, Feed, FeedKind, PlaybackState
 from tests.test_browser_library import LibraryBrowserTestCase
-from tests.utils import give_states
+from tests.utils import feed_server, give_states
 
 WIDE = ViewportSize(width=1280, height=800)
+PHONE = ViewportSize(width=390, height=844)
 SECONDS = 4
 MEDIA = tempfile.mkdtemp(prefix="sikio-media-")
 
@@ -258,9 +261,6 @@ class ControlsBrowserTest(PlayerBrowserTestCase):
         self.assertIsNone(self.page.evaluate("() => navigator.mediaSession.metadata"))
 
 
-PHONE = ViewportSize(width=390, height=844)
-
-
 class PhoneDockBrowserTest(PlayerBrowserTestCase):
     def setUp(self):
         super().setUp()
@@ -296,3 +296,107 @@ class PhoneDockBrowserTest(PlayerBrowserTestCase):
             "page => getComputedStyle(page).paddingBottom"
         )
         self.assertEqual(padding, "80px")
+
+
+# A stand-in for the IFrame API: window.__yt is the player, which a test moves by hand.
+FAKE_API = """
+window.YT = {
+  Player: class {
+    constructor(element, { events }) {
+      window.__yt = this;
+      this.events = events;
+      this.time = 0;
+      this.state = -1;
+      setTimeout(() => events.onReady({ target: this }), 0);
+    }
+    getCurrentTime() { return this.time; }
+    getDuration() { return 600; }
+    getPlayerState() { return this.state; }
+    getPlaybackRate() { return 1; }
+    setPlaybackRate() {}
+    playVideo() { this.set(1); }
+    pauseVideo() { this.set(2); }
+    seekTo(seconds) { this.time = seconds; }
+    set(state) { this.state = state; this.events.onStateChange({ data: state }); }
+    fail(code) { this.events.onError({ data: code }); }
+  },
+};
+window.onYouTubeIframeAPIReady();
+"""
+
+
+class YouTubeBrowserTest(PlayerBrowserTestCase):
+    def setUp(self):
+        super().setUp()
+        Feed.objects.filter(pk=self.feed.pk).update(kind=FeedKind.YOUTUBE)
+        Entry.objects.filter(pk=self.one.pk).update(video_id="abc_DEF-123", media_url="")
+        self.embeds = 0
+
+        def embed(route):
+            self.embeds += 1
+            route.fulfill(content_type="text/html", body="<!doctype html><title>video</title>")
+
+        self.page.route(
+            "https://www.youtube.com/iframe_api",
+            lambda route: route.fulfill(content_type="text/javascript", body=FAKE_API),
+        )
+        self.page.route("https://www.youtube-nocookie.com/**", embed)
+        # The picture view asks YouTube for the thumbnail; the stub has none.
+        pictures = feed_server(lambda request: httpx2.Response(404))
+        pictures.start()
+        self.addCleanup(pictures.stop)
+
+    def start(self) -> None:
+        self.page.goto(self.url(f"/queue/{self.one.pk}/"))
+        self.page.locator("#start-playback").click()
+        expect(self.page.locator("#player iframe")).to_be_attached()
+        self.page.wait_for_function("() => window.__yt && window.__yt.getCurrentTime")
+
+    def youtube(self, script: str) -> None:
+        self.page.evaluate(f"() => window.__yt.{script}")
+
+    def test_a_pause_in_the_embed_saves_its_position(self):
+        self.start()
+        self.youtube("set(1)")
+        expect(self.page.locator("#player[data-playing]")).to_be_attached()
+        self.page.evaluate("() => { window.__yt.time = 42 }")
+        self.youtube("set(2)")
+        self.eventually(lambda: self.stored(self.one).position == 42)
+        self.assertEqual(self.stored(self.one).duration, 600)
+
+    def test_on_a_phone_the_capsule_shows_the_video_and_plays_it(self):
+        self.page.set_viewport_size(PHONE)
+        self.start()
+        expect(self.page.locator("#player iframe")).to_be_visible()
+        expect(self.page.locator("[data-player-expand]")).not_to_be_attached()
+        self.page.locator("#capsule-play").click()
+        expect(self.page.locator("#player[data-playing]")).to_be_attached()
+        self.page.locator("#capsule-play").click()
+        expect(self.page.locator("#player[data-playing]")).not_to_be_attached()
+
+    def test_the_end_of_a_video_plays_the_next_entry(self):
+        self.start()
+        self.youtube("set(1)")
+        self.page.evaluate("() => { window.__yt.time = 600 }")
+        self.youtube("set(0)")
+        expect(self.page.locator(f"#player[data-entry='{self.two.pk}']")).to_be_attached()
+        self.assertEqual(self.stored(self.one).status, "heard")
+
+    def test_navigation_keeps_the_embed_without_loading_it_again(self):
+        self.start()
+        self.page.locator("#page-content a[href='/inbox/']").first.click()
+        expect(self.page).to_have_url(self.url("/inbox/"))
+        expect(self.page.locator("#player iframe")).to_be_attached()
+        self.assertEqual(self.embeds, 1)
+
+    def test_a_refused_video_shows_its_notice(self):
+        self.start()
+        self.youtube("fail(150)")
+        expect(self.page.locator("[data-player-notice]")).to_contain_text("outside YouTube")
+
+    def test_a_failed_player_load_shows_a_notice(self):
+        self.page.unroute("https://www.youtube.com/iframe_api")
+        self.page.route("https://www.youtube.com/iframe_api", lambda route: route.abort())
+        self.page.goto(self.url(f"/queue/{self.one.pk}/"))
+        self.page.locator("#start-playback").click()
+        expect(self.page.locator("[data-player-notice]")).to_contain_text("did not load")

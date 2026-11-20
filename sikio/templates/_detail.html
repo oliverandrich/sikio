@@ -55,7 +55,7 @@
                         {% endif %}
                     </p>
                 </div>
-                {% if detail.entry.media_url and not detail.entry.video_id %}
+                {% if detail.entry.media_url or detail.entry.video_id %}
                     {% comment %}
                         assets/js/player.mjs resumes the entry instead when the dock plays it.
                     {% endcomment %}

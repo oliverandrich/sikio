@@ -9,7 +9,9 @@ carries its CSRF token in the body as csrfmiddlewaretoken.
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Any, cast
+from urllib.parse import urlencode
 
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import render
@@ -37,6 +39,8 @@ class Dock:
     """What the dock shows of a player's state."""
 
     state: PlaybackState
+    # A rejoined dock comes back paused, so its embed must not play by itself.
+    paused: bool = False
 
     @property
     def entry(self) -> Entry:
@@ -50,6 +54,26 @@ class Dock:
         if self.state.queue_rank is None:
             within = Filters(status="open", feed=feed.pk)
         return paths.library_path(within, name=feed.title, item=self.entry)
+
+    @cached_property
+    def embed(self) -> str:
+        """The privacy-enhanced YouTube embed, at the position; empty for other entries.
+
+        `enablejsapi` lets assets/js/youtube.mjs read the position, which YouTube allows only
+        for the page's `origin`. `cc_load_policy=0` asks for no captions.
+        """
+        if not self.entry.video_id:
+            return ""
+        query = {
+            "autoplay": 0 if self.paused else 1,
+            "cc_load_policy": 0,
+            "enablejsapi": 1,
+            "origin": settings.SITE_URL,
+            "playsinline": 1,
+            "rel": 0,
+            "start": self.position,
+        }
+        return f"https://www.youtube-nocookie.com/embed/{self.entry.video_id}?{urlencode(query)}"
 
     @cached_property
     def artwork(self) -> str:
@@ -87,9 +111,8 @@ def _dock(
     paused: bool = False,
 ) -> HttpResponse:
     context = {
-        "dock": Dock(state) if state is not None else None,
+        "dock": Dock(state, paused) if state is not None else None,
         "notice": notice,
-        "paused": paused,
         "stale": _interrupted(),
     }
     return render(request, "_player.html", context)

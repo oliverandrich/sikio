@@ -211,6 +211,10 @@ The entry and its session stay in `sessionStorage` until the dock closes.
 `assets/js/audio_face.mjs` binds the dock's controls; the chosen speed stays in `localStorage`.
 `assets/js/media_session.mjs` announces the entry to the system's Media Session.
 Below `sm` the dock is a capsule above the tab bar; its chevron shows the controls.
+A YouTube entry plays in the youtube-nocookie embed, with `origin` from `SITE_URL`.
+`assets/js/youtube.mjs` wraps the IFrame API in `YouTubeMedia`, which acts like a media element.
+The embed keeps YouTube's controls and Media Session; the capsule shows the video, without a chevron.
+Browser tests answer the IFrame API with a stub through `page.route`, so no request reaches YouTube.
 Browser tests play a silent WAV file written at run time.
 Their static handler answers byte ranges, which Chromium needs to seek.
 

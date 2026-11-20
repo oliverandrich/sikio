@@ -1,11 +1,23 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import html
+import re
 import uuid
+from urllib.parse import parse_qs, urlsplit
 
+from django.conf import settings
 from django.test import Client
 from model_bakery import baker
 
 from sikio import playback
-from sikio.models import Entry, PlaybackState, PlaybackStatus, Subscription, User
+from sikio.models import (
+    Entry,
+    Feed,
+    FeedKind,
+    PlaybackState,
+    PlaybackStatus,
+    Subscription,
+    User,
+)
 from tests.test_playback import PlaybackTestCase
 
 MEDIA = "https://example.org/one.mp3"
@@ -86,6 +98,48 @@ class DockContentTest(PlayerViewTestCase):
     def test_the_dock_names_its_artwork_for_the_media_session(self):
         Entry.objects.filter(pk=self.one.pk).update(image_url="https://example.org/one.jpg")
         self.assertContains(self.start(), 'data-artwork="/pictures/')
+
+
+class VideoDockTest(PlayerViewTestCase):
+    def setUp(self):
+        super().setUp()
+        Entry.objects.filter(pk=self.one.pk).update(video_id="abc_DEF-123", media_url="")
+        Feed.objects.filter(pk=self.feed.pk).update(kind=FeedKind.YOUTUBE)
+
+    def test_a_video_plays_in_youtubes_privacy_embed_at_its_position(self):
+        self.state(self.alice, self.one, position=95.7)
+        page = self.start()
+        embed = re.search(r'<iframe[^>]*src="([^"]+)"', page.content.decode())
+        assert embed is not None, "the dock renders no embed"
+        url = urlsplit(html.unescape(embed[1]))
+        self.assertEqual(
+            (url.scheme, url.netloc, url.path),
+            ("https", "www.youtube-nocookie.com", "/embed/abc_DEF-123"),
+        )
+        query = parse_qs(url.query)
+        self.assertEqual(query["start"], ["95"])
+        self.assertEqual(query["enablejsapi"], ["1"])
+        self.assertEqual(query["origin"], [settings.SITE_URL])
+        self.assertEqual(query["playsinline"], ["1"])
+
+    def test_a_rejoined_embed_waits_for_a_click(self):
+        state = playback.start(self.alice, self.one.pk)
+        page = self.client.get("/player/", {"entry": self.one.pk, "session": state.session_id})
+        self.assertContains(page, "autoplay=0")
+        self.assertContains(self.start(), "autoplay=1")
+
+    def test_the_embed_sends_its_origin_as_referrer(self):
+        self.assertContains(self.start(), 'referrerpolicy="strict-origin-when-cross-origin"')
+
+    def test_a_video_has_neither_audio_nor_sikios_controls(self):
+        page = self.start()
+        self.assertNotContains(page, "<audio")
+        self.assertNotContains(page, "data-audio-face")
+        self.assertContains(page, "<iframe")
+
+    def test_the_detail_offers_a_video_to_play(self):
+        page = self.client.get(f"/queue/{self.one.pk}/")
+        self.assertContains(page, 'id="start-playback"')
 
 
 class ProgressViewTest(PlayerViewTestCase):

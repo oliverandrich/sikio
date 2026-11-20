@@ -5,6 +5,7 @@
 import { bindFace } from "./audio_face.mjs";
 import { csrfToken } from "./csrf.mjs";
 import { announce } from "./media_session.mjs";
+import { YouTubeMedia, connect } from "./youtube.mjs";
 import { createReporter } from "./reporter.mjs";
 
 const KEY = "sikio:player";
@@ -57,8 +58,16 @@ const dockAjax = (method, url, values = {}) =>
 let current = null;
 
 export function mountPlayer(player) {
+  // A podcast plays in an <audio>, a YouTube video in an embed that YouTubeMedia wraps.
   const audio = player.querySelector("audio");
-  if (!audio) return;
+  const embed = player.querySelector("iframe");
+  if (!audio && !embed) return;
+  const position = Number(player.dataset.position) || 0;
+  // Every listener and reading ends with the player; unmount aborts them together.
+  const done = new AbortController();
+  const { signal } = done;
+  const youtube = embed ? new YouTubeMedia(position, signal) : null;
+  const media = audio ?? youtube;
   const ids = { entry: player.dataset.entry, session: player.dataset.session };
   const notice = player.querySelector("[data-player-notice]");
   const say = (text) => {
@@ -80,11 +89,11 @@ export function mountPlayer(player) {
       keepalive: true,
     });
   const reporter = createReporter({
-    read: () => ({ position: audio.currentTime, duration: audio.duration }),
+    read: () => ({ position: media.currentTime, duration: media.duration }),
     send: (sample) => post(player.dataset.progress, sample).then((response) => response.status),
     onStale: () => {
       finished = true;
-      audio.pause();
+      media.pause();
       storage.write(null);
       say(player.dataset.stale);
     },
@@ -99,7 +108,7 @@ export function mountPlayer(player) {
     leaving = true;
     const last = finished ? null : reporter.last(options);
     finished = true;
-    audio.pause();
+    media.pause();
     storage.write(null);
     dockAjax("POST", url, { ...ids, ...last });
   };
@@ -112,44 +121,50 @@ export function mountPlayer(player) {
     navigator.sendBeacon?.(player.dataset.progress, body);
   };
 
-  // Every listener ends with the player; unmount aborts them together.
-  const done = new AbortController();
-  const { signal } = done;
   const on = (target, name, listener) => target.addEventListener(name, listener, { signal });
-  on(audio, "play", () => (player.dataset.playing = ""));
-  on(audio, "pause", () => {
+  on(media, "play", () => (player.dataset.playing = ""));
+  on(media, "pause", () => {
     delete player.dataset.playing;
     reporter.save({ force: true });
   });
-  on(audio, "seeked", () => reporter.save({ force: true }));
+  on(media, "seeked", () => reporter.save({ force: true }));
   // Fires only while playing; the reporter saves every five seconds at most.
-  on(audio, "timeupdate", () => reporter.save());
-  on(audio, "ended", () => finish(player.dataset.next, { ended: true }));
+  on(media, "timeupdate", () => reporter.save());
+  on(media, "ended", () => finish(player.dataset.next, { ended: true }));
   // A hidden tab may be closed without pagehide, and WebKit drops a fetch with keepalive on
   // pagehide; a beacon arrives in every engine.
   on(document, "visibilitychange", () => document.hidden && leave());
   on(window, "pagehide", leave);
   for (const toggle of player.querySelectorAll("[data-player-toggle]")) {
-    on(toggle, "click", () => (audio.paused ? play() : audio.pause()));
+    on(toggle, "click", () => (media.paused ? play() : media.pause()));
   }
   on(player.querySelector("[data-player-close]"), "click", () => finish(player.dataset.close));
-  // Below sm the dock is a capsule; its chevron shows and hides the controls.
+  // Below sm an audio dock is a capsule; its chevron shows and hides the controls. A video
+  // shows in the capsule and has no chevron.
   const expand = player.querySelector("[data-player-expand]");
-  on(expand, "click", () => {
-    const open = player.toggleAttribute("data-expanded");
-    expand.setAttribute("aria-expanded", String(open));
-  });
+  if (expand) {
+    on(expand, "click", () => {
+      const open = player.toggleAttribute("data-expanded");
+      expand.setAttribute("aria-expanded", String(open));
+    });
+  }
   // The element's duration once known, else the one the feed or a measurement named.
   const length = () =>
-    Number.isFinite(audio.duration) && audio.duration > 0
-      ? audio.duration
+    Number.isFinite(media.duration) && media.duration > 0
+      ? media.duration
       : Number(player.dataset.length) || Number.NaN;
-  bindFace(audio, player.querySelector("[data-audio-face]"), length, signal);
-  announce(audio, player.dataset, length, signal);
+  const face = player.querySelector("[data-audio-face]");
+  if (face) bindFace(media, face, length, signal);
+  // An embed has a Media Session of its own, which this page cannot reach.
+  if (audio) announce(audio, player.dataset, length, signal);
+  if (youtube) connect(embed, youtube, player.dataset, say, signal);
 
-  const play = () => audio.play().catch(() => {});
-  audio.currentTime = Number(player.dataset.position) || 0;
-  if (!("paused" in player.dataset)) play();
+  const play = () => media.play().catch(() => {});
+  // The embed starts at the position and plays by its own URL.
+  if (audio) {
+    audio.currentTime = position;
+    if (!("paused" in player.dataset)) play();
+  }
 
   current = {
     entry: ids.entry,
@@ -157,7 +172,7 @@ export function mountPlayer(player) {
     // A new start replaced the dock: the old session ends with its last sample.
     unmount() {
       done.abort();
-      audio.pause();
+      media.pause();
       if (!finished) post(player.dataset.close, reporter.last()).catch(() => {});
     },
   };
