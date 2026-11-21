@@ -7,11 +7,13 @@ through the extension's connect page confirms the connection; see sikio.extensio
 """
 
 from django.contrib.auth.signals import user_logged_in
+from django_pg_sse import close_streams
 from django.db.models.signals import m2m_changed, post_delete, post_save
 
+from ithibati.signals import signed_out_everywhere
 from sikio import extensions, live
 from sikio.feeds import store
-from sikio.models import Subscription, Tag, User
+from sikio.models import ExtensionToken, Subscription, Tag, User
 from sikio.signals import library_changed
 
 
@@ -55,6 +57,15 @@ def users_changed(sender, users, **kwargs) -> None:
     live.changed(users)
 
 
+def signed_out(sender, user, **kwargs) -> None:
+    """Ends what outlives a session: open streams and the tokens of connected extensions.
+
+    An account signs out everywhere when a device is lost, which may hold an extension too.
+    """
+    close_streams(user=user)
+    ExtensionToken.objects.filter(user=user).delete()
+
+
 def logged_in(sender, request, user, **kwargs) -> None:
     if request is not None:
         extensions.signed_in(request, user)
@@ -72,3 +83,4 @@ def connect() -> None:
     )
     library_changed.connect(users_changed, dispatch_uid="live-library-changed")
     user_logged_in.connect(logged_in, dispatch_uid="extension-sign-in")
+    signed_out_everywhere.connect(signed_out, dispatch_uid="close-streams-everywhere")

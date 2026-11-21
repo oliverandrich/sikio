@@ -446,6 +446,8 @@ It runs when a stream opens, so taking access away needs `close_streams(user=...
 Each closed stream receives an event named `closed`, and htmx reconnects through the check again.
 Add `hx-sse:close="closed"` to a stream element that should stop instead.
 Logging out closes the streams of that session.
+Signing out on all devices closes every stream of the account and disconnects its extensions.
+A receiver of `ithibati.signals.signed_out_everywhere` in `sikio/receivers.py` does both.
 Call `close_streams(user=...)` after a password change, so other sessions lose their streams.
 Logging in as another user without logging out first closes nothing: Django drops the old session key without a signal.
 
