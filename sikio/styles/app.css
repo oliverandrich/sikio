@@ -465,3 +465,24 @@ html { background-color: var(--color-ground); color-scheme: light dark; }
 @media (width >= 64rem) {
   html { overscroll-behavior: none; }
 }
+
+/* The settings page: groups of rows, each a label and its control or a link. */
+@utility settings-group {
+  @apply flex flex-col divide-y divide-line overflow-hidden rounded-control border border-line bg-surface;
+}
+
+@utility settings-heading {
+  @apply bg-ground px-4 pt-3 pb-1.5 text-meta font-semibold tracking-wider text-muted uppercase;
+}
+
+@utility settings-row {
+  @apply flex min-h-12 items-center justify-between gap-4 px-4 py-2.5 text-body text-ink;
+}
+
+@utility settings-select {
+  @apply max-w-60 shrink-0 rounded-control border border-control bg-surface py-1.5 pr-8 pl-2.5 text-label text-ink focus:border-accent focus:outline-2 focus:outline-accent;
+}
+
+@utility settings-link {
+  @apply flex min-h-12 items-center justify-between gap-4 px-4 py-2.5 text-body text-ink hover:bg-ground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent;
+}

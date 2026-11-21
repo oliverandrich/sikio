@@ -157,8 +157,14 @@ The project runs on ASGI under granian, in development and production.
 Write views as sync functions unless they wait, such as a server-sent event stream.
 `mise run runserver` is WSGI and cannot stream an async response.
 
-Member pages extend `member.html`: a sidebar from `lg`, below it a top bar and a tab bar.
-Their views pass `sidebar.sidebar(user, filters)` as `sidebar`; it holds the links and their counts.
+Member pages extend `member.html` and fill its block `content`: a sidebar from `lg`, below it a top bar and a tab bar.
+`member.html` replaces the block `page` of `base.html`, which holds `content` for plain pages.
+Library views pass `sidebar.sidebar(user, filters, counts)` as `sidebar`; it holds the links and their counts.
+Elsewhere the context processor `sikio.context_processors.sidebar` supplies it lazily, with no link marked.
+ithibati's pages extend `account.html` through `ITHIBATI["BASE_TEMPLATE"]`.
+It extends `member.html` for a signed-in account and `base.html` otherwise, such as for signing in.
+`/account/settings/` saves the start page, the language and `play_on`; see `sikio.account`.
+Each control posts itself on change, and the server saves the field `HX-Source` names.
 The library's URLs end in a slash; `sikio.paths.library_path()` builds them, and its converters read them.
 Feeds, tags and items appear as their id and a title slug; reading takes the id only.
 A list loads `sikio.rows.BATCH` rows at a time; `rows.py` adds the date headings of `date_groups.py`.
@@ -264,6 +270,7 @@ A lazy string is a proxy, not a `str`; pass `str(text)` to code outside Django, 
 Forms therefore live in `forms.py`, apart from the views.
 
 The page speaks the browser's language: English, or German through `LocaleMiddleware`.
+An account that chose a language in its settings, `User.locale`, gets that one; see `sikio.account.AccountLocaleMiddleware`.
 `sikio/locale` and `ithibati/locale` hold one German catalogue each, so ithibati leaves with its texts.
 After adding or changing a text, run `mise run messages` and translate the new entries.
 `tests/test_translations.py` refuses a text missing from a catalogue, an empty translation and a fuzzy one.

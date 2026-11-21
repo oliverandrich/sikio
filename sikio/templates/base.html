@@ -41,7 +41,10 @@
     <body class="min-h-screen bg-ground text-body text-ink antialiased"
           hx-boost:inherited="target:#page-content select:#page-content swap:outerHTML">
         <main id="page-content" hx-history-elt>
-            {% block content %}{% endblock %}
+            {# member.html replaces `page` with its layout and offers `content` inside it. #}
+            {% block page %}
+                {% block content %}{% endblock %}
+            {% endblock page %}
             {# AGPL section 13: the source of the running code; member.html offers it itself. #}
             {% block source_offer %}
                 <p class="py-8 text-center text-meta text-muted">

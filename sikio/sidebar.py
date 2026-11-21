@@ -52,13 +52,18 @@ def counts(user: User, tally: library.Tally) -> list[dict]:
     ]
 
 
-def sidebar(user: User, filters: Filters, counts: library.Tally) -> dict:
+def sidebar(user: User, filters: Filters | None, counts: library.Tally) -> dict:
     """The sidebar's links, each with its count and whether it is the page's place.
 
     `counts` is `library.tally(user)`, so they ignore the page's filters: a list counts all
-    its items, a feed or tag its unfinished ones.
+    its items, a feed or tag its unfinished ones. Without `filters`, as on the settings, no
+    link is the page's place.
     """
-    within = filters.feed is None and filters.tag is None
+    if filters is None:
+        # No list, feed or tag is "nothing"; an empty status would mark all items.
+        filters, within = Filters(), False
+    else:
+        within = filters.feed is None and filters.tag is None
     views = [
         {
             "id": view_id(status),

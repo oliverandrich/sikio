@@ -96,6 +96,8 @@ MIDDLEWARE = [
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # After LocaleMiddleware's choice from the browser, which the account's language replaces.
+    "sikio.account.AccountLocaleMiddleware",
     # After AuthenticationMiddleware, so request lines carry the user id. Before CommonMiddleware,
     # so they show the response that goes out, such as the APPEND_SLASH redirect of a 404.
     "sikio.log_config.RequestMiddleware",
@@ -129,6 +131,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.template.context_processors.static",
                 "sikio.context_processors.source",
+                "sikio.context_processors.sidebar",
             ],
             "builtins": [
                 # "django.contrib.humanize.templatetags.humanize",
@@ -163,7 +166,8 @@ if env.bool("DATABASE_POOL", default=True):
 
 
 # Passkey-only accounts through the ithibati app.
-ITHIBATI = {"ORIGIN": SITE_URL, "RP_NAME": "Sikio"}
+# account.html puts ithibati's account pages into the member layout.
+ITHIBATI = {"ORIGIN": SITE_URL, "RP_NAME": "Sikio", "BASE_TEMPLATE": "account.html"}
 LOGIN_URL = "ithibati:login"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "ithibati:login"

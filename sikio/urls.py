@@ -11,7 +11,7 @@ from django.contrib import admin
 from django.urls import include, path, re_path, register_converter
 from django.views.generic import TemplateView
 
-from sikio import paths, player, views
+from sikio import account, paths, player, views
 
 register_converter(paths.NamedConverter, "named")
 register_converter(paths.ListConverter, "list")
@@ -43,6 +43,7 @@ player_urls = [
 
 urlpatterns = [
     path("player/", include((player_urls, "player"))),
+    path("account/settings/", account.settings_page, name="settings"),
     path("", include((library, "library"))),
     path("favicon.ico", views.favicon),
     path("pictures/<str:reference>", views.picture, name="picture"),

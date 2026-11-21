@@ -1,0 +1,88 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends "member.html" %}
+{% comment %}
+    The account's settings. Each control posts itself on change, into the target it inherits
+    from the form; the server saves that field alone. Without JavaScript, the button saves the
+    form. See sikio.account and sikio.forms.SettingsForm.
+{% endcomment %}
+{% block title %}{% translate "Settings" %}{% endblock %}
+
+{% block content %}
+    <div class="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-6 sm:px-10 lg:py-10">
+        <h1 class="text-title font-semibold">{% translate "Settings" %}</h1>
+        <form id="settings-form"
+              method="post"
+              action="{% url 'settings' %}"
+              hx-target:inherited="#settings-saved"
+              hx-swap:inherited="outerHTML"
+              class="flex flex-col gap-6">
+            {% csrf_token %}
+            <section aria-labelledby="settings-general-heading" class="settings-group">
+                <h2 id="settings-general-heading" class="settings-heading">{% translate "General" %}</h2>
+                <div class="settings-row">
+                    <label for="{{ form.start.id_for_label }}">{{ form.start.label }}</label>
+                    {{ form.start }}
+                </div>
+                <div class="settings-row">
+                    <label for="{{ form.locale.id_for_label }}">{{ form.locale.label }}</label>
+                    {{ form.locale }}
+                </div>
+            </section>
+            <section aria-labelledby="settings-playback-heading" class="settings-group">
+                <h2 id="settings-playback-heading" class="settings-heading">{% translate "Playback" %}</h2>
+                <div class="settings-row">
+                    <div class="min-w-0">
+                        <label for="{{ form.play_on.id_for_label }}">{{ form.play_on.label }}</label>
+                        <p id="settings-hint" class="text-label text-muted">
+                            {% translate "When an item ends, the next one in the queue starts." %}
+                        </p>
+                    </div>
+                    {{ form.play_on }}
+                </div>
+            </section>
+            <noscript>
+                <button class="self-start rounded-control bg-accent px-4 py-2 text-label font-semibold text-on-accent">
+                    {% translate "Save" %}
+                </button>
+            </noscript>
+        </form>
+        <nav id="settings-account"
+             aria-labelledby="settings-account-heading"
+             class="settings-group">
+            <h2 id="settings-account-heading" class="settings-heading">{% translate "Account & security" %}</h2>
+            <a href="{% url 'ithibati:passkeys' %}" class="settings-link">
+                <span>{% translate "Passkeys" %}</span>
+                <span class="text-muted">{{ passkeys }}</span>
+            </a>
+            <a href="{% url 'ithibati:recovery_codes' %}" class="settings-link">
+                <span>{% translate "Recovery codes" %}</span>
+                <span class="text-muted">
+                    {% blocktranslate count count=codes %}{{ count }} left{% plural %}{{ count }} left{% endblocktranslate %}
+                </span>
+            </a>
+            <a href="{% url 'ithibati:invitations' %}" class="settings-link">
+                <span>{% translate "Invitations" %}</span>
+            </a>
+        </nav>
+        {% if admin %}
+            <nav id="settings-admin"
+                 aria-labelledby="settings-admin-heading"
+                 class="settings-group">
+                <h2 id="settings-admin-heading" class="settings-heading">{% translate "Administration" %}</h2>
+                <a href="{% url 'admin:index' %}" hx-boost="false" class="settings-link">
+                    <span>{% translate "Accounts, feeds and platforms" %}</span>
+                </a>
+            </nav>
+        {% endif %}
+        {% partialdef saved inline %}
+            {# The status region exists from the start, so screen readers announce its text. #}
+            <p id="settings-saved" role="status" class="px-4 text-label text-muted">
+                {% if saved %}
+                    {% translate "Saved." %}
+                {% elif refused %}
+                    {% translate "The settings could not be saved." %}
+                {% endif %}
+            </p>
+        {% endpartialdef saved %}
+    </div>
+{% endblock content %}

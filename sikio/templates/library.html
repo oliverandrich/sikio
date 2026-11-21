@@ -16,7 +16,7 @@
          class="h-px"></div>
 {% endpartialdef sentinel %}
 
-{% block member %}
+{% block content %}
     {% comment %}
         From lg the page does not scroll: the list and the detail scroll on their own. Below lg the
         detail replaces the list while it shows an item, also after a row loads it in place.
@@ -189,4 +189,4 @@
             {% include dialog.template %}
         {% endif %}
     </div>
-{% endblock member %}
+{% endblock content %}

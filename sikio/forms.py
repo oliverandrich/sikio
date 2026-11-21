@@ -4,10 +4,12 @@
 from typing import Any, cast
 
 from django import forms
+from django.conf import settings
 from django.db.models.functions import Lower
+from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
-from sikio.models import TAG_NAME_LENGTH, FeedKind, Subscription, Tag
+from sikio.models import TAG_NAME_LENGTH, FeedKind, StartView, Subscription, Tag, User
 from sikio.playback import Sample
 
 
@@ -163,3 +165,66 @@ class StopForm(SampleForm):
 
     sequence = forms.IntegerField(required=False)
     position = forms.FloatField(required=False)
+
+
+class SettingsForm(forms.Form):
+    """The account's settings. `only` names the fields to save; the page saves one per change.
+
+    A tag as start page is the choice `tag-<id>`; it replaces the list.
+    """
+
+    start = forms.ChoiceField(
+        label=_("Start page"), widget=forms.Select(attrs={"class": "settings-select"})
+    )
+    locale = forms.ChoiceField(
+        label=_("Language"),
+        choices=[("", _("The browser's language")), *settings.LANGUAGES],
+        required=False,
+        widget=forms.Select(attrs={"class": "settings-select"}),
+    )
+    play_on = forms.BooleanField(
+        label=_("Play on with the queue"),
+        required=False,
+        widget=forms.CheckboxInput(
+            attrs={"class": "size-5 shrink-0 accent-accent", "aria-describedby": "settings-hint"}
+        ),
+    )
+
+    def __init__(self, data: Any = None, *, user: User, only: list[str] | None = None):
+        tag = User._meta.get_field("start_tag").value_from_object(user)
+        initial = {
+            "start": f"tag-{tag}" if tag else user.start_view,
+            "locale": user.locale,
+            "play_on": user.play_on,
+        }
+        super().__init__(data, initial=initial, auto_id="settings-%s")
+        self.user = user
+        tags = Tag.objects.filter(user=user).order_by(Lower("name"))
+        start = cast(forms.ChoiceField, self.fields["start"])
+        start.choices = [
+            (StartView.QUEUE, _("Queue")),
+            (StartView.INBOX, _("Inbox")),
+            *((f"tag-{tag.pk}", tag.name) for tag in tags),
+        ]
+        # Each control posts itself on change; settings.html gives them a target to inherit.
+        for field in self.fields.values():
+            field.widget.attrs["hx-post"] = reverse("settings")
+        if only is not None:
+            for name in [name for name in self.fields if name not in only]:
+                del self.fields[name]
+
+    def save(self) -> None:
+        """Saves the fields the form holds."""
+        data, fields = self.cleaned_data, []
+        if "start" in data:
+            chosen = data["start"]
+            if chosen.startswith("tag-"):
+                self.user.start_tag = Tag.objects.get(pk=chosen.removeprefix("tag-"))
+            else:
+                self.user.start_view, self.user.start_tag = chosen, None
+            fields += ["start_view", "start_tag"]
+        for name in ("locale", "play_on"):
+            if name in data:
+                setattr(self.user, name, data[name])
+                fields.append(name)
+        self.user.save(update_fields=fields)

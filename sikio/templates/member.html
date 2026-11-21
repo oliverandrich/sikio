@@ -1,7 +1,7 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
 {% extends "base.html" %}
 
-{% block content %}
+{% block page %}
     <div class="min-h-svh pb-[calc(var(--nav-bar)+var(--safe-bottom))] lg:grid lg:grid-cols-[256px_minmax(0,1fr)] lg:pb-0">
         {# Below lg a sticky top bar; from lg a column with the sidebar. #}
         <header id="app-header"
@@ -27,6 +27,9 @@
                     <nav aria-label="{% translate 'Your account' %}"
                          class="absolute top-full right-0 z-40 mt-2 w-56 rounded-control border border-line bg-surface p-1 shadow-lg">
                         <p class="mb-1 truncate border-b border-line px-3 pt-2 pb-2.5 text-label font-semibold">{{ user.username }}</p>
+                        <a id="menu-settings"
+                           href="{% url 'settings' %}"
+                           class="block rounded-control px-3 py-2 hover:bg-ground">{% translate "Settings" %}</a>
                         <button id="show-shortcuts"
                                 type="button"
                                 command="show-modal"
@@ -69,10 +72,10 @@
             </nav>
         </header>
         <div id="member-content" class="min-w-0">
-            {% block member %}{% endblock %}
+            {% block content %}{% endblock %}
         </div>
     </div>
     {% include "_shortcuts.html" %}
-{% endblock content %}
+{% endblock page %}
 
 {% block source_offer %}{% endblock %}
