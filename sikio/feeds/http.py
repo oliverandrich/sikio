@@ -253,7 +253,22 @@ def get(
     raise TooManyRedirectsError(url)
 
 
-def _fetch(url: str, headers: Mapping[str, str], max_bytes: int, deadline: float) -> Response:
+def post(url: str, form: Mapping[str, str], *, timeout: float | None = None) -> Response:
+    """Posts `form` to `url` and returns the answer. A redirect is returned, not followed:
+    a redirected POST would arrive without its body."""
+    deadline = time.monotonic() + (math.inf if timeout is None else timeout)
+    deadline = min(deadline, _DEADLINE.get())
+    return _fetch(normalize(url), {}, MAX_BYTES, deadline, form=form)
+
+
+def _fetch(
+    url: str,
+    headers: Mapping[str, str],
+    max_bytes: int,
+    deadline: float,
+    *,
+    form: Mapping[str, str] | None = None,
+) -> Response:
     started = time.monotonic()
     deadline = min(started + RESPONSE_TIMEOUT, deadline)
     left = deadline - started
@@ -261,8 +276,9 @@ def _fetch(url: str, headers: Mapping[str, str], max_bytes: int, deadline: float
         raise UnavailableError("timeout")
     try:
         with client().stream(
-            "GET",
+            "GET" if form is None else "POST",
             url,
+            data=form,
             headers={"User-Agent": USER_AGENT, **headers, "Accept-Encoding": "identity"},
             timeout=httpx2.Timeout(min(left, READ_TIMEOUT), connect=min(left, CONNECT_TIMEOUT)),
         ) as answer:

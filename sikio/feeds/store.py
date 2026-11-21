@@ -16,7 +16,7 @@ from django.db import transaction
 from django.db.models import Max, Q, QuerySet
 from django.utils import timezone
 
-from sikio.feeds import parser, schedule
+from sikio.feeds import hub, parser, schedule
 from sikio.signals import library_changed
 from sikio.feeds.parser import ParsedEntry, ParsedFeed
 from sikio.models import (
@@ -140,12 +140,17 @@ def _upsert_feed(parsed: ParsedFeed, now: datetime, etag: str, last_modified: st
 def next_check_at(feed: Feed, now: datetime, wait: int | None, *, paced: bool = True) -> datetime:
     """The feed's next check, paced by its newest stored entry, with spread.
 
-    Without `paced` it is the base interval, or `wait` when longer.
+    Without `paced` it is the base interval, or `wait` when longer. A feed whose hub announces
+    new videos is checked once a day, as a safety net. While an announced video is missing, it
+    is checked at the base interval, whatever the feed's age.
     """
-    newest = None
-    if paced:
+    base, newest = settings.FEED_POLL_MINUTES, None
+    tempo = hub.pace(feed) if paced else "polling"
+    if tempo == "live":
+        base = schedule.DAY_MINUTES
+    if paced and tempo != "awaiting":
         newest = Entry.objects.filter(feed=feed).aggregate(newest=Max("published_at"))["newest"]
-    return schedule.spread(now, schedule.next_check(now, newest, settings.FEED_POLL_MINUTES, wait))
+    return schedule.spread(now, schedule.next_check(now, newest, base, wait))
 
 
 def _store_entries(feed: Feed, entries: list[ParsedEntry], now: datetime) -> list[Entry]:

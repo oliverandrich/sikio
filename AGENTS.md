@@ -75,6 +75,7 @@ Outside `DEBUG` the system check `sikio.E001` refuses a missing value or one wit
 The settings module raises nothing itself, so tests can evaluate it with any environment.
 `FEED_POLL_MINUTES` (default 60) is the shortest interval between checks of a feed.
 `sikio.E002` refuses less than 5, the interval of the scheduler.
+`WEBSUB` (default on, off in `DEBUG`) subscribes YouTube channels at Google's hub; a hub must reach `SITE_URL`.
 `SOURCE_URL` is the address of the running code's source, which every page offers under AGPL section 13.
 It defaults to the upstream repository; a deployment of modified code sets its own.
 `sikio.E004` refuses anything but an absolute http or https URL.
@@ -127,6 +128,7 @@ JSON output is one object per line on stderr, with `request_id` and `user_id` bo
 Sikio writes no access log: request start, 2xx and 3xx log at `DEBUG`, 4xx at `WARNING`, 5xx at `ERROR`.
 A request line holds only the method and the path, without query string, user agent or client address.
 `log_config.request_without_query` applies the same to request objects from Django's own loggers.
+A WebSub callback's token is a credential; `log_config.redact()` replaces it in request lines and messages.
 A closed server-sent event stream cancels its response; `request_cancelled` logs at `DEBUG`.
 Tasks log only failures; a task's records carry the `request_id` of the request that enqueued it.
 That hand-over uses the second database cache, `django_structlog`.
@@ -495,6 +497,12 @@ A new subscription receives the newest present entry by default and archives the
 Administrators remove shared content in the admin: deleting a feed cascades to every library.
 Deleting an entry goes through `store.remove_entries()`, which also blocks it in its feed.
 `store()` skips blocked entries; deleting the `BlockedEntry` lets a refresh add the entry again.
+`sikio.feeds.hub` subscribes followed YouTube channel feeds at Google's WebSub hub; other feeds keep polling.
+The `@cron` task `sync_hub` runs hourly: it asks the hub for new and due subscriptions and drops unfollowed ones.
+The hub verifies at `GET /websub/<token>` and pushes signed `POST`s there; a push only brings the next check forward.
+A push during a running refresh leaves the feed due, through `HubSubscription.announced_at`.
+A feed whose hub announces videos is checked once a day; while an announced video is missing, at the base interval.
+`http.post()` sends the hub's form with the same address checks as `get()` and follows no redirect.
 `sikio.feeds.chapters.load()` fetches a chapters file on first use and keeps the result on the entry.
 The detail renders without a pending file; `#item-reading` then loads it with `?part=reading`.
 A failed fetch is not kept; the cache holds the next attempt back for an hour.

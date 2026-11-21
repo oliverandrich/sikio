@@ -17,7 +17,7 @@ from django_tasks_db import DatabaseBackend
 
 from ithibati.models import AddressRequest, Invitation
 from sikio import extensions, library, live, opml, pictures, transfer
-from sikio.feeds import discovery, refresh, store
+from sikio.feeds import discovery, hub, refresh, store
 from sikio.models import Feed, Subscription, User
 
 # A claim older than this counts as lost, such as after a worker crash.
@@ -53,6 +53,13 @@ def prune_account_links() -> None:
     """Delete invitations nobody accepted in time and address requests nobody confirmed."""
     Invitation.objects.all().expired().delete()
     AddressRequest.objects.all().expired().delete()
+
+
+@cron("23 * * * *")
+@task
+def sync_hub() -> None:
+    """Bring the WebSub subscriptions in line with the followed YouTube channels."""
+    hub.sync(timezone.now())
 
 
 def active_feeds():

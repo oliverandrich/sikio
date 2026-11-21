@@ -289,6 +289,26 @@ class GetTest(SimpleTestCase):
             http.get("https://example.com/")
 
 
+class PostTest(SimpleTestCase):
+    def test_sends_a_form_and_returns_the_answer_without_following_a_redirect(self):
+        seen = []
+
+        def handler(request: httpx2.Request) -> httpx2.Response:
+            seen.append((request.method, request.headers["content-type"], request.content))
+            return httpx2.Response(302, headers={"Location": "/elsewhere"})
+
+        with feed_server(handler):
+            answer = http.post("https://hub.example/subscribe", {"hub.mode": "subscribe"})
+        self.assertEqual(answer.status, 302)
+        self.assertEqual(
+            seen, [("POST", "application/x-www-form-urlencoded", b"hub.mode=subscribe")]
+        )
+
+    def test_refuses_what_get_refuses(self):
+        with self.assertRaises(http.UnsafeURLError):
+            http.post("ftp://hub.example/subscribe", {})
+
+
 class TransientTest(SimpleTestCase):
     def test_server_trouble_may_pass(self):
         for status in (408, 429, 500, 503):

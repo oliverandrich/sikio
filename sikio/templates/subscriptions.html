@@ -96,6 +96,14 @@
                                         {% translate "Active" %}
                                     {% endif %}
                                     · {{ row.delivery }}
+                                    {% if row.feed.channel_id and row.announced %}
+                                        · <span data-hub="live"
+      title="{% translate 'Google’s hub announces new videos as they appear. Sikio also checks once a day.' %}"
+      class="text-ink">{% translate "Live" %}</span>
+                                    {% elif row.feed.channel_id %}
+                                        · <span data-hub="polling"
+      title="{% translate 'Sikio asks for new videos at intervals.' %}">{% translate "Polling" %}</span>
+                                    {% endif %}
                                 </p>
                                 {% if row.problem %}
                                     <p class="mt-1 text-label text-warning">

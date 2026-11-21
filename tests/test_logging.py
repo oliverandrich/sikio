@@ -103,6 +103,13 @@ class RequestLoggingTest(TestCase):
             self.assertNotIn("user_agent", log)
             self.assertNotIn("ip", log)
 
+    def test_a_websub_callback_s_token_stays_out_of_the_log(self):
+        with capture_logs() as logs:
+            self.client.get("/websub/secret-token")
+        text = repr(logs)
+        self.assertNotIn("secret-token", text)
+        self.assertIn("GET /websub/…", text)
+
     def test_failed_request_line_has_no_query_string(self):
         middleware = RequestMiddleware(lambda request: HttpResponse())
         request = RequestFactory().get("/boom/?token=secret")
@@ -148,3 +155,11 @@ class JsonOutputTest(SimpleTestCase):
             )
         )
         self.assertEqual(line["request"], "GET /missing/")
+
+    def test_django_s_error_line_hides_a_websub_token(self):
+        line = self.last_json_line(
+            lambda: logging.getLogger("django.request").error(
+                "Internal Server Error: %s", "/websub/secret-token"
+            )
+        )
+        self.assertEqual(line["event"], "Internal Server Error: /websub/…")

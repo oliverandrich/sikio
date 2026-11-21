@@ -11,7 +11,7 @@ import structlog
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from sikio.feeds import http, parser, store
+from sikio.feeds import http, hub, parser, store
 from sikio.feeds.parser import ParsedFeed
 from sikio.models import Feed, FeedKind
 
@@ -72,7 +72,18 @@ def answered(response: http.Response) -> Polled:
 
 
 def refresh(feed: Feed) -> Polled:
-    """Polls `feed` and stores the result, a 304 or the failure. Returns the poll."""
+    """Polls `feed` and stores the result, a 304 or the failure. Returns the poll.
+
+    A hub's push during the poll leaves the feed due, since this poll may predate the video.
+    """
+    started = timezone.now()
+    polled = _refresh(feed)
+    if hub.announced_since(feed, started):
+        Feed.objects.filter(pk=feed.pk).update(next_check_at=timezone.now())
+    return polled
+
+
+def _refresh(feed: Feed) -> Polled:
     polled = poll(feed.url, feed.etag, feed.last_modified)
     if polled.feed:
         # A redirect leaves the feed at the URL it was subscribed under.

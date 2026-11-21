@@ -11,7 +11,17 @@ from django.contrib import admin
 from django.urls import include, path, re_path, register_converter
 from django.views.generic import TemplateView
 
-from sikio import account, api, extensions, paths, player, sources, subscriptions, views
+from sikio import (
+    account,
+    api,
+    extensions,
+    paths,
+    player,
+    sources,
+    subscriptions,
+    views,
+    websub,
+)
 
 register_converter(paths.NamedConverter, "named")
 register_converter(paths.ListConverter, "list")
@@ -50,6 +60,7 @@ urlpatterns = [
     path("api/v1/lookup", api.lookup, name="api-lookup"),
     path("api/v1/items", api.items, name="api-items"),
     path("extension/connect", extensions.connect, name="extension-connect"),
+    path("websub/<str:token>", websub.callback, name="websub"),
     path("extension/sign-in/", extensions.sign_in, name="extension-sign-in"),
     path("account/extensions/", extensions.extensions_page, name="extensions"),
     path(

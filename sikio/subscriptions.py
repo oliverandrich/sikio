@@ -23,7 +23,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_http_methods
 
 from sikio import library, opml, paths, pictures, tasks, transfer
-from sikio.feeds import refresh, store
+from sikio.feeds import hub, refresh, store
 from sikio.forms import DELIVERIES
 from sikio.models import FeedKind, Subscription, SubscriptionOrder, User
 from sikio.views import HtmxHttpRequest
@@ -38,6 +38,8 @@ class Row:
     """A subscription as the page lists it."""
 
     subscription: Subscription
+    # Whether Google's hub announces the feed's new videos; see sikio.feeds.hub.
+    announced: bool = False
 
     @cached_property
     def name(self) -> str:
@@ -97,8 +99,9 @@ def subscriptions_page(request: HtmxHttpRequest) -> HttpResponse:
         subscriptions.sort(key=lambda each: each.created_at, reverse=True)
     else:
         subscriptions.sort(key=lambda each: str(each).casefold())
+    announced = hub.live([each.feed_id for each in subscriptions])
     context = {
-        "rows": [Row(each) for each in subscriptions],
+        "rows": [Row(each, each.feed_id in announced) for each in subscriptions],
         "active": any(not each.paused for each in subscriptions),
         "orders": SubscriptionOrder.choices,
         "order": user.subscriptions_order,

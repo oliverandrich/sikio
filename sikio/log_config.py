@@ -5,6 +5,7 @@ The project writes no access log. A request line carries only the method and the
 a query string can hold a token, and the user agent identifies the visitor.
 """
 
+import re
 from typing import Any
 
 import structlog
@@ -12,8 +13,17 @@ from django.http import HttpRequest
 from django_structlog import middlewares, signals
 
 
+# The WebSub callback's last segment is the only credential of a hub's verification.
+CALLBACK_TOKEN = re.compile(r"(/websub/)[^/\s?]+")
+
+
+def redact(text: str) -> str:
+    """`text` with the token of a WebSub callback path replaced by an ellipsis."""
+    return CALLBACK_TOKEN.sub(r"\1…", text)
+
+
 def request_line(request: HttpRequest) -> str:
-    return f"{request.method} {request.path}"
+    return redact(f"{request.method} {request.path}")
 
 
 def request_without_query(_logger: Any, _method: str, event_dict: dict[str, Any]) -> dict[str, Any]:
@@ -25,6 +35,9 @@ def request_without_query(_logger: Any, _method: str, event_dict: dict[str, Any]
     request = event_dict.get("request")
     if isinstance(request, HttpRequest):
         event_dict["request"] = request_line(request)
+    # django.request names the path in its message, such as "Internal Server Error: <path>".
+    if isinstance(event_dict.get("event"), str):
+        event_dict["event"] = redact(event_dict["event"])
     return event_dict
 
 

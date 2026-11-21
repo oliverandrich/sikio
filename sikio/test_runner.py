@@ -27,6 +27,8 @@ def suite_settings() -> override_settings:
         STORAGES={**settings.STORAGES, "staticfiles": staticfiles},
         TASKS={**settings.TASKS, "default": immediate},
         SITE_URL="https://testserver",
+        # Production asks hubs; a development .env turns it off with DEBUG.
+        WEBSUB=True,
         ITHIBATI={**settings.ITHIBATI, "ORIGIN": "https://testserver"},
     )
 

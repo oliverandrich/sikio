@@ -181,6 +181,9 @@ LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "ithibati:login"
 
 # Feeds
+# WebSub subscriptions at Google's hub for YouTube channels; see sikio.feeds.hub. A hub must
+# reach SITE_URL, so a development server asks none by default.
+WEBSUB = env.bool("WEBSUB", default=not DEBUG)
 # Minutes between checks of a feed that publishes often. sikio.checks requires at least 5.
 FEED_POLL_MINUTES = env.int("FEED_POLL_MINUTES", default=60)
 # Downloaded artwork. Outside the image in production, so a new release keeps the cache.

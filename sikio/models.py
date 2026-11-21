@@ -14,6 +14,7 @@ from ithibati import conf as ithibati_conf
 from django.db.models import F, Q
 from django.db.models.functions import Lower
 from django.utils.deconstruct import deconstructible
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 # Feed URLs are normalised and capped at this length before they are stored.
@@ -490,3 +491,52 @@ class ExtensionToken(models.Model):
 
     def __str__(self) -> str:
         return self.label
+
+
+class HubState(models.TextChoices):
+    PENDING = "pending"
+    ACTIVE = "active"
+    DENIED = "denied"
+
+
+class HubSubscriptionQuerySet(models.QuerySet):
+    def live(self):
+        """Subscriptions the hub verified, within their lease."""
+        return self.filter(state=HubState.ACTIVE, lease_expires_at__gt=timezone.now())
+
+
+class HubSubscription(models.Model):
+    """A shared feed's WebSub subscription at its hub; see sikio.feeds.hub.
+
+    `token` is the last segment of the callback URL. `secret` signs the content the hub pushes.
+    A verification by the hub sets the lease and `renew_at`.
+    """
+
+    feed = models.OneToOneField(Feed, on_delete=models.CASCADE, related_name="hub_subscription")
+    feed_id: int
+    token = models.CharField(max_length=64, unique=True)
+    secret = models.CharField(max_length=64)
+    state = models.CharField(max_length=8, choices=HubState, default=HubState.PENDING)
+    requested_at = models.DateTimeField(null=True, blank=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    lease_expires_at = models.DateTimeField(null=True, blank=True)
+    # Four fifths into the lease, when the hub is asked again.
+    renew_at = models.DateTimeField(null=True, blank=True)
+    # The video the latest push announced. Until the feed holds it, the feed polls at the base
+    # interval, since YouTube's feed can lag behind the push.
+    awaiting = models.CharField(max_length=16, blank=True)
+    # The latest push; a refresh that started before it leaves the feed due.
+    announced_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = HubSubscriptionQuerySet.as_manager()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(state__in=HubState.values), name="hub_subscription_state_valid"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.feed_id}: {self.state}"
