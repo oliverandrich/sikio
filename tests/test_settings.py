@@ -6,6 +6,8 @@ from django.core.files.storage import FileSystemStorage, default_storage
 from django.test import SimpleTestCase, TestCase
 
 from sikio.checks import (
+    check_allowed_hosts,
+    check_secret_key,
     check_account_identity,
     check_feed_settings,
     check_site_url,
@@ -216,3 +218,25 @@ class SuiteSettingsTest(SimpleTestCase):
         overrides = suite_settings().options
         self.assertTrue(overrides["PICTURE_CACHE_DIR"].is_absolute())
         self.assertFalse(overrides["SECURE_SSL_REDIRECT"])
+
+
+class RequiredSettingsTest(SimpleTestCase):
+    """Without them every page fails while /health still answers, so the start stops instead."""
+
+    def errors(self, check, **values) -> list[str | None]:
+        with self.settings(**values):
+            return [error.id for error in check(None)]
+
+    def test_a_secret_key_is_required_outside_debug(self):
+        self.assertEqual(self.errors(check_secret_key, DEBUG=False, SECRET_KEY=""), ["sikio.E006"])
+        self.assertEqual(self.errors(check_secret_key, DEBUG=False, SECRET_KEY="x" * 50), [])
+        self.assertEqual(self.errors(check_secret_key, DEBUG=True, SECRET_KEY=""), [])
+
+    def test_allowed_hosts_are_required_outside_debug(self):
+        self.assertEqual(
+            self.errors(check_allowed_hosts, DEBUG=False, ALLOWED_HOSTS=[]), ["sikio.E007"]
+        )
+        self.assertEqual(
+            self.errors(check_allowed_hosts, DEBUG=False, ALLOWED_HOSTS=["sikio.example"]), []
+        )
+        self.assertEqual(self.errors(check_allowed_hosts, DEBUG=True, ALLOWED_HOSTS=[]), [])

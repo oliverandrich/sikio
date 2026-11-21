@@ -568,7 +568,8 @@ granian's default is its backlog of 1024 divided by the workers.
 `manage.py serve` sets 8192 per worker instead; `GRANIAN_BACKPRESSURE` overrides it.
 The arguments `worker` and `scheduler` start the task worker and the scheduler from the same image.
 Only the web process migrates, so start the others after it.
-`SECRET_KEY` and `ALLOWED_HOSTS` must be set outside `DEBUG`.
+`SECRET_KEY` and `ALLOWED_HOSTS` must be set outside `DEBUG`; `sikio.E006` and `sikio.E007` stop the start without them.
+Otherwise `/health` would answer while every page fails.
 
 `GET /health` answers `{"status": "ok"}` without touching the database.
 `GET /health/ready` also checks the database and the cache, and answers 503 when one fails.

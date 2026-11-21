@@ -78,3 +78,34 @@ def check_account_identity(app_configs, **kwargs) -> list[Error]:
             )
         ]
     return []
+
+
+def check_secret_key(app_configs, **kwargs) -> list[Error]:
+    """Without a key every page answers 500, while /health still answers, so the start stops."""
+    try:
+        # Django refuses to read an empty key.
+        key = settings.SECRET_KEY
+    except ImproperlyConfigured:
+        key = ""
+    if settings.DEBUG or key:
+        return []
+    return [
+        Error(
+            "SECRET_KEY must be set outside DEBUG.",
+            hint="Set the SECRET_KEY environment variable to a long random value.",
+            id="sikio.E006",
+        )
+    ]
+
+
+def check_allowed_hosts(app_configs, **kwargs) -> list[Error]:
+    """Without a host every page but /health answers 400, so the start stops."""
+    if settings.DEBUG or settings.ALLOWED_HOSTS:
+        return []
+    return [
+        Error(
+            "ALLOWED_HOSTS must name at least one host outside DEBUG.",
+            hint="Set the ALLOWED_HOSTS environment variable, such as sikio.example.",
+            id="sikio.E007",
+        )
+    ]
