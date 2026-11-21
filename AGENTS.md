@@ -227,6 +227,11 @@ A pinned player sticks to the detail column's top from lg, and below the top bar
 The cue sticks like a pinned player, so neither moves when playback starts.
 The detail's chapters play their entry from their start; `assets/js/chapters.mjs` marks the one at the position.
 The player never moves in the DOM, since a moved iframe loads again.
+`sikio.live.playback()` tells the account's docks of each `start()` and of a `mark()` that ends a session.
+`follow()` in `assets/js/player.mjs` decides: another session interrupts the dock at once.
+A mark by hand ends the session; heard or archived plays the next entry, new closes the dock.
+The dock ignores its own session and any state older than its `data-updated`.
+`/player/next/` treats a session a mark ended like the end of the entry, not as a takeover.
 A YouTube entry plays in the youtube-nocookie embed, with `origin` from `SITE_URL`.
 `assets/js/youtube.mjs` wraps the IFrame API in `YouTubeMedia`, which acts like a media element.
 The embed keeps YouTube's controls and Media Session.
@@ -300,6 +305,10 @@ A transaction-pooling PgBouncer breaks the lock.
 [django-pg-sse](https://github.com/oliverandrich/django-pg-sse) pushes server-sent events over PostgreSQL LISTEN/NOTIFY.
 [Its docs](https://django-pg-sse.readthedocs.io/) cover the API, the [settings](https://django-pg-sse.readthedocs.io/en/latest/settings.html) and [deployment](https://django-pg-sse.readthedocs.io/en/latest/deployment.html).
 This section covers the project's wiring.
+
+Every page of a signed-in account opens one stream on `user:<pk>` in `#live`, beside the dock in `base.html`.
+It lies outside `#page-content`, so navigation keeps it open.
+`sikio/live.py` sends the project's events; `assets/js/live.mjs` passes named events to their handlers.
 
 `broadcast(topic, data)` sends after the current transaction commits; a rollback sends nothing.
 Render HTML from a template partial, such as `render_to_string("chat.html#message", context)`.
@@ -406,6 +415,8 @@ They use no npm packages; a test that needs `document` sets a minimal stand-in o
 mise pins node; `mise run test` runs the Python suite, then the JavaScript tests.
 Changes to templates, CSS and JavaScript are also checked in a browser, with computed values.
 Browser tests carry `@tag("browser")` and run against `StaticLiveServerTestCase` in Chromium.
+Its server runs the project over ASGI in granian's embedded server, `tests/asgi_server.py`.
+Django's own live server speaks WSGI, which cannot stream server-sent events.
 `mise run test` leaves them out; `mise run test-browser` runs them, and CI runs both.
 Browser tests subclass `tests.browser.BrowserTestCase`, which opens one page per test.
 Chromium's virtual authenticator holds passkeys from `ithibati.tests.test_backend.enrol`.

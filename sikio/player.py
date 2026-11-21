@@ -19,11 +19,11 @@ from django.shortcuts import render
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_POST
 
-from sikio import paths, pictures, playback
+from sikio import live, paths, pictures, playback
 from sikio.library import Filters
 from sikio.forms import ProgressForm, SessionForm, StartForm, StopForm
 from sikio.models import Entry, PlaybackState, User
-from sikio.playback import StaleSessionError
+from sikio.playback import EndedSessionError, StaleSessionError
 from sikio.face import Face
 from sikio.feeds import chapters
 from sikio.rows import known_length
@@ -48,6 +48,11 @@ class Dock:
     @property
     def entry(self) -> Entry:
         return self.state.entry
+
+    @property
+    def updated(self) -> int:
+        """When the state changed, to tell an older event from a newer one."""
+        return live.stamp(self.state.updated_at)
 
     @cached_property
     def link(self) -> str:
@@ -174,6 +179,9 @@ def next_entry(request: HttpRequest) -> HttpResponse:
     entry_id = data["entry"]
     try:
         playback.stop(user, entry_id, data["session"], data["sample"])
+    except EndedSessionError:
+        # A mark by hand ended the session, and the dock moves on as after the end.
+        pass
     except StaleSessionError:
         return _dock(request, notice=_interrupted())
     except Entry.DoesNotExist:

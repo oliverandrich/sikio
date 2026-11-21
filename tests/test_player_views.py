@@ -266,6 +266,13 @@ class NextViewTest(PlayerViewTestCase):
         self.assertContains(page, "changed in another player")
         self.assertIsNone(self.stored(self.two).session_id)
 
+    def test_after_a_mark_by_hand_ended_the_session_the_next_entry_starts(self):
+        ended = self.session()
+        playback.mark(self.alice, self.one.pk, PlaybackStatus.HEARD)
+        page = self.next(ended)
+        self.assertContains(page, "Episode 2")
+        self.assertNotContains(page, 'id="player-notice"')
+
 
 class CloseViewTest(PlayerViewTestCase):
     def close(self, session: str):

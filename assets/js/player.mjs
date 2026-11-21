@@ -48,6 +48,17 @@ export function fields(values) {
   );
 }
 
+// What the dock does with a playback event of the account, from sikio.live.playback(): its own
+// session, another entry and a state older than the dock change nothing. Another session took
+// the entry over; a mark by hand ended the session, and the dock moves on as after the end.
+export function follow(dock, state) {
+  if (String(state.entry) !== dock.entry || state.session === dock.session) return null;
+  if (state.updated < Number(dock.updated)) return null;
+  if (state.session) return "interrupt";
+  if (state.status === "heard" || state.status === "archived") return "next";
+  return state.status === "new" ? "close" : null;
+}
+
 const asForm = (values) => new URLSearchParams(fields(values));
 
 const dockAjax = (method, url, values = {}) =>
@@ -91,15 +102,16 @@ export function mountPlayer(player) {
       credentials: "same-origin",
       keepalive: true,
     });
+  const interrupt = () => {
+    finished = true;
+    media.pause();
+    storage.write(null);
+    say(player.dataset.stale);
+  };
   const reporter = createReporter({
     read: () => ({ position: media.currentTime, duration: media.duration }),
     send: (sample) => post(player.dataset.progress, sample).then((response) => response.status),
-    onStale: () => {
-      finished = true;
-      media.pause();
-      storage.write(null);
-      say(player.dataset.stale);
-    },
+    onStale: interrupt,
     onTrouble: (trouble) => say(trouble ? player.dataset.trouble : ""),
     sequence,
   });
@@ -195,6 +207,16 @@ export function mountPlayer(player) {
         embed?.requestFullscreen?.().catch(() => {});
       }
     },
+    // A playback event of the account; the session is over, so next and close send no sample.
+    follow(state) {
+      if (finished) return;
+      const action = follow(player.dataset, state);
+      if (action === "interrupt") interrupt();
+      else if (action) {
+        finished = true;
+        finish(player.dataset[action]);
+      }
+    },
     // A new start replaced the dock: the old session ends with its last sample.
     unmount() {
       done.abort();
@@ -202,6 +224,10 @@ export function mountPlayer(player) {
       if (!finished) post(player.dataset.close, reporter.last()).catch(() => {});
     },
   };
+}
+
+export function followPlayback(state) {
+  current?.follow(state);
 }
 
 export function unmountPlayer() {

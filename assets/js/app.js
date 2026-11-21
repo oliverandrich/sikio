@@ -12,9 +12,11 @@ import { TARGET, needsFullLoad } from "./page_fallback.mjs";
 import { mountChapters } from "./chapters.mjs";
 import { openDialog } from "./dialogs.mjs";
 import { schedulePlacement, unwatchPlayer, watchPlayer } from "./dock_place.mjs";
+import { listen } from "./live.mjs";
 import { markSelected, mountToggle, openList, selectFirst } from "./list.mjs";
 import { mountQueue } from "./queue_sort.mjs";
 import {
+  followPlayback,
   mountAudioCue,
   mountPlayer,
   mountVideoCue,
@@ -52,6 +54,7 @@ register("[data-share-url]", { mount: mountShare });
 register("[data-toggle]", { mount: mountToggle });
 register("#player", { mount: mountPlayer, unmount: unmountPlayer });
 register("#player-dock", { mount: rejoinPlayer });
+register("#live", { mount: (stream) => listen(stream, { playback: followPlayback }) });
 register("#audio-cue", { mount: mountAudioCue });
 register("#item-chapters", { mount: (list) => mountChapters(list, startEntry) });
 register(".video-cue[data-play-entry]", { mount: mountVideoCue });

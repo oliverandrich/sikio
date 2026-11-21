@@ -333,6 +333,9 @@ class PlaybackState(models.Model):
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="playback_states")
     entry = models.ForeignKey(Entry, on_delete=models.CASCADE, related_name="playback_states")
+    # django-types knows a foreign key's column only from an annotation.
+    user_id: int
+    entry_id: int
     status = models.CharField(max_length=16, choices=PlaybackStatus, default=PlaybackStatus.NEW)
     position = models.FloatField(default=0)
     duration = models.FloatField(null=True, blank=True)

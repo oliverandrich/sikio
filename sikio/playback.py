@@ -20,7 +20,7 @@ from django.db import transaction
 from django.db.models import Count, Exists, Max, Min, OuterRef, Q, QuerySet
 from django.utils import timezone
 
-from sikio import library
+from sikio import library, live
 from sikio.feeds import store
 from sikio.library import Filters
 from sikio.models import LONGEST, Entry, PlaybackState, PlaybackStatus, Subscription, User
@@ -37,6 +37,10 @@ class NotQueuedError(Exception):
 
 class StaleSessionError(Exception):
     """The sample or stop belongs to a session that no longer owns the entry, or came late."""
+
+
+class EndedSessionError(StaleSessionError):
+    """No session owns the entry any more, as after a mark by hand."""
 
 
 @dataclass(frozen=True)
@@ -116,11 +120,15 @@ def mark(user: User, entry_id: int, status: str) -> PlaybackState:
     new = status == PlaybackStatus.NEW
     with transaction.atomic():
         state = _locked(user, entry_id)
+        ended = state.session_id is not None
         state.status, state.queue_rank = status, None
         state.session_id, state.sequence = None, 0
         state.position = 0 if new else state.position
         state.completed_at = None if new else timezone.now()
         state.save()
+        # Only a dock with a session follows a mark.
+        if ended:
+            live.playback(state)
         return state
 
 
@@ -142,6 +150,7 @@ def start(user: User, entry_id: int, at: float | None = None) -> PlaybackState:
         if state.queue_rank is None:
             state.queue_rank = _rank(user, "first")
         state.save()
+        live.playback(state)
         return state
 
 
@@ -209,9 +218,12 @@ def stop(
 def _owned(user: User, entry_id: int, session: uuid.UUID | None) -> PlaybackState:
     """The locked state, when `session` owns the entry; else StaleSessionError.
 
-    A stopped entry has no session, which a missing `session` must not match.
+    A stopped entry has no session, which a missing `session` must not match; it raises
+    EndedSessionError.
     """
     state = _locked(user, entry_id)
+    if session is not None and state.session_id is None:
+        raise EndedSessionError
     if session is None or state.session_id != session:
         raise StaleSessionError
     return state

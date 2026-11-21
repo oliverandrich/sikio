@@ -10,7 +10,7 @@ import httpx2
 from pathlib import Path
 
 from django.conf import settings
-from django.contrib.staticfiles.handlers import StaticFilesHandler
+from django.contrib.staticfiles.handlers import ASGIStaticFilesHandler
 from django.http import HttpRequest, HttpResponse, StreamingHttpResponse
 from django.http.response import HttpResponseBase
 from django.templatetags.static import static
@@ -41,14 +41,14 @@ def write_silence(path: Path) -> None:
 write_silence(Path(MEDIA) / "silence.wav")
 
 
-class RangeHandler(StaticFilesHandler):
+class RangeHandler(ASGIStaticFilesHandler):
     """Answers byte ranges for media files, which Chromium needs to seek.
 
     Django's static file view sends the whole file; podcast hosts answer ranges.
     """
 
-    def get_response(self, request: HttpRequest) -> HttpResponseBase:
-        response = super().get_response(request)
+    def serve(self, request: HttpRequest) -> HttpResponseBase:
+        response = super().serve(request)
         if not request.path.endswith(".wav") or not isinstance(response, StreamingHttpResponse):
             return response
         content = b"".join(cast(Iterable[bytes], response.streaming_content))
@@ -215,6 +215,40 @@ class PlayerBrowserTest(PlayerBrowserTestCase):
         self.page.locator("#start-playback").click()
         expect(self.page.locator(f"#player[data-entry='{self.two.pk}']")).to_be_attached()
         self.eventually(lambda: self.stored(self.one).session_id is None)
+
+
+class LiveDockBrowserTest(PlayerBrowserTestCase):
+    """The dock follows changes made elsewhere through the account's stream, without a save."""
+
+    def setUp(self):
+        super().setUp()
+        self.page.add_init_script(
+            "document.addEventListener('htmx:sse:after:connection', () => (window.live = true))"
+        )
+
+    def play(self, entry: Entry) -> None:
+        super().play(entry)
+        self.page.wait_for_function("() => window.live")
+        self.pause()
+        self.eventually(lambda: self.stored(entry).sequence > 0)
+        # A late save would learn of the change through its 409; only the stream may tell it.
+        self.page.route("**/player/progress/", lambda route: route.abort())
+
+    def test_another_player_taking_over_interrupts_this_one_at_once(self):
+        self.play(self.one)
+        playback.start(self.user, self.one.pk)
+        expect(self.page.locator("[data-player-notice]")).to_contain_text("another player")
+
+    def test_a_mark_by_hand_elsewhere_plays_the_next_entry(self):
+        self.play(self.one)
+        playback.mark(self.user, self.one.pk, "heard")
+        expect(self.page.locator(f"#player[data-entry='{self.two.pk}']")).to_be_attached()
+        self.assertIsNotNone(self.stored(self.two).session_id)
+
+    def test_marking_the_entry_new_elsewhere_closes_the_dock(self):
+        self.play(self.one)
+        playback.mark(self.user, self.one.pk, "new")
+        expect(self.page.locator("#player")).not_to_be_attached()
 
 
 class ControlsBrowserTest(PlayerBrowserTestCase):

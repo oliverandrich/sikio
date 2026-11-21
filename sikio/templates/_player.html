@@ -14,6 +14,7 @@
                data-session="{{ state.session_id }}"
                data-position="{{ state.position|unlocalize }}"
                data-sequence="{{ state.sequence|unlocalize }}"
+               data-updated="{{ dock.updated|unlocalize }}"
                data-length="{{ dock.length|default_if_none:''|unlocalize }}"
                data-chapters="{{ dock.chapter_starts }}"
                data-progress="{% url 'player:progress' %}"

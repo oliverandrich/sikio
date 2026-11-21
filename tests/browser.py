@@ -2,16 +2,27 @@
 """The base of the browser tests, which run in Chromium with `mise run test-browser`."""
 
 import os
+import time
 from typing import Any, ClassVar
 
+from django.contrib.staticfiles.handlers import ASGIStaticFilesHandler
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.test import tag
-from playwright.sync_api import sync_playwright
+from django.urls import reverse
+from playwright.sync_api import Request, sync_playwright
+
+from tests.asgi_server import AsgiLiveServerThread
 
 
 @tag("browser")
 class BrowserTestCase(StaticLiveServerTestCase):
-    """One Chromium page per test; an uncaught page error fails the test."""
+    """One Chromium page per test; an uncaught page error fails the test.
+
+    The live server runs the project over ASGI, as granian does in production.
+    """
+
+    server_thread_class = AsgiLiveServerThread
+    static_handler = ASGIStaticFilesHandler
 
     # Passed to Playwright's new_context(), such as a time zone.
     context_options: ClassVar[dict[str, Any]] = {}
@@ -37,10 +48,41 @@ class BrowserTestCase(StaticLiveServerTestCase):
         self.page.set_default_timeout(10_000)
         self.page_errors = []
         self.page.on("pageerror", lambda error: self.page_errors.append(str(error)))
+        # Requests in flight besides the event stream, which stays open; see settle().
+        self.pending = set()
+        self.stream = self.url(reverse("pg_sse:stream"))
+        self.page.on("request", self._sent)
+        self.page.on("requestfinished", self._ended)
+        self.page.on("requestfailed", self._ended)
 
     def tearDown(self):
         self.context.close()
         self.assertEqual(self.page_errors, [])
+
+    def _sent(self, request: Request) -> None:
+        if not request.url.startswith(self.stream):
+            self.pending.add(request)
+
+    def _ended(self, request: Request) -> None:
+        self.pending.discard(request)
+
+    def settle(self, quiet: float = 0.1) -> None:
+        """Waits until no request has been in flight for `quiet` seconds.
+
+        Playwright's "networkidle" never comes while the page's event stream is open.
+        """
+        deadline = time.monotonic() + 10
+        idle_since = None
+        while True:
+            now = time.monotonic()
+            self.assertLess(now, deadline, "requests stayed in flight")
+            if self.pending:
+                idle_since = None
+            elif idle_since is None:
+                idle_since = now
+            elif now - idle_since >= quiet:
+                return
+            self.page.wait_for_timeout(50)
 
     def url(self, path: str) -> str:
         return f"{self.live_server_url}{path}"

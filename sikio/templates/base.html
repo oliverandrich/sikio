@@ -1,5 +1,5 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
-{% load django_browser_reload django_htmx tailwind_cli %}
+{% load django_browser_reload django_htmx l10n tailwind_cli %}
 <!DOCTYPE html>
 {% get_current_language as LANGUAGE_CODE %}
 <html lang="{{ LANGUAGE_CODE }}">
@@ -45,6 +45,11 @@
                 </p>
             {% endblock source_offer %}
         </main>
+        {% comment %}
+            The account's server-sent events; assets/js/live.mjs passes them on. It sits outside
+            the swap target, so navigation keeps the stream open.
+        {% endcomment %}
+        {% if user.is_authenticated %}<div id="live" hidden hx-sse:connect="{% url 'pg_sse:stream' %}?topic=user:{{ user.pk|unlocalize }}"></div>{% endif %}
         {% if user.is_authenticated %}<div id="player-dock"
      hx-boost="false"
      data-rejoin="{% url 'player:rejoin' %}"

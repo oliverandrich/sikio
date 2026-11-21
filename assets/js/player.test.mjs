@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { fields, resume } from "./player.mjs";
+import { fields, follow, resume } from "./player.mjs";
 
 const rendered = { session: "a", sequence: "4", position: "10" };
 
@@ -31,4 +31,25 @@ test("request fields leave out empty values", () => {
     entry: 3,
     ended: false,
   });
+});
+
+// The dock of entry 7 in session "mine", rendered at stamp 100.
+const dock = { entry: "7", session: "mine", updated: "100" };
+const state = (fields) => ({ entry: 7, session: "theirs", status: "in_progress", updated: 200, ...fields });
+
+test("another session on the dock's entry interrupts it", () => {
+  assert.equal(follow(dock, state({})), "interrupt");
+});
+
+test("a mark by hand that ends the session moves on or closes", () => {
+  assert.equal(follow(dock, state({ session: null, status: "heard" })), "next");
+  assert.equal(follow(dock, state({ session: null, status: "archived" })), "next");
+  assert.equal(follow(dock, state({ session: null, status: "new" })), "close");
+});
+
+test("the dock's own session, another entry and an older state change nothing", () => {
+  assert.equal(follow(dock, state({ session: "mine" })), null);
+  assert.equal(follow(dock, state({ entry: 8 })), null);
+  assert.equal(follow(dock, state({ updated: 99 })), null);
+  assert.equal(follow(dock, state({ session: null, status: "in_progress" })), null);
 });

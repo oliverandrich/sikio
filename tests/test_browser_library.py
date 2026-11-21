@@ -131,7 +131,7 @@ class ListBrowserTest(LibraryBrowserTestCase):
         # A late app.js lets htmx watch the sentinels before the item scrolls into view.
         self.page.route("**/js/app.js", lambda route: (time.sleep(0.5), route.continue_()))
         self.page.goto(self.url(f"/inbox/{item.pk}-e/"))
-        self.page.wait_for_load_state("networkidle")
+        self.settle()
         link = self.page.locator(f"#play-{item.pk}")
         self.assertEqual(link.get_attribute("aria-current"), "true")
         box = link.bounding_box()
@@ -151,7 +151,7 @@ class ListBrowserTest(LibraryBrowserTestCase):
             }"""
         )
         self.row(rows.BATCH - 1).wait_for(state="attached")
-        self.page.wait_for_load_state("networkidle")
+        self.settle()
         box = top.bounding_box()
         assert box
         self.assertTrue(0 <= box["y"] <= WIDE["height"])
@@ -159,7 +159,7 @@ class ListBrowserTest(LibraryBrowserTestCase):
     def test_scrolling_up_loads_every_row_above(self):
         self.page.goto(self.url(f"/inbox/{self.items[-1].pk}-e/"))
         for _ in range(len(self.items)):
-            self.page.wait_for_load_state("networkidle")
+            self.settle()
             if not self.page.locator("#rows-earlier").count():
                 break
             self.page.locator("#list-scroll").evaluate("pane => pane.scrollTop = 0")
@@ -210,7 +210,7 @@ class DetailBrowserTest(LibraryBrowserTestCase):
         self.page.locator(f'#item-detail[data-entry-id="{self.items[0].pk}"]').wait_for()
         self.page.locator("#rows-later").scroll_into_view_if_needed()
         self.page.locator(f"#entries-{self.items[rows.BATCH].pk}").wait_for()
-        self.page.wait_for_load_state("networkidle")
+        self.settle()
         self.assertGreater(self.scroll_top("#list-scroll"), WIDE["height"])
 
     def test_a_chapters_file_loads_after_the_detail(self):
@@ -349,7 +349,7 @@ class QueueBrowserTest(LibraryBrowserTestCase):
         self.page.locator(f"#move-{self.items[0].pk}").focus()
         with self.page.expect_response(lambda response: response.request.method == "GET"):
             self.page.keyboard.press("ArrowDown")
-        self.page.wait_for_load_state("networkidle")
+        self.settle()
         self.assertEqual(self.shown(), self.ids(0, 1, 2))
         # The page swapped its content, so the player beside it kept running.
         self.assertEqual(self.page.evaluate("window.loaded"), "once")
@@ -375,7 +375,7 @@ class SearchBrowserTest(LibraryBrowserTestCase):
         self.assertTrue(field.evaluate("input => input === document.activeElement"))
         with self.page.expect_response(lambda response: "q=e1" in response.url):
             field.type("e1")
-        self.page.wait_for_load_state("networkidle")
+        self.settle()
         self.assertEqual(self.shown(), [rows.row_id(self.items[1].pk)])
         self.assertIn("1 item", self.page.locator("#list-total").inner_text())
         # The wide page shows the first match, so the address names it within the search.
@@ -387,7 +387,7 @@ class SearchBrowserTest(LibraryBrowserTestCase):
         self.assertEqual(len(self.shown()), 1)
         with self.page.expect_response(lambda response: "q=" in response.url):
             self.page.click("#toggle-search")
-        self.page.wait_for_load_state("networkidle")
+        self.settle()
         self.assertEqual(len(self.shown()), 3)
         self.assertTrue(self.page.locator("#search-form").is_hidden())
 
@@ -439,7 +439,7 @@ class ListHeadBrowserTest(LibraryBrowserTestCase):
         self.page.click("#toggle-search")
         with self.page.expect_response(lambda response: "q=zzz" in response.url):
             self.page.locator("#search-input").type("zzz")
-        self.page.wait_for_load_state("networkidle")
+        self.settle()
         self.assertTrue(self.page.locator("#history-calendar").is_visible())
         self.assertEqual(self.page.locator("#calendar-month").inner_text(), "October 2026")
         self.assertEqual(self.page.locator("#history-calendar [data-dot]").count(), 0)
@@ -563,7 +563,7 @@ class KeyboardBrowserTest(LibraryBrowserTestCase):
     def test_a_phone_list_selects_nothing(self):
         self.page.set_viewport_size(PHONE)
         self.page.goto(self.url("/inbox/"))
-        self.page.wait_for_load_state("networkidle")
+        self.settle()
         self.assertEqual(self.page.locator("#item-detail[data-entry-id]").count(), 0)
 
     def test_j_and_k_move_through_the_list(self):
