@@ -165,3 +165,14 @@ class AccountIdentityTest(SimpleTestCase):
             ithibati = {**settings.ITHIBATI, "IDENTIFIER": value}
             with self.subTest(value=value), self.settings(ITHIBATI=ithibati):
                 self.assertEqual([error.id for error in check_account_identity(None)], errors)
+
+
+class SuiteSettingsTest(SimpleTestCase):
+    """The suite runs alike with or without a development .env, as in CI."""
+
+    def test_the_suite_needs_no_picture_directory_and_speaks_plain_http(self):
+        from sikio.test_runner import suite_settings
+
+        overrides = suite_settings().options
+        self.assertTrue(overrides["PICTURE_CACHE_DIR"].is_absolute())
+        self.assertFalse(overrides["SECURE_SSL_REDIRECT"])

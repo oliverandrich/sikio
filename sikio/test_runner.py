@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import secrets
+import tempfile
+from pathlib import Path
 from unittest import mock
 
 import httpx2
@@ -20,6 +22,8 @@ def suite_settings() -> override_settings:
     A queueing task backend would leave enqueued tasks unrun.
     The runner turns DEBUG off, so SITE_URL must be an HTTPS origin.
     testserver is the host of Django's test client.
+    Without a development .env, as in CI, the settings name no picture directory and redirect
+    to https; the test client and the live server speak plain HTTP.
     """
     staticfiles = {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}
     immediate = {"BACKEND": "django.tasks.backends.immediate.ImmediateBackend"}
@@ -27,6 +31,9 @@ def suite_settings() -> override_settings:
         STORAGES={**settings.STORAGES, "staticfiles": staticfiles},
         TASKS={**settings.TASKS, "default": immediate},
         SITE_URL="https://testserver",
+        # Picture tests use directories of their own; this one only passes sikio.E003.
+        PICTURE_CACHE_DIR=Path(tempfile.gettempdir()) / "sikio-test-pictures",
+        SECURE_SSL_REDIRECT=False,
         # Production asks hubs; a development .env turns it off with DEBUG.
         WEBSUB=True,
         ITHIBATI={**settings.ITHIBATI, "ORIGIN": "https://testserver"},

@@ -546,6 +546,7 @@ A bare `playwright` may resolve to the npm package through mise's node.
 The Docker image runs `manage.py serve`, granian over ASGI on port 8000, and migrates on start.
 Before that it runs `check --deploy`, which stops the start on errors but not on warnings.
 Deployments run behind Caddy, which terminates TLS and compresses responses.
+The test runner sets a picture directory and no HTTPS redirect, so the suite runs without `.env` as in CI.
 Outside `DEBUG`, granian serves `STATIC_ROOT` itself with a one-year cache.
 `collectstatic` keeps only files with a content hash in their name, plus the manifest.
 The storage is `<package>/storage.py`.
