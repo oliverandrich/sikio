@@ -68,6 +68,7 @@ CI also builds the Docker image.
 Settings read the environment through environs, following the 12-factor approach.
 `.env` holds local values and is ignored by git.
 Add new settings as environment variables with a development default.
+`docs/operations.md` lists every setting for operators; add a row with each new one.
 Do not add a second settings module per environment.
 `SITE_URL` is the public origin, such as `https://sikio.example`; passkeys are bound to its host.
 In `DEBUG` it defaults to `http://localhost:8000`.
