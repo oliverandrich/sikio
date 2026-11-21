@@ -14,6 +14,7 @@ never overwrites a newer one.
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Literal
 
 from django.db import transaction
@@ -60,13 +61,13 @@ class Sample:
     ended: bool = False
 
     def __post_init__(self) -> None:
-        if self.sequence < 1 or not _valid_position(self.position):
+        if self.sequence < 1 or not valid_position(self.position):
             raise ValueError(self)
-        if self.duration is not None and not (_valid_position(self.duration) and self.duration > 0):
+        if self.duration is not None and not (valid_position(self.duration) and self.duration > 0):
             raise ValueError(self)
 
 
-def _valid_position(value: float) -> bool:
+def valid_position(value: float) -> bool:
     """Whether `value` fits the database's bounds for a position. NaN fails both comparisons."""
     return 0 <= value <= LONGEST
 
@@ -154,7 +155,7 @@ def start(user: User, entry_id: int, at: float | None = None) -> PlaybackState:
         state = _locked(user, entry_id)
         before = _seen(state)
         if at is not None:
-            state.position = at if _valid_position(at) else 0
+            state.position = at if valid_position(at) else 0
         else:
             state.position = resume_at(state.status, state.position)
         state.session_id, state.sequence = uuid.uuid4(), 0
@@ -478,3 +479,79 @@ def remove_entry(user: User, entry_id: int) -> None:
             starred, _ = stars.delete()
         if saved + starred == 0:
             raise Entry.DoesNotExist
+
+
+@dataclass(frozen=True)
+class Restored:
+    """A state a library transfer brings for an entry; see sikio.transfer.
+
+    `queue` is its place in the exported queue, from 1. `replace` overwrites the state the
+    account has, as one a subscription made by the same transfer archived.
+    """
+
+    entry_id: int
+    status: str
+    position: float
+    duration: float | None
+    completed_at: datetime | None
+    queue: int | None
+    replace: bool
+
+
+def restore(user: User, restored: list[Restored]) -> int:
+    """Writes the transferred states the account has no use of yet; returns how many.
+
+    A state counts as unused while it is new, at the start and not queued. Queued entries join
+    the end of the queue in their exported order. No player session survives.
+    """
+    with transaction.atomic():
+        store.lock_queue(user.pk)
+        held = {
+            state.entry_id: state
+            for state in PlaybackState.objects.select_for_update().filter(
+                user=user, entry__in=[each.entry_id for each in restored]
+            )
+        }
+        written = [
+            each
+            for each in restored
+            if each.replace or each.entry_id not in held or _unused(held[each.entry_id])
+        ]
+        last = _rank(user, "last")
+        queued = sorted((each for each in written if each.queue), key=lambda each: each.queue or 0)
+        ranks = {each.entry_id: last + n for n, each in enumerate(queued)}
+        PlaybackState.objects.bulk_create(
+            [
+                PlaybackState(
+                    user=user,
+                    entry_id=each.entry_id,
+                    status=each.status,
+                    position=each.position,
+                    duration=each.duration,
+                    completed_at=each.completed_at,
+                    queue_rank=ranks.get(each.entry_id),
+                    session_id=None,
+                    sequence=0,
+                )
+                for each in written
+            ],
+            update_conflicts=True,
+            unique_fields=["user", "entry"],
+            update_fields=[
+                "status",
+                "position",
+                "duration",
+                "completed_at",
+                "queue_rank",
+                "session_id",
+                "sequence",
+                "updated_at",
+            ],
+        )
+        if written:
+            live.changed([user.pk])
+        return len(written)
+
+
+def _unused(state: PlaybackState) -> bool:
+    return state.status == PlaybackStatus.NEW and not state.position and state.queue_rank is None

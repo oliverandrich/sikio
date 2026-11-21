@@ -5,7 +5,9 @@ Entries and feeds are shared. Per account are subscriptions, playback states, fa
 saved entries. Every entry query of a library page starts at `visible()`.
 """
 
-from collections.abc import Mapping
+from __future__ import annotations
+
+from collections.abc import Iterator, Mapping
 from collections import deque
 from concurrent.futures import Future, ThreadPoolExecutor
 from itertools import islice
@@ -33,7 +35,6 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from sikio.feeds import store
-from sikio import opml
 from sikio.feeds import discovery
 from sikio.feeds.discovery import DiscoveryError, Found
 from sikio.models import (
@@ -456,18 +457,13 @@ def subscribe(
     `delivery` sends later entries; the account's other present entries are archived.
     Subscribing again changes nothing. Raises PlatformOffError when the platform is off.
     """
-    parsed = found.feed
-    following = Subscription.objects.filter(user=user, feed__url=parsed.url).exists()
-    # A feed the account follows is found again whatever the platform switch says now.
-    if not following and not getattr(Platforms.load(), parsed.kind):
-        raise PlatformOffError(parsed.kind)
+    following = Subscription.objects.filter(user=user, feed__url=found.feed.url).exists()
     with transaction.atomic():
-        stored = store.store(
-            parsed, aliases=found.aliases, etag=found.etag, last_modified=found.last_modified
-        )
+        # A feed the account follows is found again whatever the platform switch says now.
+        feed = store_found(found, platform=not following)
         # Created after the store, so its delivery does not place the entries the feed lists now.
         subscription, created = Subscription.objects.get_or_create(
-            user=user, feed=stored.feed, defaults={"delivery": delivery}
+            user=user, feed=feed, defaults={"delivery": delivery}
         )
         if created:
             _place_present(subscription, existing)
@@ -475,12 +471,53 @@ def subscribe(
 
 
 @dataclass(frozen=True)
+class Source:
+    """A feed to subscribe to, as an OPML file or a library transfer lists it.
+
+    Its settings apply to a new subscription; an existing one keeps its own.
+    """
+
+    url: str
+    title: str
+    tags: tuple[str, ...] = ()
+    name: str = ""
+    paused: bool = False
+    delivery: str = Delivery.INBOX
+    shorts: bool = False
+
+    def as_dict(self) -> dict:
+        """Plain values, for a signed token or a task's arguments."""
+        return {
+            "url": self.url,
+            "title": self.title,
+            "tags": list(self.tags),
+            "name": self.name,
+            "paused": self.paused,
+            "delivery": self.delivery,
+            "shorts": self.shorts,
+        }
+
+    @classmethod
+    def from_dict(cls, values: dict) -> Source:
+        return cls(
+            url=values["url"],
+            title=values["title"],
+            tags=tuple(values["tags"]),
+            name=values.get("name", ""),
+            paused=values.get("paused", False),
+            delivery=values.get("delivery", Delivery.INBOX),
+            shorts=values.get("shorts", False),
+        )
+
+
+@dataclass(frozen=True)
 class Imported:
     """What import_sources() did with a source: imported, existing or failed for `reason`."""
 
-    source: opml.Source
+    source: Source
     status: Literal["imported", "existing", "failed"]
     reason: str = ""
+    subscription: Subscription | None = None
 
 
 # An import fetches this many feeds at once, so few parsed feeds are held at a time and no
@@ -489,7 +526,7 @@ FETCHES = 5
 
 
 def import_sources(
-    user: User, sources: list[opml.Source], existing: str = Existing.NEWEST
+    user: User, sources: list[Source], existing: str = Existing.NEWEST
 ) -> list[Imported]:
     """Subscribes the account to each source in order; returns what became of each.
 
@@ -501,39 +538,52 @@ def import_sources(
         for subscription in Subscription.objects.filter(user=user).select_related("feed")
     }
 
-    def fetch(source: opml.Source) -> Found | DiscoveryError | None:
-        if source.url in known:
-            return None
+    # Every tag name of the list at once, rather than a round of queries per source.
+    names = list(dict.fromkeys(tag for source in sources for tag in source.tags))
+    tags = {tag.name.casefold(): tag for tag in _tags(user, names)}
+    # Decided before any import, which adds to `known`, so the fetches stay in step.
+    followed = [source.url in known for source in sources]
+    fetching = fetched(
+        [source.url for source, held in zip(sources, followed, strict=True) if not held]
+    )
+    results = []
+    for source, held in zip(sources, followed, strict=True):
+        got = None if held else next(fetching)[1]
+        results.append(_import(user, source, got, known, existing, tags))
+    return results
+
+
+def fetched(urls: list[str]) -> Iterator[tuple[str, Found | DiscoveryError]]:
+    """Each URL with its feed or its failure, in order, through discovery.fetch().
+
+    A window of FETCHES fetches runs at once: each result taken lets the next URL start, so a
+    slow host holds up one slot and at most FETCHES fetched feeds wait at a time.
+    """
+
+    def fetch(url: str) -> Found | DiscoveryError:
         try:
-            return discovery.fetch(source.url)
+            return discovery.fetch(url)
         except DiscoveryError as error:
             return error
         finally:
             # discovery reads the feeds table; the worker's own connection ends with it.
             connections.close_all()
 
-    # Every tag name of the list at once, rather than a round of queries per source.
-    names = list(dict.fromkeys(tag for source in sources for tag in source.tags))
-    tags = {tag.name.casefold(): tag for tag in _tags(user, names)}
-    results = []
     with ThreadPoolExecutor(max_workers=FETCHES) as pool:
-        # A window of FETCHES fetches: each result taken lets the next source start, so a slow
-        # host holds up one slot, and at most FETCHES fetched feeds wait at a time.
         pending: deque[Future] = deque()
-        upcoming = iter(sources)
-        for source in islice(upcoming, FETCHES):
-            pending.append(pool.submit(fetch, source))
-        for source in sources:
-            fetched = pending.popleft().result()
+        upcoming = iter(urls)
+        for url in islice(upcoming, FETCHES):
+            pending.append(pool.submit(fetch, url))
+        for url in urls:
+            result = pending.popleft().result()
             if (following := next(upcoming, None)) is not None:
                 pending.append(pool.submit(fetch, following))
-            results.append(_import(user, source, fetched, known, existing, tags))
-    return results
+            yield url, result
 
 
 def _import(
     user: User,
-    source: opml.Source,
+    source: Source,
     fetched: Found | DiscoveryError | None,
     known: dict[str, Subscription],
     existing: str,
@@ -546,13 +596,42 @@ def _import(
     if subscription is None:
         assert fetched is not None
         try:
-            subscription, _created = subscribe(user, fetched, existing=existing)
+            subscription, _created = subscribe(
+                user, fetched, existing=existing, delivery=source.delivery
+            )
         except PlatformOffError:
             return Imported(source, "failed", PLATFORM_OFF_REASON)
+        _settle(user, subscription, source)
         known[subscription.feed.url] = subscription
         status = "imported"
     subscription.tags.add(*(tags[name.casefold()] for name in source.tags))
-    return Imported(source, status)
+    return Imported(source, status, subscription=subscription)
+
+
+def _settle(user: User, subscription: Subscription, source: Source) -> None:
+    """Gives a new subscription the source's name, Shorts and pause in one update."""
+    if not (source.name or source.shorts or source.paused):
+        return
+    subscription.name, subscription.shorts = source.name, source.shorts
+    subscription.paused = source.paused
+    subscription.save(update_fields=["name", "shorts", "paused", "updated_at"])
+    if source.shorts:
+        # Hidden Shorts have no state; shown, they need one like every entry shown.
+        hidden = Entry.objects.filter(feed=subscription.feed, short=True)
+        store.add_new(user.pk, list(hidden.values_list("pk", flat=True)))
+
+
+def store_found(found: Found, *, platform: bool = True) -> Feed:
+    """Stores a discovered feed and its entries, without a subscription; returns the feed.
+
+    With `platform`, raises PlatformOffError when the feed's platform takes no new feeds.
+    """
+    parsed = found.feed
+    if platform and not getattr(Platforms.load(), parsed.kind):
+        raise PlatformOffError(parsed.kind)
+    return store.store(
+        parsed, aliases=found.aliases, etag=found.etag, last_modified=found.last_modified
+    ).feed
 
 
 def _place_present(subscription: Subscription, existing: str) -> None:

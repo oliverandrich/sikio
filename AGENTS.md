@@ -189,6 +189,13 @@ An import file is read with its limits checked as it goes: 1 MB, 1000 nodes, dep
 The preview carries the sources in a signed token; the import runs as the task `import_opml`.
 `library.import_sources()` fetches five feeds at a time; a known source gains its tags and keeps its settings.
 The task sends its result to the account's pages out of band, a failure too; the page waits for it.
+`sikio.transfer` moves a library between Sikio instances: `/library.json` exports, `/subscriptions/library/` imports.
+The document names entries by feed URL and external id; their content comes from the feeds again.
+`transfer.parse()` refuses the whole file for one invalid value; 5 MB, 500 subscriptions and 20000 entries at most.
+The task `import_library` runs `transfer.restore()`; `tasks.importing()` keeps it to one import per account.
+New subscriptions take their settings and no present entries; `playback.restore()` writes the states.
+A state the account already uses stays, unless a subscription of the same import made it.
+Preferences apply only while the account still has the defaults.
 The library's URLs end in a slash; `sikio.paths.library_path()` builds them, and its converters read them.
 Feeds, tags and items appear as their id and a title slug; reading takes the id only.
 A list loads `sikio.rows.BATCH` rows at a time; `rows.py` adds the date headings of `date_groups.py`.

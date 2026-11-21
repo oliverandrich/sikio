@@ -1,0 +1,86 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends "member.html" %}
+{% comment %}
+    Moves a library between Sikio instances; see sikio.subscriptions.transfer_page and
+    sikio.transfer. The import runs as a task, whose result replaces #transfer-result out of
+    band through the account's stream; see tasks.import_library.
+{% endcomment %}
+{% block title %}{% translate "Move your library" %}{% endblock %}
+
+{% block content %}
+    <div class="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-6 sm:px-10 lg:py-10">
+        <header>
+            <h1 class="text-title font-semibold">{% translate "Move your library" %}</h1>
+            <p class="mt-1 text-label text-muted">
+                {% translate "Your subscriptions, tags, progress, queue, favourites and settings travel in one file to another Sikio. Passkeys and sessions stay here." %}
+            </p>
+        </header>
+        <section aria-labelledby="transfer-export-heading" class="settings-group">
+            <h2 id="transfer-export-heading" class="settings-heading">{% translate "Export" %}</h2>
+            <a id="transfer-export"
+               href="{% url 'export-library' %}"
+               hx-boost="false"
+               class="settings-link">
+                <span>{% translate "Download your library" %}</span>
+                {% lucide "download" size=16 aria_hidden="true" class="text-muted" %}
+            </a>
+        </section>
+        <section aria-labelledby="transfer-import-heading" class="flex flex-col gap-3">
+            <h2 id="transfer-import-heading" class="text-label font-semibold">{% translate "Import" %}</h2>
+            <form id="transfer-form"
+                  method="post"
+                  action="{% url 'transfer' %}"
+                  enctype="multipart/form-data"
+                  class="flex flex-col gap-2 sm:flex-row sm:items-center">
+                {% csrf_token %}
+                <input id="transfer-file"
+                       type="file"
+                       name="file"
+                       accept=".json,application/json"
+                       required
+                       aria-label="{% translate 'Library file' %}"
+                       class="min-w-0 flex-1 text-label file:mr-3 file:rounded-control file:border file:border-line file:bg-surface file:px-3 file:py-1.5">
+                <button class="inline-flex min-h-11 items-center justify-center rounded-control bg-accent px-4 text-label font-semibold text-on-accent sm:min-h-9">
+                    {% translate "Import" %}
+                </button>
+            </form>
+            {% if error %}
+                <p id="transfer-error" role="alert" class="rounded-control border border-line bg-surface p-4 text-label text-warning">{{ error }}</p>
+            {% endif %}
+            {% if importing %}
+                {% partialdef result inline %}
+                    <section id="transfer-result"
+                             {% if live %}hx-swap-oob="true"{% endif %}
+                             role="status"
+                             class="flex flex-col gap-1 rounded-control border border-line bg-surface p-4 text-label">
+                        {% if report %}
+                            {% with subscriptions=report.subscriptions entries=report.entries %}
+                                <p>
+                                    {% blocktranslate count count=subscriptions.imported %}{{ count }} subscription imported{% plural %}{{ count }} subscriptions imported{% endblocktranslate %}
+                                    · {% blocktranslate count count=subscriptions.existing %}{{ count }} already subscribed{% plural %}{{ count }} already subscribed{% endblocktranslate %}
+                                    · {% blocktranslate count count=subscriptions.failed|length %}{{ count }} failed{% plural %}{{ count }} failed{% endblocktranslate %}
+                                </p>
+                                <p>
+                                    {% blocktranslate count count=entries.restored %}{{ count }} item restored{% plural %}{{ count }} items restored{% endblocktranslate %}
+                                    · {% blocktranslate count count=entries.kept %}{{ count }} kept as it was{% plural %}{{ count }} kept as they were{% endblocktranslate %}
+                                    · {% blocktranslate count count=entries.missing %}{{ count }} missing{% plural %}{{ count }} missing{% endblocktranslate %}
+                                </p>
+                                {% if subscriptions.failed %}
+                                    <ul class="mt-2 font-mono text-meta text-muted">
+                                        {% for url in subscriptions.failed %}<li class="truncate">{{ url }}</li>{% endfor %}
+                                    </ul>
+                                {% endif %}
+                            {% endwith %}
+                        {% elif stopped %}
+                            <p class="text-warning">
+                                {% translate "Import stopped. What it added is safe; you can import the file again." %}
+                            </p>
+                        {% else %}
+                            <p class="text-muted">{% translate "Importing… The result appears here." %}</p>
+                        {% endif %}
+                    </section>
+                {% endpartialdef result %}
+            {% endif %}
+        </section>
+    </div>
+{% endblock content %}

@@ -48,6 +48,8 @@ urlpatterns = [
     path("subscriptions/", subscriptions.subscriptions_page, name="subscriptions"),
     path("subscriptions/import/", subscriptions.import_page, name="import-opml"),
     path("subscriptions.opml", subscriptions.export_opml, name="export-opml"),
+    path("subscriptions/library/", subscriptions.transfer_page, name="transfer"),
+    path("library.json", subscriptions.export_library, name="export-library"),
     path("library/", views.places, name="places"),
     path("", include((library, "library"))),
     path("favicon.ico", views.favicon),

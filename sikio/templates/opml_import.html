@@ -67,10 +67,10 @@
                          {% if live %}hx-swap-oob="true"{% endif %}
                          role="status"
                          class="flex flex-col gap-3">
-                    {% if results %}
-                        <p id="opml-summary" class="font-semibold">{{ results.summary }}</p>
+                    {% if report %}
+                        <p id="opml-summary" class="font-semibold">{{ report.summary }}</p>
                         <ul class="settings-group">
-                            {% for row in results.rows %}
+                            {% for row in report.rows %}
                                 <li data-status="{{ row.status }}" class="flex flex-col px-4 py-2.5">
                                     <span class="truncate font-semibold text-ink">{{ row.title }}</span>
                                     <span class="text-meta {% if row.status == 'failed' %}text-warning{% else %}text-muted{% endif %}">{{ row.label }}</span>

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Tasks of the project. `manage.py crontask` imports this module to register `@cron` schedules."""
 
+from collections.abc import Callable
 from datetime import timedelta
 from functools import partial
 
@@ -8,13 +9,13 @@ from crontask import cron
 from django.core.management import call_command
 from django.db import transaction
 from django.db.models import Case, Exists, F, OuterRef, Q, QuerySet, URLField, Value, When
-from django.tasks import DEFAULT_TASK_BACKEND_ALIAS, task, task_backends
+from django.tasks import DEFAULT_TASK_BACKEND_ALIAS, TaskResultStatus, task, task_backends
 from django.template.loader import render_to_string
 from django.utils import timezone, translation
 from django_pg_sse import broadcast
 from django_tasks_db import DatabaseBackend
 
-from sikio import library, live, opml, pictures
+from sikio import library, live, opml, pictures, transfer
 from sikio.feeds import discovery, refresh, store
 from sikio.models import Feed, Subscription, User
 
@@ -131,26 +132,59 @@ def fetch_artwork(feed_id: int) -> None:
     )
 
 
-@task
-def import_opml(user_id: int, sources: list[dict], language: str) -> dict:
-    """Imports an OPML file's sources for the account; see library.import_sources().
-
-    The import page waits for the result, which goes to the account's pages out of band, in
-    the language of the request that started the import. Returns what it sent.
-    """
-    user = User.objects.get(pk=user_id)
-    listed = [opml.Source.from_dict(each) for each in sources]
+def _reported(user_id: int, language: str, template: str, run: Callable[[], dict]) -> dict:
+    """Runs an import and sends its result to the account's pages out of band, a failure too,
+    since the page waits for one. Renders in `language`, the starting request's."""
     report, failure = None, None
     with translation.override(language):
         try:
-            rows = opml.reported(library.import_sources(user, listed))
-            report = {"rows": rows, "summary": opml.summary(rows)}
+            report = run()
         except Exception as error:
-            # The page waits for a result, so a failure sends one too.
             failure = error
-        context = {"results": report, "stopped": failure is not None, "live": True}
-        broadcast(live.topic(user_id), render_to_string("opml_import.html#result", context))
+        context = {"report": report, "stopped": failure is not None, "live": True}
+        broadcast(live.topic(user_id), render_to_string(f"{template}#result", context))
     if failure is not None:
         raise failure
     assert report is not None
     return report
+
+
+@task
+def import_opml(user_id: int, sources: list[dict], language: str) -> dict:
+    """Imports an OPML file's sources for the account; see library.import_sources()."""
+    user = User.objects.get(pk=user_id)
+    listed = [library.Source.from_dict(each) for each in sources]
+
+    def run() -> dict:
+        rows = opml.reported(library.import_sources(user, listed))
+        return {"rows": rows, "summary": opml.summary(rows)}
+
+    return _reported(user_id, language, "opml_import.html", run)
+
+
+@task
+def import_library(user_id: int, data: str, language: str) -> dict:
+    """Restores a library document for the account; see sikio.transfer."""
+    user = User.objects.get(pk=user_id)
+    return _reported(
+        user_id,
+        language,
+        "library_transfer.html",
+        lambda: transfer.restore(user, transfer.parse(data.encode())),
+    )
+
+
+def importing(user_id: int) -> bool:
+    """Whether a library import of the account waits or runs.
+
+    Only the database backend keeps tasks to ask; another runs each at once.
+    """
+    if not isinstance(task_backends[DEFAULT_TASK_BACKEND_ALIAS], DatabaseBackend):
+        return False
+    from django_tasks_db.models import DBTaskResult  # noqa: PLC0415
+
+    return DBTaskResult.objects.filter(
+        task_path=import_library.module_path,
+        status__in=[TaskResultStatus.READY, TaskResultStatus.RUNNING],
+        args_kwargs__args__0=user_id,
+    ).exists()

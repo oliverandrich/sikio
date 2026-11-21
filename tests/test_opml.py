@@ -95,9 +95,9 @@ class ImportTest(TestCase):
         known = baker.make(Feed, title="Known", url="https://example.org/known.xml")
         baker.make(Subscription, user=self.alice, feed=known, paused=True)
         sources = [
-            opml.Source("https://example.org/known.xml", "Known", ("Talk",)),
-            opml.Source("https://example.org/gone.xml", "Gone"),
-            opml.Source("https://example.org/new.xml", "New", ("Talk", "News")),
+            library.Source("https://example.org/known.xml", "Known", ("Talk",)),
+            library.Source("https://example.org/gone.xml", "Gone"),
+            library.Source("https://example.org/new.xml", "New", ("Talk", "News")),
         ]
         with serve({"https://example.org/new.xml": podcast("New")}):
             results = library.import_sources(self.alice, sources)
@@ -124,7 +124,7 @@ class ImportTest(TestCase):
         Platforms.objects.update_or_create(pk=1, defaults={"podcast": False})
         with serve({"https://example.org/new.xml": podcast("New")}):
             [result] = library.import_sources(
-                self.alice, [opml.Source("https://example.org/new.xml", "New")]
+                self.alice, [library.Source("https://example.org/new.xml", "New")]
             )
         self.assertEqual((result.status, result.reason), ("failed", "platform_off"))
 

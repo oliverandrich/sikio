@@ -6,6 +6,7 @@ A check runs as a task; the page shows it as pending until the task tells the ac
 to load again, through `sikio.live`.
 """
 
+import json
 from dataclasses import dataclass
 from functools import cached_property
 from typing import cast
@@ -21,7 +22,7 @@ from django.utils import translation
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_http_methods
 
-from sikio import library, opml, paths, pictures, tasks
+from sikio import library, opml, paths, pictures, tasks, transfer
 from sikio.feeds import refresh, store
 from sikio.forms import DELIVERIES
 from sikio.models import FeedKind, Subscription, SubscriptionOrder, User
@@ -191,18 +192,26 @@ def import_page(request: HtmxHttpRequest) -> HttpResponse:
             context["error"] = _("This preview has expired. Choose the file again.")
             status = 400
         else:
-            language = translation.get_language() or settings.LANGUAGE_CODE
-            started = tasks.import_opml.enqueue(user.pk, listed, language)
-            # The database backend runs the task later, and its result arrives through the
-            # stream; an immediate backend has finished it already.
-            context["results"] = (
-                started.return_value if started.status == TaskResultStatus.SUCCESSFUL else None
-            )
-            context["stopped"] = started.status == TaskResultStatus.FAILED
-            context["importing"] = True
+            context |= _started(tasks.import_opml, user.pk, listed)
     elif action is not None:
         return HttpResponseBadRequest()
     return render(request, "opml_import.html", context, status=status)
+
+
+def _started(task, user_id: int, values) -> dict:
+    """Queues an import in the request's language; the page's context for waiting on it.
+
+    The database backend runs the task later, and its result arrives through the stream; an
+    immediate backend has finished it already.
+    """
+    language = translation.get_language() or settings.LANGUAGE_CODE
+    started = task.enqueue(user_id, values, language)
+    done = started.status == TaskResultStatus.SUCCESSFUL
+    return {
+        "importing": True,
+        "report": started.return_value if done else None,
+        "stopped": started.status == TaskResultStatus.FAILED,
+    }
 
 
 @require_GET
@@ -212,5 +221,60 @@ def export_opml(request: HttpRequest) -> HttpResponse:
     answer = HttpResponse(opml.export(cast(User, request.user)), content_type="text/xml")
     answer["Content-Disposition"] = 'attachment; filename="sikio-subscriptions.opml"'
     # The file lists the account's subscriptions, so no cache may keep it.
+    answer["Cache-Control"] = "no-store"
+    return answer
+
+
+def _transfer_refused(reason: str) -> str:
+    """Why a file is no library to import, in words; see transfer.TransferError."""
+    match reason:
+        case "too_large":
+            return _("Choose a file smaller than %(megabytes)d MB.") % {
+                "megabytes": transfer.MAX_BYTES // 1_000_000
+            }
+        case "version":
+            return _("This file comes from a newer version of Sikio.")
+        case "too_many":
+            return _(
+                "This library is larger than one import takes: at most %(subscriptions)d "
+                "subscriptions and %(entries)d items."
+            ) % {"subscriptions": transfer.MAX_SUBSCRIPTIONS, "entries": transfer.MAX_ENTRIES}
+        case _:
+            return _("This is not a Sikio library export.")
+
+
+@require_http_methods(["GET", "POST"])
+@login_required
+def transfer_page(request: HtmxHttpRequest) -> HttpResponse:
+    """Moves a library from another Sikio: the export to download, and the import of one.
+
+    The import runs as a task; its result reaches the page through the stream. One import
+    of the account at a time.
+    """
+    user = cast(User, request.user)
+    context: dict = {}
+    if request.method == "POST":
+        upload = request.FILES.get("file")
+        data = upload.read(transfer.MAX_BYTES + 1) if upload else b""
+        try:
+            transfer.parse(data)
+        except transfer.TransferError as error:
+            context["error"] = _transfer_refused(error.reason)
+        else:
+            if tasks.importing(user.pk):
+                context["error"] = _("An import of your library is already running.")
+            else:
+                context |= _started(tasks.import_library, user.pk, data.decode())
+    return render(request, "library_transfer.html", context)
+
+
+@require_GET
+@login_required
+def export_library(request: HttpRequest) -> HttpResponse:
+    """The account's library as a JSON download for another Sikio."""
+    document = json.dumps(transfer.export(cast(User, request.user)), ensure_ascii=False)
+    answer = HttpResponse(document, content_type="application/json")
+    answer["Content-Disposition"] = 'attachment; filename="sikio-library.json"'
+    # The file holds the account's library, so no cache may keep it.
     answer["Cache-Control"] = "no-store"
     return answer

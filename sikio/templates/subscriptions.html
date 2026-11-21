@@ -21,6 +21,9 @@
                 <a id="opml-import-link"
                    href="{% url 'import-opml' %}"
                    class="inline-flex min-h-11 items-center text-link">{% translate "Import OPML" %}</a>
+                <a id="transfer-link"
+                   href="{% url 'transfer' %}"
+                   class="inline-flex min-h-11 items-center text-link">{% translate "Move your library" %}</a>
                 {% if rows %}
                     {# A download, which a boosted swap would put into the page. #}
                     <a id="opml-export-link"

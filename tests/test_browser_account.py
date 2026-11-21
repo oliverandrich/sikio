@@ -175,3 +175,38 @@ class OPMLBrowserTest(LibraryBrowserTestCase):
             self.page.click("#opml-import")
             expect(self.page.locator("#opml-summary")).to_contain_text("1 imported")
         self.assertTrue(Subscription.objects.filter(user=self.user, feed__url=feed).exists())
+
+
+class TransferBrowserTest(LibraryBrowserTestCase):
+    def test_a_library_from_another_account_brings_its_queue_and_progress(self):
+        import json
+
+        from sikio import transfer
+        from sikio.feeds import parser, store
+        from sikio.models import PlaybackState
+
+        self.page.set_viewport_size(WIDE)
+        feed = "https://example.org/late.xml"
+        stored = store.store(parser.parse(podcast("Late Hours"), feed))
+        other = baker.make(User)
+        baker.make(Subscription, user=other, feed=stored.feed)
+        give_states()
+        PlaybackState.objects.filter(user=other).update(
+            status="in_progress", position=600, queue_rank=1
+        )
+        content = json.dumps(transfer.export(other)).encode()
+        with serve({feed: podcast("Late Hours")}):
+            self.page.goto(self.url("/subscriptions/library/"))
+            with self.page.expect_download() as download:
+                self.page.click("#transfer-export")
+            self.assertEqual(download.value.suggested_filename, "sikio-library.json")
+            self.page.set_input_files(
+                "#transfer-file",
+                {"name": "library.json", "mimeType": "application/json", "buffer": content},
+            )
+            self.page.click("#transfer-form button")
+            expect(self.page.locator("#transfer-result")).to_contain_text("1 item restored")
+        self.page.goto(self.url("/queue/"))
+        row = self.page.locator("#page-content article").first
+        expect(row).to_contain_text("One & two")
+        expect(row.locator("[role=progressbar]")).to_be_visible()

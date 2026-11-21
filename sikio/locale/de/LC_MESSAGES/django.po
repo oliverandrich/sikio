@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 13:14+0000\n"
+"POT-Creation-Date: 2026-11-21 13:32+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -118,14 +118,14 @@ msgstr "Tag umbenennen"
 msgid "Delete tag"
 msgstr "Tag löschen"
 
-#: dialogs.py:120 templates/subscriptions.html:133
-#: templates/subscriptions.html:134
+#: dialogs.py:120 templates/subscriptions.html:136
+#: templates/subscriptions.html:137
 msgid "Edit subscription"
 msgstr "Abo bearbeiten"
 
 #: dialogs.py:148 templates/dialogs/subscription.html:63
-#: templates/dialogs/unsubscribe.html:12 templates/subscriptions.html:149
-#: templates/subscriptions.html:150
+#: templates/dialogs/unsubscribe.html:12 templates/subscriptions.html:152
+#: templates/subscriptions.html:153
 msgid "Unsubscribe"
 msgstr "Abo entfernen"
 
@@ -309,15 +309,15 @@ msgid_plural "%(day)s, %(count)d items"
 msgstr[0] "%(day)s, %(count)d Eintrag"
 msgstr[1] "%(day)s, %(count)d Einträge"
 
-#: library.py:65
+#: library.py:66
 msgid "Only the newest"
 msgstr "Nur den neuesten"
 
-#: library.py:66
+#: library.py:67
 msgid "All, oldest first"
 msgstr "Alle, älteste zuerst"
 
-#: library.py:67
+#: library.py:68
 msgid "None"
 msgstr "Keine"
 
@@ -423,15 +423,15 @@ msgstr "Plattformen"
 msgid "Platforms"
 msgstr "Plattformen"
 
-#: opml.py:185
+#: opml.py:169
 msgid "Imported"
 msgstr "Importiert"
 
-#: opml.py:187
+#: opml.py:171
 msgid "Already subscribed, unchanged"
 msgstr "Bereits abonniert, unverändert"
 
-#: opml.py:197
+#: opml.py:181
 #, python-format
 msgid ""
 "%(imported)d imported · %(existing)d already subscribed · %(failed)d failed"
@@ -562,20 +562,20 @@ msgstr "Die YouTube-Suche ist gerade nicht verfügbar."
 msgid "This preview has expired. Look the link up again."
 msgstr "Diese Vorschau ist abgelaufen. Schlag den Link noch einmal nach."
 
-#: subscriptions.py:125
+#: subscriptions.py:126
 msgid "Every active source was checked less than a minute ago."
 msgstr "Alle aktiven Quellen wurden vor weniger als einer Minute abgefragt."
 
-#: subscriptions.py:133
+#: subscriptions.py:134
 msgid "This source was checked less than a minute ago."
 msgstr "Diese Quelle wurde vor weniger als einer Minute abgefragt."
 
-#: subscriptions.py:150
+#: subscriptions.py:151
 #, python-format
 msgid "Choose an OPML file smaller than %(megabytes)d MB."
 msgstr "Wähle eine OPML-Datei kleiner als %(megabytes)d MB."
 
-#: subscriptions.py:155
+#: subscriptions.py:156
 #, python-format
 msgid ""
 "Import up to %(count)d unique sources at a time. Split larger lists into "
@@ -584,17 +584,43 @@ msgstr ""
 "Importiere bis zu %(count)d eindeutige Quellen auf einmal. Teile größere "
 "Listen in kleinere OPML-Dateien."
 
-#: subscriptions.py:159
+#: subscriptions.py:160
 msgid "This OPML file contains no feed URLs."
 msgstr "Diese OPML-Datei enthält keine Feed-URLs."
 
-#: subscriptions.py:161
+#: subscriptions.py:162
 msgid "This is not a valid OPML subscription list."
 msgstr "Das ist keine gültige OPML-Aboliste."
 
-#: subscriptions.py:191
+#: subscriptions.py:192
 msgid "This preview has expired. Choose the file again."
 msgstr "Diese Vorschau ist abgelaufen. Wähle die Datei noch einmal."
+
+#: subscriptions.py:232
+#, python-format
+msgid "Choose a file smaller than %(megabytes)d MB."
+msgstr "Wähle eine Datei kleiner als %(megabytes)d MB."
+
+#: subscriptions.py:236
+msgid "This file comes from a newer version of Sikio."
+msgstr "Diese Datei stammt aus einer neueren Version von Sikio."
+
+#: subscriptions.py:239
+#, python-format
+msgid ""
+"This library is larger than one import takes: at most %(subscriptions)d "
+"subscriptions and %(entries)d items."
+msgstr ""
+"Diese Bibliothek ist größer, als ein Import fasst: höchstens "
+"%(subscriptions)d Abos und %(entries)d Einträge."
+
+#: subscriptions.py:243
+msgid "This is not a Sikio library export."
+msgstr "Das ist kein Export einer Sikio-Bibliothek."
+
+#: subscriptions.py:265
+msgid "An import of your library is already running."
+msgstr "Ein Import deiner Bibliothek läuft bereits."
 
 #: templates/400.html:4 templates/400.html:8
 msgid "Bad request"
@@ -841,7 +867,7 @@ msgstr "Abos"
 
 #: templates/_sidebar.html:33 templates/_sidebar.html:34
 #: templates/add_source.html:8 templates/add_source.html:13
-#: templates/member.html:39 templates/subscriptions.html:163
+#: templates/member.html:39 templates/subscriptions.html:166
 msgid "Add a source"
 msgstr "Quelle hinzufügen"
 
@@ -992,7 +1018,7 @@ msgstr[0] "%(total)s Eintrag"
 msgstr[1] "%(total)s Einträge"
 
 #: templates/library.html:47 templates/library.html:48
-#: templates/subscriptions.html:142 templates/subscriptions.html:143
+#: templates/subscriptions.html:145 templates/subscriptions.html:146
 msgid "Open website"
 msgstr "Website öffnen"
 
@@ -1009,6 +1035,88 @@ msgstr "In %(title)s suchen"
 #: templates/library.html:133
 msgid "Status"
 msgstr "Status"
+
+#: templates/library_transfer.html:8 templates/library_transfer.html:12
+#: templates/subscriptions.html:26
+msgid "Move your library"
+msgstr "Bibliothek umziehen"
+
+#: templates/library_transfer.html:14
+msgid ""
+"Your subscriptions, tags, progress, queue, favourites and settings travel in "
+"one file to another Sikio. Passkeys and sessions stay here."
+msgstr ""
+"Deine Abos, Tags, Fortschritte, Queue, Favoriten und Einstellungen ziehen in "
+"einer Datei zu einem anderen Sikio um. Passkeys und Sitzungen bleiben hier."
+
+#: templates/library_transfer.html:18
+msgid "Export"
+msgstr "Export"
+
+#: templates/library_transfer.html:23
+msgid "Download your library"
+msgstr "Deine Bibliothek herunterladen"
+
+#: templates/library_transfer.html:28 templates/library_transfer.html:43
+#: templates/opml_import.html:59
+msgid "Import"
+msgstr "Importieren"
+
+#: templates/library_transfer.html:40
+msgid "Library file"
+msgstr "Bibliotheksdatei"
+
+#: templates/library_transfer.html:58
+#, python-format
+msgid "%(count)s subscription imported"
+msgid_plural "%(count)s subscriptions imported"
+msgstr[0] "%(count)s Abo importiert"
+msgstr[1] "%(count)s Abos importiert"
+
+#: templates/library_transfer.html:59
+#, python-format
+msgid "%(count)s already subscribed"
+msgid_plural "%(count)s already subscribed"
+msgstr[0] "%(count)s bereits abonniert"
+msgstr[1] "%(count)s bereits abonniert"
+
+#: templates/library_transfer.html:60
+#, python-format
+msgid "%(count)s failed"
+msgid_plural "%(count)s failed"
+msgstr[0] "%(count)s fehlgeschlagen"
+msgstr[1] "%(count)s fehlgeschlagen"
+
+#: templates/library_transfer.html:63
+#, python-format
+msgid "%(count)s item restored"
+msgid_plural "%(count)s items restored"
+msgstr[0] "%(count)s Eintrag wiederhergestellt"
+msgstr[1] "%(count)s Einträge wiederhergestellt"
+
+#: templates/library_transfer.html:64
+#, python-format
+msgid "%(count)s kept as it was"
+msgid_plural "%(count)s kept as they were"
+msgstr[0] "%(count)s blieb unverändert"
+msgstr[1] "%(count)s blieben unverändert"
+
+#: templates/library_transfer.html:65
+#, python-format
+msgid "%(count)s missing"
+msgid_plural "%(count)s missing"
+msgstr[0] "%(count)s fehlt"
+msgstr[1] "%(count)s fehlen"
+
+#: templates/library_transfer.html:75
+msgid "Import stopped. What it added is safe; you can import the file again."
+msgstr ""
+"Import abgebrochen. Was er hinzugefügt hat, bleibt erhalten; du kannst die "
+"Datei erneut importieren."
+
+#: templates/library_transfer.html:78 templates/opml_import.html:85
+msgid "Importing… The result appears here."
+msgstr "Wird importiert … Das Ergebnis erscheint hier."
 
 #: templates/member.html:17
 msgid "Sikio home"
@@ -1035,11 +1143,11 @@ msgstr "Sikio ist freie Open-Source-Software unter der AGPL-3.0."
 msgid "Main navigation"
 msgstr "Hauptnavigation"
 
-#: templates/opml_import.html:8 templates/opml_import.html:12
+#: templates/opml_import.html:8 templates/opml_import.html:13
 msgid "Import subscriptions"
 msgstr "Abos importieren"
 
-#: templates/opml_import.html:14
+#: templates/opml_import.html:15
 msgid ""
 "Choose an OPML file from another app. Sikio shows its sources before it "
 "subscribes to any."
@@ -1047,36 +1155,28 @@ msgstr ""
 "Wähle eine OPML-Datei aus einer anderen App. Sikio zeigt ihre Quellen, bevor "
 "es eine davon abonniert."
 
-#: templates/opml_import.html:29
+#: templates/opml_import.html:30
 msgid "OPML file"
 msgstr "OPML-Datei"
 
-#: templates/opml_import.html:32
+#: templates/opml_import.html:33
 msgid "Show sources"
 msgstr "Quellen zeigen"
 
-#: templates/opml_import.html:41
+#: templates/opml_import.html:42
 #, python-format
 msgid "%(count)s source in this file"
 msgid_plural "%(count)s sources in this file"
 msgstr[0] "%(count)s Quelle in dieser Datei"
 msgstr[1] "%(count)s Quellen in dieser Datei"
 
-#: templates/opml_import.html:58
-msgid "Import"
-msgstr "Importieren"
-
-#: templates/opml_import.html:81
+#: templates/opml_import.html:82
 msgid "Import stopped. Sources already added are safe; you can retry the list."
 msgstr ""
 "Import abgebrochen. Bereits hinzugefügte Quellen bleiben erhalten; du kannst "
 "die Liste erneut importieren."
 
-#: templates/opml_import.html:84
-msgid "Importing… The result appears here."
-msgstr "Wird importiert … Das Ergebnis erscheint hier."
-
-#: templates/opml_import.html:90
+#: templates/opml_import.html:91
 msgid "Export your subscriptions as OPML"
 msgstr "Deine Abos als OPML exportieren"
 
@@ -1142,46 +1242,46 @@ msgid_plural "%(count)s sources"
 msgstr[0] "%(count)s Quelle"
 msgstr[1] "%(count)s Quellen"
 
-#: templates/subscriptions.html:30
+#: templates/subscriptions.html:33
 msgid "Export OPML"
 msgstr "OPML exportieren"
 
-#: templates/subscriptions.html:41
+#: templates/subscriptions.html:44
 msgid "Check all"
 msgstr "Alle abfragen"
 
-#: templates/subscriptions.html:51
+#: templates/subscriptions.html:54
 msgid "Order"
 msgstr "Sortierung"
 
-#: templates/subscriptions.html:89
+#: templates/subscriptions.html:92
 msgid "Polling paused"
 msgstr "Abfrage pausiert"
 
-#: templates/subscriptions.html:91
+#: templates/subscriptions.html:94
 msgid "Checking…"
 msgstr "Wird abgefragt …"
 
-#: templates/subscriptions.html:93
+#: templates/subscriptions.html:96
 msgid "Active"
 msgstr "Aktiv"
 
-#: templates/subscriptions.html:99
+#: templates/subscriptions.html:102
 msgid "Items already imported stay."
 msgstr "Bereits geladene Einträge bleiben erhalten."
 
-#: templates/subscriptions.html:110 templates/subscriptions.html:111
+#: templates/subscriptions.html:113 templates/subscriptions.html:114
 msgid "Check now"
 msgstr "Jetzt abfragen"
 
-#: templates/subscriptions.html:117 templates/subscriptions.html:118
+#: templates/subscriptions.html:120 templates/subscriptions.html:121
 msgid "Pause polling"
 msgstr "Abfrage pausieren"
 
-#: templates/subscriptions.html:125 templates/subscriptions.html:126
+#: templates/subscriptions.html:128 templates/subscriptions.html:129
 msgid "Resume polling"
 msgstr "Abfrage fortsetzen"
 
-#: templates/subscriptions.html:162
+#: templates/subscriptions.html:165
 msgid "Your collection starts with one good source."
 msgstr "Deine Sammlung beginnt mit einer guten Quelle."

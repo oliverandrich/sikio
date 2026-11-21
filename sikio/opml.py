@@ -17,6 +17,7 @@ from django.utils.translation import gettext as _
 
 from sikio.feeds import http, refresh
 from sikio.feeds.parser import InvalidFeedError, reader
+from sikio.library import Source
 from sikio.models import (
     PLATFORM_OFF,
     TAG_NAME_LENGTH,
@@ -41,23 +42,6 @@ class OPMLError(Exception):
     def __init__(self, reason: str) -> None:
         super().__init__(reason)
         self.reason = reason
-
-
-@dataclass(frozen=True)
-class Source:
-    """A feed an OPML file lists, with the names of the folders it stands in."""
-
-    url: str
-    title: str
-    tags: tuple[str, ...] = ()
-
-    def as_dict(self) -> dict:
-        """Plain values, for a signed token or a task's arguments."""
-        return {"url": self.url, "title": self.title, "tags": list(self.tags)}
-
-    @classmethod
-    def from_dict(cls, values: dict) -> Source:
-        return cls(values["url"], values["title"], tuple(values["tags"]))
 
 
 @dataclass
