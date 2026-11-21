@@ -22,9 +22,13 @@
               type="font/woff2"
               crossorigin>
         {% tailwind_css %}
-        {# htmx 4, vendored by `mise run update-htmx`. #}
-        <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
-        <script src="{% static 'vendor/htmx/ext/hx-sse.min.js' %}" defer></script>
+        {% comment %}
+            htmx 4, vendored by `mise run update-htmx`. Without defer, htmx starts at
+            DOMContentLoaded, after the extension registered. Deferred, it starts in a timer,
+            which can run before a late extension script and leaves #live without a stream.
+        {% endcomment %}
+        <script src="{% static 'vendor/htmx/htmx.min.js' %}"></script>
+        <script src="{% static 'vendor/htmx/ext/hx-sse.min.js' %}"></script>
         <script type="module" src="{% static 'js/app.js' %}"></script>
         {% django_htmx_script %}
         {% django_browser_reload_script %}

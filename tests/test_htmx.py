@@ -13,7 +13,8 @@ class HtmxTest(TestCase):
     def test_pages_load_the_vendored_scripts(self):
         response = self.client.get("/login/")
         for path in VENDORED:
-            self.assertContains(response, f'<script src="{settings.STATIC_URL}{path}" defer>')
+            # Not deferred: htmx must start after the extension registered; see base.html.
+            self.assertContains(response, f'<script src="{settings.STATIC_URL}{path}"></script>')
 
     def test_vendored_files_are_static_files(self):
         for path in VENDORED:
