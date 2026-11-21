@@ -41,15 +41,13 @@ test("another session on the dock's entry interrupts it", () => {
   assert.equal(follow(dock, state({})), "interrupt");
 });
 
-test("a mark by hand that ends the session moves on or closes", () => {
+test("a mark by hand that ends the session moves on; next decides how", () => {
   assert.equal(follow(dock, state({ session: null, status: "heard" })), "next");
-  assert.equal(follow(dock, state({ session: null, status: "archived" })), "next");
-  assert.equal(follow(dock, state({ session: null, status: "new" })), "close");
+  assert.equal(follow(dock, state({ session: null, status: "new" })), "next");
 });
 
 test("the dock's own session, another entry and an older state change nothing", () => {
   assert.equal(follow(dock, state({ session: "mine" })), null);
   assert.equal(follow(dock, state({ entry: 8 })), null);
   assert.equal(follow(dock, state({ updated: 99 })), null);
-  assert.equal(follow(dock, state({ session: null, status: "in_progress" })), null);
 });

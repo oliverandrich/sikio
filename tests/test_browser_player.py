@@ -252,6 +252,14 @@ class LiveDockBrowserTest(PlayerBrowserTestCase):
         expect(self.page.locator(f"#player[data-entry='{self.two.pk}']")).to_be_attached()
         self.assertIsNotNone(self.stored(self.two).session_id)
 
+    def test_without_the_stream_a_save_after_a_mark_plays_the_next_entry(self):
+        self.page.route("**/events/**", lambda route: route.abort())
+        PlayerBrowserTestCase.play(self, self.one)
+        playback.mark(self.user, self.one.pk, "heard")
+        self.pause()
+        expect(self.page.locator(f"#player[data-entry='{self.two.pk}']")).to_be_attached()
+        expect(self.page.locator("[data-player-notice]")).to_be_empty()
+
     def test_marking_the_entry_new_elsewhere_closes_the_dock(self):
         self.play(self.one)
         playback.mark(self.user, self.one.pk, "new")

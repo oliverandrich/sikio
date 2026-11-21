@@ -13,6 +13,7 @@ export function createReporter({
   read,
   send,
   onStale,
+  onEnded,
   onTrouble,
   now = Date.now,
   later = setTimeout,
@@ -52,6 +53,10 @@ export function createReporter({
       if (failures >= TROUBLE_AFTER) onTrouble(false);
       failures = 0;
       flush();
+    } else if (status === 410) {
+      // A mark by hand ended the session; no other player took it over.
+      closed = true;
+      onEnded();
     } else if (status === 409 || status === 404) {
       closed = true;
       onStale();

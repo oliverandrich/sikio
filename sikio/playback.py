@@ -40,7 +40,11 @@ class StaleSessionError(Exception):
 
 
 class EndedSessionError(StaleSessionError):
-    """No session owns the entry any more, as after a mark by hand."""
+    """No session owns the entry any more, as after a mark by hand. `state` tells how it ended."""
+
+    def __init__(self, state: PlaybackState) -> None:
+        super().__init__()
+        self.state = state
 
 
 @dataclass(frozen=True)
@@ -223,7 +227,7 @@ def _owned(user: User, entry_id: int, session: uuid.UUID | None) -> PlaybackStat
     """
     state = _locked(user, entry_id)
     if session is not None and state.session_id is None:
-        raise EndedSessionError
+        raise EndedSessionError(state)
     if session is None or state.session_id != session:
         raise StaleSessionError
     return state

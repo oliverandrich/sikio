@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The player's endpoints. Each but progress answers with the dock for #player-dock.
 
-progress answers 204 when saved, 409 for a stale session, 400 for an invalid sample and 404
-for an entry out of reach. The browser's sendBeacon cannot set headers, so the final sample
-carries its CSRF token in the body as csrfmiddlewaretoken.
+progress answers 204 when saved, 409 for a stale session, 410 for a session a mark ended, 400 for
+an invalid sample and 404 for an entry out of reach. The browser's sendBeacon cannot set headers,
+so the final sample carries its CSRF token in the body as csrfmiddlewaretoken.
 """
 
 import json
@@ -22,7 +22,7 @@ from django.views.decorators.http import require_GET, require_POST
 from sikio import live, paths, pictures, playback
 from sikio.library import Filters
 from sikio.forms import ProgressForm, SessionForm, StartForm, StopForm
-from sikio.models import Entry, PlaybackState, User
+from sikio.models import Entry, PlaybackState, PlaybackStatus, User
 from sikio.playback import EndedSessionError, StaleSessionError
 from sikio.face import Face
 from sikio.feeds import chapters
@@ -161,6 +161,8 @@ def progress(request: HttpRequest) -> HttpResponse:
     data = form.cleaned_data
     try:
         playback.save(cast(User, request.user), data["entry"], data["session"], data["sample"])
+    except EndedSessionError:
+        return HttpResponse(status=410)
     except StaleSessionError:
         return HttpResponse(status=409)
     except Entry.DoesNotExist:
@@ -179,9 +181,10 @@ def next_entry(request: HttpRequest) -> HttpResponse:
     entry_id = data["entry"]
     try:
         playback.stop(user, entry_id, data["session"], data["sample"])
-    except EndedSessionError:
-        # A mark by hand ended the session, and the dock moves on as after the end.
-        pass
+    except EndedSessionError as ended:
+        # A mark by hand ended the session: new closes the dock, heard or archived moves on.
+        if ended.state.status == PlaybackStatus.NEW:
+            return _dock(request)
     except StaleSessionError:
         return _dock(request, notice=_interrupted())
     except Entry.DoesNotExist:

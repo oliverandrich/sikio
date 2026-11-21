@@ -204,7 +204,7 @@ One session owns an entry at a time; each start opens a new one.
 `save()` refuses another session and a sample whose sequence is not above the stored one.
 `Sample` refuses values outside the database bounds.
 `sikio/player.py` serves the endpoints under `/player/`; each answers with `_player.html` for `#player-dock`.
-`POST /player/progress/` answers 204, 409 for a stale session, 400 or 404.
+`POST /player/progress/` answers 204, 409 for a stale session, 410 for a session a mark ended, 400 or 404.
 `sendBeacon` cannot set headers, so the final sample sends the CSRF token as `csrfmiddlewaretoken`.
 `GET /player/` rejoins after a reload: paused while the session still owns the entry.
 `next` and `close` carry the player's last sample, so it cannot arrive after the session ended.
@@ -231,9 +231,10 @@ The detail's chapters play their entry from their start; `assets/js/chapters.mjs
 The player never moves in the DOM, since a moved iframe loads again.
 `sikio.live.playback()` tells the account's docks of each `start()` and of a `mark()` that ends a session.
 `follow()` in `assets/js/player.mjs` decides: another session interrupts the dock at once.
-A mark by hand ends the session; heard or archived plays the next entry, new closes the dock.
+A mark by hand ends the session, and the dock posts to `/player/next/` without a sample.
 The dock ignores its own session and any state older than its `data-updated`.
-`/player/next/` treats a session a mark ended like the end of the entry, not as a takeover.
+`/player/next/` then starts the next entry after heard or archived, and empties the dock after new.
+A save that arrives before the event gets 410, and the dock moves on through `/player/next/` as well.
 A YouTube entry plays in the youtube-nocookie embed, with `origin` from `SITE_URL`.
 `assets/js/youtube.mjs` wraps the IFrame API in `YouTubeMedia`, which acts like a media element.
 The embed keeps YouTube's controls and Media Session.

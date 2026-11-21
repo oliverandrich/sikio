@@ -50,13 +50,12 @@ export function fields(values) {
 
 // What the dock does with a playback event of the account, from sikio.live.playback(): its own
 // session, another entry and a state older than the dock change nothing. Another session took
-// the entry over; a mark by hand ended the session, and the dock moves on as after the end.
+// the entry over; a mark by hand ended the session, and the dock moves on through next, whose
+// answer depends on the mark.
 export function follow(dock, state) {
   if (String(state.entry) !== dock.entry || state.session === dock.session) return null;
   if (state.updated < Number(dock.updated)) return null;
-  if (state.session) return "interrupt";
-  if (state.status === "heard" || state.status === "archived") return "next";
-  return state.status === "new" ? "close" : null;
+  return state.session ? "interrupt" : "next";
 }
 
 const asForm = (values) => new URLSearchParams(fields(values));
@@ -112,6 +111,7 @@ export function mountPlayer(player) {
     read: () => ({ position: media.currentTime, duration: media.duration }),
     send: (sample) => post(player.dataset.progress, sample).then((response) => response.status),
     onStale: interrupt,
+    onEnded: () => moveOn(),
     onTrouble: (trouble) => say(trouble ? player.dataset.trouble : ""),
     sequence,
   });
@@ -126,6 +126,12 @@ export function mountPlayer(player) {
     media.pause();
     storage.write(null);
     dockAjax("POST", url, { ...ids, ...last });
+  };
+  // A mark by hand ended the session, so next carries no sample. The server answers with the
+  // following entry, or an empty dock for an entry marked new.
+  const moveOn = () => {
+    finished = true;
+    finish(player.dataset.next);
   };
   // sendBeacon cannot set headers, so the token travels in the body.
   const leave = () => {
@@ -207,15 +213,12 @@ export function mountPlayer(player) {
         embed?.requestFullscreen?.().catch(() => {});
       }
     },
-    // A playback event of the account; the session is over, so next and close send no sample.
+    // A playback event of the account.
     follow(state) {
       if (finished) return;
       const action = follow(player.dataset, state);
       if (action === "interrupt") interrupt();
-      else if (action) {
-        finished = true;
-        finish(player.dataset[action]);
-      }
+      else if (action === "next") moveOn();
     },
     // A new start replaced the dock: the old session ends with its last sample.
     unmount() {

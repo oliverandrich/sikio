@@ -16,6 +16,7 @@ const setup = ({ position = 10, duration = 100, sequence = 0 } = {}) => {
     send: (sample) =>
       new Promise((resolve, reject) => sent.push({ sample, resolve, reject })),
     onStale: () => events.push("stale"),
+    onEnded: () => events.push("ended"),
     onTrouble: (trouble) => events.push(trouble ? "trouble" : "fine"),
     now: () => clock.now,
     later: (callback, delay) => timers.push({ callback, delay }),
@@ -89,6 +90,15 @@ test("a conflict stops the reporter", async () => {
   reporter.save();
   await answer(409);
   assert.deepEqual(events, ["stale"]);
+  reporter.save({ force: true });
+  assert.equal(sent.length, 1);
+});
+
+test("a session that a mark ended stops the reporter without a takeover", async () => {
+  const { reporter, sent, events, answer } = setup();
+  reporter.save();
+  await answer(410);
+  assert.deepEqual(events, ["ended"]);
   reporter.save({ force: true });
   assert.equal(sent.length, 1);
 });

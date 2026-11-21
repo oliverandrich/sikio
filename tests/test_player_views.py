@@ -192,6 +192,11 @@ class ProgressViewTest(PlayerViewTestCase):
         self.assertEqual(self.progress(sequence=2).status_code, 409)
         self.assertEqual(self.progress(sequence=3, session=str(uuid.uuid4())).status_code, 409)
 
+    def test_a_session_a_mark_ended_is_gone(self):
+        session = self.session()
+        playback.mark(self.alice, self.one.pk, PlaybackStatus.HEARD)
+        self.assertEqual(self.progress(session=session).status_code, 410)
+
     def test_invalid_values_are_a_bad_request(self):
         for fields in (
             {"position": "-1"},
@@ -264,6 +269,14 @@ class NextViewTest(PlayerViewTestCase):
         playback.start(self.alice, self.one.pk)
         page = self.next(stale)
         self.assertContains(page, "changed in another player")
+        self.assertIsNone(self.stored(self.two).session_id)
+
+    def test_after_a_mark_as_new_ended_the_session_the_dock_empties(self):
+        ended = self.session()
+        playback.mark(self.alice, self.one.pk, PlaybackStatus.NEW)
+        page = self.next(ended)
+        self.assertNotContains(page, "data-session")
+        self.assertNotContains(page, 'id="player-notice"')
         self.assertIsNone(self.stored(self.two).session_id)
 
     def test_after_a_mark_by_hand_ended_the_session_the_next_entry_starts(self):
