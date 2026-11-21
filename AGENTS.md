@@ -42,7 +42,8 @@ mise run scheduler       # enqueue @cron tasks on their schedule
 mise run manage <args>   # any other manage.py command
 mise run lint            # pre-commit: ruff, basedpyright, django-upgrade, djade
 mise run test            # test suite with coverage
-mise run test-browser    # browser tests in Chromium, tagged browser
+mise run test-browser    # build the CSS, then the browser tests in Chromium, tagged browser
+mise run css             # build assets/css/tailwind.css once
 mise run messages        # update and compile the German catalogues
 ```
 

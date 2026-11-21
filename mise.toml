@@ -90,9 +90,14 @@ run = [
   "node --test assets/js/*.test.mjs ithibati/static/ithibati/*.test.mjs",
 ]
 
+[tasks.css]
+description = "Build assets/css/tailwind.css once"
+run = "uv run python manage.py tailwind build"
+
 [tasks.test-browser]
 description = "Run the browser tests in Chromium; `uv run python -m playwright install chromium` first"
-depends = ["compilemessages"]
+# Browser tests read computed styles, so they need the CSS of the current templates.
+depends = ["compilemessages", "css"]
 run = "uv run python manage.py test --tag browser"
 
 [tasks.lint]
