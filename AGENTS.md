@@ -549,6 +549,7 @@ Deployments run behind Caddy, which terminates TLS and compresses responses.
 Outside `DEBUG` Sikio trusts `X-Forwarded-Proto` (`SECURE_PROXY_SSL_HEADER`), so the proxy must be the only way in.
 Without it, the CSRF check refuses every POST from the browser's https origin.
 Cookies are `Secure` and plain HTTP redirects to HTTPS; `SECURE_HSTS_SECONDS` (default 0) is the operator's choice.
+The build skips the system checks, since they need runtime settings such as `SITE_URL`.
 The test runner sets a picture directory and no HTTPS redirect, so the suite runs without `.env` as in CI.
 Outside `DEBUG`, granian serves `STATIC_ROOT` itself with a one-year cache.
 `collectstatic` keeps only files with a content hash in their name, plus the manifest.

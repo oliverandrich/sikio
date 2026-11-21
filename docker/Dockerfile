@@ -49,8 +49,8 @@ FROM python-base AS builder-base
 WORKDIR /app
 COPY . /app
 
-# Build static files
-RUN python manage.py tailwind build
+# Build static files. The system checks need runtime settings such as SITE_URL, which a build has not.
+RUN python manage.py tailwind build --skip-checks
 RUN python manage.py collectstatic --no-input
 
 # Compile translation files
