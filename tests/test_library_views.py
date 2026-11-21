@@ -225,6 +225,14 @@ class ListRowsTest(LibraryViewTestCase):
         self.assertEqual(self.client.get(f"/inbox/{theirs.pk}/").status_code, 404)
         self.assertEqual(self.client.get("/inbox/999999/").status_code, 404)
 
+    def test_a_live_reload_of_an_item_that_left_shows_the_list_at_its_address(self):
+        gone = f"/inbox/{self.items[0].pk}/"
+        self.items[0].delete()
+        page = self.client.get(gone, headers={"HX-Request": "true", "X-Live-Reload": "true"})
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page["HX-Replace-Url"], "/inbox/")
+        self.assertContains(page, f'id="entries-{self.items[1].pk}"')
+
     def test_a_row_shows_its_source_outside_the_feed(self):
         item = self.items[0]
         self.assertContains(self.get("/inbox/"), "data-source")

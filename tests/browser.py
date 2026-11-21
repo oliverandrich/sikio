@@ -9,8 +9,10 @@ from django.contrib.staticfiles.handlers import ASGIStaticFilesHandler
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.test import tag
 from django.urls import reverse
+from django_pg_sse import broadcast_json
 from playwright.sync_api import Request, sync_playwright
 
+from sikio import live
 from tests.asgi_server import AsgiLiveServerThread
 
 
@@ -51,10 +53,9 @@ class BrowserTestCase(StaticLiveServerTestCase):
         # Requests in flight besides the event stream, which stays open; see settle().
         self.pending = set()
         self.stream = self.url(reverse("pg_sse:stream"))
-        # Not window.live: an element's id names a global, which #live would answer.
+        # See wait_for_stream().
         self.page.add_init_script(
-            "document.addEventListener('htmx:sse:after:connection',"
-            " () => (window.streaming = true))"
+            "document.addEventListener('probe', () => (window.probed = true))"
         )
         self.page.on("request", self._sent)
         self.page.on("requestfinished", self._ended)
@@ -62,11 +63,21 @@ class BrowserTestCase(StaticLiveServerTestCase):
 
     def tearDown(self):
         self.context.close()
+        # The flush after the test must not meet a request the closed page left running.
+        self.server_thread.wait_until_idle()
         self.assertEqual(self.page_errors, [])
 
-    def wait_for_stream(self) -> None:
-        """Waits until the page's event stream is open; a change before it would go unseen."""
-        self.page.wait_for_function("() => window.streaming")
+    def wait_for_stream(self, user_id: int) -> None:
+        """Waits until the page's stream receives the account's events; one before would be lost.
+
+        htmx reports the connection with the response headers, before the server subscribes the
+        stream. A probe event that arrives proves the subscription.
+        """
+        deadline = time.monotonic() + 10
+        while not self.page.evaluate("window.probed"):
+            self.assertLess(time.monotonic(), deadline, "the stream never received an event")
+            broadcast_json(live.topic(user_id), {}, event="probe")
+            self.page.wait_for_timeout(100)
 
     def _sent(self, request: Request) -> None:
         if not request.url.startswith(self.stream):

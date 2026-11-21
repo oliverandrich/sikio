@@ -211,7 +211,7 @@ def _tell(user: User, state: PlaybackState, before: tuple[tuple, tuple]) -> None
     if row != before[1]:
         live.progressed(user, rows.from_state(state))
     if lists != before[0]:
-        live.counts(user)
+        live.changed([user.pk])
 
 
 def _status(state: PlaybackState, sample: Sample) -> str:
@@ -290,7 +290,7 @@ def enqueue(user: User, entry_id: int, at: Literal["first", "last"]) -> Playback
         state = _locked(user, entry_id)
         state.queue_rank = _rank(user, at)
         state.save(update_fields=["queue_rank", "updated_at"])
-        live.counts(user)
+        live.changed([user.pk])
         return state
 
 
@@ -300,7 +300,7 @@ def dequeue(user: User, entry_id: int) -> PlaybackState:
         state = _locked(user, entry_id)
         state.queue_rank = None
         state.save(update_fields=["queue_rank", "updated_at"])
-        live.counts(user)
+        live.changed([user.pk])
         return state
 
 
@@ -349,6 +349,7 @@ def move(user: User, entry_id: int, index: int) -> PlaybackState:
             rank = _between(list(others.all()), index)
         state.queue_rank = rank
         state.save(update_fields=["queue_rank", "updated_at"])
+        live.changed([user.pk])
         return state
 
 
@@ -442,7 +443,7 @@ def mark_all(
             ],
         )
         if ids:
-            live.counts(user)
+            live.changed([user.pk])
         return len(ids)
 
 

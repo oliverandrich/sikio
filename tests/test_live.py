@@ -2,13 +2,18 @@
 import json
 from datetime import UTC, datetime
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 from django_pg_sse.models import StreamEvent
 
-from sikio import live, playback
+from model_bakery import baker
+
+from sikio import library, live, playback
+from sikio.feeds import store
 from sikio.playback import Sample
-from sikio.models import Entry
+from sikio.models import Entry, PlaybackState, Subscription, Tag, User
+from tests.test_feeds_store import entry as parsed_entry
+from tests.test_feeds_store import feed as parsed_feed
 from tests.test_playback import PlaybackTestCase
 
 
@@ -131,3 +136,117 @@ class CountsEventTest(PlaybackTestCase):
         with self.captureOnCommitCallbacks(execute=True):
             playback.enqueue(self.alice, self.one.pk, "last")
         self.assertRegex(self.counts(), r'id="view-queue-count"[^>]*>1<')
+
+
+class LibraryChangedTest(PlaybackTestCase):
+    """Every change of what a list holds tells the account's pages to load it again."""
+
+    def told(self, user=None) -> int:
+        return StreamEvent.objects.filter(
+            topic=f"user:{(user or self.alice).pk}", event="library-changed", latest="library"
+        ).count()
+
+    def test_playback_changes_tell_and_a_save_within_the_status_does_not(self):
+        session = playback.start(self.alice, self.one.pk).session_id
+        with self.captureOnCommitCallbacks(execute=True):
+            playback.save(self.alice, self.one.pk, session, Sample(1, 600, 3600))
+        self.assertEqual(self.told(), 1)
+        with self.captureOnCommitCallbacks(execute=True):
+            playback.save(self.alice, self.one.pk, session, Sample(2, 700, 3600))
+        self.assertEqual(self.told(), 1)
+        for change in (
+            lambda: playback.mark(self.alice, self.two.pk, "heard"),
+            lambda: playback.enqueue(self.alice, self.three.pk, "last"),
+            lambda: playback.move(self.alice, self.three.pk, 0),
+            lambda: playback.dequeue(self.alice, self.three.pk),
+            lambda: playback.favourite(self.alice, self.three.pk, starred=True),
+        ):
+            before = self.told()
+            with self.captureOnCommitCallbacks(execute=True):
+                change()
+            self.assertEqual(self.told(), before + 1)
+
+    def test_the_event_names_the_tab_whose_request_changed_the_list(self):
+        self.client.force_login(self.alice)
+        url = f"/inbox/{self.one.pk}/"
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(url, {"action": "mark", "status": "heard"}, headers={"X-Tab": "t1"})
+        with self.captureOnCommitCallbacks(execute=True):
+            playback.mark(self.alice, self.two.pk, "heard")
+        events = StreamEvent.objects.filter(event="library-changed").order_by("id")
+        self.assertEqual(
+            [json.loads(data) for data in events.values_list("data", flat=True)],
+            [{"tab": "t1"}, {"tab": None}],
+        )
+
+    def test_clearing_who_saved_an_entry_tells_those_accounts(self):
+        self.alice.saved.add(self.elsewhere())
+        entry = self.alice.saved.get()
+        with self.captureOnCommitCallbacks(execute=True):
+            entry.saved_by.clear()
+        self.assertEqual(self.told(), 1)
+
+    def test_one_transaction_tells_each_account_once(self):
+        subscription = Subscription.objects.get(user=self.alice, feed=self.feed)
+        with self.captureOnCommitCallbacks(execute=True):
+            library.configure(
+                self.alice,
+                subscription.pk,
+                name="Renamed",
+                delivery="inbox",
+                shorts=False,
+                tags=["Talk", "News"],
+            )
+        self.assertEqual(self.told(), 1)
+        counts = StreamEvent.objects.filter(topic=f"user:{self.alice.pk}", latest="counts")
+        self.assertEqual(counts.count(), 1)
+
+    def test_subscription_and_tag_changes_tell_the_account(self):
+        subscription = Subscription.objects.get(user=self.alice, feed=self.feed)
+        for change in (
+            lambda: library.configure(
+                self.alice,
+                subscription.pk,
+                name="Renamed",
+                delivery="inbox",
+                shorts=False,
+                tags=["Talk"],
+            ),
+            lambda: Tag.objects.filter(user=self.alice).delete(),
+            lambda: library.unsubscribe(self.alice, subscription.pk),
+        ):
+            before = self.told()
+            with self.captureOnCommitCallbacks(execute=True):
+                change()
+            self.assertGreater(self.told(), before)
+        self.assertEqual(self.told(self.bob), 0)
+
+
+class FeedChangedTest(TestCase):
+    def test_new_entries_tell_every_subscriber_and_a_poll_without_any_tells_none(self):
+        stored = store.store(parsed_feed(parsed_entry("one")))
+        alice, bob = baker.make(User, _quantity=2)
+        for user in (alice, bob):
+            baker.make(Subscription, user=user, feed=stored.feed)
+        events = StreamEvent.objects.filter(event="library-changed")
+        with self.captureOnCommitCallbacks(execute=True):
+            store.store(parsed_feed(parsed_entry("one")))
+        self.assertEqual(events.count(), 0)
+        with self.captureOnCommitCallbacks(execute=True):
+            store.store(parsed_feed(parsed_entry("one"), parsed_entry("two")))
+        self.assertEqual(
+            sorted(events.values_list("topic", flat=True)), [f"user:{alice.pk}", f"user:{bob.pk}"]
+        )
+
+    def test_removed_entries_tell_the_accounts_that_held_them(self):
+        stored = store.store(parsed_feed(parsed_entry("one")))
+        alice = baker.make(User)
+        PlaybackState.objects.create(user=alice, entry=Entry.objects.get(feed=stored.feed))
+        with self.captureOnCommitCallbacks(execute=True):
+            store.remove_entries(Entry.objects.filter(feed=stored.feed))
+        self.assertEqual(
+            list(
+                StreamEvent.objects.filter(event="library-changed").values_list("topic", flat=True)
+            ),
+            [f"user:{alice.pk}"],
+        )

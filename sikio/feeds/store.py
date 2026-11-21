@@ -17,6 +17,7 @@ from django.db.models import Max, Q, QuerySet
 from django.utils import timezone
 
 from sikio.feeds import parser, schedule
+from sikio.signals import library_changed
 from sikio.feeds.parser import ParsedEntry, ParsedFeed
 from sikio.models import (
     BlockedEntry,
@@ -217,14 +218,20 @@ def deliver(feed: Feed, entries: list[Entry]) -> None:
         .order_by("user")
         .values_list("user", "delivery", "shorts")
     )
+    reached = []
     for user_id, delivery, shorts in subscriptions:
         shown = [entry.pk for entry in entries if shorts or not entry.short]
+        if not shown:
+            continue
+        reached.append(user_id)
         if delivery == Delivery.QUEUE:
             append_to_queue(user_id, shown)
         elif delivery == Delivery.SKIP:
             archive(user_id, shown, now)
         else:
             add_new(user_id, shown)
+    if reached:
+        library_changed.send(sender=deliver, users=reached)
 
 
 def append_to_queue(user_id: int, entry_ids: Sequence[int]) -> None:
@@ -296,4 +303,10 @@ def remove_entries(entries: QuerySet[Entry]) -> None:
             [BlockedEntry(feed_id=feed, external_id=external) for _, feed, external in removed],
             ignore_conflicts=True,
         )
-        Entry.objects.filter(pk__in=[pk for pk, _, _ in removed]).delete()
+        ids = [pk for pk, _, _ in removed]
+        # Every entry an account sees has a state, so the states name the accounts it left.
+        holders = PlaybackState.objects.filter(entry__in=ids).values_list("user", flat=True)
+        users = list(holders.distinct())
+        Entry.objects.filter(pk__in=ids).delete()
+        if users:
+            library_changed.send(sender=remove_entries, users=users)

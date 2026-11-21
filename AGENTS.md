@@ -316,7 +316,18 @@ It lies outside `#page-content`, so navigation keeps it open.
 `live.counts()` sends every count of the sidebar out of band; a count of zero stays in the page, hidden.
 Their markup does not depend on the page's filters, so one message fits every page.
 `sikio.playback` sends the progress when the row would show it differently, about once a minute while playing.
-It sends the counts when an entry's status or queue rank changed.
+It calls `live.changed()` when an entry's status or queue rank changed, and on every queue change.
+`live.changed()` sends the counts and the event `library-changed`.
+Modules that `sikio.live` imports, such as `library` and `store`, send the signal `sikio.signals.library_changed` instead.
+Receivers in `sikio/receivers.py` call it for subscriptions, tags, saved and starred entries, the admin included.
+`store.deliver()` tells every account that received new entries; `store.remove_entries()` every account that held them.
+`assets/js/live.mjs` loads a library page again on `library-changed`, swapping `#page-content` with `outerMorph`.
+The first change reloads at once; changes within the next second reload once after it.
+An open dialog or a focused field in `#page-content` holds the reload until it closes or loses the focus.
+One transaction tells each account once, however many receivers call `live.changed()`.
+The reload sends `X-Live-Reload`; an item that left the library then gives way to its list, through `HX-Replace-Url`.
+Every htmx request from `#page-content` sends the tab's id as `X-Tab`, since its answer updates the page itself.
+`live.TabMiddleware` puts it into the event, and that tab ignores it.
 
 `broadcast(topic, data)` sends after the current transaction commits; a rollback sends nothing.
 Render HTML from a template partial, such as `render_to_string("chat.html#message", context)`.
@@ -425,6 +436,9 @@ Changes to templates, CSS and JavaScript are also checked in a browser, with com
 Browser tests carry `@tag("browser")` and run against `StaticLiveServerTestCase` in Chromium.
 Its server runs the project over ASGI in granian's embedded server, `tests/asgi_server.py`.
 Django's own live server speaks WSGI, which cannot stream server-sent events.
+htmx reports a stream as connected before the server subscribes it; `wait_for_stream()` sends probe events until one arrives.
+`tearDown()` waits until the server answers no request, so a beacon of the closed page cannot meet the flush.
+Playwright's `networkidle` never comes with an open stream; `settle()` waits for the other requests instead.
 `mise run test` leaves them out; `mise run test-browser` runs them, and CI runs both.
 Browser tests subclass `tests.browser.BrowserTestCase`, which opens one page per test.
 Chromium's virtual authenticator holds passkeys from `ithibati.tests.test_backend.enrol`.

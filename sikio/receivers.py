@@ -1,10 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Signal receivers that keep every entry an account sees with a playback state."""
+"""Signal receivers: every entry an account sees keeps a playback state, and every change of
+what the account's lists hold reaches its open pages through sikio.live.
 
-from django.db.models.signals import m2m_changed
+The receivers cover the admin and every other path that saves or deletes these rows.
+"""
 
+from django.db.models.signals import m2m_changed, post_delete, post_save
+
+from sikio import live
 from sikio.feeds import store
-from sikio.models import User
+from sikio.models import Subscription, Tag, User
+from sikio.signals import library_changed
 
 
 def give_states(sender, instance, action, reverse, pk_set, **kwargs) -> None:
@@ -22,6 +28,39 @@ def give_states(sender, instance, action, reverse, pk_set, **kwargs) -> None:
         store.add_new(instance.pk, list(pk_set))
 
 
+def owner_changed(sender, instance, action="", **kwargs) -> None:
+    """A subscription or a tag of the account was saved or deleted, or a subscription's tags
+    changed; `instance` is either, both carry the account."""
+    if action in ("", "post_add", "post_remove", "post_clear"):
+        live.changed([instance.user_id])
+
+
+def choice_changed(sender, instance, action, reverse, pk_set, **kwargs) -> None:
+    """An entry was saved or starred, or no longer is."""
+    if not reverse:
+        # `instance` is the account.
+        if action in ("post_add", "post_remove", "post_clear"):
+            live.changed([instance.pk])
+    elif action in ("post_add", "post_remove"):
+        # `instance` is the entry and `pk_set` the accounts.
+        live.changed(list(pk_set))
+    elif action == "pre_clear":
+        # A clear names no accounts, so they are read before it; the event waits for the commit.
+        live.changed(list(sender.objects.filter(entry=instance).values_list("user", flat=True)))
+
+
+def users_changed(sender, users, **kwargs) -> None:
+    live.changed(users)
+
+
 def connect() -> None:
     for relation in (User.saved.through, User.favourites.through):
         m2m_changed.connect(give_states, sender=relation, dispatch_uid=f"states-{relation}")
+        m2m_changed.connect(choice_changed, sender=relation, dispatch_uid=f"live-{relation}")
+    for model in (Subscription, Tag):
+        for signal in (post_save, post_delete):
+            signal.connect(owner_changed, sender=model, dispatch_uid=f"live-{model.__name__}")
+    m2m_changed.connect(
+        owner_changed, sender=Subscription.tags.through, dispatch_uid="live-subscription-tags"
+    )
+    library_changed.connect(users_changed, dispatch_uid="live-library-changed")

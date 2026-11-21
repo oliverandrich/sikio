@@ -12,7 +12,7 @@ import { TARGET, needsFullLoad } from "./page_fallback.mjs";
 import { mountChapters } from "./chapters.mjs";
 import { openDialog } from "./dialogs.mjs";
 import { schedulePlacement, unwatchPlayer, watchPlayer } from "./dock_place.mjs";
-import { listen } from "./live.mjs";
+import { busy, createReloader, fromOtherTab, listen, reloadPage, sendTab } from "./live.mjs";
 import { markSelected, mountToggle, openList, selectFirst } from "./list.mjs";
 import { mountQueue } from "./queue_sort.mjs";
 import {
@@ -35,6 +35,7 @@ const hasTarget = (text) =>
 
 document.addEventListener("htmx:config:request", sendToken);
 document.addEventListener("htmx:config:request", sendPlaying);
+document.addEventListener("htmx:config:request", sendTab);
 document.addEventListener("htmx:after:request", (event) => {
   const { ctx } = event.detail;
   if (!needsFullLoad(ctx, hasTarget)) return;
@@ -54,7 +55,14 @@ register("[data-share-url]", { mount: mountShare });
 register("[data-toggle]", { mount: mountToggle });
 register("#player", { mount: mountPlayer, unmount: unmountPlayer });
 register("#player-dock", { mount: rejoinPlayer });
-register("#live", { mount: (stream) => listen(stream, { playback: followPlayback }) });
+const reloader = createReloader({ reload: reloadPage, blocked: busy });
+register("#live", {
+  mount: (stream) =>
+    listen(stream, {
+      playback: followPlayback,
+      "library-changed": fromOtherTab(() => reloader.changed()),
+    }),
+});
 register("#audio-cue", { mount: mountAudioCue });
 register("#item-chapters", { mount: (list) => mountChapters(list, startEntry) });
 register(".video-cue[data-play-entry]", { mount: mountVideoCue });
@@ -65,6 +73,9 @@ document.addEventListener("htmx:after:swap", schedulePlacement);
 window.addEventListener("resize", schedulePlacement);
 document.addEventListener("keydown", onReaderKey);
 document.addEventListener("keydown", onPlayerKey);
+// A dialog's close event does not bubble; the focus has moved by the next task.
+document.addEventListener("close", () => reloader.freed(), true);
+document.addEventListener("focusout", () => setTimeout(() => reloader.freed()));
 update();
 storeZone();
 schedulePlacement();

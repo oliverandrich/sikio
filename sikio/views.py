@@ -177,9 +177,13 @@ def library(
         window = rows.batch(user, filters, after=after, before=before)
         context |= {"window": window, "rows": rows.rows(window, filters, name=title, selected=item)}
         return render(request, "library.html#rows", context)
-    selected = None
+    selected, left = None, False
     if item is not None and (selected := library_queries.entry(user, item)) is None:
-        raise Http404
+        # assets/js/live.mjs loads the page again after a change elsewhere; an item that left
+        # the library gives way to its list, at the list's address.
+        if not request.headers.get("X-Live-Reload"):
+            raise Http404
+        item, left = None, True
     if selected and request.GET.get("part") == "reading":
         # The detail came without a chapters file; this request waits for its fetch.
         reading = {"detail": detail.read(selected, filters, fetch=True)}
@@ -223,7 +227,10 @@ def library(
         "total": _total(user, filters, counts),
         "sidebar": sidebar.sidebar(user, filters, counts),
     }
-    return render(request, "library.html", context, status=code)
+    response = render(request, "library.html", context, status=code)
+    if left:
+        response["HX-Replace-Url"] = links["list_url"]
+    return response
 
 
 def _bind(

@@ -222,7 +222,7 @@ class LiveDockBrowserTest(PlayerBrowserTestCase):
 
     def play(self, entry: Entry) -> None:
         super().play(entry)
-        self.wait_for_stream()
+        self.wait_for_stream(self.user.pk)
         self.pause()
         self.eventually(lambda: self.stored(entry).sequence > 0)
         # A late save would learn of the change through its 409; only the stream may tell it.
@@ -231,7 +231,7 @@ class LiveDockBrowserTest(PlayerBrowserTestCase):
     def test_a_late_extension_script_still_opens_the_stream(self):
         self.page.route("**/hx-sse.min.js", lambda route: (time.sleep(0.5), route.continue_()))
         self.page.goto(self.url(f"/queue/{self.one.pk}/"))
-        self.wait_for_stream()
+        self.wait_for_stream(self.user.pk)
 
     def test_another_player_taking_over_interrupts_this_one_at_once(self):
         self.play(self.one)

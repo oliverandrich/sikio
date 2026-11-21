@@ -8,3 +8,71 @@ export function listen(stream, handlers) {
     stream.addEventListener(name, (event) => handle(JSON.parse(event.detail.data)));
   }
 }
+
+// Coalesces changes as Sikio's Elixir version did: the first reloads at once and opens a
+// window of `wait` ms; changes within it reload once when it closes. While `blocked()`, a change
+// waits for `freed()`.
+export function createReloader({ reload, blocked, later = setTimeout, wait = 1000 }) {
+  let open = false;
+  let pending = false;
+  const run = () => {
+    if (blocked()) {
+      pending = true;
+      return;
+    }
+    pending = false;
+    open = true;
+    reload();
+    later(() => {
+      open = false;
+      if (pending) run();
+    }, wait);
+  };
+  return {
+    changed() {
+      if (open) pending = true;
+      else run();
+    },
+    freed() {
+      if (pending && !open) run();
+    },
+  };
+}
+
+// A library page loads again in place; morphing keeps the scroll position, the focus and
+// unchanged elements. The header tells the view to answer an item that left with its list.
+export function reloadPage() {
+  if (!document.getElementById("list-scroll")) return;
+  globalThis.htmx.ajax("GET", window.location.href, {
+    target: "#page-content",
+    select: "#page-content",
+    swap: "outerMorph",
+    headers: { "X-Live-Reload": "true" },
+  });
+}
+
+// A reload would replace an open dialog's form, and the value of a field one types into.
+export function busy() {
+  const focused = document.activeElement;
+  return (
+    document.querySelector("dialog[open]") !== null ||
+    Boolean(focused?.matches?.("#page-content :is(input, textarea, select)"))
+  );
+}
+
+// This tab's id; see sikio.live.TabMiddleware.
+export const TAB = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+
+// Names this tab on htmx requests from the page, whose answers update the page themselves.
+// The dock's requests update only the dock, so their changes reload the page.
+export function sendTab(event) {
+  const { ctx } = event.detail;
+  if (ctx.sourceElement?.closest?.("#page-content")) ctx.request.headers["X-Tab"] = TAB;
+}
+
+// Runs `handle` for a change another tab or another device caused.
+export function fromOtherTab(handle) {
+  return (value) => {
+    if (value.tab !== TAB) handle();
+  };
+}

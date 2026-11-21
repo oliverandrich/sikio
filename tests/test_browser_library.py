@@ -5,12 +5,14 @@ import time
 from datetime import UTC, datetime
 
 from django.conf import settings
+from django.db import transaction
 from django.test import Client
 from model_bakery import baker
 import httpx2
 from playwright.sync_api import Locator, ViewportSize, expect
 
 from sikio import playback, rows
+from sikio.feeds import store
 from sikio.models import Entry, Feed, PlaybackState, Subscription, Tag, User
 from tests.browser import BrowserTestCase
 from tests.test_library import daily
@@ -47,7 +49,7 @@ class LiveListBrowserTest(LibraryBrowserTestCase):
 
     def test_a_save_elsewhere_moves_the_rows_bar_and_time_left(self):
         self.page.goto(self.url("/inbox/"))
-        self.wait_for_stream()
+        self.wait_for_stream(self.user.pk)
         bar = self.page.locator(f"#progress-{self.one.pk}")
         expect(bar).to_be_hidden()
         session = playback.start(self.user, self.one.pk).session_id
@@ -58,13 +60,59 @@ class LiveListBrowserTest(LibraryBrowserTestCase):
 
     def test_a_mark_elsewhere_lowers_the_count_and_hides_it_at_zero(self):
         self.page.goto(self.url("/inbox/"))
-        self.wait_for_stream()
+        self.wait_for_stream(self.user.pk)
         count = self.page.locator("#view-inbox-count")
         expect(count).to_have_text("2")
         playback.mark(self.user, self.one.pk, "heard")
         expect(count).to_have_text("1")
         playback.mark(self.user, self.two.pk, "heard")
         expect(count).to_be_hidden()
+
+
+class LiveReloadBrowserTest(LibraryBrowserTestCase):
+    """A library page loads again in place after a change of its lists elsewhere."""
+
+    def setUp(self):
+        super().setUp()
+        self.one, self.two, self.three = baker.make(Entry, feed=self.feed, _quantity=3)
+        give_states()
+        self.page.set_viewport_size(WIDE)
+
+    def open(self, path: str) -> None:
+        self.page.goto(self.url(path))
+        self.wait_for_stream(self.user.pk)
+
+    def test_a_mark_elsewhere_takes_the_row_out_and_keeps_the_detail(self):
+        self.open(f"/inbox/{self.one.pk}/")
+        playback.mark(self.user, self.two.pk, "heard")
+        expect(self.page.locator(f"#play-{self.two.pk}")).not_to_be_attached()
+        expect(self.page.locator(f'#item-detail[data-entry-id="{self.one.pk}"]')).to_be_attached()
+        self.assertEqual(self.page.url, self.url(f"/inbox/{self.one.pk}/"))
+
+    def test_a_new_entry_of_the_feed_appears(self):
+        self.open("/inbox/")
+        newer = baker.make(Entry, feed=self.feed, title="Fresh one")
+        with transaction.atomic():
+            store.deliver(self.feed, [newer])
+        expect(self.page.locator(f"#play-{newer.pk}")).to_be_attached()
+
+    def test_an_item_that_left_the_library_gives_way_to_its_list(self):
+        self.open(f"/inbox/{self.one.pk}/")
+        store.remove_entries(Entry.objects.filter(pk=self.one.pk))
+        expect(self.page).to_have_url(self.url("/inbox/"))
+        expect(self.page.locator(f"#play-{self.one.pk}")).not_to_be_attached()
+
+    def test_an_open_dialog_holds_the_reload_until_it_closes(self):
+        self.open("/inbox/")
+        self.page.locator("#page-content a[href*='dialog=']").first.click()
+        dialog = self.page.locator("dialog[open]")
+        expect(dialog).to_be_visible()
+        playback.mark(self.user, self.two.pk, "heard")
+        self.page.wait_for_timeout(1500)
+        expect(dialog).to_be_visible()
+        expect(self.page.locator(f"#play-{self.two.pk}")).to_be_attached()
+        self.page.keyboard.press("Escape")
+        expect(self.page.locator(f"#play-{self.two.pk}")).not_to_be_attached()
 
 
 class MemberLayoutBrowserTest(LibraryBrowserTestCase):
