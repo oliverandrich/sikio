@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 13:32+0000\n"
+"POT-Creation-Date: 2026-11-21 13:48+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -129,7 +129,7 @@ msgstr "Abo bearbeiten"
 msgid "Unsubscribe"
 msgstr "Abo entfernen"
 
-#: feeds/discovery.py:130
+#: feeds/discovery.py:234
 msgid ""
 "Please use a public http or https URL. Local and private addresses cannot be "
 "imported."
@@ -137,7 +137,7 @@ msgstr ""
 "Verwende eine öffentliche http- oder https-URL. Lokale und private Adressen "
 "können nicht importiert werden."
 
-#: feeds/discovery.py:135
+#: feeds/discovery.py:239
 msgid ""
 "No podcast or YouTube feed found. Try the show's RSS URL or the channel's "
 "URL."
@@ -145,7 +145,7 @@ msgstr ""
 "Kein Podcast- oder YouTube-Feed gefunden. Versuche die RSS-URL der Sendung "
 "oder die URL des Kanals."
 
-#: feeds/discovery.py:139
+#: feeds/discovery.py:243
 msgid ""
 "YouTube did not reveal this channel. Try its channel URL; private or "
 "unavailable videos cannot be resolved."
@@ -153,17 +153,17 @@ msgstr ""
 "YouTube hat diesen Kanal nicht preisgegeben. Versuche die Kanal-URL; private "
 "oder nicht verfügbare Videos lassen sich nicht auflösen."
 
-#: feeds/discovery.py:143
+#: feeds/discovery.py:247
 msgid "This source is not a supported podcast or YouTube feed."
 msgstr "Diese Quelle ist kein unterstützter Podcast- oder YouTube-Feed."
 
-#: feeds/discovery.py:145
+#: feeds/discovery.py:249
 msgid "This page or feed is too large to import. Try a direct feed URL."
 msgstr ""
 "Diese Seite oder dieser Feed ist zu groß für den Import. Versuche eine "
 "direkte Feed-URL."
 
-#: feeds/discovery.py:147
+#: feeds/discovery.py:251
 msgid "Could not read this source. Please check the link or try again later."
 msgstr ""
 "Diese Quelle konnte nicht gelesen werden. Prüfe den Link oder versuche es "
@@ -321,7 +321,7 @@ msgstr "Alle, älteste zuerst"
 msgid "None"
 msgstr "Keine"
 
-#: models.py:20 sources.py:59
+#: models.py:20 sources.py:60
 msgid "Podcast"
 msgstr "Podcast"
 
@@ -516,51 +516,61 @@ msgstr "Verlauf"
 msgid "Favourites"
 msgstr "Favoriten"
 
-#: sources.py:59
+#: sources.py:60
 msgid "Podcasts"
 msgstr "Podcasts"
 
-#: sources.py:61
+#: sources.py:62
 msgid "Channels"
 msgstr "Kanäle"
 
-#: sources.py:62
+#: sources.py:63
 msgid "YouTube channel"
 msgstr "YouTube-Kanal"
 
-#: sources.py:67
+#: sources.py:68
 msgid "Videos"
 msgstr "Videos"
 
-#: sources.py:67
+#: sources.py:68
 msgid "Video"
 msgstr "Video"
 
-#: sources.py:136
+#: sources.py:137
 #, python-format
 msgid "%(count)d item"
 msgid_plural "%(count)d items"
 msgstr[0] "%(count)d Eintrag"
 msgstr[1] "%(count)d Einträge"
 
-#: sources.py:161
+#: sources.py:162
 msgid "Enter between 2 and 120 characters to search."
 msgstr "Gib zum Suchen 2 bis 120 Zeichen ein."
 
-#: sources.py:180
+#: sources.py:181
 msgid ""
 "Apple Podcasts search is unavailable right now. You can still paste a link."
 msgstr ""
 "Die Suche von Apple Podcasts ist gerade nicht verfügbar. Du kannst weiterhin "
 "einen Link einfügen."
 
-#: sources.py:183
+#: sources.py:184
 msgid "YouTube search is unavailable right now."
 msgstr "Die YouTube-Suche ist gerade nicht verfügbar."
 
-#: sources.py:226
+#: sources.py:259
 msgid "This preview has expired. Look the link up again."
 msgstr "Diese Vorschau ist abgelaufen. Schlag den Link noch einmal nach."
+
+#: sources.py:304
+#, python-format
+msgid "Added %(title)s to the queue."
+msgstr "%(title)s steht in der Queue."
+
+#: sources.py:304
+#, python-format
+msgid "Added %(title)s to the inbox."
+msgstr "%(title)s liegt in der Inbox."
 
 #: subscriptions.py:126
 msgid "Every active source was checked less than a minute ago."
@@ -903,35 +913,51 @@ msgstr "Finden"
 msgid "Looking it up…"
 msgstr "Wird nachgeschlagen …"
 
+#: templates/add_source.html:52
+msgid "Open it"
+msgstr "Öffnen"
+
 #: templates/add_source.html:58
+msgid "Only this item"
+msgstr "Nur dieser Eintrag"
+
+#: templates/add_source.html:79
+msgid "To the inbox"
+msgstr "In die Inbox"
+
+#: templates/add_source.html:84
+msgid "To the queue"
+msgstr "In die Queue"
+
+#: templates/add_source.html:99
 msgid "Nothing found."
 msgstr "Nichts gefunden."
 
-#: templates/add_source.html:67
+#: templates/add_source.html:108
 msgid "Show"
 msgstr "Zeigen"
 
-#: templates/add_source.html:69
+#: templates/add_source.html:110
 msgid "Best"
 msgstr "Beste Treffer"
 
-#: templates/add_source.html:96
+#: templates/add_source.html:137
 msgid "Already subscribed"
 msgstr "Bereits abonniert"
 
-#: templates/add_source.html:105 templates/add_source.html:136
+#: templates/add_source.html:146 templates/add_source.html:177
 msgid "Subscribe"
 msgstr "Abonnieren"
 
-#: templates/add_source.html:142 templates/dialogs/base.html:41
+#: templates/add_source.html:183 templates/dialogs/base.html:41
 msgid "Cancel"
 msgstr "Abbrechen"
 
-#: templates/add_source.html:151
+#: templates/add_source.html:192
 msgid "Coming from another app?"
 msgstr "Du kommst von einer anderen App?"
 
-#: templates/add_source.html:152 templates/subscriptions.html:23
+#: templates/add_source.html:193 templates/subscriptions.html:23
 msgid "Import OPML"
 msgstr "OPML importieren"
 
@@ -1036,12 +1062,12 @@ msgstr "In %(title)s suchen"
 msgid "Status"
 msgstr "Status"
 
-#: templates/library_transfer.html:8 templates/library_transfer.html:12
+#: templates/library_transfer.html:8 templates/library_transfer.html:13
 #: templates/subscriptions.html:26
 msgid "Move your library"
 msgstr "Bibliothek umziehen"
 
-#: templates/library_transfer.html:14
+#: templates/library_transfer.html:15
 msgid ""
 "Your subscriptions, tags, progress, queue, favourites and settings travel in "
 "one file to another Sikio. Passkeys and sessions stay here."
@@ -1049,72 +1075,72 @@ msgstr ""
 "Deine Abos, Tags, Fortschritte, Queue, Favoriten und Einstellungen ziehen in "
 "einer Datei zu einem anderen Sikio um. Passkeys und Sitzungen bleiben hier."
 
-#: templates/library_transfer.html:18
+#: templates/library_transfer.html:19
 msgid "Export"
 msgstr "Export"
 
-#: templates/library_transfer.html:23
+#: templates/library_transfer.html:24
 msgid "Download your library"
 msgstr "Deine Bibliothek herunterladen"
 
-#: templates/library_transfer.html:28 templates/library_transfer.html:43
+#: templates/library_transfer.html:29 templates/library_transfer.html:44
 #: templates/opml_import.html:59
 msgid "Import"
 msgstr "Importieren"
 
-#: templates/library_transfer.html:40
+#: templates/library_transfer.html:41
 msgid "Library file"
 msgstr "Bibliotheksdatei"
 
-#: templates/library_transfer.html:58
+#: templates/library_transfer.html:59
 #, python-format
 msgid "%(count)s subscription imported"
 msgid_plural "%(count)s subscriptions imported"
 msgstr[0] "%(count)s Abo importiert"
 msgstr[1] "%(count)s Abos importiert"
 
-#: templates/library_transfer.html:59
+#: templates/library_transfer.html:60
 #, python-format
 msgid "%(count)s already subscribed"
 msgid_plural "%(count)s already subscribed"
 msgstr[0] "%(count)s bereits abonniert"
 msgstr[1] "%(count)s bereits abonniert"
 
-#: templates/library_transfer.html:60
+#: templates/library_transfer.html:61
 #, python-format
 msgid "%(count)s failed"
 msgid_plural "%(count)s failed"
 msgstr[0] "%(count)s fehlgeschlagen"
 msgstr[1] "%(count)s fehlgeschlagen"
 
-#: templates/library_transfer.html:63
+#: templates/library_transfer.html:64
 #, python-format
 msgid "%(count)s item restored"
 msgid_plural "%(count)s items restored"
 msgstr[0] "%(count)s Eintrag wiederhergestellt"
 msgstr[1] "%(count)s Einträge wiederhergestellt"
 
-#: templates/library_transfer.html:64
+#: templates/library_transfer.html:65
 #, python-format
 msgid "%(count)s kept as it was"
 msgid_plural "%(count)s kept as they were"
 msgstr[0] "%(count)s blieb unverändert"
 msgstr[1] "%(count)s blieben unverändert"
 
-#: templates/library_transfer.html:65
+#: templates/library_transfer.html:66
 #, python-format
 msgid "%(count)s missing"
 msgid_plural "%(count)s missing"
 msgstr[0] "%(count)s fehlt"
 msgstr[1] "%(count)s fehlen"
 
-#: templates/library_transfer.html:75
+#: templates/library_transfer.html:76
 msgid "Import stopped. What it added is safe; you can import the file again."
 msgstr ""
 "Import abgebrochen. Was er hinzugefügt hat, bleibt erhalten; du kannst die "
 "Datei erneut importieren."
 
-#: templates/library_transfer.html:78 templates/opml_import.html:85
+#: templates/library_transfer.html:79 templates/opml_import.html:85
 msgid "Importing… The result appears here."
 msgstr "Wird importiert … Das Ergebnis erscheint hier."
 

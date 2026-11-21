@@ -215,6 +215,55 @@ class RestoreTest(TestCase):
         summary = self.restore(content, {FEED: podcast()})
         self.assertEqual(summary["entries"], {"restored": 0, "kept": 0, "missing": 1})
 
+    def test_a_wanted_entry_its_feed_no_longer_lists_comes_back_through_its_page(self):
+        from tests.test_feeds_discovery import CHANNEL_FEED
+        from tests.test_item import OTHER_VIDEO, WATCH, youtube_routes
+
+        watch = f"https://www.youtube.com/watch?v={OTHER_VIDEO}"
+        older = {
+            "feed_url": CHANNEL_FEED,
+            "external_id": f"yt:video:{OTHER_VIDEO}",
+            "page_url": watch,
+        }
+        content = document(
+            [],
+            [
+                entry_record(**older, queue=1, status="in_progress", position=30.0, duration=600.0),
+                entry_record(
+                    **older
+                    | {
+                        "external_id": "yt:video:gonegonegon",
+                        "page_url": "https://www.youtube.com/watch?v=gonegonegon",
+                    },
+                    status="archived",
+                ),
+            ],
+        )
+        summary = self.restore(content, youtube_routes(**{WATCH: "<html></html>"}))
+        self.assertEqual(summary["entries"], {"restored": 1, "kept": 0, "missing": 1})
+        state = self.state(f"yt:video:{OTHER_VIDEO}")
+        self.assertEqual((state.status, state.position), ("in_progress", 30))
+        self.assertIsNotNone(state.queue_rank)
+        # Outside any subscription it stays in the library through its save.
+        self.assertTrue(self.bob.saved.filter(pk=state.entry_id).exists())
+
+    def test_two_wanted_entries_of_one_page_each_find_their_own(self):
+        from tests.test_feeds_discovery import CHANNEL_FEED
+        from tests.test_item import OTHER_VIDEO, WATCH, youtube_routes
+
+        watch = f"https://www.youtube.com/watch?v={OTHER_VIDEO}"
+        shared = {"feed_url": CHANNEL_FEED, "page_url": watch, "queue": None}
+        content = document(
+            [],
+            [
+                entry_record(**shared, external_id="yt:video:elsewhere00", favourite=True),
+                entry_record(**shared, external_id=f"yt:video:{OTHER_VIDEO}", saved=True),
+            ],
+        )
+        summary = self.restore(content, youtube_routes(**{WATCH: "<html></html>"}))
+        self.assertEqual(summary["entries"]["missing"], 1)
+        self.assertTrue(self.bob.saved.filter(external_id=f"yt:video:{OTHER_VIDEO}").exists())
+
     def test_preferences_apply_only_to_an_account_with_its_defaults(self):
         self.restore(document(start_view="inbox", locale="de", play_on=False), {})
         self.bob.refresh_from_db()

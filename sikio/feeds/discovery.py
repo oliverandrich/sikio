@@ -10,6 +10,7 @@ import re
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 from html.parser import HTMLParser
 from typing import Any, Literal
 from urllib.parse import parse_qs, urlencode, urlsplit
@@ -17,8 +18,15 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 from django.utils.translation import gettext as _
 
 from sikio.feeds import http, refresh
-from sikio.feeds.parser import YOUTUBE_CHANNEL, YOUTUBE_HOSTS, YOUTUBE_VIDEO, ParsedFeed
-from sikio.models import Feed
+from sikio.feeds.parser import (
+    YOUTUBE_CHANNEL,
+    YOUTUBE_HOSTS,
+    YOUTUBE_VIDEO,
+    ParsedEntry,
+    ParsedFeed,
+    external_id,
+)
+from sikio.models import DescriptionFormat, Feed
 
 # Hosts of YouTube links people paste; parser.YOUTUBE_HOSTS serve the pages and feeds.
 YOUTUBE_LINK_HOSTS = (
@@ -107,6 +115,102 @@ def discover(url: str) -> list[Found]:
     if host in APPLE_HOSTS:
         return [_apple_link(url)]
     return _webpage(url)
+
+
+@dataclass(frozen=True)
+class Item:
+    """One video or episode: the feed that holds it, and its external id there."""
+
+    found: Found
+    external_id: str
+
+    @property
+    def entry(self) -> ParsedEntry:
+        return next(e for e in self.found.feed.entries if e.external_id == self.external_id)
+
+
+def item(url: str) -> Item:
+    """The single video or episode a link leads to. Raises DiscoveryError; see item_in()."""
+    return item_in(url, discover(url))
+
+
+def item_in(url: str, found: list[Found]) -> Item:
+    """The single video or episode a link leads to, among the feeds discover() found for it.
+
+    A link to a channel, a show or another page raises "not_an_item". A video missing from its
+    channel's feed, which lists only the newest, is built from what YouTube states about it.
+    """
+    parts = urlsplit(http.normalize(url))
+    path = [part for part in parts.path.split("/") if part]
+    if parts.hostname in YOUTUBE_LINK_HOSTS:
+        video_id = _video_id(parts.hostname or "", path, parse_qs(parts.query))
+        if not YOUTUBE_VIDEO.match(video_id):
+            raise DiscoveryError("not_an_item")
+        return _video_item(found[0], video_id, short=path[:1] == ["shorts"])
+    if parts.hostname in APPLE_HOSTS:
+        return _apple_item(found[0], parts)
+    # An episode page links its show's feed; the entry whose link is the page is the episode.
+    # A link to a feed or to a show's page finds no such entry.
+    page = _same_page(parts.geturl())
+    for each in found:
+        for entry in each.feed.entries:
+            if entry.page_url and _same_page(entry.page_url) == page:
+                return Item(each, entry.external_id)
+    raise DiscoveryError("not_an_item")
+
+
+def _video_item(found: Found, video_id: str, *, short: bool) -> Item:
+    held = f"yt:video:{video_id}"
+    if not any(entry.external_id == held for entry in found.feed.entries):
+        oembed = _oembed(video_id)
+        watch = _watch_url(video_id)
+        found.feed.entries.insert(
+            0,
+            ParsedEntry(
+                external_id=held,
+                title=str(oembed.get("title") or video_id)[:512],
+                description_format=DescriptionFormat.TEXT,
+                video_id=video_id,
+                page_url=watch,
+                image_url=http.resolve(str(oembed.get("thumbnail_url") or ""), watch) or "",
+                published_at=_published(watch),
+                short=short,
+            ),
+        )
+    return Item(found, held)
+
+
+def _published(watch: str) -> datetime | None:
+    """The watch page's publishing time, at best; an undated entry beats an invented date."""
+    try:
+        stated = _youtube_page(watch).published
+        return datetime.fromisoformat(stated).astimezone(UTC) if stated else None
+    except DiscoveryError, ValueError:
+        return None
+
+
+def _apple_item(found: Found, parts) -> Item:
+    """An Apple Podcasts episode link: the lookup API names the episode's guid in its feed."""
+    show = APPLE_ID.search(parts.path)
+    episode = parse_qs(parts.query).get("i", [""])[0]
+    if not show or not episode:
+        raise DiscoveryError("not_an_item")
+    query = urlencode({"id": show[1], "entity": "podcastEpisode", "limit": 200})
+    try:
+        results = _json(f"{APPLE_ORIGIN}/lookup?{query}")["results"]
+        guid = next(hit["episodeGuid"] for hit in results if str(hit.get("trackId")) == episode)
+    except (DiscoveryError, KeyError, TypeError, StopIteration) as error:
+        raise DiscoveryError("not_found") from error
+    held = external_id(str(guid))
+    if not any(entry.external_id == held for entry in found.feed.entries):
+        raise DiscoveryError("not_found")
+    return Item(found, held)
+
+
+def _same_page(url: str) -> str:
+    """Two addresses of one page differ at most in a fragment or a trailing slash."""
+    parts = urlsplit(url)
+    return parts._replace(fragment="", path=parts.path.rstrip("/")).geturl()
 
 
 def fetch(url: str, aliases: Sequence[str] = ()) -> Found:
@@ -251,10 +355,27 @@ def _video_channel(video_id: str) -> Found:
     """
     if not YOUTUBE_VIDEO.match(video_id):
         raise DiscoveryError("not_found")
-    query = urlencode({"url": f"https://www.youtube.com/watch?v={video_id}", "format": "json"})
+    return _oembed_channel(_oembed(video_id))
+
+
+def _oembed(video_id: str) -> dict:
+    """What YouTube's oEmbed states about a video: its title, picture and channel."""
+    query = urlencode({"url": _watch_url(video_id), "format": "json"})
     try:
-        author = http.normalize(str(_json(f"https://www.youtube.com/oembed?{query}")["author_url"]))
-    except (DiscoveryError, http.UnsafeURLError, KeyError) as error:
+        return _json(f"https://www.youtube.com/oembed?{query}")
+    except DiscoveryError as error:
+        raise DiscoveryError("youtube_unavailable") from error
+
+
+def _watch_url(video_id: str) -> str:
+    return f"https://www.youtube.com/watch?v={video_id}"
+
+
+def _oembed_channel(oembed: dict) -> Found:
+    """The channel oEmbed names as a video's author."""
+    try:
+        author = http.normalize(str(oembed["author_url"]))
+    except (http.UnsafeURLError, KeyError) as error:
         raise DiscoveryError("youtube_unavailable") from error
     parts = urlsplit(author)
     if parts.hostname not in YOUTUBE_HOSTS or not parts.path.startswith(
@@ -543,6 +664,8 @@ class _Page(HTMLParser):
         self.image_srcs: list[str] = []
         self.channel_ids: list[str] = []
         self.initial_data = ""
+        # A watch page's publishing time, from its microdata.
+        self.published = ""
         self._script: list[str] | None = None
 
     @classmethod
@@ -570,6 +693,8 @@ class _Page(HTMLParser):
                 self.og_images.append(values.get("content", ""))
             if values.get("itemprop") == "channelId":
                 self.channel_ids.append(values.get("content", ""))
+            if values.get("itemprop") == "datePublished" and not self.published:
+                self.published = values.get("content", "")
         elif tag == "script" and not self.initial_data:
             # Only YouTube's `ytInitialData` script is read; after it, scripts are skipped.
             self._script = []

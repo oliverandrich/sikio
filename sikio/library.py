@@ -7,7 +7,7 @@ saved entries. Every entry query of a library page starts at `visible()`.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from collections import deque
 from concurrent.futures import Future, ThreadPoolExecutor
 from itertools import islice
@@ -36,7 +36,7 @@ from django.utils.translation import gettext_lazy as _
 
 from sikio.feeds import store
 from sikio.feeds import discovery
-from sikio.feeds.discovery import DiscoveryError, Found
+from sikio.feeds.discovery import DiscoveryError, Found, Item
 from sikio.models import (
     Delivery,
     Entry,
@@ -553,16 +553,18 @@ def import_sources(
     return results
 
 
-def fetched(urls: list[str]) -> Iterator[tuple[str, Found | DiscoveryError]]:
-    """Each URL with its feed or its failure, in order, through discovery.fetch().
+def fetched[T](
+    urls: list[str], get: Callable[[str], T] = discovery.fetch
+) -> Iterator[tuple[str, T | DiscoveryError]]:
+    """Each URL with what `get` makes of it, or its failure, in order; by default its feed.
 
     A window of FETCHES fetches runs at once: each result taken lets the next URL start, so a
     slow host holds up one slot and at most FETCHES fetched feeds wait at a time.
     """
 
-    def fetch(url: str) -> Found | DiscoveryError:
+    def fetch(url: str) -> T | DiscoveryError:
         try:
-            return discovery.fetch(url)
+            return get(url)
         except DiscoveryError as error:
             return error
         finally:
@@ -619,6 +621,25 @@ def _settle(user: User, subscription: Subscription, source: Source) -> None:
         # Hidden Shorts have no state; shown, they need one like every entry shown.
         hidden = Entry.objects.filter(feed=subscription.feed, short=True)
         store.add_new(user.pk, list(hidden.values_list("pk", flat=True)))
+
+
+def save(user: User, item: Item, at: Literal["inbox", "queue"]) -> Entry:
+    """Saves one video or episode to the account's library, without a subscription.
+
+    Its feed is stored shared, as for a subscription, and not polled for this. `queue` puts
+    the entry at the end of the queue; `inbox` leaves it new. Raises PlatformOffError.
+    """
+    with transaction.atomic():
+        feed = store_found(item.found)
+        entry = Entry.objects.get(feed=feed, external_id=item.external_id)
+        # The receivers give the entry its state and tell the account's pages.
+        user.saved.add(entry)
+    if at == "queue":
+        # playback imports this module, so the import waits until here.
+        from sikio import playback  # noqa: PLC0415
+
+        playback.enqueue(user, entry.pk, "last")
+    return entry
 
 
 def store_found(found: Found, *, platform: bool = True) -> Feed:

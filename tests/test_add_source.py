@@ -230,3 +230,47 @@ class SearchTest(AddSourceTestCase):
             self.client.post(ADD, data, headers={"HX-Request": "true"})
         feed = Subscription.objects.get(user=self.alice).feed
         self.assertEqual(feed.icon_url, "https://yt3.ggpht.example/s176.jpg")
+
+
+class SaveItemTest(AddSourceTestCase):
+    VIDEO = "https://youtu.be/abcdefghijk"
+
+    def routes(self) -> dict:
+        from tests.test_item import youtube_routes
+
+        return youtube_routes()
+
+    def item_token(self, page) -> str:
+        found = re.search(r'name="token" value="([^"]+)"', page.content.decode())
+        assert found, "the page offers no item"
+        return found[1]
+
+    def test_a_link_to_one_video_offers_it_alone_beside_its_channel(self):
+        page = self.look_up(self.VIDEO, self.routes())
+        self.assertContains(page, 'id="add-item"')
+        self.assertContains(page, "A good video")
+        self.assertContains(page, "data-token=")
+
+    def test_a_link_to_a_feed_offers_no_item(self):
+        self.assertNotContains(self.look_up(FEED, {FEED: podcast()}), 'id="add-item"')
+
+    def test_saving_puts_the_item_in_the_queue_and_says_so(self):
+        token = self.item_token(self.look_up(self.VIDEO, self.routes()))
+        with serve(self.routes()):
+            page = self.client.post(
+                ADD,
+                {"action": "save", "token": token, "at": "queue"},
+                headers={"HX-Request": "true"},
+            )
+        self.assertContains(page, "Added A good video to the queue.")
+        entry = self.alice.saved.get()
+        self.assertContains(page, f'href="/queue/{entry.pk}-')
+        self.assertFalse(Subscription.objects.exists())
+
+    def test_a_forged_item_saves_nothing(self):
+        forged = signing.dumps({"url": self.VIDEO}, salt="other")
+        page = self.client.post(
+            ADD, {"action": "save", "token": forged, "at": "inbox"}, headers={"HX-Request": "true"}
+        )
+        self.assertEqual(page.status_code, 400)
+        self.assertFalse(self.alice.saved.exists())

@@ -176,6 +176,10 @@ YouTube has no search without an API key; `discovery.youtube_channel_search()` r
 A platform switched off is not asked. `sikio.feeds.search_rank.score()` orders the hits of every source.
 Radio buttons filter the hits by kind through CSS in app.css, without a request.
 Each row carries a token signed by `django.core.signing` with its feed's URL, aliases and picture, valid for an hour.
+`discovery.item()` resolves a link to one video or episode: YouTube, an Apple Podcasts episode or an episode page.
+`discovery.item_in()` finds it among the feeds `discover()` already returned, so `/add/` fetches a link once.
+A video its channel's feed no longer lists is built from oEmbed and dated by its watch page, or left undated.
+A link to one item offers it alone on `/add/`; `library.save()` stores its feed without a subscription and saves it.
 Subscribing fetches the feed again through it; the signature keeps a client from tying a link of its choice to a feed.
 Every row opens the one dialog through an invoker command, `command="show-modal"`.
 `assets/js/subscribe.mjs` gives the dialog the row's token and title from the `command` event's source.
@@ -196,6 +200,7 @@ The task `import_library` runs `transfer.restore()`; `tasks.importing()` keeps i
 New subscriptions take their settings and no present entries; `playback.restore()` writes the states.
 A state the account already uses stays, unless a subscription of the same import made it.
 Preferences apply only while the account still has the defaults.
+An entry its feed no longer lists comes back through its page with `discovery.item()`, if it was queued, in progress, starred or saved.
 The library's URLs end in a slash; `sikio.paths.library_path()` builds them, and its converters read them.
 Feeds, tags and items appear as their id and a title slug; reading takes the id only.
 A list loads `sikio.rows.BATCH` rows at a time; `rows.py` adds the date headings of `date_groups.py`.

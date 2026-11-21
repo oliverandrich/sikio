@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+from django.test import SimpleTestCase, TestCase
+
+from sikio.feeds import discovery
+from sikio.feeds.discovery import DiscoveryError
+from tests.feed_fixtures import PODCAST_PAGE, PODCAST_SITE, podcast, youtube
+from tests.test_feeds_discovery import (
+    CHANNEL_FEED,
+    CHANNEL_PAGE,
+    OEMBED,
+    alternate,
+    channel_page,
+    page,
+    serve,
+)
+
+FEED = "https://example.org/feed.xml"
+WATCH = "https://www.youtube.com/watch"
+OTHER_VIDEO = "zyxwvutsrqp"
+
+
+def youtube_routes(**extra) -> dict:
+    oembed = {
+        "author_url": CHANNEL_PAGE,
+        "title": "An older video",
+        "thumbnail_url": "https://i.ytimg.example/older.jpg",
+    }
+    return {CHANNEL_FEED: youtube(), CHANNEL_PAGE: channel_page(), OEMBED: oembed} | extra
+
+
+class YouTubeItemTest(TestCase):
+    def test_a_video_in_its_channels_feed_is_that_entry(self):
+        with serve(youtube_routes()):
+            item = discovery.item("https://youtu.be/abcdefghijk")
+        self.assertEqual(item.external_id, "yt:video:abcdefghijk")
+        self.assertEqual(item.found.feed.url, CHANNEL_FEED)
+        self.assertEqual(len(item.found.feed.entries), 1)
+
+    def test_an_older_video_is_built_from_oembed_and_dated_by_its_page(self):
+        watch = page('<meta itemprop="datePublished" content="2025-03-04T10:00:00-08:00">')
+        with serve(youtube_routes(**{WATCH: watch})):
+            item = discovery.item(f"https://www.youtube.com/shorts/{OTHER_VIDEO}")
+        entry = item.entry
+        self.assertEqual(item.external_id, f"yt:video:{OTHER_VIDEO}")
+        self.assertEqual(
+            (entry.title, entry.video_id, entry.short), ("An older video", OTHER_VIDEO, True)
+        )
+        self.assertEqual(entry.image_url, "https://i.ytimg.example/older.jpg")
+        assert entry.published_at
+        self.assertEqual(entry.published_at.isoformat(), "2025-03-04T18:00:00+00:00")
+
+    def test_an_older_video_without_a_date_stays_undated(self):
+        with serve(youtube_routes(**{WATCH: page("<title>Before you continue</title>")})):
+            item = discovery.item(f"https://www.youtube.com/watch?v={OTHER_VIDEO}")
+        entry = item.entry
+        self.assertIsNone(entry.published_at)
+        self.assertFalse(entry.short)
+
+    def test_a_channel_link_is_no_item(self):
+        with serve(youtube_routes()), self.assertRaises(DiscoveryError) as raised:
+            discovery.item(CHANNEL_PAGE)
+        self.assertEqual(raised.exception.reason, "not_an_item")
+
+
+class AppleItemTest(TestCase):
+    def test_an_episode_link_names_its_feed_and_guid(self):
+        lookup = {
+            "results": [
+                {"wrapperType": "track", "kind": "podcast", "feedUrl": FEED},
+                {"wrapperType": "podcastEpisode", "trackId": 456, "episodeGuid": "episode-1"},
+            ]
+        }
+        with serve({"https://itunes.apple.com/lookup": lookup, FEED: podcast()}):
+            item = discovery.item("https://podcasts.apple.com/de/podcast/small-hours/id123?i=456")
+        self.assertEqual((item.found.feed.url, item.external_id), (FEED, "episode-1"))
+
+    def test_a_show_link_is_no_item(self):
+        lookup = {"results": [{"feedUrl": FEED}]}
+        routes = {"https://itunes.apple.com/lookup": lookup, FEED: podcast()}
+        with serve(routes), self.assertRaises(DiscoveryError) as raised:
+            discovery.item("https://podcasts.apple.com/de/podcast/small-hours/id123")
+        self.assertEqual(raised.exception.reason, "not_an_item")
+
+
+class PageItemTest(TestCase):
+    def test_an_episode_page_finds_the_entry_that_links_it(self):
+        episode = page(alternate(FEED))
+        for link in (PODCAST_PAGE, PODCAST_PAGE + "/", PODCAST_PAGE + "#notes"):
+            with self.subTest(link=link), serve({link.split("#")[0]: episode, FEED: podcast()}):
+                item = discovery.item(link)
+                self.assertEqual((item.found.feed.url, item.external_id), (FEED, "episode-1"))
+
+    def test_a_show_page_or_a_feed_is_no_item(self):
+        for link, routes in (
+            (PODCAST_SITE, {PODCAST_SITE: page(alternate(FEED)), FEED: podcast()}),
+            (FEED, {FEED: podcast()}),
+        ):
+            with (
+                self.subTest(link=link),
+                serve(routes),
+                self.assertRaises(DiscoveryError) as raised,
+            ):
+                discovery.item(link)
+            self.assertEqual(raised.exception.reason, "not_an_item")
+
+
+class UnsafeItemTest(SimpleTestCase):
+    def test_an_unsafe_link_is_refused(self):
+        with self.assertRaises(DiscoveryError) as raised:
+            discovery.item("ftp://example.org/x")
+        self.assertEqual(raised.exception.reason, "UnsafeURLError")
+
+
+class SaveTest(TestCase):
+    def setUp(self):
+        from model_bakery import baker
+
+        from sikio.models import User
+
+        self.alice = baker.make(User)
+
+    def item(self):
+        with serve(youtube_routes()):
+            return discovery.item("https://youtu.be/abcdefghijk")
+
+    def test_an_item_is_saved_without_a_subscription_and_stays_new(self):
+        from sikio import library
+        from sikio.models import PlaybackState, Subscription
+
+        entry = library.save(self.alice, self.item(), "inbox")
+        self.assertEqual(list(self.alice.saved.all()), [entry])
+        self.assertFalse(Subscription.objects.exists())
+        state = PlaybackState.objects.get(user=self.alice, entry=entry)
+        self.assertEqual((state.status, state.queue_rank), ("new", None))
+
+    def test_the_queue_takes_it_at_its_end(self):
+        from sikio import library
+        from sikio.models import PlaybackState
+
+        entry = library.save(self.alice, self.item(), "queue")
+        self.assertIsNotNone(PlaybackState.objects.get(user=self.alice, entry=entry).queue_rank)
+
+    def test_a_platform_switched_off_saves_nothing(self):
+        from sikio import library
+        from sikio.models import Platforms
+
+        Platforms.objects.update_or_create(pk=1, defaults={"youtube": False})
+        with self.assertRaises(library.PlatformOffError):
+            library.save(self.alice, self.item(), "inbox")
+        self.assertFalse(self.alice.saved.exists())

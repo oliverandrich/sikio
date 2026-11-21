@@ -10,6 +10,7 @@ One invalid value refuses the whole file, so an import never applies half of one
 """
 
 import json
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -17,11 +18,13 @@ from typing import Any
 from django.db.models import Exists, OuterRef, Q
 
 from sikio import library, playback
+from sikio.feeds import discovery
 from sikio.library import Existing, Source
 from sikio.models import (
     URL_LENGTH,
     Delivery,
     Entry,
+    Feed,
     PlaybackStatus,
     StartView,
     Subscription,
@@ -276,7 +279,10 @@ def restore(user: User, document: Document) -> dict:
             if result.status == "imported":
                 fresh.add(result.subscription.feed_id)
     feeds = _store_chosen(document.entries, followed) | followed
-    found, missing = _resolve(document.entries, feeds)
+    found, absent = _resolve(document.entries, feeds)
+    recovered = _recover(absent)
+    found += recovered
+    missing = len(absent) - len(recovered)
     following = set(followed.values())
     _choose(user, found, following)
     written = playback.restore(
@@ -317,21 +323,13 @@ def _store_chosen(entries: list[EntryRecord], followed: dict[str, int]) -> dict[
             if (entry.favourite or entry.saved) and entry.feed_url not in followed
         )
     )
-    stored = {}
-    for url, fetched in library.fetched(urls):
-        if isinstance(fetched, library.DiscoveryError):
-            continue
-        try:
-            stored[url] = library.store_found(fetched).pk
-        except library.PlatformOffError:
-            continue
-    return stored
+    return {url: feed.pk for url, _found, feed in _stored(urls, discovery.fetch)}
 
 
 def _resolve(
     entries: list[EntryRecord], feeds: dict[str, int]
-) -> tuple[list[tuple[EntryRecord, int, int]], int]:
-    """The entries found in their feeds, each with its id and its feed's, and the missing count."""
+) -> tuple[list[tuple[EntryRecord, int, int]], list[EntryRecord]]:
+    """The entries found in their feeds, each with its id and its feed's, and the absent ones."""
     wanted = {
         (feed_id, entry.external_id)
         for entry in entries
@@ -346,12 +344,56 @@ def _resolve(
             external_id__in=external_ids[start : start + 500],
         ).values_list("feed", "external_id", "pk")
         present |= {(feed, ext): pk for feed, ext, pk in rows if (feed, ext) in wanted}
-    found = []
+    found, absent = [], []
     for entry in entries:
         feed_id = feeds.get(entry.feed_url)
         if feed_id is not None and (entry_id := present.get((feed_id, entry.external_id))):
             found.append((entry, entry_id, feed_id))
-    return found, len(entries) - len(found)
+        else:
+            absent.append(entry)
+    return found, absent
+
+
+def _recover(absent: list[EntryRecord]) -> list[tuple[EntryRecord, int, int]]:
+    """Looks up, through its page, each absent entry the account wanted: queued, in progress,
+    starred or saved. Its feed lists only the newest, or dropped it; the page still names it."""
+    # Two entries may name one page; the page's own entry is the one with its external id.
+    wanted: dict[str, list[EntryRecord]] = {}
+    for entry in absent:
+        if entry.page_url and _wanted(entry):
+            wanted.setdefault(entry.page_url, []).append(entry)
+    recovered = []
+    for page, looked, feed in _stored(list(wanted), discovery.item):
+        entry_id = (
+            Entry.objects.filter(feed=feed, external_id=looked.external_id)
+            .values_list("pk", flat=True)
+            .first()
+        )
+        matching = [each for each in wanted[page] if each.external_id == looked.external_id]
+        if entry_id is not None:
+            # An entry stored under another id keeps its page; the first naming it takes it.
+            recovered.append(((matching or wanted[page])[0], entry_id, feed.pk))
+    return recovered
+
+
+def _stored[T: (discovery.Found, discovery.Item)](
+    urls: list[str], get: Callable[[str], T]
+) -> Iterator[tuple[str, T, Feed]]:
+    """What `get` finds for each URL, with its feed stored; URLs that fail or whose platform is
+    off are left out."""
+    for url, got in library.fetched(urls, get=get):
+        if isinstance(got, discovery.DiscoveryError):
+            continue
+        try:
+            feed = library.store_found(got if isinstance(got, discovery.Found) else got.found)
+        except library.PlatformOffError:
+            continue
+        yield url, got, feed
+
+
+def _wanted(entry: EntryRecord) -> bool:
+    status = entry.status == PlaybackStatus.IN_PROGRESS
+    return bool(entry.queue) or status or entry.favourite or entry.saved
 
 
 def _choose(user: User, found: list[tuple[EntryRecord, int, int]], following: set[int]) -> None:

@@ -28,6 +28,7 @@ from sikio import library, paths, pictures
 from sikio.feeds import discovery
 from sikio.forms import SubscribeForm
 from sikio.feeds.search_rank import score
+from sikio.library import Filters
 from sikio.models import PLATFORM_OFF, FeedKind, Platforms, Subscription, User
 from sikio.views import HtmxHttpRequest
 
@@ -191,6 +192,31 @@ def _search(user: User, term: str) -> dict:
     }
 
 
+@dataclass(frozen=True)
+class ItemOffer:
+    """One video or episode a link leads to, offered alone beside its feed."""
+
+    title: str
+    picture: str
+    # The feed it comes from.
+    detail: str
+    token: str
+
+
+def _item_offer(link: str, found: list[discovery.Found]) -> ItemOffer | None:
+    """The single item a link leads to among the feeds it found, or None."""
+    try:
+        item = discovery.item_in(link, found)
+    except discovery.DiscoveryError:
+        return None
+    return ItemOffer(
+        title=item.entry.title,
+        picture=pictures.url([item.entry.image_url]) if item.entry.image_url else "",
+        detail=item.found.feed.title,
+        token=signing.dumps({"url": link}, salt=SALT),
+    )
+
+
 def _look_up(user: User, text: str) -> dict:
     """The page's result for an entered text: rows, or a notice."""
     match discovery.intent(text):
@@ -203,7 +229,9 @@ def _look_up(user: User, text: str) -> dict:
                 found = discovery.discover(link)
             except discovery.DiscoveryError as error:
                 return {"notice": discovery.explain(error.reason)}
-            return {"rows": _rows(user, [_found(each) for each in found])}
+            # A link to one video or episode offers it alone too, from the feeds it found.
+            rows = _rows(user, [_found(each) for each in found])
+            return {"rows": rows, "item": _item_offer(link, found)}
 
 
 @require_http_methods(["GET", "POST"])
@@ -213,6 +241,8 @@ def add_source(request: HtmxHttpRequest) -> HttpResponse:
     user = cast(User, request.user)
     if request.method == "POST" and request.POST.get("action") == "subscribe":
         return _subscribe(request, user)
+    if request.method == "POST" and request.POST.get("action") == "save":
+        return _save(request, user)
     text = request.POST.get("q", "") if request.method == "POST" else request.GET.get("url", "")
     context = {"q": text, "form": SubscribeForm(auto_id="subscribe-%s")} | _look_up(user, text)
     if request.htmx:
@@ -220,12 +250,19 @@ def add_source(request: HtmxHttpRequest) -> HttpResponse:
     return render(request, "add_source.html", context)
 
 
+def _notice(request: HtmxHttpRequest, text: str, status: int = 200) -> HttpResponse:
+    """The result area with a notice; htmx swaps a 400 into it too."""
+    return render(request, "add_source.html#result", {"notice": text}, status=status)
+
+
+def _expired(request: HtmxHttpRequest) -> HttpResponse:
+    return _notice(request, _("This preview has expired. Look the link up again."), 400)
+
+
 def _subscribe(request: HtmxHttpRequest, user: User) -> HttpResponse:
     form = SubscribeForm(request.POST)
-    # htmx swaps a 400 into the result too; it then asks for a new lookup.
-    again = {"notice": _("This preview has expired. Look the link up again.")}
     if not form.is_valid():
-        return render(request, "add_source.html#result", again, status=400)
+        return _expired(request)
     try:
         signed = signing.loads(form.cleaned_data["token"], salt=SALT, max_age=TOKEN_SECONDS)
         found = discovery.fetch(signed["url"], signed["aliases"])
@@ -233,10 +270,9 @@ def _subscribe(request: HtmxHttpRequest, user: User) -> HttpResponse:
         if not found.feed.icon_url:
             found.feed.icon_url = signed.get("icon", "")
     except signing.BadSignature:
-        return render(request, "add_source.html#result", again, status=400)
+        return _expired(request)
     except discovery.DiscoveryError as error:
-        notice = discovery.explain(error.reason)
-        return render(request, "add_source.html#result", {"notice": notice})
+        return _notice(request, discovery.explain(error.reason))
     try:
         subscription, _created = library.subscribe(
             user,
@@ -245,6 +281,30 @@ def _subscribe(request: HtmxHttpRequest, user: User) -> HttpResponse:
             delivery=form.cleaned_data["delivery"],
         )
     except library.PlatformOffError:
-        notice = str(PLATFORM_OFF)
-        return render(request, "add_source.html#result", {"notice": notice})
+        return _notice(request, str(PLATFORM_OFF))
     return HttpResponseLocation(paths.source_path(subscription.feed.pk, str(subscription)))
+
+
+def _save(request: HtmxHttpRequest, user: User) -> HttpResponse:
+    """Saves the item a signed link leads to, in the inbox or at the end of the queue."""
+    at = request.POST.get("at")
+    try:
+        signed = signing.loads(request.POST.get("token", ""), salt=SALT, max_age=TOKEN_SECONDS)
+    except signing.BadSignature:
+        return _expired(request)
+    if at not in ("inbox", "queue"):
+        return _expired(request)
+    try:
+        entry = library.save(user, discovery.item(signed["url"]), at)
+    except discovery.DiscoveryError as error:
+        return _notice(request, discovery.explain(error.reason))
+    except library.PlatformOffError:
+        return _notice(request, str(PLATFORM_OFF))
+    message = (
+        _("Added %(title)s to the queue.") if at == "queue" else _("Added %(title)s to the inbox.")
+    )
+    context = {
+        "saved": message % {"title": entry.title},
+        "saved_link": paths.library_path(Filters(status=at), item=entry),
+    }
+    return render(request, "add_source.html#result", context)

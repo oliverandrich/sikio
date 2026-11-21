@@ -46,6 +46,47 @@
         </form>
         <div id="add-result" aria-live="polite">
             {% partialdef result inline %}
+                {% if saved %}
+                    <p id="add-saved" role="status" class="rounded-control border border-line bg-surface p-4 text-label">
+                        {{ saved }}
+                        <a href="{{ saved_link }}" class="font-semibold text-link">{% translate "Open it" %}</a>
+                    </p>
+                {% endif %}
+                {% if item %}
+                    {# A link to one video or episode offers it alone, saved without a subscription. #}
+                    <section id="add-item" aria-labelledby="add-item-heading" class="mb-4 settings-group">
+                        <h2 id="add-item-heading" class="settings-heading">{% translate "Only this item" %}</h2>
+                        <div class="flex flex-wrap items-center gap-3 px-4 py-3">
+                            {% if item.picture %}
+                                <img src="{{ item.picture }}" alt="" class="h-14 w-24 shrink-0 rounded-lg bg-line object-cover">
+                            {% endif %}
+                            <div class="min-w-0 grow">
+                                <p class="truncate font-semibold text-ink">{{ item.title }}</p>
+                                <p class="truncate text-meta text-muted">{{ item.detail }}</p>
+                            </div>
+                            <form method="post"
+                                  action="{% url 'add' %}"
+                                  hx-post="{% url 'add' %}"
+                                  hx-target="#add-result"
+                                  hx-swap="innerHTML"
+                                  class="flex shrink-0 gap-2">
+                                {% csrf_token %}
+                                <input type="hidden" name="action" value="save">
+                                <input type="hidden" name="token" value="{{ item.token }}">
+                                <button name="at"
+                                        value="inbox"
+                                        class="rounded-control border border-line px-3 py-1.5 text-label font-semibold">
+                                    {% translate "To the inbox" %}
+                                </button>
+                                <button name="at"
+                                        value="queue"
+                                        class="rounded-control bg-accent px-3 py-1.5 text-label font-semibold text-on-accent">
+                                    {% translate "To the queue" %}
+                                </button>
+                            </form>
+                        </div>
+                    </section>
+                {% endif %}
                 {% if notice %}
                     <p id="add-notice" role="alert" class="rounded-control border border-line bg-surface p-4 text-label text-warning">
                         {{ notice }}

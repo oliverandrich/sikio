@@ -210,3 +210,22 @@ class TransferBrowserTest(LibraryBrowserTestCase):
         row = self.page.locator("#page-content article").first
         expect(row).to_contain_text("One & two")
         expect(row.locator("[role=progressbar]")).to_be_visible()
+
+
+class SaveItemBrowserTest(LibraryBrowserTestCase):
+    def test_a_video_link_saves_the_video_alone_into_the_queue(self):
+        from tests.test_item import youtube_routes
+
+        self.page.set_viewport_size(WIDE)
+        with serve(youtube_routes()):
+            self.page.goto(self.url("/add/"))
+            self.page.fill("#add-q", "https://youtu.be/abcdefghijk")
+            self.page.click("#add-form button")
+            expect(self.page.locator("#add-item")).to_contain_text("A good video")
+            self.page.click("#add-item button[value=queue]")
+            expect(self.page.locator("#add-saved")).to_contain_text("to the queue")
+            self.page.click("#add-saved a")
+        expect(self.page.locator("#page-content article").first).to_contain_text("A good video")
+        self.assertFalse(
+            Subscription.objects.filter(user=self.user, feed__url__contains="youtube").exists()
+        )
