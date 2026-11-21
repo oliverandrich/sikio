@@ -16,6 +16,7 @@ class ProjectConfig(AppConfig):
         checks.register(project_checks.check_site_url)
         checks.register(project_checks.check_feed_settings)
         checks.register(project_checks.check_source_url)
+        checks.register(project_checks.check_account_identity)
         log_config = import_module(f"{self.name}.log_config")
         # Here, not in settings: evaluating the settings again would replace the processor list
         # that cached loggers hold.

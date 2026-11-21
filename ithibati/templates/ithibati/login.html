@@ -12,11 +12,12 @@
          data-refused="{% translate 'This passkey was not accepted.' %}"
          data-failed="{% translate 'Signing in did not work. Please try again.' %}">
         <h1 class="text-title font-semibold">{% translate "Sign in" %}</h1>
-        <label class="mt-6 block text-label" for="username">{% translate "Username" %}</label>
-        {# Browsers offer the site's passkeys in this field's autofill. #}
+        {# passkeys.mjs finds this field by the "webauthn" token in its autocomplete. #}
+        <label class="mt-6 block text-label" for="username">{{ field.label }}</label>
         <input id="username"
                name="username"
-               autocomplete="username webauthn"
+               type="{{ field.type }}"
+               autocomplete="{{ field.autocomplete }}"
                class="mt-1 w-full rounded-control border border-edge bg-surface px-3 py-2">
         <button type="button"
                 data-passkey-button

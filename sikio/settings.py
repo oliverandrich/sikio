@@ -167,7 +167,14 @@ if env.bool("DATABASE_POOL", default=True):
 
 # Passkey-only accounts through the ithibati app.
 # account.html puts ithibati's account pages into the member layout.
-ITHIBATI = {"ORIGIN": SITE_URL, "RP_NAME": "Sikio", "BASE_TEMPLATE": "account.html"}
+ITHIBATI = {
+    "ORIGIN": SITE_URL,
+    "RP_NAME": "Sikio",
+    "BASE_TEMPLATE": "account.html",
+    # What identifies an account: "username", or "email" for an address. sikio.E005 checks it.
+    # Choose before the first account exists; existing usernames fail the address form.
+    "IDENTIFIER": env.str("ACCOUNT_IDENTITY", default="username"),
+}
 LOGIN_URL = "ithibati:login"
 LOGIN_REDIRECT_URL = "/"
 LOGOUT_REDIRECT_URL = "ithibati:login"

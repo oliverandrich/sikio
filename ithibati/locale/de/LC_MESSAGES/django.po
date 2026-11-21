@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 14:21+0000\n"
+"POT-Creation-Date: 2026-11-21 15:14+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -30,13 +30,13 @@ msgstr "Passkey"
 msgid "Save your new recovery codes"
 msgstr "Speichere deine neuen Wiederherstellungscodes"
 
-#: templates/ithibati/_new_codes.html:3 templates/ithibati/invite.html:31
+#: templates/ithibati/_new_codes.html:3 templates/ithibati/invite.html:33
 msgid "Each code signs you in once without a passkey. They are shown only now."
 msgstr ""
 "Jeder Code meldet dich einmal ohne Passkey an. Sie werden nur jetzt "
 "angezeigt."
 
-#: templates/ithibati/_new_codes.html:8 templates/ithibati/invite.html:39
+#: templates/ithibati/_new_codes.html:8 templates/ithibati/invite.html:41
 #: templates/ithibati/recover.html:17
 msgid "Continue"
 msgstr "Weiter"
@@ -118,15 +118,11 @@ msgid "Creating the passkey did not work. Please try again."
 msgstr ""
 "Das Erstellen des Passkeys hat nicht geklappt. Bitte versuche es erneut."
 
-#: templates/ithibati/invite.html:17 templates/ithibati/login.html:15
-msgid "Username"
-msgstr "Benutzername"
-
-#: templates/ithibati/invite.html:24
+#: templates/ithibati/invite.html:26
 msgid "Create a passkey"
 msgstr "Passkey erstellen"
 
-#: templates/ithibati/invite.html:29
+#: templates/ithibati/invite.html:31
 msgid "Save your recovery codes"
 msgstr "Speichere deine Wiederherstellungscodes"
 
@@ -139,11 +135,11 @@ msgstr "Anmelden"
 msgid "Signing in did not work. Please try again."
 msgstr "Die Anmeldung hat nicht geklappt. Bitte versuche es erneut."
 
-#: templates/ithibati/login.html:24
+#: templates/ithibati/login.html:25
 msgid "Sign in with a passkey"
 msgstr "Mit einem Passkey anmelden"
 
-#: templates/ithibati/login.html:28 templates/ithibati/recover.html:4
+#: templates/ithibati/login.html:29 templates/ithibati/recover.html:4
 #: templates/ithibati/recover.html:22
 msgid "Sign in with a recovery code"
 msgstr "Mit Wiederherstellungscode anmelden"
@@ -223,15 +219,23 @@ msgstr "Neue Codes erstellen"
 msgid "The old codes stop working."
 msgstr "Die alten Codes werden ungültig."
 
-#: views.py:240 views.py:301
+#: views.py:176
+msgid "Email address"
+msgstr "E-Mail-Adresse"
+
+#: views.py:177
+msgid "Username"
+msgstr "Benutzername"
+
+#: views.py:253 views.py:314
 msgid "This code is not valid or was already used."
 msgstr "Dieser Code ist ungültig oder wurde schon verwendet."
 
-#: views.py:265
+#: views.py:278
 #, python-format
 msgid "You can create %(limit)d invitations in 24 hours."
 msgstr "Du kannst %(limit)d Einladungen in 24 Stunden erstellen."
 
-#: views.py:371
+#: views.py:384
 msgid "The last passkey cannot be deleted."
 msgstr "Der letzte Passkey kann nicht gelöscht werden."

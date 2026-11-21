@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 14:21+0000\n"
+"POT-Creation-Date: 2026-11-21 15:14+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -270,11 +270,11 @@ msgstr "Sprache des Browsers"
 msgid "Play on with the queue"
 msgstr "Mit der Queue weiterspielen"
 
-#: forms.py:224 models.py:33 models.py:49 sidebar.py:15
+#: forms.py:224 models.py:38 models.py:54 sidebar.py:15
 msgid "Queue"
 msgstr "Queue"
 
-#: forms.py:225 models.py:32 models.py:50 sidebar.py:14
+#: forms.py:225 models.py:37 models.py:55 sidebar.py:14
 msgid "Inbox"
 msgstr "Inbox"
 
@@ -321,105 +321,105 @@ msgstr "Alle, älteste zuerst"
 msgid "None"
 msgstr "Keine"
 
-#: models.py:20 sources.py:60
+#: models.py:25 sources.py:60
 msgid "Podcast"
 msgstr "Podcast"
 
-#: models.py:23 models.py:400
+#: models.py:28 models.py:448
 msgid "Mediathek"
 msgstr "TV-Mediathek"
 
-#: models.py:28
+#: models.py:33
 msgid "Text"
 msgstr "Text"
 
-#: models.py:34
+#: models.py:39
 msgid "Skip"
 msgstr "Überspringen"
 
-#: models.py:38 sidebar.py:20
+#: models.py:43 sidebar.py:20
 msgid "New"
 msgstr "Neu"
 
-#: models.py:39
+#: models.py:44
 msgid "In progress"
 msgstr "Angefangen"
 
-#: models.py:40
+#: models.py:45
 msgid "Heard"
 msgstr "Gehört"
 
-#: models.py:41
+#: models.py:46
 msgid "Archived"
 msgstr "Archiviert"
 
-#: models.py:54 sidebar.py:20
+#: models.py:59 sidebar.py:20
 msgid "All"
 msgstr "Alle"
 
-#: models.py:55
+#: models.py:60
 msgid "With new items"
 msgstr "Mit neuen Einträgen"
 
-#: models.py:59
+#: models.py:64
 msgid "By name"
 msgstr "Nach Name"
 
-#: models.py:60
+#: models.py:65
 msgid "By date added"
 msgstr "Nach Datum hinzugefügt"
 
-#: models.py:71
-msgid "username"
-msgstr "Benutzername"
+#: models.py:94
+msgid "Enter an address such as grace@example.org."
+msgstr "Gib eine Adresse wie grace@example.org ein."
 
-#: models.py:74
-msgid "Up to 30 lower-case letters, digits and underscores."
-msgstr "Bis zu 30 Kleinbuchstaben, Ziffern und Unterstriche."
-
-#: models.py:78
+#: models.py:98
 msgid "Use up to 30 lower-case letters, digits and underscores."
 msgstr "Verwende bis zu 30 Kleinbuchstaben, Ziffern und Unterstriche."
 
-#: models.py:81
-msgid "This username is taken."
-msgstr "Dieser Benutzername ist bereits vergeben."
+#: models.py:117
+msgid "username"
+msgstr "Benutzername"
 
-#: models.py:85
+#: models.py:121
+msgid "This account exists already."
+msgstr "Dieses Konto gibt es schon."
+
+#: models.py:125
 msgid "Plays the next queued item when one ends."
 msgstr "Spielt nach dem Ende eines Eintrags den nächsten aus der Queue."
 
-#: models.py:145
+#: models.py:186
 msgid "The last administrator keeps the role."
 msgstr "Der letzte Administrator behält die Rolle."
 
-#: models.py:207
+#: models.py:255
 msgid "In seconds."
 msgstr "In Sekunden."
 
-#: models.py:225
+#: models.py:273
 msgid "A YouTube Short."
 msgstr "Ein YouTube-Short."
 
-#: models.py:316
+#: models.py:364
 msgid "Shows YouTube Shorts."
 msgstr "Zeigt YouTube-Shorts."
 
-#: models.py:388
+#: models.py:436
 msgid "This platform is switched off on this instance. Ask an administrator."
 msgstr ""
 "Diese Plattform ist auf dieser Instanz abgeschaltet. Frag einen "
 "Administrator."
 
-#: models.py:397
+#: models.py:445
 msgid "podcasts"
 msgstr "Podcasts"
 
-#: models.py:403
+#: models.py:451
 msgid "platforms"
 msgstr "Plattformen"
 
-#: models.py:407
+#: models.py:455
 msgid "Platforms"
 msgstr "Plattformen"
 
@@ -500,11 +500,11 @@ msgstr "Noch keine Einträge."
 msgid "New items arrive as your sources publish them."
 msgstr "Neue Einträge kommen, sobald deine Quellen sie veröffentlichen."
 
-#: settings.py:247
+#: settings.py:254
 msgid "English"
 msgstr "Englisch"
 
-#: settings.py:248
+#: settings.py:255
 msgid "German"
 msgstr "Deutsch"
 

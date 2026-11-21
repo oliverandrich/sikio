@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import secrets
 from unittest import mock
 
 import httpx2
@@ -6,7 +7,9 @@ from django.conf import settings
 from django.test import runner
 from django.test.utils import override_settings
 from django_rich.test import RichRunner
+from model_bakery import generators
 
+from ithibati import conf as ithibati_conf
 from sikio.feeds import http
 
 
@@ -28,12 +31,19 @@ def suite_settings() -> override_settings:
     )
 
 
+def identifier() -> str:
+    """A random username or address, as ITHIBATI["IDENTIFIER"] says, for model_bakery."""
+    name = secrets.token_hex(8)
+    return f"{name}@example.org" if ithibati_conf.identifier() == "email" else name
+
+
 def _unanswered(request):
     raise AssertionError(f"No feed_server stub answers {request.method} {request.url}")
 
 
 def _use_suite_settings(*args):
     suite_settings().enable()
+    generators.add("sikio.models.IdentifierField", identifier)
     # No test reaches the network. tests.utils.feed_server answers a test's requests instead.
     client = httpx2.Client(transport=httpx2.MockTransport(_unanswered))
     mock.patch.object(http, "client", lambda: client).start()

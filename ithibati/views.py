@@ -124,7 +124,12 @@ def _verify_creation(request: HttpRequest, purpose: str, credential: Any):
 
 
 def login_page(request: HttpRequest) -> HttpResponse:
-    context = {"base_template": conf.base_template(), "next": request.GET.get("next", "")}
+    context = {
+        "base_template": conf.base_template(),
+        "next": request.GET.get("next", ""),
+        # Browsers offer the site's passkeys in this field's autofill.
+        "field": _identifier_field(autofill=" webauthn"),
+    }
     return render(request, "ithibati/login.html", context)
 
 
@@ -161,7 +166,15 @@ def _username_errors(username: Any) -> list[str]:
 
 
 def invite_page(request: HttpRequest) -> HttpResponse:
-    return render(request, "ithibati/invite.html", {"base_template": conf.base_template()})
+    context = {"base_template": conf.base_template(), "field": _identifier_field()}
+    return render(request, "ithibati/invite.html", context)
+
+
+def _identifier_field(autofill: str = "") -> dict[str, str]:
+    """The label, input type and autocomplete of the account's identifier field."""
+    if conf.identifier() == "email":
+        return {"label": _("Email address"), "type": "email", "autocomplete": f"email{autofill}"}
+    return {"label": _("Username"), "type": "text", "autocomplete": f"username{autofill}"}
 
 
 @require_POST

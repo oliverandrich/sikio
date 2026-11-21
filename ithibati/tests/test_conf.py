@@ -35,3 +35,18 @@ class ConfTest(SimpleTestCase):
         # A typo would otherwise fall back to the default without notice.
         with self.assertRaises(ImproperlyConfigured):
             conf.invitations_per_day()
+
+
+class IdentifierTest(SimpleTestCase):
+    @override_settings(ITHIBATI={"ORIGIN": "https://sikio.example"})
+    def test_accounts_are_named_by_default(self):
+        self.assertEqual(conf.identifier(), "username")
+
+    @override_settings(ITHIBATI={"ORIGIN": "https://sikio.example", "IDENTIFIER": "email"})
+    def test_a_project_addresses_its_accounts(self):
+        self.assertEqual(conf.identifier(), "email")
+
+    @override_settings(ITHIBATI={"ORIGIN": "https://sikio.example", "IDENTIFIER": "mail"})
+    def test_another_identifier_is_refused(self):
+        with self.assertRaises(ImproperlyConfigured):
+            conf.identifier()

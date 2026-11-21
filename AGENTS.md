@@ -78,6 +78,13 @@ The settings module raises nothing itself, so tests can evaluate it with any env
 `SOURCE_URL` is the address of the running code's source, which every page offers under AGPL section 13.
 It defaults to the upstream repository; a deployment of modified code sets its own.
 `sikio.E004` refuses anything but an absolute http or https URL.
+`ACCOUNT_IDENTITY` is `username` (default) or `email`; `sikio.E005` refuses anything else.
+It names accounts or addresses them; choose it before the first account exists.
+Settings pass it on as `ITHIBATI["IDENTIFIER"]`, and code reads it through `ithibati.conf.identifier()`.
+`User.username` holds either; `models.IdentifierValidator` checks the form the setting names.
+The database constraint takes both forms, so a mode needs no migration.
+ithibati labels the sign-in and invitation fields by it.
+Tests build accounts through a model_bakery generator for `IdentifierField` in `sikio/test_runner.py`.
 `PICTURE_CACHE_DIR` holds downloaded artwork; in `DEBUG` it defaults to `cache/pictures`.
 Outside `DEBUG` it has no default; `sikio.E003` refuses a missing or relative path.
 Mount it as a volume, so a new image keeps the cache.

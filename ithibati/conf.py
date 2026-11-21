@@ -26,7 +26,11 @@ DEFAULTS: dict[str, Any] = {
     "CHALLENGE_SECONDS": 300,
     # The template that every ithibati page extends.
     "BASE_TEMPLATE": "base.html",
+    # What identifies an account: "username", or "email" for an address.
+    "IDENTIFIER": "username",
 }
+
+IDENTIFIERS = ("username", "email")
 
 
 def _get(name: str) -> Any:
@@ -74,3 +78,14 @@ def challenge_lifetime() -> timedelta:
 
 def base_template() -> str:
     return _get("BASE_TEMPLATE")
+
+
+def identifier() -> str:
+    """ "username" or "email". The user model's USERNAME_FIELD holds either; its validators
+    check the form."""
+    value = _get("IDENTIFIER")
+    if value not in IDENTIFIERS:
+        raise ImproperlyConfigured(
+            f"ITHIBATI['IDENTIFIER'] is {value!r}, not one of {IDENTIFIERS}."
+        )
+    return value

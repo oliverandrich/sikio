@@ -14,10 +14,12 @@
          data-failed="{% translate 'Creating the passkey did not work. Please try again.' %}">
         <form data-passkey-form hx-boost="false">
             <h1 class="text-title font-semibold">{% translate "Create your account" %}</h1>
-            <label class="mt-6 block text-label" for="username">{% translate "Username" %}</label>
+            {# The field keeps the name "username" in either mode; passkeys.mjs reads it by that name. #}
+            <label class="mt-6 block text-label" for="username">{{ field.label }}</label>
             <input id="username"
                    name="username"
-                   autocomplete="username"
+                   type="{{ field.type }}"
+                   autocomplete="{{ field.autocomplete }}"
                    required
                    class="mt-1 w-full rounded-control border border-edge bg-surface px-3 py-2">
             <button class="mt-4 w-full rounded-control bg-accent px-4 py-2 font-medium text-on-accent">

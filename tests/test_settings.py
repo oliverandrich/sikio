@@ -1,10 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from pathlib import Path
 
+from django.conf import settings
 from django.core.files.storage import FileSystemStorage, default_storage
 from django.test import SimpleTestCase
 
-from sikio.checks import check_feed_settings, check_site_url, check_source_url
+from sikio.checks import (
+    check_account_identity,
+    check_feed_settings,
+    check_site_url,
+    check_source_url,
+)
 from tests.utils import PACKAGE, evaluate_settings
 
 
@@ -146,3 +152,16 @@ class SourceUrlTest(SimpleTestCase):
         for invalid in ("", "code.example/sikio", "ftp://code.example/sikio", "https://"):
             with self.subTest(invalid or "empty"):
                 self.assertEqual(self.errors(invalid), ["sikio.E004"])
+
+
+class AccountIdentityTest(SimpleTestCase):
+    def test_accounts_are_named_by_default_and_addressed_on_request(self):
+        self.assertEqual(evaluate_settings()["ITHIBATI"]["IDENTIFIER"], "username")
+        addressed = evaluate_settings(ACCOUNT_IDENTITY="email")
+        self.assertEqual(addressed["ITHIBATI"]["IDENTIFIER"], "email")
+
+    def test_another_value_is_refused(self):
+        for value, errors in (("username", []), ("email", []), ("mail", ["sikio.E005"])):
+            ithibati = {**settings.ITHIBATI, "IDENTIFIER": value}
+            with self.subTest(value=value), self.settings(ITHIBATI=ithibati):
+                self.assertEqual([error.id for error in check_account_identity(None)], errors)

@@ -1,15 +1,19 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import re
 from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
-from django.core.validators import RegexValidator
+from django.core.validators import validate_email
 from django.contrib.postgres.indexes import GinIndex
 from django.db import models
+
+from ithibati import conf as ithibati_conf
 from django.db.models import F, Q
 from django.db.models.functions import Lower
+from django.utils.deconstruct import deconstructible
 from django.utils.translation import gettext_lazy as _
 
 # Feed URLs are normalised and capped at this length before they are stored.
@@ -65,21 +69,56 @@ class SubscriptionOrder(models.TextChoices):
 USERNAME_PATTERN = r"\A[a-z0-9_]{1,30}\Z"
 
 
+# Loose on purpose: the database takes any address form; IdentifierValidator checks it closely.
+ADDRESS_PATTERN = r"\A[^@\s]+@[^@\s]+\Z"
+
+
+@deconstructible
+class IdentifierValidator:
+    """Checks a username or an address, as ITHIBATI["IDENTIFIER"] says at the time of the check.
+
+    A migration records the class alone, so changing the mode creates no migration.
+    """
+
+    def __call__(self, value: str) -> None:
+        if ithibati_conf.identifier() == "email":
+            # validate_email takes quoted local parts and Unicode spaces, which the constraint
+            # refuses; both checks hold, so a refused address never reaches the database.
+            try:
+                validate_email(value)
+                valid = re.fullmatch(ADDRESS_PATTERN, value) is not None
+            except ValidationError:
+                valid = False
+            if not valid:
+                raise ValidationError(
+                    _("Enter an address such as grace@example.org."), code="invalid"
+                )
+        elif not re.fullmatch(USERNAME_PATTERN, value):
+            raise ValidationError(
+                _("Use up to 30 lower-case letters, digits and underscores."), code="invalid"
+            )
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, IdentifierValidator)
+
+    def __hash__(self) -> int:
+        return hash(IdentifierValidator)
+
+
+class IdentifierField(models.CharField):
+    """The account's username or address. A class of its own, so tests generate valid values."""
+
+
 class User(AbstractUser):
     """An account, with its preferences and its starred and saved entries."""
 
-    username = models.CharField(
+    # A username or an address, as ITHIBATI["IDENTIFIER"] says; see IdentifierValidator.
+    username = IdentifierField(
         _("username"),
-        max_length=30,
+        max_length=254,
         unique=True,
-        help_text=_("Up to 30 lower-case letters, digits and underscores."),
-        validators=[
-            RegexValidator(
-                USERNAME_PATTERN,
-                _("Use up to 30 lower-case letters, digits and underscores."),
-            )
-        ],
-        error_messages={"unique": _("This username is taken.")},
+        validators=[IdentifierValidator()],
+        error_messages={"unique": _("This account exists already.")},
     )
 
     play_on = models.BooleanField(
@@ -106,7 +145,8 @@ class User(AbstractUser):
         constraints = [
             models.CheckConstraint(
                 # PostgreSQL's regular expressions know \A and \Z as well.
-                condition=Q(username__regex=USERNAME_PATTERN),
+                condition=Q(username__regex=USERNAME_PATTERN)
+                | Q(username__regex=ADDRESS_PATTERN, username=Lower("username")),
                 name="user_username_valid",
             ),
             models.CheckConstraint(

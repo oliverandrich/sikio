@@ -3,6 +3,7 @@ import json
 from datetime import timedelta
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth import SESSION_KEY, get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -33,6 +34,17 @@ class SignInTest(TestCase):
         page = self.client.get(reverse("ithibati:login"))
         self.assertContains(page, 'autocomplete="username webauthn"')
         self.assertContains(page, "data-passkey-sign-in")
+
+    def test_addressed_accounts_sign_in_with_an_address_field(self):
+        addressed = {**settings.ITHIBATI, "IDENTIFIER": "email"}
+        with self.settings(ITHIBATI=addressed):
+            for name in ("ithibati:login", "ithibati:invite"):
+                with self.subTest(page=name):
+                    page = self.client.get(reverse(name))
+                    self.assertContains(page, "Email address")
+                    self.assertContains(page, 'type="email"')
+                    self.assertNotContains(page, "Username")
+        self.assertContains(self.client.get(reverse("ithibati:login")), "Username")
 
     def test_options_ask_for_any_passkey_of_this_site(self):
         options = self.options()
