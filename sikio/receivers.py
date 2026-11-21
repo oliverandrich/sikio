@@ -2,12 +2,14 @@
 """Signal receivers: every entry an account sees keeps a playback state, and every change of
 what the account's lists hold reaches its open pages through sikio.live.
 
-The receivers cover the admin and every other path that saves or deletes these rows.
+The receivers cover the admin and every other path that saves or deletes these rows. A sign-in
+through the extension's connect page confirms the connection; see sikio.extensions.signed_in().
 """
 
+from django.contrib.auth.signals import user_logged_in
 from django.db.models.signals import m2m_changed, post_delete, post_save
 
-from sikio import live
+from sikio import extensions, live
 from sikio.feeds import store
 from sikio.models import Subscription, Tag, User
 from sikio.signals import library_changed
@@ -53,6 +55,11 @@ def users_changed(sender, users, **kwargs) -> None:
     live.changed(users)
 
 
+def logged_in(sender, request, user, **kwargs) -> None:
+    if request is not None:
+        extensions.signed_in(request, user)
+
+
 def connect() -> None:
     for relation in (User.saved.through, User.favourites.through):
         m2m_changed.connect(give_states, sender=relation, dispatch_uid=f"states-{relation}")
@@ -64,3 +71,4 @@ def connect() -> None:
         owner_changed, sender=Subscription.tags.through, dispatch_uid="live-subscription-tags"
     )
     library_changed.connect(users_changed, dispatch_uid="live-library-changed")
+    user_logged_in.connect(logged_in, dispatch_uid="extension-sign-in")

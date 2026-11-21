@@ -11,7 +11,7 @@ from django.contrib import admin
 from django.urls import include, path, re_path, register_converter
 from django.views.generic import TemplateView
 
-from sikio import account, paths, player, sources, subscriptions, views
+from sikio import account, api, extensions, paths, player, sources, subscriptions, views
 
 register_converter(paths.NamedConverter, "named")
 register_converter(paths.ListConverter, "list")
@@ -43,6 +43,16 @@ player_urls = [
 
 urlpatterns = [
     path("player/", include((player_urls, "player"))),
+    # sikio-extension's contract: these paths end without a slash.
+    path("api/v1/token", api.token, name="api-token"),
+    path("extension/connect", extensions.connect, name="extension-connect"),
+    path("extension/sign-in/", extensions.sign_in, name="extension-sign-in"),
+    path("account/extensions/", extensions.extensions_page, name="extensions"),
+    path(
+        "account/extensions/<int:pk>/disconnect/",
+        extensions.disconnect,
+        name="disconnect-extension",
+    ),
     path("account/settings/", account.settings_page, name="settings"),
     path("add/", sources.add_source, name="add"),
     path("subscriptions/", subscriptions.subscriptions_page, name="subscriptions"),

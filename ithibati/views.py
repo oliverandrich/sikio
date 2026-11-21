@@ -33,6 +33,7 @@ from webauthn.helpers.structs import (
 )
 
 from ithibati import conf
+from ithibati.payload import json_body
 from ithibati.confirmation import confirm, confirm_url, confirmation_required, is_recent
 from ithibati.forms import AccountForm, InvitationForm, PasskeyLabelForm, RecoveryForm
 from ithibati.models import Invitation, Passkey, RecoveryCode
@@ -61,14 +62,6 @@ def _take_challenge(request: HttpRequest, purpose: str) -> bytes | None:
     if stored["expires"] < timezone.now().timestamp():
         return None
     return base64url_to_bytes(stored["value"])
-
-
-def _json_body(request: HttpRequest) -> dict[str, Any]:
-    try:
-        body = json.loads(request.body)
-    except ValueError:
-        return {}
-    return body if isinstance(body, dict) else {}
 
 
 def _refused(error: str) -> JsonResponse:
@@ -147,7 +140,7 @@ def authentication_options(request: HttpRequest) -> HttpResponse:
 
 @require_POST
 def authentication(request: HttpRequest) -> JsonResponse:
-    body = _json_body(request)
+    body = json_body(request)
     challenge = _take_challenge(request, "authentication")
     user = challenge and authenticate(
         request, credential=body.get("credential"), challenge=challenge
@@ -173,7 +166,7 @@ def invite_page(request: HttpRequest) -> HttpResponse:
 
 @require_POST
 def registration_options(request: HttpRequest) -> HttpResponse:
-    body = _json_body(request)
+    body = json_body(request)
     invitation = Invitation.find(body.get("token"))
     if invitation is None:
         return _refused("invitation_unknown")
@@ -196,7 +189,7 @@ def registration_options(request: HttpRequest) -> HttpResponse:
 
 @require_POST
 def registration(request: HttpRequest) -> JsonResponse:
-    verified = _verify_creation(request, "registration", _json_body(request).get("credential"))
+    verified = _verify_creation(request, "registration", json_body(request).get("credential"))
     pending = request.session.pop(REGISTRATION_KEY, None)
     if verified is None or not pending:
         return _refused("passkey_refused")
@@ -318,7 +311,7 @@ def confirm_page(request: HttpRequest) -> HttpResponse:
 @login_required
 @require_POST
 def confirmation(request: HttpRequest) -> JsonResponse:
-    body = _json_body(request)
+    body = json_body(request)
     challenge = _take_challenge(request, "authentication")
     user = challenge and authenticate(
         request, credential=body.get("credential"), challenge=challenge
@@ -408,7 +401,7 @@ def add_passkey_options(request: HttpRequest) -> JsonResponse:
 def add_passkey(request: HttpRequest) -> JsonResponse:
     if not is_recent(request):
         return _confirmation_missing()
-    verified = _verify_creation(request, "add_passkey", _json_body(request).get("credential"))
+    verified = _verify_creation(request, "add_passkey", json_body(request).get("credential"))
     handle = request.session.pop(ADD_PASSKEY_KEY, None)
     if verified is None or handle is None:
         return _refused("passkey_refused")

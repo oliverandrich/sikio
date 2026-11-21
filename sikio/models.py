@@ -409,3 +409,36 @@ class Platforms(models.Model):
     @classmethod
     def load(cls) -> Platforms:
         return cls.objects.get_or_create(pk=1)[0]
+
+
+EXTENSION_LABEL_LENGTH = 100
+
+
+class ExtensionGrant(models.Model):
+    """A one-time code for connecting a browser extension, bound to its PKCE challenge and its
+    redirect URI. The row keeps the code's digest only."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
+    user_id: int
+    code_digest = models.BinaryField(unique=True)
+    code_challenge = models.CharField(max_length=43)
+    redirect_uri = models.TextField()
+    label = models.CharField(max_length=EXTENSION_LABEL_LENGTH)
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return self.label
+
+
+class ExtensionToken(models.Model):
+    """A connected browser extension. The row keeps the token's digest only."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="extension_tokens")
+    token_digest = models.BinaryField(unique=True)
+    label = models.CharField(max_length=EXTENSION_LABEL_LENGTH)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self) -> str:
+        return self.label

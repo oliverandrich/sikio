@@ -298,6 +298,23 @@ Each admin request renews it; five idle minutes end it.
 Views that change an account's security use `ithibati.confirmation.confirmation_required`.
 Tests sign an administrator in with `tests.utils.sign_in_as_admin`, which adds that confirmation.
 
+## Browser extension
+
+`sikio.api` serves the browser extension under `/api/v1/`; sikio-extension is its client.
+Its paths, parameters and JSON shapes are a contract: they end without a slash and keep sikio-elixir's names.
+`sikio.extensions` connects an extension with an authorization code and PKCE (RFC 7636, S256).
+The extension opens `/extension/connect` with `redirect_uri`, `state`, `code_challenge` and `client`.
+Only Firefox's `extensions.allizom.org` and Chrome's `chromiumapp.org` redirect URIs pass.
+Connecting needs a recent confirmation, or a sign-in through the page's link within ten minutes of its click.
+`/extension/sign-in/` remembers the click; a `user_logged_in` receiver confirms the session that signs in.
+That confirmation counts for connecting only, and a sign-in on another device confirms nothing.
+The answer leaves through `HX-Redirect`, since `form-action 'self'` blocks a form's redirect to another origin.
+`POST /api/v1/token` exchanges the code and its verifier for a token; a code serves one attempt within a minute.
+The database holds digests of codes and tokens only.
+`api.extension_api` admits a bearer token alone, never a session; it answers 401 with `invalid_token` otherwise.
+`/account/extensions/` lists the connected extensions and disconnects them.
+The `@cron` task `prune_extension_grants` deletes expired codes hourly.
+
 ## Translations
 
 Code that runs at import translates lazily: models, forms and module constants import `gettext_lazy as _`.

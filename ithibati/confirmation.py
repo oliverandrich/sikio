@@ -15,13 +15,19 @@ from ithibati import conf
 KEY = "ithibati.confirmed"
 
 
-def confirm(request: HttpRequest) -> None:
+def confirm(request: HttpRequest, key: str = KEY, user=None) -> None:
+    """Records a confirmation of `user`, by default the request's account, under `key`."""
     # Bound to the account, so a session that changes hands carries no confirmation along.
-    request.session[KEY] = {"user": request.user.pk, "at": timezone.now().timestamp()}
+    pk = (user or request.user).pk
+    request.session[key] = {"user": pk, "at": timezone.now().timestamp()}
 
 
-def is_recent(request: HttpRequest) -> bool:
-    stored = request.session.get(KEY)
+def is_recent(request: HttpRequest, key: str = KEY) -> bool:
+    """Whether `request` holds a confirmation of its account within the window, under `key`.
+
+    A project can keep a confirmation of its own under another key, valid for less.
+    """
+    stored = request.session.get(key)
     if not stored or stored["user"] != request.user.pk:
         return False
     age = timezone.now().timestamp() - stored["at"]

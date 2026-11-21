@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-20 22:49+0000\n"
+"POT-Creation-Date: 2026-11-21 14:21+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -223,15 +223,15 @@ msgstr "Neue Codes erstellen"
 msgid "The old codes stop working."
 msgstr "Die alten Codes werden ungültig."
 
-#: views.py:247 views.py:308
+#: views.py:240 views.py:301
 msgid "This code is not valid or was already used."
 msgstr "Dieser Code ist ungültig oder wurde schon verwendet."
 
-#: views.py:272
+#: views.py:265
 #, python-format
 msgid "You can create %(limit)d invitations in 24 hours."
 msgstr "Du kannst %(limit)d Einladungen in 24 Stunden erstellen."
 
-#: views.py:378
+#: views.py:371
 msgid "The last passkey cannot be deleted."
 msgstr "Der letzte Passkey kann nicht gelöscht werden."

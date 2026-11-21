@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 13:48+0000\n"
+"POT-Creation-Date: 2026-11-21 14:21+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1036,6 +1036,91 @@ msgstr ""
 "Die Einträge verschwinden aus deinen Listen. Favoriten und gespeicherte "
 "Einträge bleiben."
 
+#: templates/extension_connect.html:7 templates/extension_connect.html:11
+msgid "Connect a browser extension"
+msgstr "Browser-Erweiterung verbinden"
+
+#: templates/extension_connect.html:14
+msgid ""
+"This extension cannot be connected. Its sign-in address is not an "
+"extension's."
+msgstr ""
+"Diese Erweiterung lässt sich nicht verbinden. Ihre Anmeldeadresse gehört "
+"keiner Erweiterung."
+
+#: templates/extension_connect.html:18
+msgid "This extension cannot be connected. Its request is incomplete."
+msgstr ""
+"Diese Erweiterung lässt sich nicht verbinden. Ihre Anfrage ist unvollständig."
+
+#: templates/extension_connect.html:23
+#, python-format
+msgid "Sign in to connect %(client)s to your account."
+msgstr "Melde dich an, um %(client)s mit deinem Konto zu verbinden."
+
+#: templates/extension_connect.html:27
+msgid "Sign in"
+msgstr "Anmelden"
+
+#: templates/extension_connect.html:32
+#, python-format
+msgid "Confirm with your passkey before %(client)s connects."
+msgstr "Bestätige mit deinem Passkey, bevor sich %(client)s verbindet."
+
+#: templates/extension_connect.html:36
+msgid "Confirm your identity"
+msgstr "Bestätige deine Identität"
+
+#: templates/extension_connect.html:45
+#, python-format
+msgid ""
+"%(client)s can then add sources and items to your library and see what you "
+"subscribe to."
+msgstr ""
+"%(client)s kann dann Quellen und Einträge zu deiner Bibliothek hinzufügen "
+"und sehen, was du abonniert hast."
+
+#: templates/extension_connect.html:50
+msgid "Connect"
+msgstr "Verbinden"
+
+#: templates/extension_connect.html:59
+msgid "Do not connect"
+msgstr "Nicht verbinden"
+
+#: templates/extension_connect.html:61
+msgid "Back to the extension"
+msgstr "Zurück zur Erweiterung"
+
+#: templates/extensions.html:4 templates/extensions.html:9
+#: templates/settings.html:67
+msgid "Browser extensions"
+msgstr "Browser-Erweiterungen"
+
+#: templates/extensions.html:10
+msgid "Extensions connected here add sources and items to your library."
+msgstr ""
+"Hier verbundene Erweiterungen fügen Quellen und Einträge zu deiner "
+"Bibliothek hinzu."
+
+#: templates/extensions.html:19
+#, python-format
+msgid "Connected %(date)s"
+msgstr "Verbunden am %(date)s"
+
+#: templates/extensions.html:21
+#, python-format
+msgid "last used %(date)s"
+msgstr "zuletzt genutzt am %(date)s"
+
+#: templates/extensions.html:28
+msgid "Disconnect"
+msgstr "Trennen"
+
+#: templates/extensions.html:35
+msgid "No browser extension is connected."
+msgstr "Keine Browser-Erweiterung ist verbunden."
+
 #: templates/library.html:38
 #, python-format
 msgid "%(total)s item"
@@ -1241,19 +1326,19 @@ msgstr[1] "%(count)s übrig"
 msgid "Invitations"
 msgstr "Einladungen"
 
-#: templates/settings.html:71
+#: templates/settings.html:74
 msgid "Administration"
 msgstr "Verwaltung"
 
-#: templates/settings.html:73
+#: templates/settings.html:76
 msgid "Accounts, feeds and platforms"
 msgstr "Accounts, Feeds und Plattformen"
 
-#: templates/settings.html:81
+#: templates/settings.html:84
 msgid "Saved."
 msgstr "Gespeichert."
 
-#: templates/settings.html:83
+#: templates/settings.html:86
 msgid "The settings could not be saved."
 msgstr "Die Einstellungen konnten nicht gespeichert werden."
 

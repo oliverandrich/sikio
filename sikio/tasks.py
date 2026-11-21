@@ -15,7 +15,7 @@ from django.utils import timezone, translation
 from django_pg_sse import broadcast
 from django_tasks_db import DatabaseBackend
 
-from sikio import library, live, opml, pictures, transfer
+from sikio import extensions, library, live, opml, pictures, transfer
 from sikio.feeds import discovery, refresh, store
 from sikio.models import Feed, Subscription, User
 
@@ -37,6 +37,13 @@ def prune_task_results() -> None:
 def prune_stream_events() -> None:
     """Delete server-sent events older than PG_SSE["RETENTION_HOURS"], the reach of replay."""
     call_command("prune_stream_events", verbosity=0)
+
+
+@cron("29 * * * *")
+@task
+def prune_extension_grants() -> None:
+    """Delete connection codes of browser extensions that expired unused."""
+    extensions.delete_expired()
 
 
 def active_feeds():

@@ -1,0 +1,67 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends "base.html" %}
+{% comment %}
+    The browser extension's sign-in window; see sikio.extensions.connect. The boosted form posts
+    to the page's own address with its query; the answer's HX-Redirect leaves for the extension.
+{% endcomment %}
+{% block title %}{% translate "Connect a browser extension" %}{% endblock %}
+
+{% block content %}
+    <div class="mx-auto max-w-sm p-6">
+        <h1 class="text-title font-semibold">{% translate "Connect a browser extension" %}</h1>
+        {% if kind == "foreign" %}
+            <p role="alert" class="mt-4 text-danger">
+                {% translate "This extension cannot be connected. Its sign-in address is not an extension's." %}
+            </p>
+        {% elif kind == "incomplete" %}
+            <p role="alert" class="mt-4 text-danger">
+                {% translate "This extension cannot be connected. Its request is incomplete." %}
+            </p>
+        {% elif not user.is_authenticated %}
+            <div id="extension-sign-in" class="mt-4">
+                <p>
+                    {% blocktranslate %}Sign in to connect {{ client }} to your account.{% endblocktranslate %}
+                </p>
+                <a href="{{ sign_in_url }}"
+                   hx-boost="false"
+                   class="mt-4 inline-block font-semibold text-link">{% translate "Sign in" %}</a>
+            </div>
+        {% elif not confirmed %}
+            <div class="mt-4">
+                <p>
+                    {% blocktranslate %}Confirm with your passkey before {{ client }} connects.{% endblocktranslate %}
+                </p>
+                <a id="extension-confirm"
+                   href="{{ confirm_url }}"
+                   class="mt-4 inline-block font-semibold text-link">{% translate "Confirm your identity" %}</a>
+            </div>
+        {% endif %}
+        {% if kind != "foreign" %}
+            <form method="post" class="mt-6 flex flex-col gap-3">
+                {% csrf_token %}
+                {% if kind == "valid" and confirmed %}
+                    <div id="extension-connect">
+                        <p>
+                            {% blocktranslate %}{{ client }} can then add sources and items to your library and see what you subscribe to.{% endblocktranslate %}
+                        </p>
+                        <button name="action"
+                                value="connect"
+                                class="mt-4 w-full rounded-control bg-accent px-4 py-2 font-medium text-on-accent">
+                            {% translate "Connect" %}
+                        </button>
+                    </div>
+                {% endif %}
+                <button id="extension-decline"
+                        name="action"
+                        value="decline"
+                        class="w-full text-label text-muted hover:text-ink">
+                    {% if kind == "valid" %}
+                        {% translate "Do not connect" %}
+                    {% else %}
+                        {% translate "Back to the extension" %}
+                    {% endif %}
+                </button>
+            </form>
+        {% endif %}
+    </div>
+{% endblock content %}

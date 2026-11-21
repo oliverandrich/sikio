@@ -59,3 +59,38 @@ def give_states() -> None:
 
     migration = import_module(f"{PACKAGE}.migrations.0009_unfinished_states")
     migration.backfill(apps, SimpleNamespace(connection=connection))
+
+
+# A browser extension's connection, as sikio-extension sends it.
+FIREFOX = "https://" + "a1" * 20 + ".extensions.allizom.org/"
+CHROME = "https://" + "abcdefghijklmnop" * 2 + ".chromiumapp.org/sikio"
+VERIFIER = "v" * 64
+
+
+def challenge(verifier: str = VERIFIER) -> str:
+    """The PKCE S256 challenge of `verifier`."""
+    import base64
+    import hashlib
+
+    digest = hashlib.sha256(verifier.encode()).digest()
+    return base64.urlsafe_b64encode(digest).rstrip(b"=").decode()
+
+
+def connect_url(**changes: str) -> str:
+    """The connect page as the extension opens it."""
+    from urllib.parse import urlencode
+
+    params = {
+        "redirect_uri": FIREFOX,
+        "state": "s1",
+        "code_challenge": challenge(),
+        "client": "Sikio for Firefox",
+    } | changes
+    return f"/extension/connect?{urlencode(params)}"
+
+
+def query(url: str) -> dict[str, str]:
+    """The single values of a URL's query."""
+    from urllib.parse import parse_qs, urlsplit
+
+    return {key: values[0] for key, values in parse_qs(urlsplit(url).query).items()}

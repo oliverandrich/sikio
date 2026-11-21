@@ -1,0 +1,38 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends "member.html" %}
+{# The account's connected browser extensions; see sikio.extensions.extensions_page. #}
+{% block title %}{% translate "Browser extensions" %}{% endblock %}
+
+{% block content %}
+    <div class="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-6 sm:px-10 lg:py-10">
+        <div>
+            <h1 class="text-title font-semibold">{% translate "Browser extensions" %}</h1>
+            <p class="mt-1 text-muted">{% translate "Extensions connected here add sources and items to your library." %}</p>
+        </div>
+        {% if extensions %}
+            <ul id="extensions" class="settings-group">
+                {% for extension in extensions %}
+                    <li class="flex items-center gap-3 px-4 py-3">
+                        <div class="min-w-0 grow">
+                            <p class="truncate font-semibold">{{ extension.label }}</p>
+                            <p class="text-meta text-muted">
+                                {% blocktranslate with date=extension.created_at|date:"SHORT_DATE_FORMAT" %}Connected {{ date }}{% endblocktranslate %}
+                                {% if extension.last_used_at %}
+                                    · {% blocktranslate with date=extension.last_used_at|date:"SHORT_DATE_FORMAT" %}last used {{ date }}{% endblocktranslate %}
+                                {% endif %}
+                            </p>
+                        </div>
+                        <form method="post" action="{% url 'disconnect-extension' extension.pk %}">
+                            {% csrf_token %}
+                            <button class="rounded-control px-3 py-1.5 text-label font-semibold text-danger hover:bg-danger-surface">
+                                {% translate "Disconnect" %}
+                            </button>
+                        </form>
+                    </li>
+                {% endfor %}
+            </ul>
+        {% else %}
+            <p id="extensions-empty" class="text-muted">{% translate "No browser extension is connected." %}</p>
+        {% endif %}
+    </div>
+{% endblock content %}
