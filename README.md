@@ -1,9 +1,64 @@
-# sikio
+# Sikio
 
-Generated from [django-project-starter](https://github.com/oliverandrich/django-project-starter).
-See AGENTS.md for the conventions and `mise run` tasks.
+**Your time. Your queue.**
 
-`copier update` pulls later changes of the starter into this project.
+*Sikio* is Swahili for "ear" ([word origin](https://en.wiktionary.org/wiki/sikio)).
+Sikio is a self-hosted media library for podcasts and YouTube.
+You choose what enters your lists and mark what you have heard or watched.
+
+## What it does
+
+- Subscribes to podcasts and YouTube channels.
+  One field takes a feed, a website, a channel or video link, or a search term.
+- Searches Apple Podcasts and YouTube, without an API key.
+- Saves a single episode or video to the queue or the inbox without a subscription.
+- Keeps an inbox of new items, a queue in your own order, a history and favourites.
+- Plays podcasts in its own player and YouTube videos in their privacy-enhanced embed.
+  Playback continues while you browse, and each item keeps its position.
+- Follows every source through its public feed and downloads no audio or video.
+  Google's hub announces new YouTube videos as they appear.
+- Imports and exports OPML, and moves a whole library to another Sikio.
+- Connects to a browser extension that adds what you are looking at.
+- Serves a small group on one instance.
+  Accounts sign in with passkeys and join by invitation.
+
+[Using Sikio](docs/usage.md) explains the library, playback and supported sources.
+
+## Install it
+
+Sikio runs as a container image beside PostgreSQL, behind a proxy such as Caddy.
+[Run Sikio with Docker](docs/install/docker.md) covers it up to a claimed instance.
+[Operations](docs/operations.md) documents every setting, the logs, updates and backups.
+
+## Develop it
+
+You need [mise](https://mise.jdx.dev) and a running PostgreSQL server.
+
+```sh
+mise trust
+mise run bootstrap
+mise run migrate
+mise run manage claim
+mise run debugserver
+```
+
+`bootstrap` writes `.env`, installs the dependencies, builds the CSS and creates the database.
+`claim` prints an invitation for the first account.
+Open it on **http://localhost:8000** and create your first passkey.
+[AGENTS.md](AGENTS.md) holds the project's conventions and its main `mise run` tasks.
+
+Sikio was generated from [django-project-starter](https://github.com/oliverandrich/django-project-starter).
+`copier update` pulls the starter's later changes into it.
+
+## Documentation
+
+- [Using Sikio](docs/usage.md): sources, the library, playback and administration.
+- [Run Sikio with Docker](docs/install/docker.md): installation up to a claimed instance.
+- [Operations](docs/operations.md): settings, logs, accounts, updates and background work.
+- [Authentication](docs/authentication.md): passkeys, invitations and browser extensions.
+- [Extension API](docs/api.md): the browser extension's sign-in and requests.
+- [Localization](docs/localization.md): languages and translations.
+- [Changelog](CHANGELOG.md): changes per version and the steps each update needs.
 
 ## License
 
@@ -11,3 +66,8 @@ Copyright (C) 2026 Oliver Andrich and contributors
 
 Sikio is free software, licensed under the GNU Affero General Public License
 version 3 or later (`AGPL-3.0-or-later`). See [LICENSE](LICENSE) for the full text.
+
+Sikio is network-facing software, so AGPL section 13 applies.
+A hosted instance must offer its source, modifications included, to its users.
+Every page links to it.
+[Operations](docs/operations.md#settings) names the setting, `SOURCE_URL`, for a modified version.
