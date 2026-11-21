@@ -1,0 +1,6 @@
+{% load i18n %}{% comment %}SPDX-License-Identifier: AGPL-3.0-or-later{% endcomment %}{% autoescape off %}{% block intro %}{% blocktranslate %}You are invited to {{ site_name }}. Create your account with a passkey here:{% endblocktranslate %}{% endblock %}
+
+{{ link }}
+
+{% blocktranslate with date=invitation.expires_at|date:"DATE_FORMAT" %}The link works once, until {{ date }}.{% endblocktranslate %}
+{% endautoescape %}

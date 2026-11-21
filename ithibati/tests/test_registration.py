@@ -20,13 +20,17 @@ def invitation(token="token-1", **fields) -> Invitation:
     return baker.make(Invitation, token_hash=digest(token), **fields)
 
 
+def post_json(client, name, body):
+    return client.post(reverse(name), json.dumps(body), content_type="application/json")
+
+
 class RegistrationTest(TestCase):
     def setUp(self):
         self.invitation = invitation()
         self.authenticator = SoftAuthenticator(RP_ID, ORIGIN)
 
     def post(self, name, body):
-        return self.client.post(reverse(name), json.dumps(body), content_type="application/json")
+        return post_json(self.client, name, body)
 
     def options(self, token="token-1", username="ada"):
         return self.post("ithibati:registration_options", {"token": token, "username": username})

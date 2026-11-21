@@ -6,8 +6,17 @@
 {% block content %}
     <div class="mx-auto max-w-prose p-6">
         <h1 class="text-title font-semibold">{% translate "Invitations" %}</h1>
-        {% if link %}
+        {% if sent_to %}
+            <p id="invitation-sent" role="status" class="mt-4 rounded-control border border-line bg-surface p-4 text-label">
+                {% blocktranslate %}The invitation went to {{ sent_to }}.{% endblocktranslate %}
+            </p>
+        {% elif link %}
             <div class="mt-4 rounded-control border border-line bg-surface p-4">
+                {% if failed_to %}
+                    <p class="mb-2 text-label text-danger">
+                        {% blocktranslate %}The mail did not go out to {{ failed_to }}. Send this link yourself.{% endblocktranslate %}
+                    </p>
+                {% endif %}
                 <p class="text-label">{% translate "Send this link to the person. It is shown only now and works once." %}</p>
                 <p class="mt-2 break-all font-mono">{{ link }}</p>
             </div>
@@ -15,11 +24,24 @@
         <form method="post" class="mt-6">
             {% csrf_token %}
             {% for error in form.non_field_errors %}<p class="mb-2 text-label text-danger">{{ error }}</p>{% endfor %}
+            {% if form.identifier %}
+                <label class="block text-label" for="{{ form.identifier.id_for_label }}">{{ form.identifier.label }}</label>
+                <input id="{{ form.identifier.id_for_label }}"
+                       name="identifier"
+                       type="email"
+                       autocomplete="off"
+                       required
+                       maxlength="254"
+                       value="{{ form.identifier.value|default:'' }}"
+                       class="mt-1 mb-4 w-full rounded-control border border-edge bg-surface px-3 py-2">
+                {% for error in form.identifier.errors %}<p class="-mt-2 mb-4 text-label text-danger">{{ error }}</p>{% endfor %}
+            {% endif %}
             <label class="block text-label" for="{{ form.note.id_for_label }}">{{ form.note.label }}</label>
             <input id="{{ form.note.id_for_label }}"
                    name="note"
-                   required
+                   {% if form.note.field.required %}required{% endif %}
                    maxlength="500"
+                   value="{{ form.note.value|default:'' }}"
                    class="mt-1 w-full rounded-control border border-edge bg-surface px-3 py-2">
             {% for error in form.note.errors %}<p class="mt-2 text-label text-danger">{{ error }}</p>{% endfor %}
             <button class="mt-4 rounded-control bg-accent px-4 py-2 font-medium text-on-accent">
@@ -31,7 +53,8 @@
             {% for invitation in pending %}
                 <li class="flex items-center justify-between gap-4 py-3">
                     <div>
-                        <p>{{ invitation.note }}</p>
+                        <p>{{ invitation.identifier|default:invitation.note }}</p>
+                        {% if invitation.identifier and invitation.note %}<p class="text-meta text-muted">{{ invitation.note }}</p>{% endif %}
                         <p class="text-meta text-muted">
                             {% blocktranslate with date=invitation.expires_at|date:"SHORT_DATETIME_FORMAT" %}Expires {{ date }}{% endblocktranslate %}
                             {% if invitation.invited_by and invitation.invited_by != user %}· {{ invitation.invited_by }}{% endif %}

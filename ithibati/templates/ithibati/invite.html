@@ -7,6 +7,7 @@
     {# The token is in the URL fragment, which no request carries; passkeys.mjs reads it. #}
     <div class="mx-auto max-w-sm p-6"
          data-passkey-register
+         data-invitation-url="{% url 'ithibati:invitation_identifier' %}"
          data-options-url="{% url 'ithibati:registration_options' %}"
          data-verify-url="{% url 'ithibati:registration' %}"
          data-invitation-unknown="{% translate 'This invitation is unknown, expired or already used.' %}"

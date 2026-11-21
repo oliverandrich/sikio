@@ -84,6 +84,14 @@ Settings pass it on as `ITHIBATI["IDENTIFIER"]`, and code reads it through `ithi
 `User.username` holds either; `models.IdentifierValidator` checks the form the setting names.
 The database constraint takes both forms, so a mode needs no migration.
 ithibati labels the sign-in and invitation fields by it.
+With `email`, an invitation binds an address, and ithibati mails its link through Django's mail settings.
+`EMAIL_URL` names the server and `DEFAULT_FROM_EMAIL` the sender; `ithibati.E001` refuses local backends outside `DEBUG`.
+`ithibati.mail.send()` renders `ithibati/email/<name>_subject.txt`, `<name>.txt` and `<name>.html`.
+Plain-text templates turn autoescaping off; the HTML template keeps it.
+sikio's templates in `sikio/templates/ithibati/email/` extend ithibati's and replace the block `intro`.
+`sikio` precedes `ithibati` in `INSTALLED_APPS`, so its templates win.
+A failed delivery, for any reason, keeps the invitation and shows its link instead.
+The invite page asks `POST auth/invitation/` for the bound address and locks the field.
 Tests build accounts through a model_bakery generator for `IdentifierField` in `sikio/test_runner.py`.
 `PICTURE_CACHE_DIR` holds downloaded artwork; in `DEBUG` it defaults to `cache/pictures`.
 Outside `DEBUG` it has no default; `sikio.E003` refuses a missing or relative path.

@@ -1,0 +1,1 @@
+{% extends "ithibati/email/invitation.txt" %}{% comment %}SPDX-License-Identifier: AGPL-3.0-or-later{% endcomment %}{% load i18n %}{% block intro %}{% translate "Somebody kept you a seat. Create your passkey to join:" %}{% endblock %}

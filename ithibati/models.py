@@ -103,13 +103,20 @@ class InvitationQuerySet(models.QuerySet):
     def usable(self):
         return self.filter(accepted_at__isnull=True, expires_at__gt=timezone.now())
 
+    def naming(self, identifier: str):
+        """The usable invitations bound to `identifier`; one open invitation per address."""
+        return self.usable().filter(identifier=identifier)
+
 
 class Invitation(models.Model):
     """A link that lets one person create an account. The token travels in the URL fragment."""
 
     token_hash = models.CharField(max_length=64, unique=True)
-    # Says whom the link is for; the invitee chooses the username.
-    note = models.CharField(max_length=500)
+    # Says whom the link is for. Optional when an address names the invitee.
+    note = models.CharField(max_length=500, blank=True)
+    # The account's identifier when ITHIBATI["IDENTIFIER"] is "email"; empty, the invitee
+    # chooses it.
+    identifier = models.CharField(max_length=254, blank=True)
     invited_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.SET_NULL,
@@ -126,17 +133,18 @@ class Invitation(models.Model):
     objects = InvitationQuerySet.as_manager()
 
     def __str__(self) -> str:
-        return self.note
+        return self.identifier or self.note
 
     @classmethod
     def issue(
-        cls, *, note: str, invited_by=None, grants_admin: bool = False
+        cls, *, note: str = "", identifier: str = "", invited_by=None, grants_admin: bool = False
     ) -> tuple[Invitation, str]:
         """A new invitation and its token. Only the digest is stored; show the token once."""
         token = secrets.token_urlsafe(32)
         invitation = cls.objects.create(
             token_hash=digest(token),
             note=note,
+            identifier=identifier,
             invited_by=invited_by,
             grants_admin=grants_admin,
             expires_at=timezone.now() + conf.invitation_lifetime(),

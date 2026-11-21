@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 15:14+0000\n"
+"POT-Creation-Date: 2026-11-21 15:38+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -500,11 +500,11 @@ msgstr "Noch keine Einträge."
 msgid "New items arrive as your sources publish them."
 msgstr "Neue Einträge kommen, sobald deine Quellen sie veröffentlichen."
 
-#: settings.py:254
+#: settings.py:255
 msgid "English"
 msgstr "Englisch"
 
-#: settings.py:255
+#: settings.py:256
 msgid "German"
 msgstr "Deutsch"
 
@@ -1120,6 +1120,13 @@ msgstr "Trennen"
 #: templates/extensions.html:35
 msgid "No browser extension is connected."
 msgstr "Keine Browser-Erweiterung ist verbunden."
+
+#: templates/ithibati/email/invitation.html:5
+#: templates/ithibati/email/invitation.txt:2
+msgid "Somebody kept you a seat. Create your passkey to join:"
+msgstr ""
+"Jemand hat dir einen Platz freigehalten. Erstelle deinen Passkey und komm "
+"dazu:"
 
 #: templates/library.html:38
 #, python-format

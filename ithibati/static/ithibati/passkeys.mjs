@@ -120,8 +120,20 @@ export async function register(element, token, username, deps = browserRegistrat
   element.querySelector("[data-registered]").hidden = false;
 }
 
+// An invitation bound to an address shows it; the server refuses any other.
+export async function prefill(element, token, deps = browser()) {
+  if (!token) return;
+  const answer = await postJson(deps.fetch, element.dataset.invitationUrl, { token });
+  if (!answer.ok || !answer.data.identifier) return;
+  const field = element.querySelector("#username");
+  field.value = answer.data.identifier;
+  field.readOnly = true;
+}
+
 export function mountRegister(element) {
   const token = takeToken();
+  // A failed lookup leaves the field open; the server still refuses another address.
+  prefill(element, token).catch(() => {});
   element.querySelector("[data-passkey-form]").addEventListener("submit", (event) => {
     event.preventDefault();
     register(element, token, event.target.elements.username.value);

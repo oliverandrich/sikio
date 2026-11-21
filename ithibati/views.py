@@ -32,10 +32,16 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
-from ithibati import conf
+from ithibati import conf, mail
 from ithibati.payload import json_body
 from ithibati.confirmation import confirm, confirm_url, confirmation_required, is_recent
-from ithibati.forms import AccountForm, InvitationForm, PasskeyLabelForm, RecoveryForm
+from ithibati.forms import (
+    AccountForm,
+    InvitationForm,
+    PasskeyLabelForm,
+    RecoveryForm,
+    identifier_errors,
+)
 from ithibati.models import Invitation, Passkey, RecoveryCode
 from ithibati.signals import signed_out_everywhere
 
@@ -156,15 +162,6 @@ def authentication(request: HttpRequest) -> JsonResponse:
     return JsonResponse({"redirect": _next_url(request, body.get("next"))})
 
 
-def _username_errors(username: Any) -> list[str]:
-    form = AccountForm({get_user_model().USERNAME_FIELD: username})
-    return (
-        []
-        if form.is_valid()
-        else [str(message) for errors in form.errors.values() for message in errors]
-    )
-
-
 def invite_page(request: HttpRequest) -> HttpResponse:
     context = {"base_template": conf.base_template(), "field": _identifier_field()}
     return render(request, "ithibati/invite.html", context)
@@ -178,6 +175,15 @@ def _identifier_field(autofill: str = "") -> dict[str, str]:
 
 
 @require_POST
+def invitation_identifier(request: HttpRequest) -> JsonResponse:
+    """The identifier an invitation binds, so the invite page shows it; empty for an open one."""
+    found = Invitation.find(json_body(request).get("token"))
+    if found is None:
+        return _refused("invitation_unknown")
+    return JsonResponse({"identifier": found.identifier})
+
+
+@require_POST
 def registration_options(request: HttpRequest) -> HttpResponse:
     body = json_body(request)
     invitation = Invitation.find(body.get("token"))
@@ -187,7 +193,9 @@ def registration_options(request: HttpRequest) -> HttpResponse:
     if isinstance(username, str):
         # The user model's own hook; a project may trim, lower or otherwise normalise there.
         username = get_user_model().normalize_username(username)
-    messages = _username_errors(username)
+    messages = identifier_errors(username)
+    if invitation.identifier and username != invitation.identifier:
+        messages = [_("This invitation belongs to another address.")]
     if messages:
         return JsonResponse({"error": "username_invalid", "messages": messages}, status=400)
     # WebAuthn's user.id: random, so it reveals nothing about the account.
@@ -278,11 +286,19 @@ def invitations(request: HttpRequest) -> HttpResponse:
                 None, _("You can create %(limit)d invitations in 24 hours.") % {"limit": limit}
             )
         else:
-            _invitation, token = Invitation.issue(
-                note=form.cleaned_data["note"], invited_by=request.user
+            issued, token = Invitation.issue(
+                note=form.cleaned_data["note"],
+                identifier=form.cleaned_data.get("identifier", ""),
+                invited_by=request.user,
             )
-            # Shown in this answer only; the database keeps the digest.
-            context["link"] = Invitation.link(token)
+            link = Invitation.link(token)
+            mailed = {"link": link, "invitation": issued, "inviter": request.user}
+            if issued.identifier and mail.send("invitation", issued.identifier, mailed):
+                context["sent_to"] = issued.identifier
+            else:
+                # Shown in this answer only; the database keeps the digest.
+                context["link"] = link
+                context["failed_to"] = issued.identifier
             form = InvitationForm()
     pending = Invitation.objects.all().usable().select_related("invited_by").order_by("expires_at")
     # Administrators hold the permissions; everyone else sees their own invitations.

@@ -5,6 +5,7 @@ from django import forms
 from django.contrib.auth import get_user_model
 from django.utils.translation import gettext_lazy as _
 
+from ithibati import conf
 from ithibati.models import Invitation, Passkey
 
 
@@ -16,15 +17,47 @@ class AccountForm(forms.ModelForm):
         fields = [get_user_model().USERNAME_FIELD]
 
 
+def identifier_errors(identifier: object) -> list[str]:
+    """Why a new account could not take `identifier`: the user model's validators and
+    uniqueness. Empty when it could."""
+    form = AccountForm({get_user_model().USERNAME_FIELD: identifier})
+    if form.is_valid():
+        return []
+    return [str(message) for errors in form.errors.values() for message in errors]
+
+
 class RecoveryForm(forms.Form):
     code = forms.CharField(max_length=64, strip=True)
 
 
 class InvitationForm(forms.ModelForm):
+    """Names the invitee by a note, or by the address the link goes to for addressed accounts.
+
+    An address is checked like a new account's identifier, and no open invitation may name it.
+    """
+
     class Meta:
         model = Invitation
-        fields = ["note"]
-        labels = {"note": _("Whom is the link for?")}
+        fields = ["identifier", "note"]
+        labels = {"identifier": _("Their email address"), "note": _("Whom is the link for?")}
+
+    def __init__(self, *args, **kwargs) -> None:
+        super().__init__(*args, **kwargs)
+        if conf.identifier() == "email":
+            self.fields["identifier"].required = True
+            self.fields["note"].label = _("Note (optional)")
+        else:
+            del self.fields["identifier"]
+            self.fields["note"].required = True
+
+    def clean_identifier(self) -> str:
+        address = get_user_model().normalize_username(self.cleaned_data["identifier"])
+        errors = identifier_errors(address)
+        if errors:
+            raise forms.ValidationError(errors)
+        if Invitation.objects.all().naming(address).exists():
+            raise forms.ValidationError(_("An open invitation names this address already."))
+        return address
 
 
 class PasskeyLabelForm(forms.ModelForm):

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from django.apps import AppConfig
+from django.core import checks
 from django.contrib.admin import apps as admin_apps
 
 
@@ -7,6 +8,11 @@ class IthibatiConfig(AppConfig):
     default = True
     name = "ithibati"
     default_auto_field = "django.db.models.BigAutoField"
+
+    def ready(self) -> None:
+        from ithibati.checks import check_mail  # noqa: PLC0415
+
+        checks.register(check_mail)
 
 
 class AdminConfig(admin_apps.AdminConfig):

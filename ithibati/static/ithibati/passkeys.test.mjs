@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { addPasskey, mountSignIn, register, signIn, takeToken } from "./passkeys.mjs";
+import { addPasskey, mountSignIn, prefill, register, signIn, takeToken } from "./passkeys.mjs";
 
 globalThis.document = { cookie: "csrftoken=token-1", querySelector: () => null };
 
@@ -278,4 +278,40 @@ test("a confirmation that ran out during the ceremony leads to the confirm page"
   };
   await addPasskey(element(), deps);
   assert.equal(calls.assigned, "/account/confirm/?next=/y");
+});
+
+function prefillElement() {
+  const field = { value: "", readOnly: false };
+  return {
+    field,
+    dataset: { invitationUrl: "/auth/invitation/" },
+    querySelector: (selector) => (selector === "#username" ? field : undefined),
+  };
+}
+
+function answering(status, body) {
+  const requests = [];
+  const fetch = async (url, init) => {
+    requests.push({ url, body: JSON.parse(init.body) });
+    return { ok: status < 400, status, json: async () => body };
+  };
+  return { requests, deps: { fetch } };
+}
+
+test("an invitation bound to an address fills the field and locks it", async () => {
+  const { requests, deps } = answering(200, { identifier: "ada@example.org" });
+  const target = prefillElement();
+  await prefill(target, "token-1", deps);
+  assert.deepEqual(requests, [{ url: "/auth/invitation/", body: { token: "token-1" } }]);
+  assert.equal(target.field.value, "ada@example.org");
+  assert.equal(target.field.readOnly, true);
+});
+
+test("an open or unknown invitation leaves the field to the invitee", async () => {
+  for (const [status, body] of [[200, { identifier: "" }], [400, { error: "invitation_unknown" }]]) {
+    const target = prefillElement();
+    await prefill(target, "token-1", answering(status, body).deps);
+    assert.equal(target.field.value, "");
+    assert.equal(target.field.readOnly, false);
+  }
 });

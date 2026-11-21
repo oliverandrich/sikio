@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 15:14+0000\n"
+"POT-Creation-Date: 2026-11-21 15:38+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,9 +18,21 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: forms.py:27
+#: forms.py:42
+msgid "Their email address"
+msgstr "Ihre E-Mail-Adresse"
+
+#: forms.py:42
 msgid "Whom is the link for?"
 msgstr "Für wen ist der Link?"
+
+#: forms.py:48
+msgid "Note (optional)"
+msgstr "Notiz (optional)"
+
+#: forms.py:59
+msgid "An open invitation names this address already."
+msgstr "Eine offene Einladung nennt diese Adresse schon."
 
 #: models.py:43
 msgid "Passkey"
@@ -30,13 +42,13 @@ msgstr "Passkey"
 msgid "Save your new recovery codes"
 msgstr "Speichere deine neuen Wiederherstellungscodes"
 
-#: templates/ithibati/_new_codes.html:3 templates/ithibati/invite.html:33
+#: templates/ithibati/_new_codes.html:3 templates/ithibati/invite.html:34
 msgid "Each code signs you in once without a passkey. They are shown only now."
 msgstr ""
 "Jeder Code meldet dich einmal ohne Passkey an. Sie werden nur jetzt "
 "angezeigt."
 
-#: templates/ithibati/_new_codes.html:8 templates/ithibati/invite.html:41
+#: templates/ithibati/_new_codes.html:8 templates/ithibati/invite.html:42
 #: templates/ithibati/recover.html:17
 msgid "Continue"
 msgstr "Weiter"
@@ -69,60 +81,90 @@ msgstr "Oder verwende einen Wiederherstellungscode"
 msgid "Confirm"
 msgstr "Bestätigen"
 
+#: templates/ithibati/email/invitation.html:8
+#: templates/ithibati/email/invitation.txt:2
+#, python-format
+msgid ""
+"You are invited to %(site_name)s. Create your account with a passkey here:"
+msgstr ""
+"Du bist zu %(site_name)s eingeladen. Erstelle hier dein Konto mit einem "
+"Passkey:"
+
+#: templates/ithibati/email/invitation.html:15
+#: templates/ithibati/email/invitation.txt:6
+#, python-format
+msgid "The link works once, until %(date)s."
+msgstr "Der Link gilt einmal, bis %(date)s."
+
+#: templates/ithibati/email/invitation_subject.txt:2
+#, python-format
+msgid "Your invitation to %(site_name)s"
+msgstr "Deine Einladung zu %(site_name)s"
+
 #: templates/ithibati/invitations.html:4 templates/ithibati/invitations.html:8
 msgid "Invitations"
 msgstr "Einladungen"
 
 #: templates/ithibati/invitations.html:11
+#, python-format
+msgid "The invitation went to %(sent_to)s."
+msgstr "Die Einladung ging an %(sent_to)s."
+
+#: templates/ithibati/invitations.html:17
+#, python-format
+msgid "The mail did not go out to %(failed_to)s. Send this link yourself."
+msgstr "Die Mail an %(failed_to)s ging nicht raus. Schick den Link selbst."
+
+#: templates/ithibati/invitations.html:20
 msgid "Send this link to the person. It is shown only now and works once."
 msgstr ""
 "Schick diesen Link an die Person. Er wird nur jetzt angezeigt und "
 "funktioniert einmal."
 
-#: templates/ithibati/invitations.html:26
+#: templates/ithibati/invitations.html:48
 msgid "Create an invitation"
 msgstr "Einladung erstellen"
 
-#: templates/ithibati/invitations.html:29
+#: templates/ithibati/invitations.html:51
 msgid "Open invitations"
 msgstr "Offene Einladungen"
 
-#: templates/ithibati/invitations.html:36
+#: templates/ithibati/invitations.html:59
 #, python-format
 msgid "Expires %(date)s"
 msgstr "Läuft ab am %(date)s"
 
-#: templates/ithibati/invitations.html:42
+#: templates/ithibati/invitations.html:65
 msgid "Withdraw"
 msgstr "Zurückziehen"
 
-#: templates/ithibati/invitations.html:46
+#: templates/ithibati/invitations.html:69
 msgid "No open invitations."
 msgstr "Keine offenen Einladungen."
 
-#: templates/ithibati/invite.html:4 templates/ithibati/invite.html:16
+#: templates/ithibati/invite.html:4 templates/ithibati/invite.html:17
 msgid "Create your account"
 msgstr "Erstelle dein Konto"
 
-#: templates/ithibati/invite.html:12
+#: templates/ithibati/invite.html:13
 msgid "This invitation is unknown, expired or already used."
 msgstr "Diese Einladung ist unbekannt, abgelaufen oder schon verwendet."
 
-#: templates/ithibati/invite.html:13 templates/ithibati/login.html:12
+#: templates/ithibati/invite.html:14 templates/ithibati/login.html:12
 #: templates/ithibati/passkeys.html:45
 msgid "This passkey was not accepted."
 msgstr "Dieser Passkey wurde nicht angenommen."
 
-#: templates/ithibati/invite.html:14 templates/ithibati/passkeys.html:46
+#: templates/ithibati/invite.html:15 templates/ithibati/passkeys.html:46
 msgid "Creating the passkey did not work. Please try again."
 msgstr ""
 "Das Erstellen des Passkeys hat nicht geklappt. Bitte versuche es erneut."
 
-#: templates/ithibati/invite.html:26
+#: templates/ithibati/invite.html:27
 msgid "Create a passkey"
 msgstr "Passkey erstellen"
 
-#: templates/ithibati/invite.html:31
+#: templates/ithibati/invite.html:32
 msgid "Save your recovery codes"
 msgstr "Speichere deine Wiederherstellungscodes"
 
@@ -219,23 +261,27 @@ msgstr "Neue Codes erstellen"
 msgid "The old codes stop working."
 msgstr "Die alten Codes werden ungültig."
 
-#: views.py:176
+#: views.py:173
 msgid "Email address"
 msgstr "E-Mail-Adresse"
 
-#: views.py:177
+#: views.py:174
 msgid "Username"
 msgstr "Benutzername"
 
-#: views.py:253 views.py:314
+#: views.py:198
+msgid "This invitation belongs to another address."
+msgstr "Diese Einladung gehört zu einer anderen Adresse."
+
+#: views.py:261 views.py:330
 msgid "This code is not valid or was already used."
 msgstr "Dieser Code ist ungültig oder wurde schon verwendet."
 
-#: views.py:278
+#: views.py:286
 #, python-format
 msgid "You can create %(limit)d invitations in 24 hours."
 msgstr "Du kannst %(limit)d Einladungen in 24 Stunden erstellen."
 
-#: views.py:384
+#: views.py:400
 msgid "The last passkey cannot be deleted."
 msgstr "Der letzte Passkey kann nicht gelöscht werden."

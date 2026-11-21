@@ -25,6 +25,7 @@ urlpatterns = [
     path("account/sessions/end/", views.end_sessions, name="end_sessions"),
     path("invitations/", views.invitations, name="invitations"),
     path("invitations/<int:pk>/withdraw/", views.withdraw_invitation, name="withdraw_invitation"),
+    path("auth/invitation/", views.invitation_identifier, name="invitation_identifier"),
     path("auth/registration/options/", views.registration_options, name="registration_options"),
     path("auth/registration/", views.registration, name="registration"),
 ]

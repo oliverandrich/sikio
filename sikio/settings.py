@@ -81,7 +81,8 @@ INSTALLED_APPS += [
 ]
 
 # Our apps; ithibati never imports from sikio, so it can leave the repository later.
-INSTALLED_APPS += ["ithibati", "sikio"]
+# sikio first, so its templates replace ithibati's, such as the invitation mail.
+INSTALLED_APPS += ["sikio", "ithibati"]
 
 # A project model from the start: swapping it after the first migration breaks the history.
 AUTH_USER_MODEL = "sikio.User"
@@ -285,6 +286,9 @@ MEDIA_ROOT = BASE_DIR / "media"
 # https://docs.djangoproject.com/en/6.1/topics/email/
 EMAIL_CONFIG = env.dj_email_url("EMAIL_URL", default="console:")
 vars().update(EMAIL_CONFIG)
+# The sender of invitations and address confirmations. ithibati.E001 refuses Django's default
+# for addressed accounts outside DEBUG.
+DEFAULT_FROM_EMAIL = env.str("DEFAULT_FROM_EMAIL", default="webmaster@localhost")
 
 # Caches
 # https://docs.djangoproject.com/en/6.1/ref/settings/#caches
