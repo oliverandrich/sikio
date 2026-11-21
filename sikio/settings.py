@@ -55,6 +55,15 @@ INTERNAL_IPS: list[str] = env.list("INTERNAL_IPS", default=[])
 # https://docs.djangoproject.com/en/6.1/ref/settings/#csrf-trusted-origins
 CSRF_TRUSTED_ORIGINS: list[str] = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 
+# Production runs behind a proxy that terminates TLS, such as Caddy. It sets X-Forwarded-Proto,
+# so Django sees https and the CSRF check accepts the browser's https Origin. The proxy must be
+# the only way to reach the app, or a client could claim https itself.
+if not DEBUG:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT = not DEBUG
+# HSTS stays with the operator: once a browser holds it, plain HTTP fails for its whole term.
+SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=0)
+
 # Application definition
 # https://docs.djangoproject.com/en/6.1/ref/settings/#installed-apps
 INSTALLED_APPS = [

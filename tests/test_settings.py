@@ -3,7 +3,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.core.files.storage import FileSystemStorage, default_storage
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
 
 from sikio.checks import (
     check_account_identity,
@@ -165,6 +165,46 @@ class AccountIdentityTest(SimpleTestCase):
             ithibati = {**settings.ITHIBATI, "IDENTIFIER": value}
             with self.subTest(value=value), self.settings(ITHIBATI=ithibati):
                 self.assertEqual([error.id for error in check_account_identity(None)], errors)
+
+
+class BehindProxyTest(SimpleTestCase):
+    def test_outside_debug_the_proxy_names_the_scheme_and_cookies_stay_on_https(self):
+        production = evaluate_settings(DEBUG="false")
+        self.assertEqual(production["SECURE_PROXY_SSL_HEADER"], ("HTTP_X_FORWARDED_PROTO", "https"))
+        self.assertTrue(production["SESSION_COOKIE_SECURE"])
+        self.assertTrue(production["CSRF_COOKIE_SECURE"])
+        self.assertTrue(production["SECURE_SSL_REDIRECT"])
+        development = evaluate_settings(DEBUG="true")
+        self.assertIsNone(development.get("SECURE_PROXY_SSL_HEADER"))
+        self.assertFalse(development["SESSION_COOKIE_SECURE"])
+
+
+class ProxiedPostTest(TestCase):
+    """Caddy terminates TLS; the browser's Origin is https while the request reaches Django over
+    plain HTTP."""
+
+    def test_a_post_from_the_https_origin_passes_the_csrf_check(self):
+        from django.test import Client, override_settings
+
+        with override_settings(
+            SECURE_PROXY_SSL_HEADER=("HTTP_X_FORWARDED_PROTO", "https"),
+            ALLOWED_HOSTS=["sikio.test"],
+        ):
+            client = Client(enforce_csrf_checks=True)
+            client.get("/login/", headers={"Host": "sikio.test", "X-Forwarded-Proto": "https"})
+            token = client.cookies["csrftoken"].value
+            answer = client.post(
+                "/auth/authentication/options/",
+                "{}",
+                content_type="application/json",
+                headers={
+                    "Host": "sikio.test",
+                    "X-Forwarded-Proto": "https",
+                    "Origin": "https://sikio.test",
+                    "X-CSRFToken": token,
+                },
+            )
+        self.assertEqual(answer.status_code, 200)
 
 
 class SuiteSettingsTest(SimpleTestCase):
