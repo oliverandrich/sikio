@@ -184,6 +184,11 @@ Editing and unsubscribing open the dialogs of the source's page, through `?dialo
 `library.refresh()` and `refresh_all()` claim feeds not checked within a minute and queue `refresh_feed`.
 The task names the account that asked, whose pages load again when the check ends.
 `refresh.explain()` puts a failed poll's reason in words, for this page and the sidebar.
+`sikio.opml` reads and writes OPML; `/subscriptions.opml` exports, `/subscriptions/import/` imports.
+An import file is read with its limits checked as it goes: 1 MB, 1000 nodes, depth 32, 50 sources.
+The preview carries the sources in a signed token; the import runs as the task `import_opml`.
+`library.import_sources()` fetches five feeds at a time; a known source gains its tags and keeps its settings.
+The task sends its result to the account's pages out of band, a failure too; the page waits for it.
 The library's URLs end in a slash; `sikio.paths.library_path()` builds them, and its converters read them.
 Feeds, tags and items appear as their id and a title slug; reading takes the id only.
 A list loads `sikio.rows.BATCH` rows at a time; `rows.py` adds the date headings of `date_groups.py`.

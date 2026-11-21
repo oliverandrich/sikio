@@ -11,13 +11,17 @@ from functools import cached_property
 from typing import cast
 
 from django.contrib.auth.decorators import login_required
-from django.http import Http404, HttpResponse, HttpResponseBadRequest
+from django.conf import settings
+from django.core import signing
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import render
 from django.utils import timezone
+from django.tasks import TaskResultStatus
+from django.utils import translation
 from django.utils.translation import gettext as _
-from django.views.decorators.http import require_http_methods
+from django.views.decorators.http import require_GET, require_http_methods
 
-from sikio import library, paths, pictures
+from sikio import library, opml, paths, pictures, tasks
 from sikio.feeds import refresh, store
 from sikio.forms import DELIVERIES
 from sikio.models import FeedKind, Subscription, SubscriptionOrder, User
@@ -132,3 +136,81 @@ def _act(user: User, action: str, data) -> str:
             return ""
         case _:
             raise ValueError(action)
+
+
+SALT = "sikio.opml"
+# A preview older than this asks for the file again.
+TOKEN_SECONDS = 3600
+
+
+def _refused(reason: str) -> str:
+    """Why a file is no list to import, in words; see opml.OPMLError."""
+    match reason:
+        case "too_large":
+            return _("Choose an OPML file smaller than %(megabytes)d MB.") % {
+                "megabytes": opml.MAX_BYTES // 1_000_000
+            }
+        case "too_many_sources":
+            return _(
+                "Import up to %(count)d unique sources at a time. Split larger lists into "
+                "smaller OPML files."
+            ) % {"count": opml.MAX_SOURCES}
+        case "no_sources":
+            return _("This OPML file contains no feed URLs.")
+        case _:
+            return _("This is not a valid OPML subscription list.")
+
+
+@require_http_methods(["GET", "POST"])
+@login_required
+def import_page(request: HtmxHttpRequest) -> HttpResponse:
+    """Imports an OPML file: a preview of its sources first, then the import as a task.
+
+    The preview carries the sources in a signed token, so the server keeps no state between
+    the two steps and a client cannot slip in other sources.
+    """
+    user = cast(User, request.user)
+    context: dict = {}
+    status = 200
+    action = request.POST.get("action") if request.method == "POST" else None
+    if action == "preview":
+        upload = request.FILES.get("file")
+        try:
+            if upload is None or upload.size is None or upload.size > opml.MAX_BYTES:
+                raise opml.OPMLError("too_large" if upload else "invalid_opml")
+            sources = opml.parse(upload.read())
+        except opml.OPMLError as error:
+            context["error"] = _refused(error.reason)
+        else:
+            listed = [source.as_dict() for source in sources]
+            context |= {"sources": listed, "token": signing.dumps(listed, salt=SALT)}
+    elif action == "import":
+        try:
+            listed = signing.loads(request.POST.get("token", ""), salt=SALT, max_age=TOKEN_SECONDS)
+        except signing.BadSignature:
+            context["error"] = _("This preview has expired. Choose the file again.")
+            status = 400
+        else:
+            language = translation.get_language() or settings.LANGUAGE_CODE
+            started = tasks.import_opml.enqueue(user.pk, listed, language)
+            # The database backend runs the task later, and its result arrives through the
+            # stream; an immediate backend has finished it already.
+            context["results"] = (
+                started.return_value if started.status == TaskResultStatus.SUCCESSFUL else None
+            )
+            context["stopped"] = started.status == TaskResultStatus.FAILED
+            context["importing"] = True
+    elif action is not None:
+        return HttpResponseBadRequest()
+    return render(request, "opml_import.html", context, status=status)
+
+
+@require_GET
+@login_required
+def export_opml(request: HttpRequest) -> HttpResponse:
+    """The account's subscriptions as an OPML download."""
+    answer = HttpResponse(opml.export(cast(User, request.user)), content_type="text/xml")
+    answer["Content-Disposition"] = 'attachment; filename="sikio-subscriptions.opml"'
+    # The file lists the account's subscriptions, so no cache may keep it.
+    answer["Cache-Control"] = "no-store"
+    return answer

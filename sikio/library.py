@@ -6,12 +6,15 @@ saved entries. Every entry query of a library page starts at `visible()`.
 """
 
 from collections.abc import Mapping
+from collections import deque
+from concurrent.futures import Future, ThreadPoolExecutor
+from itertools import islice
 from dataclasses import dataclass, field, replace
 from datetime import date, datetime, time, timedelta
 from typing import Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from django.db import transaction
+from django.db import connections, transaction
 from django.db.models import (
     BooleanField,
     Count,
@@ -30,7 +33,9 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from sikio.feeds import store
-from sikio.feeds.discovery import Found
+from sikio import opml
+from sikio.feeds import discovery
+from sikio.feeds.discovery import DiscoveryError, Found
 from sikio.models import (
     Delivery,
     Entry,
@@ -426,6 +431,10 @@ def entry(user: User, pk: int | str) -> Entry | None:
     return visible(user).filter(pk=number).first()
 
 
+# A source's failure for a platform that takes no new subscriptions; see models.PLATFORM_OFF.
+PLATFORM_OFF_REASON = "platform_off"
+
+
 class PlatformOffError(Exception):
     """The feed's platform takes no new subscriptions."""
 
@@ -463,6 +472,87 @@ def subscribe(
         if created:
             _place_present(subscription, existing)
     return subscription, created
+
+
+@dataclass(frozen=True)
+class Imported:
+    """What import_sources() did with a source: imported, existing or failed for `reason`."""
+
+    source: opml.Source
+    status: Literal["imported", "existing", "failed"]
+    reason: str = ""
+
+
+# An import fetches this many feeds at once, so few parsed feeds are held at a time and no
+# host receives more than this many requests from one import.
+FETCHES = 5
+
+
+def import_sources(
+    user: User, sources: list[opml.Source], existing: str = Existing.NEWEST
+) -> list[Imported]:
+    """Subscribes the account to each source in order; returns what became of each.
+
+    A source the account follows, also under the feed's final address, gains the source's
+    tags and keeps its settings. A failed fetch does not stop the other sources.
+    """
+    known = {
+        subscription.feed.url: subscription
+        for subscription in Subscription.objects.filter(user=user).select_related("feed")
+    }
+
+    def fetch(source: opml.Source) -> Found | DiscoveryError | None:
+        if source.url in known:
+            return None
+        try:
+            return discovery.fetch(source.url)
+        except DiscoveryError as error:
+            return error
+        finally:
+            # discovery reads the feeds table; the worker's own connection ends with it.
+            connections.close_all()
+
+    # Every tag name of the list at once, rather than a round of queries per source.
+    names = list(dict.fromkeys(tag for source in sources for tag in source.tags))
+    tags = {tag.name.casefold(): tag for tag in _tags(user, names)}
+    results = []
+    with ThreadPoolExecutor(max_workers=FETCHES) as pool:
+        # A window of FETCHES fetches: each result taken lets the next source start, so a slow
+        # host holds up one slot, and at most FETCHES fetched feeds wait at a time.
+        pending: deque[Future] = deque()
+        upcoming = iter(sources)
+        for source in islice(upcoming, FETCHES):
+            pending.append(pool.submit(fetch, source))
+        for source in sources:
+            fetched = pending.popleft().result()
+            if (following := next(upcoming, None)) is not None:
+                pending.append(pool.submit(fetch, following))
+            results.append(_import(user, source, fetched, known, existing, tags))
+    return results
+
+
+def _import(
+    user: User,
+    source: opml.Source,
+    fetched: Found | DiscoveryError | None,
+    known: dict[str, Subscription],
+    existing: str,
+    tags: dict[str, Tag],
+) -> Imported:
+    if isinstance(fetched, DiscoveryError):
+        return Imported(source, "failed", fetched.reason)
+    subscription = known.get(source.url) or (fetched and known.get(fetched.feed.url))
+    status: Literal["imported", "existing"] = "existing"
+    if subscription is None:
+        assert fetched is not None
+        try:
+            subscription, _created = subscribe(user, fetched, existing=existing)
+        except PlatformOffError:
+            return Imported(source, "failed", PLATFORM_OFF_REASON)
+        known[subscription.feed.url] = subscription
+        status = "imported"
+    subscription.tags.add(*(tags[name.casefold()] for name in source.tags))
+    return Imported(source, status)
 
 
 def _place_present(subscription: Subscription, existing: str) -> None:

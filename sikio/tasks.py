@@ -9,12 +9,14 @@ from django.core.management import call_command
 from django.db import transaction
 from django.db.models import Case, Exists, F, OuterRef, Q, QuerySet, URLField, Value, When
 from django.tasks import DEFAULT_TASK_BACKEND_ALIAS, task, task_backends
-from django.utils import timezone
+from django.template.loader import render_to_string
+from django.utils import timezone, translation
+from django_pg_sse import broadcast
 from django_tasks_db import DatabaseBackend
 
-from sikio import live, pictures
+from sikio import library, live, opml, pictures
 from sikio.feeds import discovery, refresh, store
-from sikio.models import Feed, Subscription
+from sikio.models import Feed, Subscription, User
 
 # A claim older than this counts as lost, such as after a worker crash.
 # It must outlast the wait of a refresh task in a full queue, or a feed is enqueued twice.
@@ -127,3 +129,28 @@ def fetch_artwork(feed_id: int) -> None:
         artwork_checked_at=now,
         artwork_claimed_at=None,
     )
+
+
+@task
+def import_opml(user_id: int, sources: list[dict], language: str) -> dict:
+    """Imports an OPML file's sources for the account; see library.import_sources().
+
+    The import page waits for the result, which goes to the account's pages out of band, in
+    the language of the request that started the import. Returns what it sent.
+    """
+    user = User.objects.get(pk=user_id)
+    listed = [opml.Source.from_dict(each) for each in sources]
+    report, failure = None, None
+    with translation.override(language):
+        try:
+            rows = opml.reported(library.import_sources(user, listed))
+            report = {"rows": rows, "summary": opml.summary(rows)}
+        except Exception as error:
+            # The page waits for a result, so a failure sends one too.
+            failure = error
+        context = {"results": report, "stopped": failure is not None, "live": True}
+        broadcast(live.topic(user_id), render_to_string("opml_import.html#result", context))
+    if failure is not None:
+        raise failure
+    assert report is not None
+    return report

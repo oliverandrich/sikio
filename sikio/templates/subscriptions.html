@@ -18,6 +18,19 @@
                 </p>
             </div>
             <div class="flex flex-wrap items-center gap-3 text-label">
+                <a id="opml-import-link"
+                   href="{% url 'import-opml' %}"
+                   class="inline-flex min-h-11 items-center text-link">{% translate "Import OPML" %}</a>
+                {% if rows %}
+                    {# A download, which a boosted swap would put into the page. #}
+                    <a id="opml-export-link"
+                       href="{% url 'export-opml' %}"
+                       hx-boost="false"
+                       class="inline-flex min-h-11 items-center gap-1 text-link">
+                        {% translate "Export OPML" %}
+                        {% lucide "download" size=16 aria_hidden="true" %}
+                    </a>
+                {% endif %}
                 {% if active %}
                     <form method="post" action="{% url 'subscriptions' %}">
                         {% csrf_token %}

@@ -104,16 +104,25 @@ def _refuse_declaration(*args) -> None:
     raise InvalidFeedError("document type declaration")
 
 
-def _tree(data: bytes) -> Element:
-    reader = expat.ParserCreate()
+def reader() -> expat.XMLParserType:
+    """An expat parser that refuses a document with a DTD, which could declare entities.
+
+    The refusal raises InvalidFeedError. Every reader of an untrusted document starts here.
+    """
+    created = expat.ParserCreate()
     # Expat reports a DOCTYPE before it reads any declaration in it, in whatever encoding.
-    reader.StartDoctypeDeclHandler = _refuse_declaration
+    created.StartDoctypeDeclHandler = _refuse_declaration
+    return created
+
+
+def _tree(data: bytes) -> Element:
+    parsing = reader()
     builder = TreeBuilder()
-    reader.StartElementHandler = builder.start
-    reader.EndElementHandler = builder.end
-    reader.CharacterDataHandler = builder.data
+    parsing.StartElementHandler = builder.start
+    parsing.EndElementHandler = builder.end
+    parsing.CharacterDataHandler = builder.data
     try:
-        reader.Parse(data, True)
+        parsing.Parse(data, True)
     except expat.ExpatError as error:
         raise InvalidFeedError(str(error)) from error
     return builder.close()

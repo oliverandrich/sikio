@@ -1,0 +1,94 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends "member.html" %}
+{% comment %}
+    Imports an OPML file; see sikio.subscriptions.import_page. The preview lists the sources
+    before anything is subscribed. The import runs as a task, whose result replaces
+    #opml-result out of band through the account's stream; see tasks.import_opml.
+{% endcomment %}
+{% block title %}{% translate "Import subscriptions" %}{% endblock %}
+
+{% block content %}
+    <div class="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-6 sm:px-10 lg:py-10">
+        <header>
+            <h1 class="text-title font-semibold">{% translate "Import subscriptions" %}</h1>
+            <p class="mt-1 text-label text-muted">
+                {% translate "Choose an OPML file from another app. Sikio shows its sources before it subscribes to any." %}
+            </p>
+        </header>
+        <form id="opml-form"
+              method="post"
+              action="{% url 'import-opml' %}"
+              enctype="multipart/form-data"
+              class="flex flex-col gap-2 sm:flex-row sm:items-center">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="preview">
+            <input id="opml-file"
+                   type="file"
+                   name="file"
+                   accept=".opml,.xml,text/xml,application/xml"
+                   required
+                   aria-label="{% translate 'OPML file' %}"
+                   class="min-w-0 flex-1 text-label file:mr-3 file:rounded-control file:border file:border-line file:bg-surface file:px-3 file:py-1.5">
+            <button class="inline-flex min-h-11 items-center justify-center rounded-control bg-accent px-4 text-label font-semibold text-on-accent sm:min-h-9">
+                {% translate "Show sources" %}
+            </button>
+        </form>
+        {% if error %}
+            <p id="opml-error" role="alert" class="rounded-control border border-line bg-surface p-4 text-label text-warning">{{ error }}</p>
+        {% endif %}
+        {% if sources %}
+            <section aria-labelledby="opml-sources-heading" class="flex flex-col gap-3">
+                <h2 id="opml-sources-heading" class="text-label font-semibold">
+                    {% blocktranslate count count=sources|length %}{{ count }} source in this file{% plural %}{{ count }} sources in this file{% endblocktranslate %}
+                </h2>
+                <ul id="opml-sources" class="settings-group">
+                    {% for source in sources %}
+                        <li class="flex flex-col px-4 py-2.5">
+                            <span class="truncate font-semibold text-ink">{{ source.title }}</span>
+                            <span class="truncate font-mono text-meta text-muted">{{ source.url }}</span>
+                            {% if source.tags %}<span class="text-meta text-muted">{{ source.tags|join:", " }}</span>{% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+                <form method="post" action="{% url 'import-opml' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="import">
+                    <input type="hidden" name="token" value="{{ token }}">
+                    <button id="opml-import"
+                            class="inline-flex min-h-11 items-center justify-center rounded-control bg-accent px-4 text-label font-semibold text-on-accent sm:min-h-9">
+                        {% translate "Import" %}
+                    </button>
+                </form>
+            </section>
+        {% endif %}
+        {% if importing %}
+            {% partialdef result inline %}
+                <section id="opml-result"
+                         {% if live %}hx-swap-oob="true"{% endif %}
+                         role="status"
+                         class="flex flex-col gap-3">
+                    {% if results %}
+                        <p id="opml-summary" class="font-semibold">{{ results.summary }}</p>
+                        <ul class="settings-group">
+                            {% for row in results.rows %}
+                                <li data-status="{{ row.status }}" class="flex flex-col px-4 py-2.5">
+                                    <span class="truncate font-semibold text-ink">{{ row.title }}</span>
+                                    <span class="text-meta {% if row.status == 'failed' %}text-warning{% else %}text-muted{% endif %}">{{ row.label }}</span>
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    {% elif stopped %}
+                        <p class="text-label text-warning">
+                            {% translate "Import stopped. Sources already added are safe; you can retry the list." %}
+                        </p>
+                    {% else %}
+                        <p class="text-label text-muted">{% translate "Importing… The result appears here." %}</p>
+                    {% endif %}
+                </section>
+            {% endpartialdef result %}
+        {% endif %}
+        <p class="text-label">
+            <a id="opml-export" href="{% url 'export-opml' %}" hx-boost="false" class="text-link">{% translate "Export your subscriptions as OPML" %}</a>
+        </p>
+    </div>
+{% endblock content %}

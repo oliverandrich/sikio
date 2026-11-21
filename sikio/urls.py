@@ -46,6 +46,8 @@ urlpatterns = [
     path("account/settings/", account.settings_page, name="settings"),
     path("add/", sources.add_source, name="add"),
     path("subscriptions/", subscriptions.subscriptions_page, name="subscriptions"),
+    path("subscriptions/import/", subscriptions.import_page, name="import-opml"),
+    path("subscriptions.opml", subscriptions.export_opml, name="export-opml"),
     path("library/", views.places, name="places"),
     path("", include((library, "library"))),
     path("favicon.ico", views.favicon),

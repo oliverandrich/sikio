@@ -28,7 +28,7 @@ from sikio import library, paths, pictures
 from sikio.feeds import discovery
 from sikio.forms import SubscribeForm
 from sikio.feeds.search_rank import score
-from sikio.models import FeedKind, Platforms, Subscription, User
+from sikio.models import PLATFORM_OFF, FeedKind, Platforms, Subscription, User
 from sikio.views import HtmxHttpRequest
 
 SALT = "sikio.sources"
@@ -245,6 +245,6 @@ def _subscribe(request: HtmxHttpRequest, user: User) -> HttpResponse:
             delivery=form.cleaned_data["delivery"],
         )
     except library.PlatformOffError:
-        notice = _("This platform is switched off on this instance. Ask an administrator.")
+        notice = str(PLATFORM_OFF)
         return render(request, "add_source.html#result", {"notice": notice})
     return HttpResponseLocation(paths.source_path(subscription.feed.pk, str(subscription)))

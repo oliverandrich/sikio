@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 12:43+0000\n"
+"POT-Creation-Date: 2026-11-21 13:14+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -118,14 +118,14 @@ msgstr "Tag umbenennen"
 msgid "Delete tag"
 msgstr "Tag löschen"
 
-#: dialogs.py:120 templates/subscriptions.html:120
-#: templates/subscriptions.html:121
+#: dialogs.py:120 templates/subscriptions.html:133
+#: templates/subscriptions.html:134
 msgid "Edit subscription"
 msgstr "Abo bearbeiten"
 
 #: dialogs.py:148 templates/dialogs/subscription.html:63
-#: templates/dialogs/unsubscribe.html:12 templates/subscriptions.html:136
-#: templates/subscriptions.html:137
+#: templates/dialogs/unsubscribe.html:12 templates/subscriptions.html:149
+#: templates/subscriptions.html:150
 msgid "Unsubscribe"
 msgstr "Abo entfernen"
 
@@ -309,15 +309,15 @@ msgid_plural "%(day)s, %(count)d items"
 msgstr[0] "%(day)s, %(count)d Eintrag"
 msgstr[1] "%(day)s, %(count)d Einträge"
 
-#: library.py:60
+#: library.py:65
 msgid "Only the newest"
 msgstr "Nur den neuesten"
 
-#: library.py:61
+#: library.py:66
 msgid "All, oldest first"
 msgstr "Alle, älteste zuerst"
 
-#: library.py:62
+#: library.py:67
 msgid "None"
 msgstr "Keine"
 
@@ -325,7 +325,7 @@ msgstr "Keine"
 msgid "Podcast"
 msgstr "Podcast"
 
-#: models.py:23 models.py:396
+#: models.py:23 models.py:400
 msgid "Mediathek"
 msgstr "TV-Mediathek"
 
@@ -405,17 +405,39 @@ msgstr "Ein YouTube-Short."
 msgid "Shows YouTube Shorts."
 msgstr "Zeigt YouTube-Shorts."
 
-#: models.py:393
+#: models.py:388
+msgid "This platform is switched off on this instance. Ask an administrator."
+msgstr ""
+"Diese Plattform ist auf dieser Instanz abgeschaltet. Frag einen "
+"Administrator."
+
+#: models.py:397
 msgid "podcasts"
 msgstr "Podcasts"
 
-#: models.py:399
+#: models.py:403
 msgid "platforms"
 msgstr "Plattformen"
 
-#: models.py:403
+#: models.py:407
 msgid "Platforms"
 msgstr "Plattformen"
+
+#: opml.py:185
+msgid "Imported"
+msgstr "Importiert"
+
+#: opml.py:187
+msgid "Already subscribed, unchanged"
+msgstr "Bereits abonniert, unverändert"
+
+#: opml.py:197
+#, python-format
+msgid ""
+"%(imported)d imported · %(existing)d already subscribed · %(failed)d failed"
+msgstr ""
+"%(imported)d importiert · %(existing)d bereits abonniert · %(failed)d "
+"fehlgeschlagen"
 
 #: player.py:33 templates/_detail.html:202
 msgid "This item is no longer in your library."
@@ -540,19 +562,39 @@ msgstr "Die YouTube-Suche ist gerade nicht verfügbar."
 msgid "This preview has expired. Look the link up again."
 msgstr "Diese Vorschau ist abgelaufen. Schlag den Link noch einmal nach."
 
-#: sources.py:248
-msgid "This platform is switched off on this instance. Ask an administrator."
-msgstr ""
-"Diese Plattform ist auf dieser Instanz abgeschaltet. Frag einen "
-"Administrator."
-
-#: subscriptions.py:121
+#: subscriptions.py:125
 msgid "Every active source was checked less than a minute ago."
 msgstr "Alle aktiven Quellen wurden vor weniger als einer Minute abgefragt."
 
-#: subscriptions.py:129
+#: subscriptions.py:133
 msgid "This source was checked less than a minute ago."
 msgstr "Diese Quelle wurde vor weniger als einer Minute abgefragt."
+
+#: subscriptions.py:150
+#, python-format
+msgid "Choose an OPML file smaller than %(megabytes)d MB."
+msgstr "Wähle eine OPML-Datei kleiner als %(megabytes)d MB."
+
+#: subscriptions.py:155
+#, python-format
+msgid ""
+"Import up to %(count)d unique sources at a time. Split larger lists into "
+"smaller OPML files."
+msgstr ""
+"Importiere bis zu %(count)d eindeutige Quellen auf einmal. Teile größere "
+"Listen in kleinere OPML-Dateien."
+
+#: subscriptions.py:159
+msgid "This OPML file contains no feed URLs."
+msgstr "Diese OPML-Datei enthält keine Feed-URLs."
+
+#: subscriptions.py:161
+msgid "This is not a valid OPML subscription list."
+msgstr "Das ist keine gültige OPML-Aboliste."
+
+#: subscriptions.py:191
+msgid "This preview has expired. Choose the file again."
+msgstr "Diese Vorschau ist abgelaufen. Wähle die Datei noch einmal."
 
 #: templates/400.html:4 templates/400.html:8
 msgid "Bad request"
@@ -739,7 +781,7 @@ msgid "Close"
 msgstr "Schließen"
 
 #: templates/_shortcuts.html:16 templates/member.html:87
-#: templates/places.html:8 templates/places.html:13
+#: templates/places.html:8 templates/places.html:14
 msgid "Library"
 msgstr "Bibliothek"
 
@@ -799,7 +841,7 @@ msgstr "Abos"
 
 #: templates/_sidebar.html:33 templates/_sidebar.html:34
 #: templates/add_source.html:8 templates/add_source.html:13
-#: templates/member.html:39 templates/subscriptions.html:150
+#: templates/member.html:39 templates/subscriptions.html:163
 msgid "Add a source"
 msgstr "Quelle hinzufügen"
 
@@ -858,6 +900,14 @@ msgstr "Abonnieren"
 #: templates/add_source.html:142 templates/dialogs/base.html:41
 msgid "Cancel"
 msgstr "Abbrechen"
+
+#: templates/add_source.html:151
+msgid "Coming from another app?"
+msgstr "Du kommst von einer anderen App?"
+
+#: templates/add_source.html:152 templates/subscriptions.html:23
+msgid "Import OPML"
+msgstr "OPML importieren"
 
 #: templates/admin/sikio/entry/delete_confirmation.html:6
 msgid ""
@@ -942,7 +992,7 @@ msgstr[0] "%(total)s Eintrag"
 msgstr[1] "%(total)s Einträge"
 
 #: templates/library.html:47 templates/library.html:48
-#: templates/subscriptions.html:129 templates/subscriptions.html:130
+#: templates/subscriptions.html:142 templates/subscriptions.html:143
 msgid "Open website"
 msgstr "Website öffnen"
 
@@ -984,6 +1034,51 @@ msgstr "Sikio ist freie Open-Source-Software unter der AGPL-3.0."
 #: templates/member.html:70
 msgid "Main navigation"
 msgstr "Hauptnavigation"
+
+#: templates/opml_import.html:8 templates/opml_import.html:12
+msgid "Import subscriptions"
+msgstr "Abos importieren"
+
+#: templates/opml_import.html:14
+msgid ""
+"Choose an OPML file from another app. Sikio shows its sources before it "
+"subscribes to any."
+msgstr ""
+"Wähle eine OPML-Datei aus einer anderen App. Sikio zeigt ihre Quellen, bevor "
+"es eine davon abonniert."
+
+#: templates/opml_import.html:29
+msgid "OPML file"
+msgstr "OPML-Datei"
+
+#: templates/opml_import.html:32
+msgid "Show sources"
+msgstr "Quellen zeigen"
+
+#: templates/opml_import.html:41
+#, python-format
+msgid "%(count)s source in this file"
+msgid_plural "%(count)s sources in this file"
+msgstr[0] "%(count)s Quelle in dieser Datei"
+msgstr[1] "%(count)s Quellen in dieser Datei"
+
+#: templates/opml_import.html:58
+msgid "Import"
+msgstr "Importieren"
+
+#: templates/opml_import.html:81
+msgid "Import stopped. Sources already added are safe; you can retry the list."
+msgstr ""
+"Import abgebrochen. Bereits hinzugefügte Quellen bleiben erhalten; du kannst "
+"die Liste erneut importieren."
+
+#: templates/opml_import.html:84
+msgid "Importing… The result appears here."
+msgstr "Wird importiert … Das Ergebnis erscheint hier."
+
+#: templates/opml_import.html:90
+msgid "Export your subscriptions as OPML"
+msgstr "Deine Abos als OPML exportieren"
 
 #: templates/settings.html:21
 msgid "General"
@@ -1047,42 +1142,46 @@ msgid_plural "%(count)s sources"
 msgstr[0] "%(count)s Quelle"
 msgstr[1] "%(count)s Quellen"
 
-#: templates/subscriptions.html:28
+#: templates/subscriptions.html:30
+msgid "Export OPML"
+msgstr "OPML exportieren"
+
+#: templates/subscriptions.html:41
 msgid "Check all"
 msgstr "Alle abfragen"
 
-#: templates/subscriptions.html:38
+#: templates/subscriptions.html:51
 msgid "Order"
 msgstr "Sortierung"
 
-#: templates/subscriptions.html:76
+#: templates/subscriptions.html:89
 msgid "Polling paused"
 msgstr "Abfrage pausiert"
 
-#: templates/subscriptions.html:78
+#: templates/subscriptions.html:91
 msgid "Checking…"
 msgstr "Wird abgefragt …"
 
-#: templates/subscriptions.html:80
+#: templates/subscriptions.html:93
 msgid "Active"
 msgstr "Aktiv"
 
-#: templates/subscriptions.html:86
+#: templates/subscriptions.html:99
 msgid "Items already imported stay."
 msgstr "Bereits geladene Einträge bleiben erhalten."
 
-#: templates/subscriptions.html:97 templates/subscriptions.html:98
+#: templates/subscriptions.html:110 templates/subscriptions.html:111
 msgid "Check now"
 msgstr "Jetzt abfragen"
 
-#: templates/subscriptions.html:104 templates/subscriptions.html:105
+#: templates/subscriptions.html:117 templates/subscriptions.html:118
 msgid "Pause polling"
 msgstr "Abfrage pausieren"
 
-#: templates/subscriptions.html:112 templates/subscriptions.html:113
+#: templates/subscriptions.html:125 templates/subscriptions.html:126
 msgid "Resume polling"
 msgstr "Abfrage fortsetzen"
 
-#: templates/subscriptions.html:149
+#: templates/subscriptions.html:162
 msgid "Your collection starts with one good source."
 msgstr "Deine Sammlung beginnt mit einer guten Quelle."

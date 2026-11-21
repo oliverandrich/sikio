@@ -384,6 +384,10 @@ class PlaybackState(models.Model):
         return f"{self.user} · {self.entry}"
 
 
+# Why a platform that is switched off took no new subscription, in words.
+PLATFORM_OFF = _("This platform is switched off on this instance. Ask an administrator.")
+
+
 class Platforms(models.Model):
     """Which platforms take new subscriptions and items. One row, with the primary key 1.
 

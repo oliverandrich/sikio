@@ -154,3 +154,24 @@ class PlacesBrowserTest(LibraryBrowserTestCase):
         expect(place).to_contain_text("2")
         playback.mark(self.user, self.entries[0].pk, "heard")
         expect(place).to_contain_text("1")
+
+
+class OPMLBrowserTest(LibraryBrowserTestCase):
+    def test_a_file_shows_its_sources_and_imports_them(self):
+        from tests.test_opml import document, outline
+
+        self.page.set_viewport_size(WIDE)
+        feed = "https://example.org/late.xml"
+        content = document(outline(feed, "Late Hours"))
+        with serve({feed: podcast("Late Hours")}):
+            self.page.goto(self.url("/subscriptions/"))
+            self.page.click("#opml-import-link")
+            self.page.set_input_files(
+                "#opml-file", {"name": "list.opml", "mimeType": "text/xml", "buffer": content}
+            )
+            self.page.click("#opml-form button")
+            expect(self.page.locator("#opml-sources")).to_contain_text("Late Hours")
+            self.assertFalse(Subscription.objects.filter(feed__url=feed).exists())
+            self.page.click("#opml-import")
+            expect(self.page.locator("#opml-summary")).to_contain_text("1 imported")
+        self.assertTrue(Subscription.objects.filter(user=self.user, feed__url=feed).exists())

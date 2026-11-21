@@ -146,5 +146,9 @@
                 {% endif %}
             {% endpartialdef result %}
         </div>
+        <p class="text-center text-label text-muted">
+            {% translate "Coming from another app?" %}
+            <a id="add-opml" href="{% url 'import-opml' %}" class="font-semibold text-link">{% translate "Import OPML" %}</a>
+        </p>
     </div>
 {% endblock content %}
