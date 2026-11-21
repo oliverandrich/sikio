@@ -118,10 +118,15 @@ class StartForm(forms.Form):
     position = forms.FloatField(required=False)
 
 
-class SessionForm(forms.Form):
-    """A player's entry and the session it holds."""
+class EntryForm(forms.Form):
+    """A player's entry."""
 
     entry = forms.IntegerField()
+
+
+class SessionForm(EntryForm):
+    """A player's entry and the session it holds."""
+
     session = forms.UUIDField()
 
 

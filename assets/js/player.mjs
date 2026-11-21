@@ -213,6 +213,10 @@ export function mountPlayer(player) {
         embed?.requestFullscreen?.().catch(() => {});
       }
     },
+    // After a change of the library: the answer replaces the player when its entry left it.
+    check() {
+      if (!finished) dockAjax("GET", player.dataset.check, { entry: ids.entry });
+    },
     // A playback event of the account.
     follow(state) {
       if (finished) return;
@@ -227,6 +231,10 @@ export function mountPlayer(player) {
       if (!finished) post(player.dataset.close, reporter.last()).catch(() => {});
     },
   };
+}
+
+export function checkPlayer() {
+  current?.check();
 }
 
 export function followPlayback(state) {

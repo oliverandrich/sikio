@@ -80,6 +80,11 @@ def _reachable(user: User) -> Q:
     )
 
 
+def reachable(user: User, entry_id: int) -> bool:
+    """Whether the account still follows or chose the entry, which a player needs."""
+    return Entry.objects.filter(_reachable(user), pk=entry_id).exists()
+
+
 def _locked(user: User, entry_id: int) -> PlaybackState:
     """The account's state of the entry, created when missing and locked until the transaction
     ends. Call it inside `transaction.atomic()`.

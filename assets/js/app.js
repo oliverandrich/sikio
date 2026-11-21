@@ -16,6 +16,7 @@ import { busy, createReloader, fromOtherTab, listen, reloadPage, sendTab } from 
 import { markSelected, mountToggle, openList, selectFirst } from "./list.mjs";
 import { mountQueue } from "./queue_sort.mjs";
 import {
+  checkPlayer,
   followPlayback,
   mountAudioCue,
   mountPlayer,
@@ -56,11 +57,17 @@ register("[data-toggle]", { mount: mountToggle });
 register("#player", { mount: mountPlayer, unmount: unmountPlayer });
 register("#player-dock", { mount: rejoinPlayer });
 const reloader = createReloader({ reload: reloadPage, blocked: busy });
+const reload = fromOtherTab(() => reloader.changed());
+// The dock asks after every change, its own tab's too: an unsubscribe here takes its entry too.
+const checker = createReloader({ reload: checkPlayer });
 register("#live", {
   mount: (stream) =>
     listen(stream, {
       playback: followPlayback,
-      "library-changed": fromOtherTab(() => reloader.changed()),
+      "library-changed": (value) => {
+        checker.changed();
+        reload(value);
+      },
     }),
 });
 register("#audio-cue", { mount: mountAudioCue });

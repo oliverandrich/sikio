@@ -21,7 +21,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from sikio import live, paths, pictures, playback
 from sikio.library import Filters
-from sikio.forms import ProgressForm, SessionForm, StartForm, StopForm
+from sikio.forms import EntryForm, ProgressForm, SessionForm, StartForm, StopForm
 from sikio.models import Entry, PlaybackState, PlaybackStatus, User
 from sikio.playback import EndedSessionError, StaleSessionError
 from sikio.face import Face
@@ -133,6 +133,22 @@ def rejoin(request: HttpRequest) -> HttpResponse:
     except StaleSessionError:
         return _dock(request, notice=_interrupted())
     return _dock(request, state, paused=True)
+
+
+@require_GET
+@login_required
+def check(request: HttpRequest) -> HttpResponse:
+    """Whether the dock's entry is still in the library: 204, or the dock with a notice.
+
+    assets/js/player.mjs asks after each change of the library. An unsubscribe, a removal or a
+    deletion in the admin can take the entry away; the notice then replaces the player.
+    """
+    form = EntryForm(request.GET)
+    if not form.is_valid():
+        return HttpResponseBadRequest()
+    if playback.reachable(cast(User, request.user), form.cleaned_data["entry"]):
+        return HttpResponse(status=204)
+    return _dock(request, notice=_gone())
 
 
 @require_POST

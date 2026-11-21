@@ -235,6 +235,9 @@ A mark by hand ends the session, and the dock posts to `/player/next/` without a
 The dock ignores its own session and any state older than its `data-updated`.
 `/player/next/` then starts the next entry after heard or archived, and empties the dock after new.
 A save that arrives before the event gets 410, and the dock moves on through `/player/next/` as well.
+After each `library-changed`, its own tab's too, the dock asks `GET /player/check/` whether its entry is still in the library.
+The answer is 204, or the dock with the notice that replaces the player; `playback.reachable()` decides.
+It covers every way an entry leaves: an unsubscribe, a removal, a deletion in the admin.
 A YouTube entry plays in the youtube-nocookie embed, with `origin` from `SITE_URL`.
 `assets/js/youtube.mjs` wraps the IFrame API in `YouTubeMedia`, which acts like a media element.
 The embed keeps YouTube's controls and Media Session.

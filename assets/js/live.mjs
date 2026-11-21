@@ -12,7 +12,7 @@ export function listen(stream, handlers) {
 // Coalesces changes as Sikio's Elixir version did: the first reloads at once and opens a
 // window of `wait` ms; changes within it reload once when it closes. While `blocked()`, a change
 // waits for `freed()`.
-export function createReloader({ reload, blocked, later = setTimeout, wait = 1000 }) {
+export function createReloader({ reload, blocked = () => false, later = setTimeout, wait = 1000 }) {
   let open = false;
   let pending = false;
   const run = () => {

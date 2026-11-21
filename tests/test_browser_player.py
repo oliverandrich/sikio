@@ -18,8 +18,8 @@ from django.test import override_settings
 from model_bakery import baker
 from playwright.sync_api import FloatRect, ViewportSize, expect
 
-from sikio import playback
-from sikio.models import Entry, Feed, FeedKind, PlaybackState
+from sikio import library, playback
+from sikio.models import Entry, Feed, FeedKind, PlaybackState, Subscription
 from tests.test_browser_library import LibraryBrowserTestCase
 from tests.utils import feed_server, give_states
 
@@ -251,6 +251,22 @@ class LiveDockBrowserTest(PlayerBrowserTestCase):
         self.pause()
         expect(self.page.locator(f"#player[data-entry='{self.two.pk}']")).to_be_attached()
         expect(self.page.locator("[data-player-notice]")).to_be_empty()
+
+    def test_unsubscribing_elsewhere_stops_the_dock_with_a_notice(self):
+        self.play(self.one)
+        library.unsubscribe(self.user, Subscription.objects.get(user=self.user).pk)
+        expect(self.page.locator("#player-notice")).to_contain_text("no longer in your library")
+        expect(self.page.locator("#player")).not_to_be_attached()
+
+    def test_a_saved_entry_plays_on_after_unsubscribing(self):
+        self.user.saved.add(self.one)
+        self.play(self.one)
+        # The check after the change answers without content.
+        with self.page.expect_response("**/player/check/**") as answer:
+            library.unsubscribe(self.user, Subscription.objects.get(user=self.user).pk)
+        self.assertEqual(answer.value.status, 204)
+        expect(self.page.locator("#player")).to_be_attached()
+        expect(self.page.locator("#player-notice")).not_to_be_attached()
 
     def test_marking_the_entry_new_elsewhere_closes_the_dock(self):
         self.play(self.one)

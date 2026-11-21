@@ -38,6 +38,7 @@ player_urls = [
     path("progress/", player.progress, name="progress"),
     path("next/", player.next_entry, name="next"),
     path("close/", player.close, name="close"),
+    path("check/", player.check, name="check"),
 ]
 
 urlpatterns = [

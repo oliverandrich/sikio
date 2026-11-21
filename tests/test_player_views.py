@@ -8,7 +8,7 @@ from django.conf import settings
 from django.test import Client
 from model_bakery import baker
 
-from sikio import playback
+from sikio import library, playback
 from sikio.models import (
     Entry,
     Feed,
@@ -378,3 +378,31 @@ class AccessTest(PlayerViewTestCase):
         bob = baker.make(User, username="bobby")
         self.client.force_login(bob)
         self.assertEqual(self.progress().status_code, 404)
+
+
+class CheckViewTest(PlayerViewTestCase):
+    def check(self, entry: Entry | None = None):
+        return self.client.get("/player/check/", {"entry": (entry or self.one).pk})
+
+    def test_an_entry_in_the_library_answers_without_content(self):
+        self.assertEqual(self.check().status_code, 204)
+
+    def test_an_entry_that_left_the_library_answers_with_the_notice(self):
+        subscription = Subscription.objects.get(user=self.alice, feed=self.feed)
+        library.unsubscribe(self.alice, subscription.pk)
+        page = self.check()
+        self.assertContains(page, "no longer in your library")
+        self.assertNotContains(page, "data-session")
+
+    def test_a_saved_entry_stays_after_unsubscribing(self):
+        self.alice.saved.add(self.one)
+        library.unsubscribe(self.alice, Subscription.objects.get(user=self.alice).pk)
+        self.assertEqual(self.check().status_code, 204)
+
+    def test_a_deleted_entry_answers_with_the_notice(self):
+        pk = self.one.pk
+        self.one.delete()
+        self.assertContains(self.client.get("/player/check/", {"entry": pk}), "no longer")
+
+    def test_an_invalid_entry_is_a_bad_request(self):
+        self.assertEqual(self.client.get("/player/check/", {"entry": "x"}).status_code, 400)
