@@ -486,3 +486,24 @@ html { background-color: var(--color-ground); color-scheme: light dark; }
 @utility settings-link {
   @apply flex min-h-12 items-center justify-between gap-4 px-4 py-2.5 text-body text-ink hover:bg-ground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent;
 }
+
+/* The filters of the add page's hits: radio buttons with labels as pills. Without a choice the
+   best hits show, with one every hit of its kind. */
+@utility kind-pill {
+  @apply inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-full border border-line bg-surface px-3 text-label text-ink hover:bg-ground;
+}
+
+#add-kinds input:checked + label {
+  @apply border-transparent bg-accent font-semibold text-on-accent;
+}
+
+#add-kinds input:focus-visible + label {
+  @apply outline-2 outline-offset-2 outline-accent;
+}
+
+#add-result:has(#kind-all:checked) #add-found > li:not([data-top]),
+#add-result:has(#kind-podcast:checked) #add-found > li:not([data-kind="podcast"]),
+#add-result:has(#kind-channel:checked) #add-found > li:not([data-kind="channel"]),
+#add-result:has(#kind-video:checked) #add-found > li:not([data-kind="video"]) {
+  display: none;
+}

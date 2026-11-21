@@ -3,6 +3,7 @@ import json
 import re
 from unittest import mock
 
+import httpx2
 from django.core import signing
 from django.test import TestCase
 from model_bakery import baker
@@ -11,6 +12,7 @@ from sikio import sources
 from sikio.models import Entry, Feed, Platforms, Subscription, User
 from tests.feed_fixtures import podcast
 from tests.test_feeds_discovery import page, serve
+from tests.utils import feed_server
 
 ADD = "/add/"
 FEED = "https://example.org/feed.xml"
@@ -37,7 +39,7 @@ class AddSourceTestCase(TestCase):
             )
 
     def token(self, page) -> str:
-        found = re.search(r'name="token" value="([^"]+)"', page.content.decode())
+        found = re.search(r'data-token="([^"]+)"', page.content.decode())
         assert found, "the preview carries no token"
         return found.group(1)
 
@@ -47,17 +49,16 @@ class LookupTest(AddSourceTestCase):
         page = self.look_up(FEED, {FEED: podcast()})
         self.assertContains(page, "Small Hours")
         self.assertContains(page, "1 item")
-        self.assertContains(page, 'name="token"')
+        self.assertContains(page, "data-token=")
 
     def test_a_page_with_several_feeds_lists_each(self):
         routes = {SITE: linking(FEED, OTHER), FEED: podcast(), OTHER: podcast("Late Hours")}
         page = self.look_up(SITE, routes)
         self.assertContains(page, "Small Hours")
         self.assertContains(page, "Late Hours")
-        self.assertEqual(page.content.decode().count('name="token"'), 2)
-        for number in (1, 2):
-            self.assertContains(page, f'commandfor="subscribe-{number}"', count=2)
-            self.assertContains(page, f'<dialog id="subscribe-{number}"')
+        self.assertContains(page, "data-token=", count=2)
+        # One dialog serves every row.
+        self.assertContains(page, '<dialog id="subscribe"', count=1)
 
     def test_a_link_without_a_feed_names_why(self):
         page = self.look_up(SITE, {SITE: page_without_feeds()})
@@ -68,17 +69,13 @@ class LookupTest(AddSourceTestCase):
         page = self.look_up("http://example.org:8080/feed.xml", {})
         self.assertContains(page, "public http or https URL")
 
-    def test_a_search_term_waits_for_the_search(self):
-        page = self.look_up("small hours", {})
-        self.assertContains(page, "Paste a link")
-
     def test_a_subscribed_feed_links_to_its_place(self):
         feed = baker.make(Feed, url=FEED, title="Small Hours")
         baker.make(Subscription, user=self.alice, feed=feed)
         page = self.look_up(FEED, {FEED: podcast()})
         self.assertContains(page, "Already subscribed")
         self.assertContains(page, f'href="/feeds/{feed.pk}-small-hours/"')
-        self.assertNotContains(page, 'name="token"')
+        self.assertNotContains(page, "data-token=")
 
     def test_a_link_in_the_address_is_looked_up_at_once(self):
         with serve({FEED: podcast()}):
@@ -138,3 +135,98 @@ class SubscribeTest(AddSourceTestCase):
 
 def page_without_feeds() -> str:
     return page("<title>Nothing here</title>")
+
+
+def apple(*names: tuple[str, str]) -> dict:
+    """Apple's search answer for podcasts with these titles and feed URLs."""
+    return {
+        "results": [
+            {"collectionName": title, "feedUrl": url, "artistName": "Ann"} for title, url in names
+        ]
+    }
+
+
+class SearchTest(AddSourceTestCase):
+    def search(self, term: str, *, apple_answer=None, youtube_answer=None, asked=None):
+        from tests.test_youtube_search import channel, results, video
+
+        answers = {
+            "https://itunes.apple.com/search": apple_answer
+            or apple(("Late Hours", OTHER), ("Small Hours", FEED)),
+            "https://www.youtube.com/results": youtube_answer
+            or results(channel(title="Small Hours Live"), video()),
+        }
+
+        def handler(request):
+            url = str(request.url)
+            if asked is not None:
+                asked.append(url)
+            answer = answers.get(url.split("?")[0])
+            if isinstance(answer, httpx2.Response):
+                return answer
+            if isinstance(answer, dict):
+                return httpx2.Response(200, text=json.dumps(answer))
+            return httpx2.Response(200, text=answer or "")
+
+        with feed_server(handler):
+            return self.client.post(
+                ADD, {"action": "lookup", "q": term}, headers={"HX-Request": "true"}
+            )
+
+    def titles(self, page) -> list[str]:
+        return re.findall(
+            r'<p class="truncate font-semibold text-ink">([^<]+)</p>', page.content.decode()
+        )
+
+    def test_hits_of_every_source_rank_by_their_title(self):
+        page = self.search("small hours")
+        titles = self.titles(page)
+        self.assertEqual(titles[0], "Small Hours")
+        self.assertEqual(
+            set(titles), {"Small Hours", "Late Hours", "Small Hours Live", "Episode one"}
+        )
+        for kind in ("podcast", "channel", "video"):
+            self.assertContains(page, f'data-kind="{kind}"')
+
+    def test_each_kind_has_a_filter_with_its_count(self):
+        page = self.search("small hours")
+        self.assertContains(page, 'id="kind-podcast"')
+        self.assertRegex(
+            page.content.decode(), r'for="kind-podcast"[^>]*>\s*Podcasts\s*<span[^>]*>2<'
+        )
+
+    def test_the_filters_speak_the_readers_language(self):
+        User.objects.filter(pk=self.alice.pk).update(locale="de")
+        self.assertContains(self.search("small hours"), "Kanäle")
+
+    def test_a_failing_source_says_so_and_the_others_stay(self):
+        page = self.search("small hours", youtube_answer=httpx2.Response(503))
+        self.assertContains(page, "YouTube search is unavailable")
+        self.assertEqual(set(self.titles(page)), {"Small Hours", "Late Hours"})
+
+    def test_a_platform_switched_off_is_not_asked(self):
+        Platforms.objects.update_or_create(pk=1, defaults={"youtube": False})
+        asked = []
+        page = self.search("small hours", asked=asked)
+        self.assertFalse(any("youtube" in url for url in asked))
+        self.assertNotContains(page, 'data-kind="video"')
+
+    def test_a_hit_the_account_follows_is_marked(self):
+        feed = baker.make(Feed, url=FEED, title="Small Hours")
+        baker.make(Subscription, user=self.alice, feed=feed)
+        self.assertContains(self.search("small hours"), "Already subscribed", count=1)
+
+    def test_a_channel_hit_subscribes_with_its_avatar(self):
+        from tests.feed_fixtures import youtube
+        from tests.test_youtube_search import CHANNEL
+
+        page = self.search("small hours")
+        tokens = re.findall(r'data-token="([^"]+)"', page.content.decode())
+        signed = [signing.loads(token, salt=sources.SALT) for token in tokens]
+        token = tokens[next(n for n, each in enumerate(signed) if each.get("icon"))]
+        feed_url = f"https://www.youtube.com/feeds/videos.xml?channel_id={CHANNEL}"
+        data = {"action": "subscribe", "token": token, "existing": "none", "delivery": "inbox"}
+        with serve({feed_url: youtube()}):
+            self.client.post(ADD, data, headers={"HX-Request": "true"})
+        feed = Subscription.objects.get(user=self.alice).feed
+        self.assertEqual(feed.icon_url, "https://yt3.ggpht.example/s176.jpg")

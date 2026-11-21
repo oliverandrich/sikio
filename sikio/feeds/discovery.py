@@ -7,11 +7,11 @@ Apple Podcasts. No personal API key is required.
 
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from html.parser import HTMLParser
-from typing import Any
+from typing import Any, Literal
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 from django.utils.translation import gettext as _
@@ -43,6 +43,10 @@ APPLE_ID = re.compile(r"/id(\d+)(?:/|\Z)")
 # Link discovery fetches at most this many candidates, to bound requests to a third party.
 MAX_CANDIDATES = 5
 SEARCH_HITS = 50
+YOUTUBE_HITS = 20
+# YouTube's result filters for channels and for videos.
+YOUTUBE_CHANNELS = "EgIQAg=="
+YOUTUBE_VIDEOS = "EgIQAQ=="
 JSON_BYTES = 1_000_000
 
 
@@ -67,10 +71,18 @@ class Found:
 
 @dataclass(frozen=True)
 class SearchResult:
+    """A hit of a search: the feed a subscription polls, and what the hit shows of it.
+
+    A video's hit names the video; `url` is its channel's feed and `author` the channel.
+    `link` is the hit's own address, which tells two hits apart; empty, it is `url`.
+    """
+
     url: str
     title: str
     author: str
     icon_url: str
+    kind: Literal["podcast", "channel", "video"] = "podcast"
+    link: str = ""
 
 
 def intent(text: str) -> tuple[str, str] | None:
@@ -269,7 +281,7 @@ def _channel_feed(channel_id: str, picture: str | None = None) -> Found:
     """
     if not YOUTUBE_CHANNEL.match(channel_id):
         raise DiscoveryError("not_found")
-    feed_url = f"https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}"
+    feed_url = _channel_feed_url(channel_id)
     if picture is not None:
         found = fetch(feed_url)
     else:
@@ -302,11 +314,20 @@ def _apple_link(url: str) -> Found:
     return fetch(str(feed_url))
 
 
-def search(term: str) -> list[SearchResult]:
-    """Podcasts in Apple's directory whose names match `term`, each feed once."""
+def term_of(term: str) -> str:
+    """The trimmed term, which every search requires to hold 2 to 120 characters.
+
+    Raises DiscoveryError "invalid_search" for another.
+    """
     term = term.strip()
     if not 2 <= len(term) <= 120:
         raise DiscoveryError("invalid_search")
+    return term
+
+
+def search(term: str) -> list[SearchResult]:
+    """Podcasts in Apple's directory whose names match `term`, each feed once."""
+    term = term_of(term)
     try:
         hits = _directory(term)
     except DiscoveryError as error:
@@ -332,6 +353,116 @@ def _search_result(hit: Any) -> SearchResult | None:
         # The 100 px cover fills a 48 px row at twice the pixel density.
         icon_url=_directory_picture(hit.get("artworkUrl100")),
     )
+
+
+def youtube_channel_search(term: str) -> list[SearchResult]:
+    """YouTube channels whose names match `term`, at most YOUTUBE_HITS.
+
+    YouTube offers no search without an API key, so this reads its results page. A consent page,
+    a bot check or changed markup raises DiscoveryError "youtube_unavailable".
+    """
+    return _youtube_search(term, "channelRenderer", YOUTUBE_CHANNELS, _youtube_channel)
+
+
+def youtube_video_search(term: str) -> list[SearchResult]:
+    """YouTube videos that match `term`, as youtube_channel_search() finds channels.
+
+    Live and upcoming videos have no length and are left out.
+    """
+    return _youtube_search(term, "videoRenderer", YOUTUBE_VIDEOS, _youtube_video)
+
+
+def _youtube_search(
+    term: str, renderer: str, only: str, read: Callable[[dict], SearchResult | None]
+) -> list[SearchResult]:
+    """The hits `renderer` lists on YouTube's results page with the filter `only`."""
+    query = urlencode({"search_query": term_of(term), "sp": only})
+    try:
+        data = _youtube_page(f"https://www.youtube.com/results?{query}").data()
+        sections = data["contents"]["twoColumnSearchResultsRenderer"]["primaryContents"][
+            "sectionListRenderer"
+        ]["contents"]
+    except (DiscoveryError, KeyError, TypeError) as error:
+        raise DiscoveryError("youtube_unavailable") from error
+    # Only the hits listed in the result sections; shelves such as "People also watched" nest
+    # their renderers deeper.
+    hits = [
+        item[renderer]
+        for section in sections
+        if isinstance(section, dict)
+        for item in (section.get("itemSectionRenderer") or {}).get("contents") or []
+        if isinstance(item, dict) and isinstance(item.get(renderer), dict)
+    ]
+    found: dict[str, SearchResult] = {}
+    for result in filter(None, map(read, hits)):
+        # A video's url is its channel's feed, so the video's own address keys it.
+        found.setdefault(result.link or result.url, result)
+    return list(found.values())[:YOUTUBE_HITS]
+
+
+def _youtube_channel(hit: dict) -> SearchResult | None:
+    channel_id, title = hit.get("channelId"), (hit.get("title") or {}).get("simpleText")
+    if not (isinstance(channel_id, str) and YOUTUBE_CHANNEL.match(channel_id)):
+        return None
+    if not isinstance(title, str):
+        return None
+    return SearchResult(
+        url=_channel_feed_url(channel_id),
+        title=title[:512],
+        author="",
+        icon_url=_thumbnail(hit),
+        kind="channel",
+    )
+
+
+def _youtube_video(hit: dict) -> SearchResult | None:
+    try:
+        video_id = hit["videoId"]
+        title = hit["title"]["runs"][0]["text"]
+        hit["lengthText"]["simpleText"]
+        owner = hit["ownerText"]["runs"][0]
+        channel, channel_id = (
+            owner["text"],
+            owner["navigationEndpoint"]["browseEndpoint"]["browseId"],
+        )
+    except KeyError, IndexError, TypeError:
+        return None
+    texts = (video_id, title, channel, channel_id)
+    if not all(isinstance(text, str) for text in texts):
+        return None
+    if not (YOUTUBE_VIDEO.match(video_id) and YOUTUBE_CHANNEL.match(channel_id)):
+        return None
+    return SearchResult(
+        url=_channel_feed_url(channel_id),
+        title=title[:512],
+        author=channel[:512],
+        icon_url=_thumbnail(hit),
+        kind="video",
+        link=f"https://www.youtube.com/watch?v={video_id}",
+    )
+
+
+def _channel_feed_url(channel_id: str) -> str:
+    return f"https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}"
+
+
+def _thumbnail(hit: dict) -> str:
+    """The smallest picture that fills a 48 px row at twice the density, else the largest.
+
+    Channel avatars come without a scheme.
+    """
+    sized = [
+        (picture["width"], picture["url"])
+        for picture in (hit.get("thumbnail") or {}).get("thumbnails") or []
+        if isinstance(picture, dict)
+        and isinstance(picture.get("width"), int)
+        and isinstance(picture.get("url"), str)
+    ]
+    if not sized:
+        return ""
+    filling = [each for each in sized if each[0] >= 96]
+    _width, url = min(filling) if filling else max(sized)
+    return http.resolve(url, "https://www.youtube.com") or ""
 
 
 def directory_artwork(title: str, feed_url: str) -> str:
@@ -465,14 +596,21 @@ class _Page(HTMLParser):
         return next(filter(None, self.channel_ids), "") or self._metadata_id()
 
     def _metadata_id(self) -> str:
-        if not (match := INITIAL_DATA.search(self.initial_data.strip())):
-            return ""
         try:
-            data = json.loads(match[1])
-            channel_id = data["metadata"]["channelMetadataRenderer"]["externalId"]
-        except ValueError, KeyError, TypeError:
+            channel_id = self.data()["metadata"]["channelMetadataRenderer"]["externalId"]
+        except KeyError, TypeError:
             return ""
         return channel_id if isinstance(channel_id, str) else ""
+
+    def data(self) -> dict:
+        """YouTube's `ytInitialData`, or {} when the page holds none or it does not parse."""
+        if not (match := INITIAL_DATA.search(self.initial_data.strip())):
+            return {}
+        try:
+            data = json.loads(match[1])
+        except ValueError:
+            return {}
+        return data if isinstance(data, dict) else {}
 
 
 def _youtube_feed_channel(href: str) -> str:

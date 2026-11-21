@@ -1,10 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import json
+
+import httpx2
 from django.urls import reverse
 from playwright.sync_api import expect
 
 from sikio.models import Subscription, User
 from tests.feed_fixtures import podcast
 from tests.test_feeds_discovery import serve
+from tests.utils import feed_server
 from tests.test_browser_library import WIDE, LibraryBrowserTestCase
 
 
@@ -53,8 +57,8 @@ class AddSourceBrowserTest(LibraryBrowserTestCase):
             self.page.fill("#add-q", feed)
             self.page.click("#add-form button")
             expect(self.page.locator("#found-1")).to_contain_text("Late Hours")
-            self.page.click("#found-1 button[commandfor]")
-            dialog = self.page.locator("#subscribe-1")
+            self.page.click("#found-1 button[command=show-modal]")
+            dialog = self.page.locator("#subscribe")
             expect(dialog).to_be_visible()
             dialog.get_by_label("Queue").check()
             dialog.locator("button:not([type])").click()
@@ -62,3 +66,37 @@ class AddSourceBrowserTest(LibraryBrowserTestCase):
         subscription = Subscription.objects.get(user=self.user, feed__url=feed)
         self.assertEqual(subscription.delivery, "queue")
         expect(self.page.locator(f"#source-{subscription.feed.pk}")).to_be_visible()
+
+    def test_a_search_lists_the_hits_filters_them_and_subscribes_one(self):
+        from tests.test_add_source import apple
+        from tests.test_youtube_search import channel, results, video
+
+        self.page.set_viewport_size(WIDE)
+        feed = "https://example.org/late.xml"
+        answers = {
+            "https://itunes.apple.com/search": json.dumps(apple(("Late Hours", feed))),
+            "https://www.youtube.com/results": results(channel(title="Late Hours Live"), video()),
+            feed: podcast("Late Hours"),
+        }
+        with feed_server(
+            lambda request: httpx2.Response(
+                200, text=answers.get(str(request.url).split("?")[0], "")
+            )
+        ):
+            self.page.goto(self.url("/add/"))
+            self.page.fill("#add-q", "late hours")
+            self.page.click("#add-form button")
+            rows = self.page.locator("#add-found > li")
+            expect(rows).to_have_count(3)
+            self.assertEqual(rows.first.locator("p").first.inner_text(), "Late Hours")
+            self.page.click("label[for=kind-video]")
+            expect(self.page.locator("#add-found > li:visible")).to_have_count(1)
+            expect(self.page.locator("#add-found > li:visible")).to_have_attribute(
+                "data-kind", "video"
+            )
+            self.page.click("label[for=kind-podcast]")
+            row = self.page.locator("#add-found > li:visible")
+            row.locator("button[command=show-modal]").click()
+            self.page.locator("dialog[open] button:not([type])").click()
+            expect(self.page.locator("#page-content h1")).to_contain_text("Late Hours")
+        self.assertTrue(Subscription.objects.filter(user=self.user, feed__url=feed).exists())

@@ -29,6 +29,7 @@ import {
 } from "./player.mjs";
 import { onReaderKey } from "./reader_keys.mjs";
 import { mountShare } from "./share.mjs";
+import { mountSubscribe } from "./subscribe.mjs";
 import { storeZone } from "./time_zone.mjs";
 
 const hasTarget = (text) =>
@@ -53,6 +54,7 @@ register("#list[data-sortable]", { mount: mountQueue });
 register("#item-detail[data-entry-id]", { mount: markSelected });
 register("dialog[data-modal]", { mount: openDialog });
 register("[data-share-url]", { mount: mountShare });
+register("dialog#subscribe", { mount: mountSubscribe });
 register("[data-toggle]", { mount: mountToggle });
 register("#player", { mount: mountPlayer, unmount: unmountPlayer });
 register("#player-dock", { mount: rejoinPlayer });

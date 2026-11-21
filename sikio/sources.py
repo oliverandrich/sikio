@@ -1,104 +1,209 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Adding a source: a pasted link shows the feeds it leads to, and one of them is subscribed.
+"""Adding a source: a pasted link shows the feeds it leads to, a term the hits of a search, and
+one of them is subscribed.
 
-Discovery runs inside the request. The preview keeps nothing on the server: each feed carries a
-signed token with its URL and aliases, and subscribing fetches the feed again through it. The
-signature keeps a client from tying a link of its choice to a feed as an alias.
+Discovery and the searches run inside the request; the searches run at once, with a deadline.
+The page keeps nothing on the server: each row carries a signed token with its feed's URL,
+aliases and picture, and subscribing fetches the feed again through it. The signature keeps a
+client from tying a link of its choice to a feed as an alias.
 """
 
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass
-from datetime import datetime
 from typing import cast
 
 from django.contrib.auth.decorators import login_required
 from django.core import signing
 from django.http import HttpResponse
 from django.shortcuts import render
+from django.utils.formats import date_format
+from django.utils.functional import Promise
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy, ngettext
 from django.views.decorators.http import require_http_methods
 from django_htmx.http import HttpResponseLocation
 
 from sikio import library, paths, pictures
 from sikio.feeds import discovery
 from sikio.forms import SubscribeForm
-from sikio.models import FeedKind, Subscription, User
+from sikio.feeds.search_rank import score
+from sikio.models import FeedKind, Platforms, Subscription, User
 from sikio.views import HtmxHttpRequest
 
 SALT = "sikio.sources"
 # A preview older than this asks for a new lookup.
 TOKEN_SECONDS = 3600
+# The page shows the hits once every search answered, or after this many seconds.
+DEADLINE = 5
+# Without a filter, the page shows this many of the best hits.
+SHOWN = 20
+# The searches of every request share these threads, so late searches cannot pile up.
+SEARCHES = ThreadPoolExecutor(max_workers=6, thread_name_prefix="search")
 
 
 @dataclass(frozen=True)
-class Preview:
-    """What the page shows of a feed a link leads to, with the form of its dialog."""
+class Kind:
+    """A kind of hit: its filter's label, its row's label, its search and its platform.
 
-    number: int
+    app.css hides the rows of the other kinds by these names; a new kind needs a rule there.
+    """
+
+    filter: str | Promise
+    label: str | Promise
+    search: Callable[[str], list[discovery.SearchResult]]
+    platform: str
+
+
+KINDS = {
+    "podcast": Kind(gettext_lazy("Podcasts"), gettext_lazy("Podcast"), discovery.search, "podcast"),
+    "channel": Kind(
+        gettext_lazy("Channels"),
+        gettext_lazy("YouTube channel"),
+        discovery.youtube_channel_search,
+        "youtube",
+    ),
+    "video": Kind(
+        gettext_lazy("Videos"), gettext_lazy("Video"), discovery.youtube_video_search, "youtube"
+    ),
+}
+
+
+@dataclass(frozen=True)
+class Offer:
+    """A feed the page offers before the account's subscriptions are known.
+
+    `kind` is a key of KINDS; a feed found by a link counts as the kind a search would find.
+    """
+
+    url: str
+    aliases: tuple[str, ...]
     title: str
     kind: str
-    picture: str
-    items: int
-    newest: datetime | None
-    # The account's subscription's list, or empty with the form to subscribe.
+    icon_url: str
+    # The line below the title, such as the kind and the item count.
+    detail: str
+
+
+@dataclass(frozen=True)
+class Row:
+    """An offer as the page shows it."""
+
+    offer: Offer
+    # Among the best hits, which the page shows without a filter.
+    top: bool
+    # The account's subscription's list; empty with the signed token to subscribe.
     subscribed: str
-    form: SubscribeForm | None
+    token: str
 
     @property
-    def dialog(self) -> str:
-        """The id of the preview's dialog, which prefixes its form's ids."""
-        return dialog_id(self.number)
+    def picture(self) -> str:
+        return pictures.url([self.offer.icon_url]) if self.offer.icon_url else ""
 
 
-def dialog_id(number: int) -> str:
-    return f"subscribe-{number}"
+def _rows(user: User, offers: list[Offer], top: int | None = None) -> list[Row]:
+    """The rows of `offers`, each marked when the account follows it under any of its URLs.
 
-
-def _previews(user: User, found: list[discovery.Found]) -> list[Preview]:
-    """The feeds found, each marked when the account follows it under any of its URLs."""
-    urls = {url: n for n, each in enumerate(found) for url in (each.feed.url, *each.aliases)}
-    following = {}
-    for subscription in Subscription.objects.filter(user=user, feed__url__in=urls).select_related(
-        "feed"
-    ):
-        following[urls[subscription.feed.url]] = paths.source_path(
-            subscription.feed.pk, str(subscription)
-        )
-    previews = []
-    for n, each in enumerate(found):
-        feed = each.feed
-        token = signing.dumps({"url": feed.url, "aliases": list(each.aliases)}, salt=SALT)
-        dates = [entry.published_at for entry in feed.entries if entry.published_at]
-        number = n + 1
-        previews.append(
-            Preview(
-                number=number,
-                title=feed.title,
-                kind=str(FeedKind(feed.kind).label),
-                picture=pictures.url([feed.icon_url]) if feed.icon_url else "",
-                items=len(feed.entries),
-                newest=max(dates, default=None),
+    The first `top` rows are the best; without `top` every row is.
+    """
+    urls: dict[str, list[int]] = {}
+    for n, offer in enumerate(offers):
+        for url in (offer.url, *offer.aliases):
+            urls.setdefault(url, []).append(n)
+    following: dict[int, str] = {}
+    subscriptions = Subscription.objects.filter(user=user, feed__url__in=urls)
+    for subscription in subscriptions.select_related("feed"):
+        for n in urls[subscription.feed.url]:
+            following[n] = paths.source_path(subscription.feed.pk, str(subscription))
+    rows = []
+    for n, offer in enumerate(offers):
+        signed = {"url": offer.url, "aliases": list(offer.aliases), "icon": offer.icon_url}
+        rows.append(
+            Row(
+                offer=offer,
+                top=top is None or n < top,
                 subscribed=following.get(n, ""),
-                # The dialogs share the page, so each form's ids carry its number.
-                form=None
-                if n in following
-                else SubscribeForm(initial={"token": token}, auto_id=f"{dialog_id(number)}-%s"),
+                token="" if n in following else signing.dumps(signed, salt=SALT),
             )
         )
-    return previews
+    return rows
+
+
+def _found(found: discovery.Found) -> Offer:
+    feed = found.feed
+    parts = [
+        str(FeedKind(feed.kind).label),
+        ngettext("%(count)d item", "%(count)d items", len(feed.entries))
+        % {"count": len(feed.entries)},
+    ]
+    if dates := [entry.published_at for entry in feed.entries if entry.published_at]:
+        parts.append(date_format(max(dates), "SHORT_DATE_FORMAT"))
+    return Offer(
+        url=feed.url,
+        aliases=found.aliases,
+        title=feed.title,
+        kind="channel" if feed.kind == FeedKind.YOUTUBE else "podcast",
+        icon_url=feed.icon_url,
+        detail=" · ".join(parts),
+    )
+
+
+def _hit(hit: discovery.SearchResult) -> Offer:
+    detail = " · ".join(filter(None, [str(KINDS[hit.kind].label), hit.author]))
+    return Offer(hit.url, (), hit.title, hit.kind, hit.icon_url, detail)
+
+
+def _search(user: User, term: str) -> dict:
+    """The hits of every search the platforms allow, best first, and the notices of failures."""
+    try:
+        term = discovery.term_of(term)
+    except discovery.DiscoveryError:
+        return {"notice": _("Enter between 2 and 120 characters to search.")}
+    platforms = Platforms.load()
+    asked = {
+        SEARCHES.submit(kind.search, term): name
+        for name, kind in KINDS.items()
+        if getattr(platforms, kind.platform)
+    }
+    done, late = wait(asked, timeout=DEADLINE)
+    hits: list[discovery.SearchResult] = []
+    failed = {asked[future] for future in late}
+    for future in done:
+        try:
+            hits += future.result()
+        except discovery.DiscoveryError:
+            failed.add(asked[future])
+    hits.sort(key=lambda hit: -score(term, hit.title, hit.author if hit.kind == "video" else ""))
+    notices = []
+    if "podcast" in failed:
+        notices.append(
+            _("Apple Podcasts search is unavailable right now. You can still paste a link.")
+        )
+    if failed & {"channel", "video"}:
+        notices.append(_("YouTube search is unavailable right now."))
+    counts = {name: sum(hit.kind == name for hit in hits) for name in KINDS}
+    filters = [(name, KINDS[name].filter, count) for name, count in counts.items() if count]
+    return {
+        "rows": _rows(user, [_hit(hit) for hit in hits], top=SHOWN),
+        "filters": filters,
+        "notices": notices,
+        "searched": True,
+    }
 
 
 def _look_up(user: User, text: str) -> dict:
-    """The page's result for an entered text: previews, or a notice."""
+    """The page's result for an entered text: rows, or a notice."""
     match discovery.intent(text):
         case None:
             return {}
-        case ("search", _term):
-            return {"notice": _("Paste a link to a podcast or a YouTube channel or video.")}
+        case ("search", term):
+            return _search(user, term)
         case (_, link):
             try:
-                return {"previews": _previews(user, discovery.discover(link))}
+                found = discovery.discover(link)
             except discovery.DiscoveryError as error:
                 return {"notice": discovery.explain(error.reason)}
+            return {"rows": _rows(user, [_found(each) for each in found])}
 
 
 @require_http_methods(["GET", "POST"])
@@ -109,7 +214,7 @@ def add_source(request: HtmxHttpRequest) -> HttpResponse:
     if request.method == "POST" and request.POST.get("action") == "subscribe":
         return _subscribe(request, user)
     text = request.POST.get("q", "") if request.method == "POST" else request.GET.get("url", "")
-    context = {"q": text} | _look_up(user, text)
+    context = {"q": text, "form": SubscribeForm(auto_id="subscribe-%s")} | _look_up(user, text)
     if request.htmx:
         return render(request, "add_source.html#result", context)
     return render(request, "add_source.html", context)
@@ -124,6 +229,9 @@ def _subscribe(request: HtmxHttpRequest, user: User) -> HttpResponse:
     try:
         signed = signing.loads(form.cleaned_data["token"], salt=SALT, max_age=TOKEN_SECONDS)
         found = discovery.fetch(signed["url"], signed["aliases"])
+        # A YouTube feed names no picture; the search's avatar stands in.
+        if not found.feed.icon_url:
+            found.feed.icon_url = signed.get("icon", "")
     except signing.BadSignature:
         return render(request, "add_source.html#result", again, status=400)
     except discovery.DiscoveryError as error:

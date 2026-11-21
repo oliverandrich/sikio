@@ -166,11 +166,17 @@ ithibati's pages extend `account.html` through `ITHIBATI["BASE_TEMPLATE"]`.
 It extends `member.html` for a signed-in account and `base.html` otherwise, such as for signing in.
 `/account/settings/` saves the start page, the language and `play_on`; see `sikio.account`.
 Each control posts itself on change, and the server saves the field `HX-Source` names.
-`/add/` adds a source from a pasted link; see `sikio.sources`. `?url=` looks a link up at once.
-Discovery runs inside the request; the preview keeps nothing on the server.
-Each feed found carries a token signed by `django.core.signing` with its URL and aliases, valid for an hour.
+`/add/` adds a source from a pasted link or a search; see `sikio.sources`. `?url=` looks a link up at once.
+Discovery runs inside the request; the page keeps nothing on the server.
+A term searches Apple Podcasts and YouTube's channels and videos at once, for at most five seconds.
+`sources.KINDS` names each kind of hit with its labels, search and platform; the searches share one thread pool.
+YouTube has no search without an API key; `discovery.youtube_channel_search()` reads its results page.
+A platform switched off is not asked. `sikio.feeds.search_rank.score()` orders the hits of every source.
+Radio buttons filter the hits by kind through CSS in app.css, without a request.
+Each row carries a token signed by `django.core.signing` with its feed's URL, aliases and picture, valid for an hour.
 Subscribing fetches the feed again through it; the signature keeps a client from tying a link of its choice to a feed.
-Each feed's dialog opens through invoker commands, `command="show-modal"`, without a script.
+Every row opens the one dialog through an invoker command, `command="show-modal"`.
+`assets/js/subscribe.mjs` gives the dialog the row's token and title from the `command` event's source.
 The library's URLs end in a slash; `sikio.paths.library_path()` builds them, and its converters read them.
 Feeds, tags and items appear as their id and a title slug; reading takes the id only.
 A list loads `sikio.rows.BATCH` rows at a time; `rows.py` adds the date headings of `date_groups.py`.
