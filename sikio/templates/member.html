@@ -30,6 +30,9 @@
                         <a id="menu-settings"
                            href="{% url 'settings' %}"
                            class="block rounded-control px-3 py-2 hover:bg-ground">{% translate "Settings" %}</a>
+                        <a id="menu-add"
+                           href="{% url 'add' %}"
+                           class="block rounded-control px-3 py-2 hover:bg-ground lg:hidden">{% translate "Add a source" %}</a>
                         <button id="show-shortcuts"
                                 type="button"
                                 command="show-modal"

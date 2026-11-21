@@ -25,6 +25,13 @@
                 class="flex min-h-7 items-center px-2.5 text-meta font-semibold tracking-wider text-muted uppercase">
                 {% translate "Subscriptions" %}
             </h2>
+            <a id="sidebar-add"
+               href="{% url 'add' %}"
+               aria-label="{% translate 'Add a source' %}"
+               title="{% translate 'Add a source' %}"
+               class="ml-auto flex size-7 items-center justify-center rounded-control text-muted hover:bg-surface hover:text-ink">
+                {% lucide "plus" size=16 aria_hidden="true" %}
+            </a>
             <form id="subscriptions-shown"
                   method="post"
                   action="{% url 'library:subscriptions-shown' %}"

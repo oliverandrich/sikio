@@ -9,7 +9,16 @@ from django.db.models.functions import Lower
 from django.urls import reverse
 from django.utils.translation import gettext_lazy as _
 
-from sikio.models import TAG_NAME_LENGTH, FeedKind, StartView, Subscription, Tag, User
+from sikio.library import Existing
+from sikio.models import (
+    TAG_NAME_LENGTH,
+    Delivery,
+    FeedKind,
+    StartView,
+    Subscription,
+    Tag,
+    User,
+)
 from sikio.playback import Sample
 
 
@@ -65,6 +74,14 @@ class TagForm(forms.ModelForm):
         return name
 
 
+# Where a subscription's new items go, named as their place.
+DELIVERIES = [
+    (Delivery.INBOX, _("The inbox")),
+    (Delivery.QUEUE, _("The end of the queue")),
+    (Delivery.SKIP, _("The archive, unheard")),
+]
+
+
 class SubscriptionForm(forms.ModelForm):
     """A subscription's name, delivery, Shorts and tags; `library.configure()` saves them.
 
@@ -100,6 +117,8 @@ class SubscriptionForm(forms.ModelForm):
             self.initial["tags"] = list(subscription.tags.values_list("name", flat=True))
         # A blank name shows the feed's title.
         self.fields["name"].widget.attrs["placeholder"] = subscription.feed.title
+        delivery = cast(forms.ChoiceField, self.fields["delivery"])
+        delivery.choices = DELIVERIES
         if subscription.feed.kind != FeedKind.YOUTUBE:
             del self.fields["shorts"]
 
@@ -228,3 +247,21 @@ class SettingsForm(forms.Form):
                 setattr(self.user, name, data[name])
                 fields.append(name)
         self.user.save(update_fields=fields)
+
+
+class SubscribeForm(forms.Form):
+    """The choices of a new subscription, with the signed token of its feed; see sikio.sources."""
+
+    token = forms.CharField(widget=forms.HiddenInput)
+    existing = forms.ChoiceField(
+        label=_("Items so far"),
+        choices=Existing.choices,
+        initial=Existing.NEWEST,
+        widget=forms.RadioSelect(attrs={"class": "accent-accent"}),
+    )
+    delivery = forms.ChoiceField(
+        label=_("New items go to"),
+        choices=DELIVERIES,
+        initial=Delivery.INBOX,
+        widget=forms.RadioSelect(attrs={"class": "accent-accent"}),
+    )

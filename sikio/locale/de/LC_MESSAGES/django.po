@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 10:21+0000\n"
+"POT-Creation-Date: 2026-11-21 10:44+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -127,78 +127,134 @@ msgstr "Abo bearbeiten"
 msgid "Unsubscribe"
 msgstr "Abo entfernen"
 
-#: forms.py:31
+#: feeds/discovery.py:118
+msgid ""
+"Please use a public http or https URL. Local and private addresses cannot be "
+"imported."
+msgstr ""
+"Verwende eine öffentliche http- oder https-URL. Lokale und private Adressen "
+"können nicht importiert werden."
+
+#: feeds/discovery.py:123
+msgid ""
+"No podcast or YouTube feed found. Try the show's RSS URL or the channel's "
+"URL."
+msgstr ""
+"Kein Podcast- oder YouTube-Feed gefunden. Versuche die RSS-URL der Sendung "
+"oder die URL des Kanals."
+
+#: feeds/discovery.py:127
+msgid ""
+"YouTube did not reveal this channel. Try its channel URL; private or "
+"unavailable videos cannot be resolved."
+msgstr ""
+"YouTube hat diesen Kanal nicht preisgegeben. Versuche die Kanal-URL; private "
+"oder nicht verfügbare Videos lassen sich nicht auflösen."
+
+#: feeds/discovery.py:131
+msgid "This source is not a supported podcast or YouTube feed."
+msgstr "Diese Quelle ist kein unterstützter Podcast- oder YouTube-Feed."
+
+#: feeds/discovery.py:133
+msgid "This page or feed is too large to import. Try a direct feed URL."
+msgstr ""
+"Diese Seite oder dieser Feed ist zu groß für den Import. Versuche eine "
+"direkte Feed-URL."
+
+#: feeds/discovery.py:135
+msgid "Could not read this source. Please check the link or try again later."
+msgstr ""
+"Diese Quelle konnte nicht gelesen werden. Prüfe den Link oder versuche es "
+"später erneut."
+
+#: forms.py:41
 msgid "Include items in progress"
 msgstr "Angefangene Einträge einschließen"
 
-#: forms.py:37
+#: forms.py:47
 msgid "Also archive the item in the player"
 msgstr "Auch den Eintrag im Player archivieren"
 
-#: forms.py:48
+#: forms.py:58
 msgid "A tag needs a name."
 msgstr "Ein Tag braucht einen Namen."
 
-#: forms.py:53 forms.py:86
+#: forms.py:63 forms.py:104
 msgid "Name"
 msgstr "Name"
 
-#: forms.py:63
+#: forms.py:73
 msgid "Another tag is called that already."
 msgstr "Ein anderer Tag heißt schon so."
 
-#: forms.py:74 templates/_sidebar.html:15
+#: forms.py:79
+msgid "The inbox"
+msgstr "in der Inbox"
+
+#: forms.py:80
+msgid "The end of the queue"
+msgstr "am Ende der Queue"
+
+#: forms.py:81
+msgid "The archive, unheard"
+msgstr "ungehört im Archiv"
+
+#: forms.py:92 templates/_sidebar.html:15
 msgid "Tags"
 msgstr "Tags"
 
-#: forms.py:78
+#: forms.py:96
 msgid "New tags"
 msgstr "Neue Tags"
 
-#: forms.py:79
+#: forms.py:97
 msgid "Separate several tags with commas."
 msgstr "Trenne mehrere Tags durch Kommas."
 
-#: forms.py:86
+#: forms.py:104 forms.py:263
 msgid "New items go to"
-msgstr "Neue Einträge landen in"
+msgstr "Neue Einträge landen"
 
-#: forms.py:86
+#: forms.py:104
 msgid "Show Shorts"
 msgstr "Shorts anzeigen"
 
-#: forms.py:109
+#: forms.py:129
 #, python-format
 msgid "A tag name has at most %(limit)d characters."
 msgstr "Ein Tag-Name hat höchstens %(limit)d Zeichen."
 
-#: forms.py:151
+#: forms.py:171
 msgid "The sample lies outside the bounds."
 msgstr "Die Position liegt außerhalb der Grenzen."
 
-#: forms.py:172
+#: forms.py:196
 msgid "Start page"
 msgstr "Startseite"
 
-#: forms.py:174
+#: forms.py:199
 msgid "Language"
 msgstr "Sprache"
 
-#: forms.py:175
+#: forms.py:200
 msgid "The browser's language"
 msgstr "Sprache des Browsers"
 
-#: forms.py:178
+#: forms.py:205
 msgid "Play on with the queue"
 msgstr "Mit der Queue weiterspielen"
 
-#: forms.py:186 models.py:33 models.py:49 sidebar.py:14
+#: forms.py:224 models.py:33 models.py:49 sidebar.py:14
 msgid "Queue"
 msgstr "Queue"
 
-#: forms.py:187 models.py:32 models.py:50 sidebar.py:13
+#: forms.py:225 models.py:32 models.py:50 sidebar.py:13
 msgid "Inbox"
 msgstr "Inbox"
+
+#: forms.py:257
+msgid "Items so far"
+msgstr "Bisherige Einträge"
 
 #: head.py:37
 msgid "Watched"
@@ -228,12 +284,12 @@ msgstr[0] "%(day)s, %(count)d Eintrag"
 msgstr[1] "%(day)s, %(count)d Einträge"
 
 #: library.py:60
-msgid "The newest"
-msgstr "Den neuesten"
+msgid "Only the newest"
+msgstr "Nur den neuesten"
 
-#: library.py:61 models.py:54 sidebar.py:19
-msgid "All"
-msgstr "Alle"
+#: library.py:61
+msgid "All, oldest first"
+msgstr "Alle, älteste zuerst"
 
 #: library.py:62
 msgid "None"
@@ -270,6 +326,10 @@ msgstr "Gehört"
 #: models.py:41
 msgid "Archived"
 msgstr "Archiviert"
+
+#: models.py:54 sidebar.py:19
+msgid "All"
+msgstr "Alle"
 
 #: models.py:55
 msgid "With new items"
@@ -407,6 +467,21 @@ msgstr "Verlauf"
 #: sidebar.py:16
 msgid "Favourites"
 msgstr "Favoriten"
+
+#: sources.py:96 templates/add_source.html:14
+msgid "Paste a link to a podcast or a YouTube channel or video."
+msgstr ""
+"Füge einen Link zu einem Podcast oder einem YouTube-Kanal oder -Video ein."
+
+#: sources.py:121
+msgid "This preview has expired. Look the link up again."
+msgstr "Diese Vorschau ist abgelaufen. Schlag den Link noch einmal nach."
+
+#: sources.py:140
+msgid "This platform is switched off on this instance. Ask an administrator."
+msgstr ""
+"Diese Plattform ist auf dieser Instanz abgeschaltet. Frag einen "
+"Administrator."
 
 #: templates/400.html:4 templates/400.html:8
 msgid "Bad request"
@@ -584,7 +659,7 @@ msgstr "Der YouTube-Player wurde nicht geladen. Versuche es später erneut."
 msgid "Close player"
 msgstr "Player schließen"
 
-#: templates/_shortcuts.html:7 templates/member.html:39
+#: templates/_shortcuts.html:7 templates/member.html:42
 msgid "Keyboard shortcuts"
 msgstr "Tastenkürzel"
 
@@ -649,17 +724,59 @@ msgstr "Listen"
 msgid "Subscriptions"
 msgstr "Abos"
 
-#: templates/_sidebar.html:32
+#: templates/_sidebar.html:30 templates/_sidebar.html:31
+#: templates/add_source.html:8 templates/add_source.html:12
+#: templates/member.html:36
+msgid "Add a source"
+msgstr "Quelle hinzufügen"
+
+#: templates/_sidebar.html:39
 msgid "Subscriptions shown"
 msgstr "Angezeigte Abos"
 
-#: templates/_sidebar.html:51
+#: templates/_sidebar.html:58
 msgid "No subscription has new items."
 msgstr "Kein Abo hat neue Einträge."
 
 #: templates/_source_link.html:7
 msgid "Source code"
 msgstr "Quelltext"
+
+#: templates/add_source.html:27
+msgid "Link"
+msgstr "Link"
+
+#: templates/add_source.html:41
+msgid "Find"
+msgstr "Finden"
+
+#: templates/add_source.html:45
+msgid "Looking up the link…"
+msgstr "Der Link wird nachgeschlagen …"
+
+#: templates/add_source.html:67
+#, python-format
+msgid "%(count)s item"
+msgid_plural "%(count)s items"
+msgstr[0] "%(count)s Eintrag"
+msgstr[1] "%(count)s Einträge"
+
+#: templates/add_source.html:72
+msgid "Already subscribed"
+msgstr "Bereits abonniert"
+
+#: templates/add_source.html:79 templates/add_source.html:108
+msgid "Subscribe"
+msgstr "Abonnieren"
+
+#: templates/add_source.html:95
+#, python-format
+msgid "Subscribe to %(title)s"
+msgstr "%(title)s abonnieren"
+
+#: templates/add_source.html:114 templates/dialogs/base.html:41
+msgid "Cancel"
+msgstr "Abbrechen"
 
 #: templates/admin/sikio/entry/delete_confirmation.html:6
 msgid ""
@@ -698,10 +815,6 @@ msgstr[1] ""
 "%(count)s Einträge in dieser Liste werden archiviert. Sie erscheinen nicht "
 "in deinem Verlauf."
 
-#: templates/dialogs/base.html:41
-msgid "Cancel"
-msgstr "Abbrechen"
-
 #: templates/dialogs/delete-tag.html:4
 #, python-format
 msgid "Delete %(name)s?"
@@ -725,7 +838,7 @@ msgstr "Umbenennen"
 msgid "Settings for %(name)s"
 msgstr "Einstellungen für %(name)s"
 
-#: templates/dialogs/subscription.html:52 templates/settings.html:73
+#: templates/dialogs/subscription.html:52 templates/settings.html:45
 msgid "Save"
 msgstr "Speichern"
 
@@ -773,70 +886,70 @@ msgstr "Sikio Startseite"
 msgid "Your account"
 msgstr "Dein Konto"
 
-#: templates/member.html:33 templates/settings.html:7
-#: templates/settings.html:10
+#: templates/member.html:33 templates/settings.html:8
+#: templates/settings.html:12
 msgid "Settings"
 msgstr "Einstellungen"
 
-#: templates/member.html:45
+#: templates/member.html:48
 msgid "Sign out"
 msgstr "Abmelden"
 
-#: templates/member.html:55
+#: templates/member.html:58
 msgid "Sikio is free and open source software under the AGPL-3.0."
 msgstr "Sikio ist freie Open-Source-Software unter der AGPL-3.0."
 
-#: templates/member.html:61
+#: templates/member.html:64
 msgid "Main navigation"
 msgstr "Hauptnavigation"
 
-#: templates/settings.html:17
+#: templates/settings.html:21
 msgid "General"
 msgstr "Allgemein"
 
-#: templates/settings.html:48
+#: templates/settings.html:32
 msgid "Playback"
 msgstr "Wiedergabe"
 
-#: templates/settings.html:53
+#: templates/settings.html:37
 msgid "When an item ends, the next one in the queue starts."
 msgstr "Nach dem Ende eines Eintrags startet der nächste in der Queue."
 
-#: templates/settings.html:80
+#: templates/settings.html:52
 msgid "Account & security"
 msgstr "Konto & Sicherheit"
 
-#: templates/settings.html:82
+#: templates/settings.html:54
 msgid "Passkeys"
 msgstr "Passkeys"
 
-#: templates/settings.html:86
+#: templates/settings.html:58
 msgid "Recovery codes"
 msgstr "Wiederherstellungscodes"
 
-#: templates/settings.html:88
+#: templates/settings.html:60
 #, python-format
 msgid "%(count)s left"
 msgid_plural "%(count)s left"
 msgstr[0] "%(count)s übrig"
 msgstr[1] "%(count)s übrig"
 
-#: templates/settings.html:92
+#: templates/settings.html:64
 msgid "Invitations"
 msgstr "Einladungen"
 
-#: templates/settings.html:99
+#: templates/settings.html:71
 msgid "Administration"
 msgstr "Verwaltung"
 
-#: templates/settings.html:101
+#: templates/settings.html:73
 msgid "Accounts, feeds and platforms"
 msgstr "Accounts, Feeds und Plattformen"
 
-#: templates/settings.html:109
+#: templates/settings.html:81
 msgid "Saved."
 msgstr "Gespeichert."
 
-#: templates/settings.html:111
+#: templates/settings.html:83
 msgid "The settings could not be saved."
 msgstr "Die Einstellungen konnten nicht gespeichert werden."

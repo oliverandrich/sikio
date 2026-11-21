@@ -7,11 +7,14 @@ Apple Podcasts. No personal API key is required.
 
 import json
 import re
+from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from html.parser import HTMLParser
 from typing import Any
 from urllib.parse import parse_qs, urlencode, urlsplit
+
+from django.utils.translation import gettext as _
 
 from sikio.feeds import http, refresh
 from sikio.feeds.parser import YOUTUBE_CHANNEL, YOUTUBE_HOSTS, YOUTUBE_VIDEO, ParsedFeed
@@ -94,12 +97,42 @@ def discover(url: str) -> list[Found]:
     return _webpage(url)
 
 
-def fetch(url: str) -> Found:
-    """Fetches a known feed URL. Raises DiscoveryError with the reason of the failed poll."""
+def fetch(url: str, aliases: Sequence[str] = ()) -> Found:
+    """Fetches a known feed URL, adding `aliases`, such as those an earlier discovery found.
+
+    Raises DiscoveryError with the reason of the failed poll.
+    """
     polled = refresh.poll(url)
     if polled.feed is None:
         raise DiscoveryError(polled.error)
-    return _settled(polled, url)
+    found = _settled(polled, url)
+    known = dict.fromkeys([*found.aliases, *aliases])
+    return replace(found, aliases=tuple(alias for alias in known if alias != found.feed.url))
+
+
+def explain(reason: str) -> str:
+    """A DiscoveryError's reason in words, for the person who pasted the link."""
+    match reason:
+        case "UnsafeURLError":
+            return _(
+                "Please use a public http or https URL. Local and private addresses cannot be "
+                "imported."
+            )
+        case "not_found" | "gone":
+            return _(
+                "No podcast or YouTube feed found. Try the show's RSS URL or the channel's URL."
+            )
+        case "youtube_unavailable":
+            return _(
+                "YouTube did not reveal this channel. Try its channel URL; private or unavailable "
+                "videos cannot be resolved."
+            )
+        case "InvalidFeedError":
+            return _("This source is not a supported podcast or YouTube feed.")
+        case "TooLargeError":
+            return _("This page or feed is too large to import. Try a direct feed URL.")
+        case _:
+            return _("Could not read this source. Please check the link or try again later.")
 
 
 def _settled(polled: refresh.Polled, requested: str) -> Found:

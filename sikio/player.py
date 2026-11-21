@@ -58,10 +58,9 @@ class Dock:
     def link(self) -> str:
         """The entry in the queue while it is queued, else in its feed."""
         feed = self.entry.feed
-        within = Filters(status="queue")
         if self.state.queue_rank is None:
-            within = Filters(status="open", feed=feed.pk)
-        return paths.library_path(within, name=feed.title, item=self.entry)
+            return paths.source_path(feed.pk, feed.title, item=self.entry)
+        return paths.library_path(Filters(status="queue"), name=feed.title, item=self.entry)
 
     @cached_property
     def embed(self) -> str:

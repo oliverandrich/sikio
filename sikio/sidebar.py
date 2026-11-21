@@ -105,7 +105,7 @@ def sidebar(user: User, filters: Filters | None, counts: library.Tally) -> dict:
                 "id": source_id(feed.pk),
                 "label": name,
                 "image": pictures.url(icons) if icons else "",
-                "url": paths.library_path(Filters(status="open", feed=feed.pk), name=name),
+                "url": paths.source_path(feed.pk, name),
                 "count": count,
                 "active": active,
                 "problem": feed.last_error,

@@ -64,6 +64,11 @@ def named(pk: int, title: str) -> str:
     return f"{pk}-{tail}" if (tail := slug(title)) else str(pk)
 
 
+def source_path(feed: int, name: str, *, item: Entry | None = None) -> str:
+    """The URL of a feed's unfinished entries, its page in the sidebar, with `item` selected."""
+    return library_path(Filters(status="open", feed=feed), name=name, item=item)
+
+
 def library_path(filters: Filters, *, name: str = "", item: Entry | None = None) -> str:
     """The URL of the list `filters` selects, with `item` selected.
 

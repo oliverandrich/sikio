@@ -1,0 +1,129 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends "member.html" %}
+{% comment %}
+    Adds a source from a pasted link; see sikio.sources. Each feed found opens a dialog that asks
+    which present items to take and where later ones go. The dialogs open through invoker
+    commands and need no script.
+{% endcomment %}
+{% block title %}{% translate "Add a source" %}{% endblock %}
+
+{% block content %}
+    <div class="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-6 sm:px-10 lg:py-10">
+        <header>
+            <h1 class="text-title font-semibold">{% translate "Add a source" %}</h1>
+            <p id="add-hint" class="mt-1 text-label text-muted">
+                {% translate "Paste a link to a podcast or a YouTube channel or video." %}
+            </p>
+        </header>
+        <form id="add-form"
+              method="post"
+              action="{% url 'add' %}"
+              hx-post="{% url 'add' %}"
+              hx-target="#add-result"
+              hx-swap="innerHTML"
+              hx-indicator="#add-busy"
+              class="flex flex-col gap-1.5">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="lookup">
+            <label for="add-q" class="text-label font-semibold text-ink">{% translate "Link" %}</label>
+            <div class="flex flex-col gap-2 sm:flex-row">
+                <input id="add-q"
+                       type="text"
+                       name="q"
+                       value="{{ q }}"
+                       required
+                       maxlength="2048"
+                       autocomplete="off"
+                       inputmode="url"
+                       aria-describedby="add-hint"
+                       placeholder="https://"
+                       class="min-h-11 min-w-0 flex-1 rounded-control border border-control bg-surface px-3 text-body text-ink focus:border-accent focus:outline-2 focus:outline-accent sm:min-h-9">
+                <button class="inline-flex min-h-11 items-center justify-center gap-2 rounded-control bg-accent px-4 text-label font-semibold text-on-accent sm:min-h-9">
+                    {% translate "Find" %}
+                    {% lucide "arrow-right" size=16 aria_hidden="true" %}
+                </button>
+            </div>
+            <p id="add-busy" class="htmx-indicator text-label text-muted" role="status">{% translate "Looking up the link…" %}</p>
+        </form>
+        <div id="add-result" aria-live="polite">
+            {% partialdef result inline %}
+                {% if notice %}
+                    <p id="add-notice" role="alert" class="rounded-control border border-line bg-surface p-4 text-label text-warning">
+                        {{ notice }}
+                    </p>
+                {% endif %}
+                {% if previews %}
+                    <ul id="add-found" class="settings-group">
+                        {% for preview in previews %}
+                            <li id="found-{{ preview.number }}" class="flex items-center gap-3 px-4 py-3">
+                                {% if preview.picture %}
+                                    <img src="{{ preview.picture }}" alt="" class="size-14 shrink-0 rounded-lg bg-line object-cover">
+                                {% else %}
+                                    <span aria-hidden="true" class="flex size-14 shrink-0 items-center justify-center rounded-lg bg-line text-title font-semibold">{{ preview.title|first|upper }}</span>
+                                {% endif %}
+                                <div class="min-w-0 grow">
+                                    <p class="truncate font-semibold text-ink">{{ preview.title }}</p>
+                                    <p class="text-meta text-muted">
+                                        {{ preview.kind }} ·
+                                        {% blocktranslate count count=preview.items %}{{ count }} item{% plural %}{{ count }} items{% endblocktranslate %}
+                                        {% if preview.newest %}· {{ preview.newest|date:"SHORT_DATE_FORMAT" }}{% endif %}
+                                    </p>
+                                </div>
+                                {% if preview.subscribed %}
+                                    <a href="{{ preview.subscribed }}" class="shrink-0 text-label font-semibold text-link">{% translate "Already subscribed" %}</a>
+                                {% else %}
+                                    {% with dialog=preview.dialog form=preview.form %}
+                                        <button type="button"
+                                                command="show-modal"
+                                                commandfor="{{ dialog }}"
+                                                class="shrink-0 rounded-control bg-accent px-3 py-1.5 text-label font-semibold text-on-accent">
+                                            {% translate "Subscribe" %}
+                                        </button>
+                                        {# The look of dialogs/base.html, which belongs to the list head's dialogs. #}
+                                        <dialog id="{{ dialog }}"
+                                                aria-labelledby="{{ dialog }}-heading"
+                                                class="m-auto w-[min(28rem,calc(100vw-2rem))] rounded-lg border border-line bg-surface text-ink shadow-2xl outline-none backdrop:bg-black/30">
+                                            <form method="post"
+                                                  action="{% url 'add' %}"
+                                                  hx-post="{% url 'add' %}"
+                                                  hx-target="#add-result"
+                                                  hx-swap="innerHTML">
+                                                {% csrf_token %}
+                                                <input type="hidden" name="action" value="subscribe">
+                                                {{ form.token }}
+                                                <div class="flex flex-col gap-5 p-5 sm:p-6">
+                                                    <h2 id="{{ dialog }}-heading" class="text-[17px] leading-6 font-semibold">
+                                                        {% blocktranslate with title=preview.title %}Subscribe to {{ title }}{% endblocktranslate %}
+                                                    </h2>
+                                                    {% for field in form.visible_fields %}
+                                                        <fieldset class="flex flex-col gap-1.5">
+                                                            <legend class="mb-1 text-label font-semibold">{{ field.label }}</legend>
+                                                            {% for choice in field %}
+                                                                <label class="flex items-center gap-2 text-body">{{ choice.tag }} {{ choice.choice_label }}</label>
+                                                            {% endfor %}
+                                                        </fieldset>
+                                                    {% endfor %}
+                                                </div>
+                                                <div class="flex flex-col gap-2 rounded-b-lg border-t border-line bg-ground px-5 py-4 sm:flex-row-reverse sm:items-center sm:gap-3 sm:px-6">
+                                                    <button class="inline-flex min-h-10 items-center justify-center rounded-control bg-accent px-4 text-label font-semibold text-on-accent hover:bg-accent/90">
+                                                        {% translate "Subscribe" %}
+                                                    </button>
+                                                    <button type="button"
+                                                            command="close"
+                                                            commandfor="{{ dialog }}"
+                                                            class="inline-flex min-h-10 items-center justify-center rounded-control border border-line bg-surface px-4 text-label font-semibold text-ink hover:bg-ground">
+                                                        {% translate "Cancel" %}
+                                                    </button>
+                                                </div>
+                                            </form>
+                                        </dialog>
+                                    {% endwith %}
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            {% endpartialdef result %}
+        </div>
+    </div>
+{% endblock content %}

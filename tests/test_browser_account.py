@@ -2,7 +2,9 @@
 from django.urls import reverse
 from playwright.sync_api import expect
 
-from sikio.models import User
+from sikio.models import Subscription, User
+from tests.feed_fixtures import podcast
+from tests.test_feeds_discovery import serve
 from tests.test_browser_library import WIDE, LibraryBrowserTestCase
 
 
@@ -39,3 +41,24 @@ class SettingsBrowserTest(LibraryBrowserTestCase):
         assert sidebar and content
         self.assertLess(sidebar["x"] + sidebar["width"], content["x"] + 1)
         expect(self.page.locator("#member-content h1")).to_be_visible()
+
+
+class AddSourceBrowserTest(LibraryBrowserTestCase):
+    def test_a_link_previews_its_feed_and_subscribes_with_the_choices(self):
+        self.page.set_viewport_size(WIDE)
+        feed = "https://example.org/late.xml"
+        with serve({feed: podcast("Late Hours")}):
+            self.page.goto(self.url("/inbox/"))
+            self.page.click("#sidebar-add")
+            self.page.fill("#add-q", feed)
+            self.page.click("#add-form button")
+            expect(self.page.locator("#found-1")).to_contain_text("Late Hours")
+            self.page.click("#found-1 button[commandfor]")
+            dialog = self.page.locator("#subscribe-1")
+            expect(dialog).to_be_visible()
+            dialog.get_by_label("Queue").check()
+            dialog.locator("button:not([type])").click()
+            expect(self.page.locator("#page-content h1")).to_contain_text("Late Hours")
+        subscription = Subscription.objects.get(user=self.user, feed__url=feed)
+        self.assertEqual(subscription.delivery, "queue")
+        expect(self.page.locator(f"#source-{subscription.feed.pk}")).to_be_visible()

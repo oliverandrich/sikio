@@ -57,8 +57,8 @@ Order = Literal["queue", "finished", "published"]
 class Existing(TextChoices):
     """Which of a feed's present entries a new subscription takes."""
 
-    NEWEST = "newest", _("The newest")
-    ALL = "all", _("All")
+    NEWEST = "newest", _("Only the newest")
+    ALL = "all", _("All, oldest first")
     NONE = "none", _("None")
 
 
