@@ -1,0 +1,5 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{# Every count of the sidebar out of band; sikio.live.counts() sends it. #}
+{% for link in counts %}
+    {% include "_sidebar_link.html#count" with live=True %}
+{% endfor %}

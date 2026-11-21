@@ -20,7 +20,7 @@ from django.db import transaction
 from django.db.models import Count, Exists, Max, Min, OuterRef, Q, QuerySet
 from django.utils import timezone
 
-from sikio import library, live
+from sikio import library, live, rows
 from sikio.feeds import store
 from sikio.library import Filters
 from sikio.models import LONGEST, Entry, PlaybackState, PlaybackStatus, Subscription, User
@@ -124,7 +124,7 @@ def mark(user: User, entry_id: int, status: str) -> PlaybackState:
     new = status == PlaybackStatus.NEW
     with transaction.atomic():
         state = _locked(user, entry_id)
-        ended = state.session_id is not None
+        ended, before = state.session_id is not None, _seen(state)
         state.status, state.queue_rank = status, None
         state.session_id, state.sequence = None, 0
         state.position = 0 if new else state.position
@@ -133,6 +133,7 @@ def mark(user: User, entry_id: int, status: str) -> PlaybackState:
         # Only a dock with a session follows a mark.
         if ended:
             live.playback(state)
+        _tell(user, state, before)
         return state
 
 
@@ -146,6 +147,7 @@ def start(user: User, entry_id: int, at: float | None = None) -> PlaybackState:
     with transaction.atomic():
         store.lock_queue(user.pk)
         state = _locked(user, entry_id)
+        before = _seen(state)
         if at is not None:
             state.position = at if _valid_position(at) else 0
         else:
@@ -155,6 +157,7 @@ def start(user: User, entry_id: int, at: float | None = None) -> PlaybackState:
             state.queue_rank = _rank(user, "first")
         state.save()
         live.playback(state)
+        _tell(user, state, before)
         return state
 
 
@@ -173,8 +176,10 @@ def save(user: User, entry_id: int, session: uuid.UUID | None, sample: Sample) -
         state = _owned(user, entry_id, session)
         if sample.sequence <= state.sequence:
             raise StaleSessionError
+        before = _seen(state)
         _apply(state, sample)
         state.save()
+        _tell(user, state, before)
         return state
 
 
@@ -188,6 +193,25 @@ def _apply(state: PlaybackState, sample: Sample) -> None:
     else:
         state.completed_at = None
     state.position, state.sequence, state.status = sample.position, sample.sequence, status
+
+
+def _seen(state: PlaybackState) -> tuple[tuple, tuple]:
+    """What places the entry in the account's lists, and what its row shows."""
+    shown = rows.from_state(state)
+    return (state.status, state.queue_rank), (shown.status, shown.percent, shown.time_left)
+
+
+def _tell(user: User, state: PlaybackState, before: tuple[tuple, tuple]) -> None:
+    """Sends the row's progress when it shows something new, and the counts when the lists
+    changed.
+
+    The player saves every few seconds; the row changes about once a minute, the lists rarely.
+    """
+    lists, row = _seen(state)
+    if row != before[1]:
+        live.progressed(user, rows.from_state(state))
+    if lists != before[0]:
+        live.counts(user)
 
 
 def _status(state: PlaybackState, sample: Sample) -> str:
@@ -212,10 +236,12 @@ def stop(
     """
     with transaction.atomic():
         state = _owned(user, entry_id, session)
+        before = _seen(state)
         if sample is not None and sample.sequence > state.sequence:
             _apply(state, sample)
         state.session_id = None
         state.save()
+        _tell(user, state, before)
         return state
 
 
@@ -264,6 +290,7 @@ def enqueue(user: User, entry_id: int, at: Literal["first", "last"]) -> Playback
         state = _locked(user, entry_id)
         state.queue_rank = _rank(user, at)
         state.save(update_fields=["queue_rank", "updated_at"])
+        live.counts(user)
         return state
 
 
@@ -273,6 +300,7 @@ def dequeue(user: User, entry_id: int) -> PlaybackState:
         state = _locked(user, entry_id)
         state.queue_rank = None
         state.save(update_fields=["queue_rank", "updated_at"])
+        live.counts(user)
         return state
 
 
@@ -413,6 +441,8 @@ def mark_all(
                 "updated_at",
             ],
         )
+        if ids:
+            live.counts(user)
         return len(ids)
 
 

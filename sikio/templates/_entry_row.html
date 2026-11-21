@@ -26,16 +26,23 @@
                 <span id="runtime-{{ row.entry.pk }}"
                       class="absolute right-1 bottom-2 rounded bg-black/75 px-1 font-mono text-[11px] font-medium text-white">{{ row.runtime }}</span>
             {% endif %}
-            {% if row.percent is not None %}
-                <span role="progressbar"
+            {% comment %}
+                The bar and the time left do not depend on the page's filters, so sikio.live
+                sends them to every page of the account; `live` marks them out of band.
+            {% endcomment %}
+            {% partialdef progress inline %}
+                <span id="progress-{{ row.entry.pk }}"
+                      {% if live %}hx-swap-oob="true"{% endif %}
+                      {% if row.percent is None %}hidden{% endif %}
+                      role="progressbar"
                       aria-label="{% translate 'Progress' %}"
                       aria-valuemin="0"
                       aria-valuemax="100"
-                      aria-valuenow="{{ row.percent }}"
+                      aria-valuenow="{{ row.percent|default:0 }}"
                       class="absolute inset-x-0 bottom-0 h-1 bg-black/40">
-                    <span class="block h-full bg-signal" style="width: {{ row.percent }}%"></span>
+                    <span class="block h-full bg-signal" style="width: {{ row.percent|default:0 }}%"></span>
                 </span>
-            {% endif %}
+            {% endpartialdef progress %}
         </span>
         <span class="flex min-w-0 grow flex-col gap-1">
             {# The star leads the source line, which truncates and so never wraps. #}
@@ -53,20 +60,26 @@
             {% endif %}
             <span class="mb-auto line-clamp-2 text-body {% if row.status == 'heard' or row.status == 'archived' %}text-muted{% else %}font-semibold text-ink{% endif %}">{{ row.entry.title }}</span>
             <span class="flex flex-wrap items-center gap-x-1.5 text-meta text-muted">
-                {% if row.status == "in_progress" %}
-                    <span class="font-mono font-medium text-signal-strong">{{ row.time_left }}</span>
-                {% else %}
-                    <span class="inline-flex items-center gap-1.5">
-                        {% if row.status == "new" %}
-                            <span aria-hidden="true" class="size-1.5 rounded-full bg-signal"></span>
-                        {% elif row.status == "heard" %}
-                            {% lucide "check" size=14 aria_hidden="true" %}
-                        {% elif row.status == "archived" %}
-                            {% lucide "archive" size=14 aria_hidden="true" %}
+                {% partialdef left inline %}
+                    <span id="left-{{ row.entry.pk }}"
+                          {% if live %}hx-swap-oob="true"{% endif %}
+                          class="contents">
+                        {% if row.status == "in_progress" %}
+                            <span class="font-mono font-medium text-signal-strong">{{ row.time_left }}</span>
+                        {% else %}
+                            <span class="inline-flex items-center gap-1.5">
+                                {% if row.status == "new" %}
+                                    <span aria-hidden="true" class="size-1.5 rounded-full bg-signal"></span>
+                                {% elif row.status == "heard" %}
+                                    {% lucide "check" size=14 aria_hidden="true" %}
+                                {% elif row.status == "archived" %}
+                                    {% lucide "archive" size=14 aria_hidden="true" %}
+                                {% endif %}
+                                {{ row.status_label }}
+                            </span>
                         {% endif %}
-                        {{ row.status_label }}
                     </span>
-                {% endif %}
+                {% endpartialdef left %}
                 <span aria-hidden="true">·</span>
                 <span>{{ row.medium }}</span>
                 {% if row.date %}

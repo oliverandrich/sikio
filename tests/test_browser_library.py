@@ -8,7 +8,7 @@ from django.conf import settings
 from django.test import Client
 from model_bakery import baker
 import httpx2
-from playwright.sync_api import Locator, ViewportSize
+from playwright.sync_api import Locator, ViewportSize, expect
 
 from sikio import playback, rows
 from sikio.models import Entry, Feed, PlaybackState, Subscription, Tag, User
@@ -34,6 +34,37 @@ class LibraryBrowserTestCase(BrowserTestCase):
         self.context.add_cookies(
             [{"name": settings.SESSION_COOKIE_NAME, "value": session, "url": self.live_server_url}]
         )
+
+
+class LiveListBrowserTest(LibraryBrowserTestCase):
+    """Rows and counts follow changes made elsewhere through the account's stream."""
+
+    def setUp(self):
+        super().setUp()
+        self.one, self.two = baker.make(Entry, feed=self.feed, duration=3600, _quantity=2)
+        give_states()
+        self.page.set_viewport_size(WIDE)
+
+    def test_a_save_elsewhere_moves_the_rows_bar_and_time_left(self):
+        self.page.goto(self.url("/inbox/"))
+        self.wait_for_stream()
+        bar = self.page.locator(f"#progress-{self.one.pk}")
+        expect(bar).to_be_hidden()
+        session = playback.start(self.user, self.one.pk).session_id
+        playback.save(self.user, self.one.pk, session, playback.Sample(1, 600, 3600))
+        expect(bar).to_have_attribute("aria-valuenow", "17")
+        expect(bar).to_be_visible()
+        expect(self.page.locator(f"#left-{self.one.pk}")).to_contain_text("50 min left")
+
+    def test_a_mark_elsewhere_lowers_the_count_and_hides_it_at_zero(self):
+        self.page.goto(self.url("/inbox/"))
+        self.wait_for_stream()
+        count = self.page.locator("#view-inbox-count")
+        expect(count).to_have_text("2")
+        playback.mark(self.user, self.one.pk, "heard")
+        expect(count).to_have_text("1")
+        playback.mark(self.user, self.two.pk, "heard")
+        expect(count).to_be_hidden()
 
 
 class MemberLayoutBrowserTest(LibraryBrowserTestCase):
@@ -293,7 +324,7 @@ class ActionBrowserTest(LibraryBrowserTestCase):
         self.page.click("#item-more summary")
         self.page.click("#dequeue")
         self.page.locator("#queue").wait_for()
-        self.assertEqual(self.page.locator("#view-queue-count").count(), 0)
+        expect(self.page.locator("#view-queue-count")).to_be_hidden()
 
 
 class QueueBrowserTest(LibraryBrowserTestCase):

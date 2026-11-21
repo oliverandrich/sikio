@@ -7,6 +7,7 @@ from django.urls import reverse
 from django_pg_sse.models import StreamEvent
 
 from sikio import live, playback
+from sikio.playback import Sample
 from sikio.models import Entry
 from tests.test_playback import PlaybackTestCase
 
@@ -73,3 +74,60 @@ class StreamTest(PlaybackTestCase):
         page = self.client.post("/player/start/", {"entry": self.one.pk})
         updated = live.stamp(self.stored(self.one).updated_at)
         self.assertContains(page, f'data-updated="{updated}"')
+
+
+class ProgressEventTest(PlaybackTestCase):
+    def setUp(self):
+        super().setUp()
+        self.session = playback.start(self.alice, self.one.pk).session_id
+
+    def save(self, sequence: int, position: float) -> None:
+        with self.captureOnCommitCallbacks(execute=True):
+            playback.save(self.alice, self.one.pk, self.session, Sample(sequence, position, 3600))
+
+    def sent(self, latest: str) -> list[str]:
+        events = StreamEvent.objects.filter(topic=f"user:{self.alice.pk}", latest=latest)
+        return list(events.order_by("id").values_list("data", flat=True))
+
+    def test_a_save_sends_the_rows_bar_and_time_left_out_of_band(self):
+        self.save(1, 600)
+        [html] = self.sent(f"progress:{self.one.pk}")
+        self.assertRegex(html, rf'id="progress-{self.one.pk}"[^>]*hx-swap-oob="true"')
+        self.assertIn('aria-valuenow="17"', html)
+        self.assertRegex(html, rf'id="left-{self.one.pk}"[^>]*hx-swap-oob="true"')
+        self.assertIn("50 min left", html)
+
+    def test_a_save_the_row_shows_no_differently_sends_nothing(self):
+        self.save(1, 600)
+        self.save(2, 605)
+        self.assertEqual(len(self.sent(f"progress:{self.one.pk}")), 1)
+
+    def test_only_a_save_that_changes_the_status_counts_again(self):
+        self.save(1, 600)
+        self.assertEqual(len(self.sent("counts")), 1)
+        self.save(2, 700)
+        self.assertEqual(len(self.sent("counts")), 1)
+        self.assertEqual(len(self.sent(f"progress:{self.one.pk}")), 2)
+
+
+class CountsEventTest(PlaybackTestCase):
+    def counts(self) -> str:
+        [html] = StreamEvent.objects.filter(
+            topic=f"user:{self.alice.pk}", latest="counts"
+        ).values_list("data", flat=True)
+        return html
+
+    def test_a_mark_sends_every_count_and_hides_those_at_zero(self):
+        for entry in (self.two, self.three):
+            playback.mark(self.alice, entry.pk, "heard")
+        with self.captureOnCommitCallbacks(execute=True):
+            playback.mark(self.alice, self.one.pk, "heard")
+        html = self.counts()
+        for place in ("view-inbox", "view-queue", f"source-{self.one.feed_id}"):
+            with self.subTest(place):
+                self.assertRegex(html, rf'id="{place}-count"[^>]*hx-swap-oob="true"[^>]*hidden')
+
+    def test_a_queue_change_sends_the_new_counts(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            playback.enqueue(self.alice, self.one.pk, "last")
+        self.assertRegex(self.counts(), r'id="view-queue-count"[^>]*>1<')

@@ -51,6 +51,11 @@ class BrowserTestCase(StaticLiveServerTestCase):
         # Requests in flight besides the event stream, which stays open; see settle().
         self.pending = set()
         self.stream = self.url(reverse("pg_sse:stream"))
+        # Not window.live: an element's id names a global, which #live would answer.
+        self.page.add_init_script(
+            "document.addEventListener('htmx:sse:after:connection',"
+            " () => (window.streaming = true))"
+        )
         self.page.on("request", self._sent)
         self.page.on("requestfinished", self._ended)
         self.page.on("requestfailed", self._ended)
@@ -58,6 +63,10 @@ class BrowserTestCase(StaticLiveServerTestCase):
     def tearDown(self):
         self.context.close()
         self.assertEqual(self.page_errors, [])
+
+    def wait_for_stream(self) -> None:
+        """Waits until the page's event stream is open; a change before it would go unseen."""
+        self.page.wait_for_function("() => window.streaming")
 
     def _sent(self, request: Request) -> None:
         if not request.url.startswith(self.stream):

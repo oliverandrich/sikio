@@ -115,7 +115,8 @@ class SidebarTest(LibraryViewTestCase):
         self.assertRegex(page.content.decode(), r'href="/inbox/"\s+aria-current="page"')
         self.assertContains(page, 'id="view-inbox-count"')
         self.assertContains(page, 'id="view-queue-count"')
-        self.assertNotContains(page, 'id="view-heard-count"')
+        # A live update needs every count in the page, so a list without one hides it.
+        self.assertRegex(page.content.decode(), r'id="view-heard-count"\s+hidden')
         # A feed's history is no list of the whole library.
         within = self.get(f"/feeds/{self.feed.pk}/history/")
         self.assertNotIn('aria-current="page"', within.content.decode().split('id="view-all"')[0])

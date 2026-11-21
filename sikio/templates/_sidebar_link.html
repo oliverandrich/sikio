@@ -3,7 +3,7 @@
 <a id="{{ link.id }}"
    href="{{ link.url }}"
    {% if link.active %}aria-current="page"{% endif %}
-   class="flex min-h-9 items-center justify-between gap-2 rounded-control px-2.5 text-label {% if link.active %}bg-selection font-semibold text-accent{% else %}text-muted hover:bg-surface hover:text-ink{% endif %}">
+   class="group flex min-h-9 items-center justify-between gap-2 rounded-control px-2.5 text-label {% if link.active %}bg-selection font-semibold text-accent{% else %}text-muted hover:bg-surface hover:text-ink{% endif %}">
     <span class="flex min-w-0 items-center gap-2.5">
         {% if link.image %}
             <img src="{{ link.image }}"
@@ -24,8 +24,14 @@
             </span>
         {% endif %}
     </span>
-    {% if link.count %}
+    {% comment %}
+        Every link carries its count, hidden at zero, so sikio.live can send it to every page.
+        `live` marks it out of band; the link's aria-current styles it, not the page.
+    {% endcomment %}
+    {% partialdef count inline %}
         <span id="{{ link.id }}-count"
-              class="-mr-1.5 rounded-full px-1.5 font-mono text-meta font-normal {% if link.active %}bg-accent/15{% else %}text-muted{% endif %}">{{ link.count }}</span>
-    {% endif %}
+              {% if live %}hx-swap-oob="true"{% endif %}
+              {% if not link.count %}hidden{% endif %}
+              class="-mr-1.5 rounded-full px-1.5 font-mono text-meta font-normal text-muted group-aria-[current=page]:bg-accent/15 group-aria-[current=page]:text-accent">{{ link.count }}</span>
+    {% endpartialdef count %}
 </a>

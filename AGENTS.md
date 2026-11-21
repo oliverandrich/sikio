@@ -312,6 +312,11 @@ This section covers the project's wiring.
 Every page of a signed-in account opens one stream on `user:<pk>` in `#live`, beside the dock in `base.html`.
 It lies outside `#page-content`, so navigation keeps it open.
 `sikio/live.py` sends the project's events; `assets/js/live.mjs` passes named events to their handlers.
+`live.progressed()` sends a row's bar and time left, `#progress-<pk>` and `#left-<pk>`, out of band.
+`live.counts()` sends every count of the sidebar out of band; a count of zero stays in the page, hidden.
+Their markup does not depend on the page's filters, so one message fits every page.
+`sikio.playback` sends the progress when the row would show it differently, about once a minute while playing.
+It sends the counts when an entry's status or queue rank changed.
 
 `broadcast(topic, data)` sends after the current transaction commits; a rollback sends nothing.
 Render HTML from a template partial, such as `render_to_string("chat.html#message", context)`.

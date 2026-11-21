@@ -24,6 +24,34 @@ def list_title(filters: Filters) -> str:
     return next(str(label) for status, label, _ in VIEWS if status == filters.status)
 
 
+def view_id(status: str) -> str:
+    return f"view-{status or 'all'}"
+
+
+def tag_id(pk: int) -> str:
+    return f"tag-{pk}"
+
+
+def source_id(pk: int) -> str:
+    return f"source-{pk}"
+
+
+def counts(user: User, tally: library.Tally) -> list[dict]:
+    """Every link's id and count, zero included, without the pictures and URLs of sidebar().
+
+    It names every subscription, also those the sidebar leaves out; a page without the link
+    ignores its count.
+    """
+    # The tally names every tag with a feed; one without stays at zero. It leaves out feeds
+    # without unfinished entries, whose count may just have dropped to zero.
+    feeds = Subscription.objects.filter(user=user).values_list("feed", flat=True)
+    return [
+        *({"id": view_id(status), "count": tally.lists.get(status, 0)} for status, *_ in VIEWS),
+        *({"id": tag_id(pk), "count": count} for pk, count in tally.tags.items()),
+        *({"id": source_id(pk), "count": tally.sources.get(pk, 0)} for pk in feeds),
+    ]
+
+
 def sidebar(user: User, filters: Filters, counts: library.Tally) -> dict:
     """The sidebar's links, each with its count and whether it is the page's place.
 
@@ -33,7 +61,7 @@ def sidebar(user: User, filters: Filters, counts: library.Tally) -> dict:
     within = filters.feed is None and filters.tag is None
     views = [
         {
-            "id": f"view-{status or 'all'}",
+            "id": view_id(status),
             "status": status,
             "label": label,
             "icon": icon,
@@ -45,7 +73,7 @@ def sidebar(user: User, filters: Filters, counts: library.Tally) -> dict:
     ]
     tags = [
         {
-            "id": f"tag-{tag.pk}",
+            "id": tag_id(tag.pk),
             "label": tag.name,
             "icon": "tag",
             "url": paths.library_path(Filters(status="open", tag=tag.pk), name=tag.name),
@@ -69,7 +97,7 @@ def sidebar(user: User, filters: Filters, counts: library.Tally) -> dict:
         icons = pictures.source_icons(feed)
         rows.append(
             {
-                "id": f"source-{feed.pk}",
+                "id": source_id(feed.pk),
                 "label": name,
                 "image": pictures.url(icons) if icons else "",
                 "url": paths.library_path(Filters(status="open", feed=feed.pk), name=name),

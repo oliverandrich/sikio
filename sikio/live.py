@@ -7,9 +7,12 @@ opens it to that account alone. Every event goes out after the transaction commi
 
 from datetime import UTC, datetime, timedelta
 
-from django_pg_sse import broadcast_json
+from django.db import transaction
+from django.template.loader import render_to_string
+from django_pg_sse import broadcast, broadcast_json
 
-from sikio.models import PlaybackState
+from sikio import library, rows, sidebar
+from sikio.models import PlaybackState, User
 
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
@@ -40,3 +43,29 @@ def playback(state: PlaybackState) -> None:
         event="playback",
         latest=f"playback:{state.entry_id}",
     )
+
+
+def progressed(user: User, shown: rows.Shown) -> None:
+    """Sends the entry's progress bar and time left to the account's pages, out of band.
+
+    The row's text follows the language of the request that changed it. A replay sends only
+    the newest progress of each entry.
+    """
+
+    def send() -> None:
+        html = render_to_string("_live_progress.html", {"row": shown})
+        broadcast(topic(user.pk), html, latest=f"progress:{shown.entry.pk}")
+
+    # Rendering waits for the commit, so the state's row lock ends first.
+    transaction.on_commit(send, robust=True)
+
+
+def counts(user: User) -> None:
+    """Sends every count of the sidebar to the account's pages, out of band."""
+
+    def send() -> None:
+        places = sidebar.counts(user, library.tally(user))
+        html = render_to_string("_live_counts.html", {"counts": places})
+        broadcast(topic(user.pk), html, latest="counts")
+
+    transaction.on_commit(send, robust=True)

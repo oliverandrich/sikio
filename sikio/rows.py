@@ -6,6 +6,7 @@ into view. `library.entries()` pages by sort key and id, so the batches neither 
 leave gaps when entries arrive meanwhile.
 """
 
+import copy
 import math
 from dataclasses import dataclass
 from datetime import datetime
@@ -16,7 +17,7 @@ from django.utils.translation import gettext as _
 
 from sikio import date_groups, library, paths, pictures
 from sikio.library import Filters
-from sikio.models import Entry, FeedKind, PlaybackStatus, User
+from sikio.models import Entry, FeedKind, PlaybackState, PlaybackStatus, User
 
 # One batch fills the tallest screen, so the sentinel below loads the next before the end.
 BATCH = 25
@@ -173,6 +174,17 @@ class Shown:
     @property
     def medium(self) -> str:
         return str(FeedKind(self.entry.feed.kind).label)
+
+
+def from_state(state: PlaybackState) -> Shown:
+    """What a row shows of a state the caller holds, without a query through `visible()`.
+
+    The state needs its entry loaded; a copy of it carries the state's values.
+    """
+    entry = copy.copy(state.entry)
+    entry.state_status, entry.state_position = state.status, state.position
+    entry.state_duration = state.duration
+    return Shown(entry, date="")
 
 
 @dataclass(frozen=True)

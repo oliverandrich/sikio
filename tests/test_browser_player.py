@@ -220,17 +220,9 @@ class PlayerBrowserTest(PlayerBrowserTestCase):
 class LiveDockBrowserTest(PlayerBrowserTestCase):
     """The dock follows changes made elsewhere through the account's stream, without a save."""
 
-    def setUp(self):
-        super().setUp()
-        self.page.add_init_script(
-            # Not window.live: an element's id names a global, which #live would answer.
-            "document.addEventListener('htmx:sse:after:connection',"
-            " () => (window.streaming = true))"
-        )
-
     def play(self, entry: Entry) -> None:
         super().play(entry)
-        self.page.wait_for_function("() => window.streaming")
+        self.wait_for_stream()
         self.pause()
         self.eventually(lambda: self.stored(entry).sequence > 0)
         # A late save would learn of the change through its 409; only the stream may tell it.
@@ -239,7 +231,7 @@ class LiveDockBrowserTest(PlayerBrowserTestCase):
     def test_a_late_extension_script_still_opens_the_stream(self):
         self.page.route("**/hx-sse.min.js", lambda route: (time.sleep(0.5), route.continue_()))
         self.page.goto(self.url(f"/queue/{self.one.pk}/"))
-        self.page.wait_for_function("() => window.streaming")
+        self.wait_for_stream()
 
     def test_another_player_taking_over_interrupts_this_one_at_once(self):
         self.play(self.one)
