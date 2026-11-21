@@ -168,6 +168,10 @@ class PlayerBrowserTest(PlayerBrowserTestCase):
 
     def test_the_end_saves_the_entry_as_heard_and_plays_the_next(self):
         self.play(self.one)
+        # Playing can start before the metadata arrive; the duration is NaN until then.
+        self.page.wait_for_function(
+            "Number.isFinite(document.querySelector('#player audio')?.duration)"
+        )
         self.page.evaluate(
             "const audio = document.querySelector('#player audio');"
             "audio.currentTime = audio.duration - 0.3"
