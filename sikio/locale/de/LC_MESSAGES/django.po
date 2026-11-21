@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2023-03-04 23:44+0100\n"
+"POT-Creation-Date: 2026-11-20 22:49+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,10 +18,753 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: config/settings.py:150
+#: admin.py:29
+msgid "Preferences"
+msgstr "Einstellungen"
+
+#: admin.py:41
+msgid "Starred and saved"
+msgstr "Favoriten und gespeicherte Einträge"
+
+#: admin.py:67
+msgid "Blocked entries"
+msgstr "Gesperrte Einträge"
+
+#: date_groups.py:18
+msgid "No date"
+msgstr "Ohne Datum"
+
+#: date_groups.py:23
+msgid "Today"
+msgstr "Heute"
+
+#: date_groups.py:25
+msgid "Yesterday"
+msgstr "Gestern"
+
+#: date_groups.py:27
+msgid "This week"
+msgstr "Diese Woche"
+
+#: date_groups.py:29
+msgid "Last week"
+msgstr "Letzte Woche"
+
+#: detail.py:19
+msgid "Open episode page"
+msgstr "Seite der Folge öffnen"
+
+#: detail.py:20
+msgid "Open on YouTube"
+msgstr "Auf YouTube öffnen"
+
+#: detail.py:21
+msgid "Open on PeerTube"
+msgstr "Auf PeerTube öffnen"
+
+#: detail.py:22
+msgid "Open in the Mediathek"
+msgstr "In der TV-Mediathek öffnen"
+
+#: detail.py:58
+msgid "Play again"
+msgstr "Erneut abspielen"
+
+#: detail.py:59
+msgid "Resume"
+msgstr "Fortsetzen"
+
+#: detail.py:59
+msgid "Play"
+msgstr "Abspielen"
+
+#: detail.py:73
+msgid "Queue again"
+msgstr "Nochmal in die Queue"
+
+#: detail.py:73
+msgid "Add to queue"
+msgstr "In die Queue"
+
+#: detail.py:81
+msgid "Mark as watched"
+msgstr "Als gesehen markieren"
+
+#: detail.py:81
+msgid "Mark as listened"
+msgstr "Als gehört markieren"
+
+#: detail.py:87
+msgid "Back to the inbox"
+msgstr "Zurück in die Inbox"
+
+#: detail.py:88
+msgid "Mark as unwatched"
+msgstr "Als ungesehen markieren"
+
+#: detail.py:88
+msgid "Mark as unlistened"
+msgstr "Als ungehört markieren"
+
+#: dialogs.py:52
+msgid "Archive all"
+msgstr "Alle archivieren"
+
+#: dialogs.py:88
+msgid "Rename tag"
+msgstr "Tag umbenennen"
+
+#: dialogs.py:100 templates/dialogs/delete-tag.html:12
+msgid "Delete tag"
+msgstr "Tag löschen"
+
+#: dialogs.py:120
+msgid "Edit subscription"
+msgstr "Abo bearbeiten"
+
+#: dialogs.py:148 templates/dialogs/subscription.html:63
+#: templates/dialogs/unsubscribe.html:12
+msgid "Unsubscribe"
+msgstr "Abo entfernen"
+
+#: forms.py:30
+msgid "Include items in progress"
+msgstr "Angefangene Einträge einschließen"
+
+#: forms.py:36
+msgid "Also archive the item in the player"
+msgstr "Auch den Eintrag im Player archivieren"
+
+#: forms.py:47
+msgid "A tag needs a name."
+msgstr "Ein Tag braucht einen Namen."
+
+#: forms.py:52 forms.py:85
+msgid "Name"
+msgstr "Name"
+
+#: forms.py:62
+msgid "Another tag is called that already."
+msgstr "Ein anderer Tag heißt schon so."
+
+#: forms.py:73 templates/_sidebar.html:15
+msgid "Tags"
+msgstr "Tags"
+
+#: forms.py:77
+msgid "New tags"
+msgstr "Neue Tags"
+
+#: forms.py:78
+msgid "Separate several tags with commas."
+msgstr "Trenne mehrere Tags durch Kommas."
+
+#: forms.py:85
+msgid "New items go to"
+msgstr "Neue Einträge landen in"
+
+#: forms.py:85
+msgid "Show Shorts"
+msgstr "Shorts anzeigen"
+
+#: forms.py:108
+#, python-format
+msgid "A tag name has at most %(limit)d characters."
+msgstr "Ein Tag-Name hat höchstens %(limit)d Zeichen."
+
+#: forms.py:145
+msgid "The sample lies outside the bounds."
+msgstr "Die Position liegt außerhalb der Grenzen."
+
+#: head.py:37
+msgid "Watched"
+msgstr "Gesehen"
+
+#: head.py:39
+msgid "Listened"
+msgstr "Gehört"
+
+#: head.py:41
+msgid "Listened & watched"
+msgstr "Gehört & gesehen"
+
+#: head.py:42
+msgid "Unfinished"
+msgstr "Offen"
+
+#: head.py:42 sidebar.py:17
+msgid "All items"
+msgstr "Alle Einträge"
+
+#: head.py:69
+#, python-format
+msgid "%(day)s, %(count)d item"
+msgid_plural "%(day)s, %(count)d items"
+msgstr[0] "%(day)s, %(count)d Eintrag"
+msgstr[1] "%(day)s, %(count)d Einträge"
+
+#: library.py:60
+msgid "The newest"
+msgstr "Den neuesten"
+
+#: library.py:61 models.py:54 sidebar.py:19
+msgid "All"
+msgstr "Alle"
+
+#: library.py:62
+msgid "None"
+msgstr "Keine"
+
+#: models.py:20
+msgid "Podcast"
+msgstr "Podcast"
+
+#: models.py:23 models.py:391
+msgid "Mediathek"
+msgstr "TV-Mediathek"
+
+#: models.py:28
+msgid "Text"
+msgstr "Text"
+
+#: models.py:32 models.py:50 sidebar.py:13
+msgid "Inbox"
+msgstr "Inbox"
+
+#: models.py:33 models.py:49 sidebar.py:14
+msgid "Queue"
+msgstr "Queue"
+
+#: models.py:34
+msgid "Skip"
+msgstr "Überspringen"
+
+#: models.py:38 sidebar.py:19
+msgid "New"
+msgstr "Neu"
+
+#: models.py:39
+msgid "In progress"
+msgstr "Angefangen"
+
+#: models.py:40
+msgid "Heard"
+msgstr "Gehört"
+
+#: models.py:41
+msgid "Archived"
+msgstr "Archiviert"
+
+#: models.py:55
+msgid "With new items"
+msgstr "Mit neuen Einträgen"
+
+#: models.py:59
+msgid "By name"
+msgstr "Nach Name"
+
+#: models.py:60
+msgid "By date added"
+msgstr "Nach Datum hinzugefügt"
+
+#: models.py:71
+msgid "username"
+msgstr "Benutzername"
+
+#: models.py:74
+msgid "Up to 30 lower-case letters, digits and underscores."
+msgstr "Bis zu 30 Kleinbuchstaben, Ziffern und Unterstriche."
+
+#: models.py:78
+msgid "Use up to 30 lower-case letters, digits and underscores."
+msgstr "Verwende bis zu 30 Kleinbuchstaben, Ziffern und Unterstriche."
+
+#: models.py:81
+msgid "This username is taken."
+msgstr "Dieser Benutzername ist bereits vergeben."
+
+#: models.py:85
+msgid "Plays the next queued item when one ends."
+msgstr "Spielt nach dem Ende eines Eintrags den nächsten aus der Queue."
+
+#: models.py:145
+msgid "The last administrator keeps the role."
+msgstr "Der letzte Administrator behält die Rolle."
+
+#: models.py:207
+msgid "In seconds."
+msgstr "In Sekunden."
+
+#: models.py:225
+msgid "A YouTube Short."
+msgstr "Ein YouTube-Short."
+
+#: models.py:314
+msgid "Shows YouTube Shorts."
+msgstr "Zeigt YouTube-Shorts."
+
+#: models.py:388
+msgid "podcasts"
+msgstr "Podcasts"
+
+#: models.py:394
+msgid "platforms"
+msgstr "Plattformen"
+
+#: models.py:398
+msgid "Platforms"
+msgstr "Plattformen"
+
+#: player.py:33 templates/_detail.html:202
+msgid "This item is no longer in your library."
+msgstr "Dieser Eintrag ist nicht mehr in deiner Bibliothek."
+
+#: player.py:37
+msgid ""
+"Your progress changed in another player. Open the item to continue here."
+msgstr ""
+"Dein Fortschritt hat sich in einem anderen Player geändert. Öffne den "
+"Eintrag, um hier weiterzumachen."
+
+#: rows.py:165
+#, python-format
+msgid "%(minutes)d min left"
+msgstr "noch %(minutes)d min"
+
+#: rows.py:244
+#, python-format
+msgid "Nothing matches “%(query)s”."
+msgstr "Nichts passt zu „%(query)s“."
+
+#: rows.py:247
+msgid "Nothing new."
+msgstr "Nichts Neues."
+
+#: rows.py:247 rows.py:249
+msgid "You’re all caught up."
+msgstr "Du bist auf dem neuesten Stand."
+
+#: rows.py:249
+msgid "Nothing unfinished."
+msgstr "Nichts mehr offen."
+
+#: rows.py:251
+msgid "Nothing in the queue."
+msgstr "Nichts in der Queue."
+
+#: rows.py:252
+msgid "What you play or queue waits here, in your order."
+msgstr "Was du abspielst oder einreihst, wartet hier in deiner Reihenfolge."
+
+#: rows.py:255
+msgid "Nothing heard yet."
+msgstr "Noch nichts gehört."
+
+#: rows.py:257
+msgid "No favourites yet."
+msgstr "Noch keine Favoriten."
+
+#: rows.py:257
+msgid "Star an item to keep it here."
+msgstr "Markiere einen Eintrag mit dem Stern, um ihn hier zu sammeln."
+
+#: rows.py:258
+msgid "No items yet."
+msgstr "Noch keine Einträge."
+
+#: rows.py:258
+msgid "New items arrive as your sources publish them."
+msgstr "Neue Einträge kommen, sobald deine Quellen sie veröffentlichen."
+
+#: settings.py:242
 msgid "English"
 msgstr "Englisch"
 
-#: config/settings.py:151
+#: settings.py:243
 msgid "German"
 msgstr "Deutsch"
+
+#: sidebar.py:15
+msgid "History"
+msgstr "Verlauf"
+
+#: sidebar.py:16
+msgid "Favourites"
+msgstr "Favoriten"
+
+#: templates/400.html:4 templates/400.html:8
+msgid "Bad request"
+msgstr "Ungültige Anfrage"
+
+#: templates/400.html:9
+msgid "The request could not be understood."
+msgstr "Die Anfrage konnte nicht verstanden werden."
+
+#: templates/400.html:11 templates/403.html:11 templates/404.html:11
+#: templates/500.html:11
+msgid "Go to the start page"
+msgstr "Zur Startseite"
+
+#: templates/403.html:4 templates/403.html:8
+msgid "Not allowed"
+msgstr "Nicht erlaubt"
+
+#: templates/403.html:9
+msgid "You may not open this page."
+msgstr "Du darfst diese Seite nicht öffnen."
+
+#: templates/404.html:4 templates/404.html:8
+msgid "Page not found"
+msgstr "Seite nicht gefunden"
+
+#: templates/404.html:9
+msgid "There is no page at this address."
+msgstr "Unter dieser Adresse gibt es keine Seite."
+
+#: templates/500.html:4 templates/500.html:8
+msgid "Server error"
+msgstr "Serverfehler"
+
+#: templates/500.html:9
+msgid "Something went wrong on the server. Please try again later."
+msgstr ""
+"Auf dem Server ist etwas schiefgegangen. Bitte versuche es später erneut."
+
+#: templates/_audio_face.html:13
+#, python-brace-format
+msgid "{position} of {duration}"
+msgstr "{position} von {duration}"
+
+#: templates/_audio_face.html:17 templates/_player.html:50
+#: templates/_shortcuts.html:32
+msgid "Play or pause"
+msgstr "Abspielen oder anhalten"
+
+#: templates/_audio_face.html:28
+msgid "Position"
+msgstr "Position"
+
+#: templates/_audio_face.html:59
+msgid "15 seconds back"
+msgstr "15 Sekunden zurück"
+
+#: templates/_audio_face.html:66
+msgid "30 seconds forward"
+msgstr "30 Sekunden vor"
+
+#: templates/_audio_face.html:74
+msgid "Playback speed"
+msgstr "Wiedergabegeschwindigkeit"
+
+#: templates/_calendar.html:23
+msgid "Previous month"
+msgstr "Vorheriger Monat"
+
+#: templates/_calendar.html:31
+msgid "Next month"
+msgstr "Nächster Monat"
+
+#: templates/_calendar.html:65
+msgid "Show all days"
+msgstr "Alle Tage zeigen"
+
+#: templates/_detail.html:5
+msgid "Selected item"
+msgstr "Ausgewählter Eintrag"
+
+#: templates/_detail.html:51 templates/_detail.html:53
+msgid "In the queue"
+msgstr "In der Queue"
+
+#: templates/_detail.html:73 templates/_detail.html:108
+#: templates/dialogs/archive-all.html:35
+msgid "Archive"
+msgstr "Archivieren"
+
+#: templates/_detail.html:76 templates/_entry_row.html:46
+#: templates/_entry_row.html:48
+msgid "Favourite"
+msgstr "Favorit"
+
+#: templates/_detail.html:84
+msgid "Link copied."
+msgstr "Link kopiert."
+
+#: templates/_detail.html:85
+msgid "The link could not be copied."
+msgstr "Der Link konnte nicht kopiert werden."
+
+#: templates/_detail.html:87 templates/_detail.html:88
+msgid "Share"
+msgstr "Teilen"
+
+#: templates/_detail.html:95 templates/_detail.html:96
+msgid "More actions"
+msgstr "Weitere Aktionen"
+
+#: templates/_detail.html:102
+msgid "Remove from the queue"
+msgstr "Aus der Queue nehmen"
+
+#: templates/_detail.html:125
+msgid "Remove from library"
+msgstr "Aus der Bibliothek entfernen"
+
+#: templates/_detail.html:173
+msgid "Chapters"
+msgstr "Kapitel"
+
+#: templates/_detail.html:194
+msgid "The publisher sent no notes for this item."
+msgstr "Zu diesem Eintrag hat der Herausgeber keine Notizen geschickt."
+
+#: templates/_detail.html:205
+msgid "Choose an item to read its notes."
+msgstr "Wähle einen Eintrag, um seine Notizen zu lesen."
+
+#: templates/_entry_row.html:31
+msgid "Progress"
+msgstr "Fortschritt"
+
+#: templates/_entry_row.html:84
+#, python-format
+msgid "Move %(title)s in the queue"
+msgstr "%(title)s in der Queue verschieben"
+
+#: templates/_entry_row.html:85
+msgid "Drag, or use the arrow keys"
+msgstr "Ziehen oder mit den Pfeiltasten verschieben"
+
+#: templates/_player.html:12
+msgid "Now playing"
+msgstr "Läuft gerade"
+
+#: templates/_player.html:23
+msgid "Your progress could not be saved. Sikio keeps trying."
+msgstr ""
+"Dein Fortschritt konnte nicht gespeichert werden. Sikio versucht es weiter."
+
+#: templates/_player.html:28
+msgid "YouTube no longer has this video."
+msgstr "Dieses Video gibt es auf YouTube nicht mehr."
+
+#: templates/_player.html:29
+msgid "Its owner does not allow this video to play outside YouTube."
+msgstr "Der Kanal erlaubt dieses Video nicht außerhalb von YouTube."
+
+#: templates/_player.html:30
+msgid "YouTube refused this site. Check the SITE_URL setting."
+msgstr "YouTube hat diese Seite abgelehnt. Prüfe die Einstellung SITE_URL."
+
+#: templates/_player.html:31
+msgid "YouTube cannot play this video."
+msgstr "YouTube kann dieses Video nicht abspielen."
+
+#: templates/_player.html:32
+msgid "The YouTube player did not load. Try again later."
+msgstr "Der YouTube-Player wurde nicht geladen. Versuche es später erneut."
+
+#: templates/_player.html:56
+msgid "Close player"
+msgstr "Player schließen"
+
+#: templates/_shortcuts.html:7 templates/member.html:36
+msgid "Keyboard shortcuts"
+msgstr "Tastenkürzel"
+
+#: templates/_shortcuts.html:11
+msgid "Close"
+msgstr "Schließen"
+
+#: templates/_shortcuts.html:16
+msgid "Library"
+msgstr "Bibliothek"
+
+#: templates/_shortcuts.html:24
+msgid "Next or previous item"
+msgstr "Nächster oder vorheriger Eintrag"
+
+#: templates/_shortcuts.html:25
+msgid "Mark as finished, or as new again"
+msgstr "Als fertig markieren oder wieder als neu"
+
+#: templates/_shortcuts.html:26
+msgid "Add to or remove from the favourites"
+msgstr "Zu den Favoriten hinzufügen oder daraus entfernen"
+
+#: templates/_shortcuts.html:27 templates/library.html:93
+#: templates/library.html:94
+msgid "Search"
+msgstr "Suchen"
+
+#: templates/_shortcuts.html:28
+msgid "This overview"
+msgstr "Diese Übersicht"
+
+#: templates/_shortcuts.html:30
+msgid "Player"
+msgstr "Player"
+
+#: templates/_shortcuts.html:33
+msgid "15 seconds back or 30 seconds forward"
+msgstr "15 Sekunden zurück oder 30 Sekunden vor"
+
+#: templates/_shortcuts.html:34
+msgid "Previous or next chapter"
+msgstr "Vorheriges oder nächstes Kapitel"
+
+#: templates/_shortcuts.html:35
+msgid "Sound off or on"
+msgstr "Ton aus oder an"
+
+#: templates/_shortcuts.html:36
+msgid "Full screen, for a video"
+msgstr "Vollbild, bei einem Video"
+
+#: templates/_shortcuts.html:38
+msgid "Esc closes the search or this overview."
+msgstr "Esc schließt die Suche oder diese Übersicht."
+
+#: templates/_sidebar.html:6
+msgid "Lists"
+msgstr "Listen"
+
+#: templates/_sidebar.html:26
+msgid "Subscriptions"
+msgstr "Abos"
+
+#: templates/_sidebar.html:32
+msgid "Subscriptions shown"
+msgstr "Angezeigte Abos"
+
+#: templates/_sidebar.html:51
+msgid "No subscription has new items."
+msgstr "Kein Abo hat neue Einträge."
+
+#: templates/_source_link.html:7
+msgid "Source code"
+msgstr "Quelltext"
+
+#: templates/admin/sikio/entry/delete_confirmation.html:6
+msgid ""
+"The entry goes for everyone and is blocked in its feed. A refresh does not "
+"bring it back."
+msgstr ""
+"Der Eintrag verschwindet für alle und wird in seinem Feed gesperrt. Eine "
+"Aktualisierung holt ihn nicht zurück."
+
+#: templates/admin/sikio/entry/delete_selected_confirmation.html:6
+msgid ""
+"The entries go for everyone and are blocked in their feeds. A refresh does "
+"not bring them back."
+msgstr ""
+"Die Einträge verschwinden für alle und werden in ihren Feeds gesperrt. Eine "
+"Aktualisierung holt sie nicht zurück."
+
+#: templates/base.html:14
+msgid "Your time. Your queue."
+msgstr "Deine Zeit. Deine Liste."
+
+#: templates/dialogs/archive-all.html:4
+msgid "Archive everything here?"
+msgstr "Alles hier archivieren?"
+
+#: templates/dialogs/archive-all.html:15
+#, python-format
+msgid ""
+"%(count)s item in this list will be archived. It stays out of your history."
+msgid_plural ""
+"%(count)s items in this list will be archived. They stay out of your history."
+msgstr[0] ""
+"%(count)s Eintrag in dieser Liste wird archiviert. Er erscheint nicht in "
+"deinem Verlauf."
+msgstr[1] ""
+"%(count)s Einträge in dieser Liste werden archiviert. Sie erscheinen nicht "
+"in deinem Verlauf."
+
+#: templates/dialogs/base.html:41
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: templates/dialogs/delete-tag.html:4
+#, python-format
+msgid "Delete %(name)s?"
+msgstr "%(name)s löschen?"
+
+#: templates/dialogs/delete-tag.html:7
+msgid "The subscriptions stay; only the tag goes."
+msgstr "Die Abos bleiben, nur der Tag verschwindet."
+
+#: templates/dialogs/rename-tag.html:4
+#, python-format
+msgid "Rename %(name)s"
+msgstr "%(name)s umbenennen"
+
+#: templates/dialogs/rename-tag.html:13
+msgid "Rename"
+msgstr "Umbenennen"
+
+#: templates/dialogs/subscription.html:6
+#, python-format
+msgid "Settings for %(name)s"
+msgstr "Einstellungen für %(name)s"
+
+#: templates/dialogs/subscription.html:52
+msgid "Save"
+msgstr "Speichern"
+
+#: templates/dialogs/unsubscribe.html:4
+#, python-format
+msgid "Unsubscribe from %(name)s?"
+msgstr "„%(name)s“ nicht mehr abonnieren?"
+
+#: templates/dialogs/unsubscribe.html:7
+msgid "Its items leave your lists. Starred and saved items stay."
+msgstr ""
+"Die Einträge verschwinden aus deinen Listen. Favoriten und gespeicherte "
+"Einträge bleiben."
+
+#: templates/library.html:36
+#, python-format
+msgid "%(total)s item"
+msgid_plural "%(total)s items"
+msgstr[0] "%(total)s Eintrag"
+msgstr[1] "%(total)s Einträge"
+
+#: templates/library.html:45 templates/library.html:46
+msgid "Open website"
+msgstr "Website öffnen"
+
+#: templates/library.html:71 templates/library.html:72
+#: templates/library.html:82 templates/library.html:83
+msgid "Calendar"
+msgstr "Kalender"
+
+#: templates/library.html:116
+#, python-format
+msgid "Search in %(title)s"
+msgstr "In %(title)s suchen"
+
+#: templates/library.html:131
+msgid "Status"
+msgstr "Status"
+
+#: templates/member.html:17
+msgid "Sikio home"
+msgstr "Sikio Startseite"
+
+#: templates/member.html:28
+msgid "Your account"
+msgstr "Dein Konto"
+
+#: templates/member.html:42
+msgid "Sign out"
+msgstr "Abmelden"
+
+#: templates/member.html:52
+msgid "Sikio is free and open source software under the AGPL-3.0."
+msgstr "Sikio ist freie Open-Source-Software unter der AGPL-3.0."
+
+#: templates/member.html:58
+msgid "Main navigation"
+msgstr "Hauptnavigation"

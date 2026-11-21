@@ -40,6 +40,9 @@ jobs:
           key: uv-${{ hashFiles('uv.lock') }}
       - name: Install dependencies
         run: uv sync --frozen --all-extras --python "$(mise which python)"
+      # makemessages and compilemessages call xgettext and msgfmt.
+      - name: Install gettext
+        run: sudo apt-get install --no-install-recommends -y gettext
       - uses: actions/cache@v6
         with:
           path: ~/.cache/pre-commit

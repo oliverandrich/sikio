@@ -68,8 +68,20 @@ run = "uv run python manage.py shell_plus"
 description = "Run manage.py for everything the other tasks don't cover"
 run = "uv run python manage.py"
 
+[tasks.messages]
+description = "Update the German catalogues of sikio and ithibati from the code, then compile them"
+run = [
+  "for app in */locale/de/LC_MESSAGES; do (cd \"${app%%/locale/*}\" && uv run python ../manage.py makemessages -l de --no-obsolete); done",
+  { task = "compilemessages" },
+]
+
+[tasks.compilemessages]
+description = "Compile the catalogues; git ignores the .mo files"
+run = "uv run python manage.py compilemessages --ignore .venv --ignore node_modules"
+
 [tasks.test]
 description = "Run the Python suite with coverage, then the JavaScript tests"
+depends = ["compilemessages"]
 # No --settings: manage.py already points at the project's settings, which is where TEST_RUNNER
 # lives. The justfile this replaced named a tests.settings module that never existed.
 run = [
@@ -80,6 +92,7 @@ run = [
 
 [tasks.test-browser]
 description = "Run the browser tests in Chromium; `uv run python -m playwright install chromium` first"
+depends = ["compilemessages"]
 run = "uv run python manage.py test --tag browser"
 
 [tasks.lint]

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import re
 import tempfile
 from collections.abc import Iterable
 from typing import cast
@@ -773,3 +774,26 @@ class ArchiveAllBrowserTest(PlayerBrowserTestCase):
         self.open_dialog()
         expect(self.page.locator("#archive-all-count")).to_contain_text("2 items")
         expect(self.page.locator("[name=with_playing]")).not_to_be_attached()
+
+
+class GermanBrowserTest(PlayerBrowserTestCase):
+    """A browser asking for German gets the page and the player in German."""
+
+    context_options = {"locale": "de-DE"}
+
+    def test_the_page_and_the_player_speak_german(self):
+        self.page.goto(self.url(f"/queue/{self.one.pk}/"))
+        expect(self.page.locator("#audio-cue #start-playback")).to_have_attribute(
+            "aria-label", "Abspielen"
+        )
+        # The feed's kind comes from baker: an episode is heard, a video watched.
+        mark = self.page.locator("#mark-completed")
+        expect(mark).to_contain_text(re.compile("Als (gehört|gesehen) markieren"))
+        self.page.locator("#start-playback").click()
+        expect(self.page.locator("#player")).to_have_attribute("aria-label", "Läuft gerade")
+        expect(self.page.locator("#player [data-player-close]")).to_have_attribute(
+            "aria-label", "Player schließen"
+        )
+        self.page.locator("h2").first.click()
+        self.page.keyboard.press("?")
+        expect(self.page.locator("#shortcuts")).to_contain_text("Vorheriges oder nächstes Kapitel")

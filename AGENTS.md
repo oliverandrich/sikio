@@ -43,6 +43,7 @@ mise run manage <args>   # any other manage.py command
 mise run lint            # pre-commit: ruff, basedpyright, django-upgrade, djade
 mise run test            # test suite with coverage
 mise run test-browser    # browser tests in Chromium, tagged browser
+mise run messages        # update and compile the German catalogues
 ```
 
 ## License markers
@@ -250,6 +251,13 @@ Code that runs at import translates lazily: models, forms and module constants i
 Code that runs per request translates at once: views import `gettext as _`.
 A lazy string is a proxy, not a `str`; pass `str(text)` to code outside Django, such as `json.dumps`.
 Forms therefore live in `forms.py`, apart from the views.
+
+The page speaks the browser's language: English, or German through `LocaleMiddleware`.
+`sikio/locale` and `ithibati/locale` hold one German catalogue each, so ithibati leaves with its texts.
+After adding or changing a text, run `mise run messages` and translate the new entries.
+`tests/test_translations.py` refuses a text missing from a catalogue, an empty translation and a fuzzy one.
+The German texts use the app's terms: Eintrag, Bibliothek, Verlauf, Abo, Favoriten, Queue, Inbox.
+`mise run test` and `mise run test-browser` compile the catalogues first; git ignores the `.mo` files.
 
 ## Management commands
 
