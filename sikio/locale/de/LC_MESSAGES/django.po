@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 15:38+0000\n"
+"POT-Creation-Date: 2026-11-21 15:55+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -1093,7 +1093,7 @@ msgid "Back to the extension"
 msgstr "Zurück zur Erweiterung"
 
 #: templates/extensions.html:4 templates/extensions.html:9
-#: templates/settings.html:67
+#: templates/settings.html:73
 msgid "Browser extensions"
 msgstr "Browser-Erweiterungen"
 
@@ -1314,38 +1314,42 @@ msgstr "Nach dem Ende eines Eintrags startet der nächste in der Queue."
 msgid "Account & security"
 msgstr "Konto & Sicherheit"
 
-#: templates/settings.html:54
+#: templates/settings.html:55
+msgid "Email address"
+msgstr "E-Mail-Adresse"
+
+#: templates/settings.html:60
 msgid "Passkeys"
 msgstr "Passkeys"
 
-#: templates/settings.html:58
+#: templates/settings.html:64
 msgid "Recovery codes"
 msgstr "Wiederherstellungscodes"
 
-#: templates/settings.html:60
+#: templates/settings.html:66
 #, python-format
 msgid "%(count)s left"
 msgid_plural "%(count)s left"
 msgstr[0] "%(count)s übrig"
 msgstr[1] "%(count)s übrig"
 
-#: templates/settings.html:64
+#: templates/settings.html:70
 msgid "Invitations"
 msgstr "Einladungen"
 
-#: templates/settings.html:74
+#: templates/settings.html:80
 msgid "Administration"
 msgstr "Verwaltung"
 
-#: templates/settings.html:76
+#: templates/settings.html:82
 msgid "Accounts, feeds and platforms"
 msgstr "Accounts, Feeds und Plattformen"
 
-#: templates/settings.html:84
+#: templates/settings.html:90
 msgid "Saved."
 msgstr "Gespeichert."
 
-#: templates/settings.html:86
+#: templates/settings.html:92
 msgid "The settings could not be saved."
 msgstr "Die Einstellungen konnten nicht gespeichert werden."
 

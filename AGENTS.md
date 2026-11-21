@@ -92,6 +92,13 @@ sikio's templates in `sikio/templates/ithibati/email/` extend ithibati's and rep
 `sikio` precedes `ithibati` in `INSTALLED_APPS`, so its templates win.
 A failed delivery, for any reason, keeps the invitation and shows its link instead.
 The invite page asks `POST auth/invitation/` for the bound address and locks the field.
+`ithibati.address` changes an addressed account's address: `/account/address/` mails a link to the new one.
+An account may ask `ITHIBATI["ADDRESS_REQUESTS_PER_DAY"]` times a day (default 5), counted in the cache.
+Only the same account's press on `/account/address/confirm/` writes it; the old address gets a notice.
+The page names the account's pending address; the confirmation checks the link's token in one locked query.
+The link's token follows `#`; `passkeys.mjs` keeps it in `sessionStorage` through a sign-in.
+The settings page links there for addressed accounts.
+The `@cron` task `prune_account_links` deletes expired invitations and address requests hourly.
 Tests build accounts through a model_bakery generator for `IdentifierField` in `sikio/test_runner.py`.
 `PICTURE_CACHE_DIR` holds downloaded artwork; in `DEBUG` it defaults to `cache/pictures`.
 Outside `DEBUG` it has no default; `sikio.E003` refuses a missing or relative path.

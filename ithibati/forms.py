@@ -26,6 +26,15 @@ def identifier_errors(identifier: object) -> list[str]:
     return [str(message) for errors in form.errors.values() for message in errors]
 
 
+def address_errors(address: str) -> list[str]:
+    """Why no account or invitation could take `address`: identifier_errors(), or an open
+    invitation that names it already."""
+    errors = identifier_errors(address)
+    if not errors and Invitation.objects.all().naming(address).exists():
+        errors = [str(_("An open invitation names this address already."))]
+    return errors
+
+
 class RecoveryForm(forms.Form):
     code = forms.CharField(max_length=64, strip=True)
 
@@ -52,11 +61,9 @@ class InvitationForm(forms.ModelForm):
 
     def clean_identifier(self) -> str:
         address = get_user_model().normalize_username(self.cleaned_data["identifier"])
-        errors = identifier_errors(address)
+        errors = address_errors(address)
         if errors:
             raise forms.ValidationError(errors)
-        if Invitation.objects.all().naming(address).exists():
-            raise forms.ValidationError(_("An open invitation names this address already."))
         return address
 
 

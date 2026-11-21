@@ -1,0 +1,2 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% load i18n %}{% autoescape off %}{% blocktranslate %}Confirm your new address for {{ site_name }}{% endblocktranslate %}{% endautoescape %}

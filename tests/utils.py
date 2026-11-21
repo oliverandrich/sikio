@@ -19,14 +19,9 @@ def evaluate_settings(**environ: str) -> dict:
 
 def sign_in_as_admin(client, user) -> None:
     """Signs `user` in with the fresh passkey confirmation that the admin site requires."""
-    from django.utils import timezone
+    from ithibati.tests.utils import sign_in_confirmed
 
-    from ithibati import confirmation
-
-    client.force_login(user)
-    session = client.session
-    session[confirmation.KEY] = {"user": user.pk, "at": timezone.now().timestamp()}
-    session.save()
+    sign_in_confirmed(client, user)
 
 
 def feed_server(handler):

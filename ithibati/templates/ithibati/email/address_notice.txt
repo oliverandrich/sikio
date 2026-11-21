@@ -1,0 +1,4 @@
+{% load i18n %}{% comment %}SPDX-License-Identifier: AGPL-3.0-or-later{% endcomment %}{% autoescape off %}{% blocktranslate %}Your {{ site_name }} account is identified by {{ address }} from now on.{% endblocktranslate %}
+
+{% translate "If you did not change it, sign in with your passkey and change it back." %}
+{% endautoescape %}

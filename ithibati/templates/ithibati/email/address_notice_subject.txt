@@ -1,0 +1,2 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% load i18n %}{% autoescape off %}{% blocktranslate %}Your {{ site_name }} account has a new address{% endblocktranslate %}{% endautoescape %}

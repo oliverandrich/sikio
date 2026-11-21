@@ -8,7 +8,7 @@ from typing import Any
 from django.conf import settings
 from django.contrib.auth import authenticate, get_user_model, login, logout
 from django.db import IntegrityError, transaction
-from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http import Http404, HttpRequest, HttpResponse, JsonResponse
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render, resolve_url
 from django.urls import reverse
@@ -32,7 +32,7 @@ from webauthn.helpers.structs import (
     UserVerificationRequirement,
 )
 
-from ithibati import conf, mail
+from ithibati import address, conf, mail
 from ithibati.payload import json_body
 from ithibati.confirmation import confirm, confirm_url, confirmation_required, is_recent
 from ithibati.forms import (
@@ -42,7 +42,7 @@ from ithibati.forms import (
     RecoveryForm,
     identifier_errors,
 )
-from ithibati.models import Invitation, Passkey, RecoveryCode
+from ithibati.models import AddressRequest, Invitation, Passkey, RecoveryCode
 from ithibati.signals import signed_out_everywhere
 
 CHALLENGE_KEY = "ithibati.challenge"
@@ -461,3 +461,51 @@ def end_sessions(request: HttpRequest) -> HttpResponse:
     signed_out_everywhere.send(sender=end_sessions, user=user)
     logout(request)
     return redirect(settings.LOGOUT_REDIRECT_URL)
+
+
+def _addressed() -> None:
+    """Named accounts have no address, so the address pages do not exist for them."""
+    if conf.identifier() != "email":
+        raise Http404
+
+
+@confirmation_required
+def address_page(request: HttpRequest) -> HttpResponse:
+    """Asks for a new address and mails the link there.
+
+    It needs a recent confirmation, so a stolen session cannot move the account quietly.
+    """
+    _addressed()
+    context: dict[str, Any] = {"base_template": conf.base_template()}
+    if request.method == "POST":
+        try:
+            address.request(request.user, request.POST.get("address", ""))
+        except address.AddressError as error:
+            context.update(error=str(error), value=request.POST.get("address", ""))
+    pending = AddressRequest.objects.all().usable().filter(user=request.user).first()
+    context.update(pending=pending)
+    return render(request, "ithibati/address.html", context)
+
+
+def address_confirm(request: HttpRequest) -> HttpResponse:
+    """The page of the link that confirms a new address.
+
+    The token follows "#", and passkeys.mjs puts it into the form. Only a button press
+    confirms, so a mail scanner that opens the link changes nothing.
+    """
+    _addressed()
+    context: dict[str, Any] = {"base_template": conf.base_template()}
+    if request.user.is_authenticated:
+        # One request per account, so the page can name its address before the token is read.
+        pending = AddressRequest.objects.all().usable().filter(user=request.user).first()
+        context["pending"] = pending
+    if request.method == "POST":
+        if not request.user.is_authenticated:
+            return redirect(f"{resolve_url(settings.LOGIN_URL)}?next={request.path}")
+        try:
+            new, told = address.confirm(request.user, request.POST.get("token"))
+        except address.AddressError as error:
+            context["error"] = str(error)
+        else:
+            context.update(changed=new, told=told)
+    return render(request, "ithibati/address_confirm.html", context)

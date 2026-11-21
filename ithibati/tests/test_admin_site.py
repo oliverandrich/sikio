@@ -9,7 +9,7 @@ from django.test import TestCase
 from django.utils import timezone
 from model_bakery import baker
 
-from ithibati import confirmation
+from ithibati.tests.utils import sign_in_confirmed
 from ithibati.admin import AdminSite
 
 User = get_user_model()
@@ -23,9 +23,7 @@ class AdminSiteTest(TestCase):
         return chain[-1] if chain else response.status_code
 
     def confirmed(self):
-        session = self.client.session
-        session[confirmation.KEY] = {"user": self.user.pk, "at": timezone.now().timestamp()}
-        session.save()
+        sign_in_confirmed(self.client, self.user)
 
     def test_it_is_the_default_admin_site(self):
         self.assertIsInstance(admin.site, AdminSite)
@@ -61,10 +59,7 @@ class AdminSiteTest(TestCase):
 class SlidingConfirmationTest(TestCase):
     def setUp(self):
         self.user = baker.make(User, is_staff=True, is_superuser=True)
-        self.client.force_login(self.user)
-        session = self.client.session
-        session[confirmation.KEY] = {"user": self.user.pk, "at": timezone.now().timestamp()}
-        session.save()
+        sign_in_confirmed(self.client, self.user)
 
     def get_at(self, minutes):
         later = timezone.now() + timedelta(minutes=minutes)

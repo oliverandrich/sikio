@@ -50,6 +50,12 @@
              aria-labelledby="settings-account-heading"
              class="settings-group">
             <h2 id="settings-account-heading" class="settings-heading">{% translate "Account & security" %}</h2>
+            {% if addressed %}
+                <a href="{% url 'ithibati:address' %}" class="settings-link">
+                    <span>{% translate "Email address" %}</span>
+                    <span class="truncate text-muted">{{ user.get_username }}</span>
+                </a>
+            {% endif %}
             <a href="{% url 'ithibati:passkeys' %}" class="settings-link">
                 <span>{% translate "Passkeys" %}</span>
                 <span class="text-muted">{{ passkeys }}</span>

@@ -4,9 +4,7 @@
 import time
 from datetime import UTC, datetime
 
-from django.conf import settings
 from django.db import transaction
-from django.test import Client
 from model_bakery import baker
 import httpx2
 from playwright.sync_api import Locator, ViewportSize, expect
@@ -30,12 +28,7 @@ class LibraryBrowserTestCase(BrowserTestCase):
         self.user = baker.make(User, username="alice")
         self.feed = baker.make(Feed, title="Small Hours", url="https://example.org/feed.xml")
         baker.make(Subscription, user=self.user, feed=self.feed)
-        client = Client()
-        client.force_login(self.user)
-        session = client.cookies[settings.SESSION_COOKIE_NAME].value
-        self.context.add_cookies(
-            [{"name": settings.SESSION_COOKIE_NAME, "value": session, "url": self.live_server_url}]
-        )
+        self.sign_in(self.user)
 
 
 class LiveListBrowserTest(LibraryBrowserTestCase):

@@ -13,6 +13,7 @@ from django.utils import timezone
 from model_bakery import baker
 
 from ithibati import confirmation
+from ithibati.tests.utils import sign_in_confirmed
 from ithibati.models import RecoveryCode
 from ithibati.tests.test_backend import enrol
 
@@ -89,9 +90,7 @@ class RecoveryCodesPageTest(TestCase):
         self.client.force_login(self.user)
 
     def confirmed(self):
-        session = self.client.session
-        session[confirmation.KEY] = {"user": self.user.pk, "at": timezone.now().timestamp()}
-        session.save()
+        sign_in_confirmed(self.client, self.user)
 
     def test_shows_how_many_codes_are_left(self):
         RecoveryCode.redeem(self.old[0])

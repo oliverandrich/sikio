@@ -73,14 +73,15 @@ export function unmountSignIn(element) {
 }
 
 const TOKEN_KEY = "ithibati.invitation";
+const ADDRESS_KEY = "ithibati.address";
 
-// Reads the invitation token from the URL fragment and removes it from the address bar,
-// so it ends up neither in the history nor in a bookmark. The tab's sessionStorage keeps it
-// for a second mount of the page, which finds the fragment gone.
-export function takeToken({ location, history, sessionStorage } = window) {
+// Reads a link's token from the URL fragment and removes it from the address bar, so it ends
+// up neither in the history nor in a bookmark. The tab's sessionStorage keeps it under `key`
+// for a second mount of the page, which finds the fragment gone, such as after a sign-in.
+export function takeToken({ location, history, sessionStorage } = window, key = TOKEN_KEY) {
   const token = location.hash.slice(1);
-  if (!token) return sessionStorage.getItem(TOKEN_KEY) ?? "";
-  sessionStorage.setItem(TOKEN_KEY, token);
+  if (!token) return sessionStorage.getItem(key) ?? "";
+  sessionStorage.setItem(key, token);
   history.replaceState(null, "", location.pathname + location.search);
   return token;
 }
@@ -164,6 +165,18 @@ export async function addPasskey(element, deps = browser()) {
   // The confirmation may run out while the browser's dialog is open; its redirect leads back.
   if (result.ok || result.data.redirect) deps.location.assign(result.data.redirect);
   else message.textContent = dataset.refused;
+}
+
+// The address link's page: keeps the token through a sign-in and puts it into the form that
+// confirms it. A result of the server ends the link in this tab.
+export function addressLink(element, win = window) {
+  const token = takeToken(win, ADDRESS_KEY);
+  if ("done" in element.dataset) {
+    win.sessionStorage.removeItem(ADDRESS_KEY);
+    return;
+  }
+  const form = element.querySelector("#address-confirm");
+  if (form) form.elements.token.value = token;
 }
 
 export function mountAddPasskey(element) {

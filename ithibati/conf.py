@@ -19,6 +19,8 @@ DEFAULTS: dict[str, Any] = {
     "INVITATION_DAYS": 7,
     # How many invitations one account may create in 24 hours.
     "INVITATIONS_PER_DAY": 20,
+    # How many address changes one account may ask for in 24 hours; each mails a typed address.
+    "ADDRESS_REQUESTS_PER_DAY": 5,
     # How long a passkey confirmation unlocks sensitive actions.
     "CONFIRMATION_SECONDS": 300,
     "RECOVERY_CODES": 12,
@@ -62,6 +64,10 @@ def invitation_lifetime() -> timedelta:
 
 def invitations_per_day() -> int:
     return _get("INVITATIONS_PER_DAY")
+
+
+def address_requests_per_day() -> int:
+    return _get("ADDRESS_REQUESTS_PER_DAY")
 
 
 def confirmation_window() -> timedelta:

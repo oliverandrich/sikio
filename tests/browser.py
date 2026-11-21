@@ -106,3 +106,20 @@ class BrowserTestCase(StaticLiveServerTestCase):
 
     def url(self, path: str) -> str:
         return f"{self.live_server_url}{path}"
+
+    def sign_in(self, user, *, confirmed: bool = False) -> None:
+        """Gives the browser a session of `user`, with a fresh passkey confirmation if asked."""
+        from django.conf import settings
+        from django.test import Client
+
+        from ithibati.tests.utils import sign_in_confirmed
+
+        client = Client()
+        if confirmed:
+            sign_in_confirmed(client, user)
+        else:
+            client.force_login(user)
+        cookie = client.cookies[settings.SESSION_COOKIE_NAME].value
+        self.context.add_cookies(
+            [{"name": settings.SESSION_COOKIE_NAME, "value": cookie, "url": self.live_server_url}]
+        )

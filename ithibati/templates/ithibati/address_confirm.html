@@ -1,0 +1,49 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends base_template %}
+{% comment %}
+    The page of the link that confirms a new address; see ithibati.views.address_confirm.
+    The token is in the URL fragment, which no request carries. passkeys.mjs keeps it in the
+    tab through a sign-in and puts it into the form.
+{% endcomment %}
+{% block title %}{% translate "Email address" %}{% endblock %}
+
+{% block content %}
+    <div class="mx-auto max-w-sm p-6">
+        <h1 class="text-title font-semibold">{% translate "Email address" %}</h1>
+        {# Present in every state: it keeps the token through a sign-in and forgets it after a result. #}
+        <div data-address-link {% if changed or error %}data-done{% endif %}>
+            {% if changed %}
+                <p id="address-changed" role="status" class="mt-4">
+                    {% blocktranslate %}Your account is identified by {{ changed }} now.{% endblocktranslate %}
+                    {% if not told %}
+                        {% translate "The old address could not be told." %}
+                    {% endif %}
+                </p>
+            {% elif error %}
+                <p role="alert" class="mt-4 text-danger">{{ error }}</p>
+            {% elif pending %}
+                <form id="address-confirm" method="post" class="mt-4">
+                    {% csrf_token %}
+                    <input type="hidden" name="token">
+                    <p>
+                        {% blocktranslate with address=pending.address %}Identify your account by {{ address }} from now on?{% endblocktranslate %}
+                    </p>
+                    <button class="mt-4 w-full rounded-control bg-accent px-4 py-2 font-medium text-on-accent">
+                        {% translate "Change the address" %}
+                    </button>
+                </form>
+            {% elif user.is_authenticated %}
+                <p role="alert" class="mt-4 text-danger">
+                    {% translate "This link is no longer valid. It may have expired or been replaced." %}
+                </p>
+            {% else %}
+                <div id="address-sign-in" class="mt-4">
+                    <p>{% translate "Sign in with the account that asked for the new address." %}</p>
+                    <a href="{% url 'ithibati:login' %}?next={{ request.path|urlencode }}"
+                       class="mt-4 inline-block font-semibold text-link">{% translate "Sign in" %}</a>
+                    <p class="mt-3 text-label text-muted">{% translate "This tab keeps the link meanwhile." %}</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+{% endblock content %}

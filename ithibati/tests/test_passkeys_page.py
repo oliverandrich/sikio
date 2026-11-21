@@ -4,12 +4,12 @@ import json
 from django.contrib.auth import authenticate, get_user_model
 from django.test import RequestFactory, TestCase
 from django.urls import reverse
-from django.utils import timezone
 from model_bakery import baker
 from webauthn import generate_authentication_options, options_to_json
 from webauthn.helpers import bytes_to_base64url
 
 from ithibati import confirmation
+from ithibati.tests.utils import sign_in_confirmed
 from ithibati.models import Passkey
 from ithibati.tests.authenticator import SoftAuthenticator
 from ithibati.tests.test_backend import ORIGIN, RP_ID, enrol
@@ -25,9 +25,7 @@ class PasskeysPageTest(TestCase):
         self.client.force_login(self.user)
 
     def confirmed(self):
-        session = self.client.session
-        session[confirmation.KEY] = {"user": self.user.pk, "at": timezone.now().timestamp()}
-        session.save()
+        sign_in_confirmed(self.client, self.user)
 
     def post_json(self, name, body):
         return self.client.post(reverse(name), json.dumps(body), content_type="application/json")

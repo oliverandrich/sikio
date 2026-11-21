@@ -21,6 +21,14 @@ def digest(secret: str) -> str:
     return hashlib.sha256(secret.encode()).hexdigest()
 
 
+def fragment_link(view_name: str, token: str) -> str:
+    """The absolute link to a page with `token` after "#".
+
+    No request carries the fragment, so no access log or Referer records the token.
+    """
+    return f"{conf.origin()}{reverse(view_name)}#{token}"
+
+
 class Passkey(models.Model):
     """A WebAuthn credential of an account. An account signs in with passkeys only."""
 
@@ -103,6 +111,10 @@ class InvitationQuerySet(models.QuerySet):
     def usable(self):
         return self.filter(accepted_at__isnull=True, expires_at__gt=timezone.now())
 
+    def expired(self):
+        """Invitations nobody accepted in time; accepted ones stay as the record."""
+        return self.filter(accepted_at__isnull=True, expires_at__lte=timezone.now())
+
     def naming(self, identifier: str):
         """The usable invitations bound to `identifier`; one open invitation per address."""
         return self.usable().filter(identifier=identifier)
@@ -153,8 +165,7 @@ class Invitation(models.Model):
 
     @staticmethod
     def link(token: str) -> str:
-        # The token goes after "#", which no request carries, so no access log records it.
-        return f"{conf.origin()}{reverse('ithibati:invite')}#{token}"
+        return fragment_link("ithibati:invite", token)
 
     @classmethod
     def sent_today(cls, user) -> int:
@@ -167,3 +178,31 @@ class Invitation(models.Model):
         if not isinstance(token, str) or not token:
             return None
         return cls.objects.filter(token_hash=digest(token)).usable().first()
+
+
+class AddressRequestQuerySet(models.QuerySet):
+    def usable(self):
+        return self.filter(expires_at__gt=timezone.now())
+
+    def expired(self):
+        return self.filter(expires_at__lte=timezone.now())
+
+
+class AddressRequest(models.Model):
+    """A new address an account asked for, written once the link to it is followed.
+
+    Each account has one request at most; a new one replaces it. The row keeps the digest.
+    """
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="address_request"
+    )
+    address = models.CharField(max_length=254)
+    token_hash = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = AddressRequestQuerySet.as_manager()
+
+    def __str__(self) -> str:
+        return self.address

@@ -15,6 +15,7 @@ from django.utils import timezone, translation
 from django_pg_sse import broadcast
 from django_tasks_db import DatabaseBackend
 
+from ithibati.models import AddressRequest, Invitation
 from sikio import extensions, library, live, opml, pictures, transfer
 from sikio.feeds import discovery, refresh, store
 from sikio.models import Feed, Subscription, User
@@ -44,6 +45,14 @@ def prune_stream_events() -> None:
 def prune_extension_grants() -> None:
     """Delete connection codes of browser extensions that expired unused."""
     extensions.delete_expired()
+
+
+@cron("41 * * * *")
+@task
+def prune_account_links() -> None:
+    """Delete invitations nobody accepted in time and address requests nobody confirmed."""
+    Invitation.objects.all().expired().delete()
+    AddressRequest.objects.all().expired().delete()
 
 
 def active_feeds():

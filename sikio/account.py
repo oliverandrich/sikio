@@ -13,6 +13,7 @@ from django.utils import translation
 from django.views.decorators.http import require_http_methods
 from django_htmx.http import HttpResponseLocation
 
+from ithibati import conf as ithibati_conf
 from ithibati.models import Passkey, RecoveryCode
 from sikio.forms import SettingsForm
 from sikio.models import User
@@ -63,5 +64,6 @@ def settings_page(request: HtmxHttpRequest) -> HttpResponse:
         "passkeys": Passkey.objects.filter(user=user).count(),
         "codes": RecoveryCode.objects.filter(user=user, used_at__isnull=True).count(),
         "admin": user.is_staff and user.is_superuser,
+        "addressed": ithibati_conf.identifier() == "email",
     }
     return render(request, "settings.html", context)

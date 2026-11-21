@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 15:38+0000\n"
+"POT-Creation-Date: 2026-11-21 16:01+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,23 +18,40 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: forms.py:42
-msgid "Their email address"
-msgstr "Ihre E-Mail-Adresse"
+#: address.py:33
+msgid "This address already identifies your account."
+msgstr "Diese Adresse bezeichnet dein Konto bereits."
 
-#: forms.py:42
-msgid "Whom is the link for?"
-msgstr "Für wen ist der Link?"
+#: address.py:45
+msgid "Too many requests for a new address. Try again tomorrow."
+msgstr "Zu viele Anfragen für eine neue Adresse. Versuch es morgen wieder."
 
-#: forms.py:48
-msgid "Note (optional)"
-msgstr "Notiz (optional)"
+#: address.py:53
+msgid "The link could not be sent. Try again."
+msgstr "Der Link konnte nicht gesendet werden. Versuch es noch einmal."
 
-#: forms.py:59
+#: address.py:72 address.py:82 templates/ithibati/address_confirm.html:37
+msgid "This link is no longer valid. It may have expired or been replaced."
+msgstr ""
+"Dieser Link gilt nicht mehr. Er ist vielleicht abgelaufen oder wurde ersetzt."
+
+#: forms.py:34
 msgid "An open invitation names this address already."
 msgstr "Eine offene Einladung nennt diese Adresse schon."
 
-#: models.py:43
+#: forms.py:51
+msgid "Their email address"
+msgstr "Ihre E-Mail-Adresse"
+
+#: forms.py:51
+msgid "Whom is the link for?"
+msgstr "Für wen ist der Link?"
+
+#: forms.py:57
+msgid "Note (optional)"
+msgstr "Notiz (optional)"
+
+#: models.py:51
 msgid "Passkey"
 msgstr "Passkey"
 
@@ -52,6 +69,65 @@ msgstr ""
 #: templates/ithibati/recover.html:17
 msgid "Continue"
 msgstr "Weiter"
+
+#: templates/ithibati/address.html:4 templates/ithibati/address.html:8
+#: templates/ithibati/address_confirm.html:8
+#: templates/ithibati/address_confirm.html:12 views.py:173
+msgid "Email address"
+msgstr "E-Mail-Adresse"
+
+#: templates/ithibati/address.html:11
+msgid ""
+"Your account is identified by this address. A new one takes effect once you "
+"follow the link sent there. Your passkeys and sessions stay."
+msgstr ""
+"Dein Konto wird durch diese Adresse bezeichnet. Eine neue gilt, sobald du "
+"den Link öffnest, der an sie geht. Deine Passkeys und Sitzungen bleiben."
+
+#: templates/ithibati/address.html:15
+msgid "New email address"
+msgstr "Neue E-Mail-Adresse"
+
+#: templates/ithibati/address.html:27
+msgid "Send the link"
+msgstr "Link senden"
+
+#: templates/ithibati/address.html:32
+#, python-format
+msgid "A link to %(address)s is waiting to be followed until %(date)s."
+msgstr ""
+"Ein Link an %(address)s wartet bis %(date)s darauf, geöffnet zu werden."
+
+#: templates/ithibati/address_confirm.html:17
+#, python-format
+msgid "Your account is identified by %(changed)s now."
+msgstr "Dein Konto wird jetzt durch %(changed)s bezeichnet."
+
+#: templates/ithibati/address_confirm.html:19
+msgid "The old address could not be told."
+msgstr "Die alte Adresse konnte nicht benachrichtigt werden."
+
+#: templates/ithibati/address_confirm.html:29
+#, python-format
+msgid "Identify your account by %(address)s from now on?"
+msgstr "Soll %(address)s ab jetzt dein Konto bezeichnen?"
+
+#: templates/ithibati/address_confirm.html:32
+msgid "Change the address"
+msgstr "Adresse ändern"
+
+#: templates/ithibati/address_confirm.html:41
+msgid "Sign in with the account that asked for the new address."
+msgstr "Melde dich mit dem Konto an, das die neue Adresse angefragt hat."
+
+#: templates/ithibati/address_confirm.html:43 templates/ithibati/login.html:4
+#: templates/ithibati/login.html:14 templates/ithibati/recover.html:34
+msgid "Sign in"
+msgstr "Anmelden"
+
+#: templates/ithibati/address_confirm.html:44
+msgid "This tab keeps the link meanwhile."
+msgstr "Dieser Tab behält den Link so lange."
 
 #: templates/ithibati/confirm.html:4 templates/ithibati/confirm.html:11
 msgid "Confirm it is you"
@@ -80,6 +156,44 @@ msgstr "Oder verwende einen Wiederherstellungscode"
 #: templates/ithibati/confirm.html:38
 msgid "Confirm"
 msgstr "Bestätigen"
+
+#: templates/ithibati/email/address_link.html:7
+#: templates/ithibati/email/address_link.txt:2
+#, python-format
+msgid ""
+"Confirm that this address identifies your %(site_name)s account from now on:"
+msgstr ""
+"Bestätige, dass diese Adresse ab jetzt dein Konto bei %(site_name)s "
+"bezeichnet:"
+
+#: templates/ithibati/email/address_link.html:12
+#: templates/ithibati/email/address_link.txt:6
+msgid "Ignore this mail if you did not ask for it."
+msgstr "Ignoriere diese Mail, wenn du nicht danach gefragt hast."
+
+#: templates/ithibati/email/address_link_subject.txt:2
+#, python-format
+msgid "Confirm your new address for %(site_name)s"
+msgstr "Bestätige deine neue Adresse für %(site_name)s"
+
+#: templates/ithibati/email/address_notice.html:7
+#: templates/ithibati/email/address_notice.txt:2
+#, python-format
+msgid "Your %(site_name)s account is identified by %(address)s from now on."
+msgstr ""
+"Dein Konto bei %(site_name)s wird ab jetzt durch %(address)s bezeichnet."
+
+#: templates/ithibati/email/address_notice.html:9
+#: templates/ithibati/email/address_notice.txt:4
+msgid "If you did not change it, sign in with your passkey and change it back."
+msgstr ""
+"Wenn du sie nicht geändert hast, melde dich mit deinem Passkey an und ändere "
+"sie zurück."
+
+#: templates/ithibati/email/address_notice_subject.txt:2
+#, python-format
+msgid "Your %(site_name)s account has a new address"
+msgstr "Dein Konto bei %(site_name)s hat eine neue Adresse"
 
 #: templates/ithibati/email/invitation.html:8
 #: templates/ithibati/email/invitation.txt:2
@@ -168,11 +282,6 @@ msgstr "Passkey erstellen"
 msgid "Save your recovery codes"
 msgstr "Speichere deine Wiederherstellungscodes"
 
-#: templates/ithibati/login.html:4 templates/ithibati/login.html:14
-#: templates/ithibati/recover.html:34
-msgid "Sign in"
-msgstr "Anmelden"
-
 #: templates/ithibati/login.html:13
 msgid "Signing in did not work. Please try again."
 msgstr "Die Anmeldung hat nicht geklappt. Bitte versuche es erneut."
@@ -260,10 +369,6 @@ msgstr "Neue Codes erstellen"
 #: templates/ithibati/recovery_codes.html:20
 msgid "The old codes stop working."
 msgstr "Die alten Codes werden ungültig."
-
-#: views.py:173
-msgid "Email address"
-msgstr "E-Mail-Adresse"
 
 #: views.py:174
 msgid "Username"

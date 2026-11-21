@@ -2,6 +2,7 @@
 // Entry module of every page.
 import {
   mountAddPasskey,
+  addressLink,
   mountRegister,
   mountSignIn,
   unmountSignIn,
@@ -48,6 +49,7 @@ document.addEventListener("htmx:after:request", (event) => {
 register("[data-passkey-sign-in]", { mount: mountSignIn, unmount: unmountSignIn });
 register("[data-passkey-register]", { mount: mountRegister });
 register("[data-passkey-add]", { mount: mountAddPasskey });
+register("[data-address-link]", { mount: (element) => addressLink(element) });
 register("#list", { mount: openList });
 register("#list", { mount: (list) => selectFirst(list) });
 register("#list[data-sortable]", { mount: mountQueue });

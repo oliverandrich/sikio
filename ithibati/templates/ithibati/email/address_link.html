@@ -1,0 +1,14 @@
+{% load i18n %}{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% get_current_language as LANGUAGE_CODE %}
+<!doctype html>
+<html lang="{{ LANGUAGE_CODE }}">
+    <body>
+        <p>
+            {% blocktranslate %}Confirm that this address identifies your {{ site_name }} account from now on:{% endblocktranslate %}
+        </p>
+        <p>
+            <a href="{{ link }}">{{ link }}</a>
+        </p>
+        <p>{% translate "Ignore this mail if you did not ask for it." %}</p>
+    </body>
+</html>

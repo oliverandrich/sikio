@@ -2,7 +2,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { addPasskey, mountSignIn, prefill, register, signIn, takeToken } from "./passkeys.mjs";
+import {
+  addPasskey,
+  addressLink,
+  mountSignIn,
+  prefill,
+  register,
+  signIn,
+  takeToken,
+} from "./passkeys.mjs";
 
 globalThis.document = { cookie: "csrftoken=token-1", querySelector: () => null };
 
@@ -168,7 +176,11 @@ test("a cancelled ceremony asks to try again", async () => {
 
 function storage() {
   const items = new Map();
-  return { getItem: (key) => items.get(key) ?? null, setItem: (key, value) => items.set(key, value) };
+  return {
+    getItem: (key) => items.get(key) ?? null,
+    setItem: (key, value) => items.set(key, value),
+    removeItem: (key) => items.delete(key),
+  };
 }
 
 test("the token leaves the address bar", () => {
@@ -314,4 +326,38 @@ test("an open or unknown invitation leaves the field to the invitee", async () =
     assert.equal(target.field.value, "");
     assert.equal(target.field.readOnly, false);
   }
+});
+
+function addressWindow(hash, sessionStorage = storage()) {
+  return {
+    location: { hash, pathname: "/account/address/confirm/", search: "" },
+    history: { replaceState: () => {} },
+    sessionStorage,
+  };
+}
+
+function addressElement({ done = false, signedIn = true } = {}) {
+  const form = { elements: { token: { value: "" } } };
+  return {
+    form,
+    dataset: done ? { done: "" } : {},
+    querySelector: (selector) => (selector === "#address-confirm" && signedIn ? form : null),
+  };
+}
+
+test("the link's token goes into the form that confirms it", () => {
+  const target = addressElement();
+  addressLink(target, addressWindow("#token-1"));
+  assert.equal(target.form.elements.token.value, "token-1");
+});
+
+test("signed out, the tab keeps the token for the return; a result forgets it", () => {
+  const sessionStorage = storage();
+  addressLink(addressElement({ signedIn: false }), addressWindow("#token-1", sessionStorage));
+  assert.equal(sessionStorage.getItem("ithibati.address"), "token-1");
+  const back = addressElement();
+  addressLink(back, addressWindow("", sessionStorage));
+  assert.equal(back.form.elements.token.value, "token-1");
+  addressLink(addressElement({ done: true }), addressWindow("", sessionStorage));
+  assert.equal(sessionStorage.getItem("ithibati.address"), null);
 });

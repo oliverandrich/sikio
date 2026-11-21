@@ -1,0 +1,36 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends base_template %}
+{# Asks for the address that identifies the account from now on; see ithibati.address. #}
+{% block title %}{% translate "Email address" %}{% endblock %}
+
+{% block content %}
+    <div class="mx-auto max-w-prose p-6">
+        <h1 class="text-title font-semibold">{% translate "Email address" %}</h1>
+        <p class="mt-1 text-muted">{{ user.get_username }}</p>
+        <p class="mt-4">
+            {% translate "Your account is identified by this address. A new one takes effect once you follow the link sent there. Your passkeys and sessions stay." %}
+        </p>
+        <form method="post" class="mt-6">
+            {% csrf_token %}
+            <label class="block text-label" for="address">{% translate "New email address" %}</label>
+            <input id="address"
+                   name="address"
+                   type="email"
+                   autocomplete="email"
+                   required
+                   maxlength="254"
+                   value="{{ value }}"
+                   placeholder="name@example.org"
+                   class="mt-1 w-full rounded-control border border-edge bg-surface px-3 py-2">
+            {% if error %}<p class="mt-2 text-label text-danger" role="alert">{{ error }}</p>{% endif %}
+            <button class="mt-4 rounded-control bg-accent px-4 py-2 font-medium text-on-accent">
+                {% translate "Send the link" %}
+            </button>
+        </form>
+        {% if pending %}
+            <p id="address-pending" class="mt-6 text-label text-muted">
+                {% blocktranslate with address=pending.address date=pending.expires_at|date:"SHORT_DATE_FORMAT" %}A link to {{ address }} is waiting to be followed until {{ date }}.{% endblocktranslate %}
+            </p>
+        {% endif %}
+    </div>
+{% endblock content %}
