@@ -5,12 +5,15 @@ import httpx2
 from django.urls import reverse
 from playwright.sync_api import expect
 
-from sikio import library
-from sikio.models import Feed, Subscription, User
+from model_bakery import baker
+
+from sikio import library, playback
+from sikio.models import Entry, Feed, Subscription, User
 from tests.feed_fixtures import podcast
 from tests.test_feeds_discovery import serve
-from tests.utils import feed_server
-from tests.test_browser_library import WIDE, LibraryBrowserTestCase
+from tests.utils import feed_server, give_states
+
+from tests.test_browser_library import PHONE, WIDE, LibraryBrowserTestCase
 
 
 class SettingsBrowserTest(LibraryBrowserTestCase):
@@ -124,3 +127,30 @@ class SubscriptionsBrowserTest(LibraryBrowserTestCase):
         self.wait_for_stream(self.user.pk)
         library.pause(self.user, self.subscription.pk, paused=True)
         expect(self.row).to_contain_text("Polling paused")
+
+
+class PlacesBrowserTest(LibraryBrowserTestCase):
+    def setUp(self):
+        super().setUp()
+        self.page.set_viewport_size(PHONE)
+        self.entries = baker.make(Entry, feed=self.feed, _quantity=2)
+        give_states()
+
+    def test_the_tab_leads_to_the_places_and_a_subscription_to_its_list(self):
+        self.page.goto(self.url("/inbox/"))
+        self.page.click("#tab-places")
+        expect(self.page).to_have_url(self.url("/library/"))
+        expect(self.page.locator("#tab-places")).to_have_attribute("aria-current", "page")
+        # A finger needs 44 pixels; the sidebar's rows are lower elsewhere.
+        link = self.page.locator(f"#source-{self.feed.pk}")
+        self.assertGreaterEqual(link.evaluate("e => e.getBoundingClientRect().height"), 44)
+        self.page.click(f"#source-{self.feed.pk}")
+        expect(self.page.locator("#page-content h1")).to_contain_text("Small Hours")
+
+    def test_a_change_elsewhere_counts_again(self):
+        self.page.goto(self.url("/library/"))
+        self.wait_for_stream(self.user.pk)
+        place = self.page.locator(f"#source-{self.feed.pk}-count")
+        expect(place).to_contain_text("2")
+        playback.mark(self.user, self.entries[0].pk, "heard")
+        expect(place).to_contain_text("1")

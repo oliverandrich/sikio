@@ -1,8 +1,11 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
-{# The lists, tags and subscriptions with their counts; an item action sends it out of band. #}
+{% comment %}
+    The lists, tags and subscriptions with their counts; an item action sends it out of band.
+    Below lg it shows only on the places page, which passes `places` and renders it in its content.
+{% endcomment %}
 <div id="sidebar"
      {% if oob %}hx-swap-oob="true"{% endif %}
-     class="hidden flex-col gap-5 lg:-mx-3 lg:flex lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-3 lg:py-1">
+     class="{% if places %}flex{% else %}hidden lg:-mx-3 lg:flex lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-3 lg:py-1{% endif %} flex-col gap-5">
     <nav aria-label="{% translate 'Lists' %}" class="flex flex-col gap-0.5">
         {% for view in sidebar.views %}
             {% include "_sidebar_link.html" with link=view %}

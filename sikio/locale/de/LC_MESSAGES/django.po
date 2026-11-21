@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 12:21+0000\n"
+"POT-Creation-Date: 2026-11-21 12:43+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -118,14 +118,14 @@ msgstr "Tag umbenennen"
 msgid "Delete tag"
 msgstr "Tag löschen"
 
-#: dialogs.py:120 templates/subscriptions.html:119
-#: templates/subscriptions.html:120
+#: dialogs.py:120 templates/subscriptions.html:120
+#: templates/subscriptions.html:121
 msgid "Edit subscription"
 msgstr "Abo bearbeiten"
 
 #: dialogs.py:148 templates/dialogs/subscription.html:63
-#: templates/dialogs/unsubscribe.html:12 templates/subscriptions.html:135
-#: templates/subscriptions.html:136
+#: templates/dialogs/unsubscribe.html:12 templates/subscriptions.html:136
+#: templates/subscriptions.html:137
 msgid "Unsubscribe"
 msgstr "Abo entfernen"
 
@@ -169,27 +169,27 @@ msgstr ""
 "Diese Quelle konnte nicht gelesen werden. Prüfe den Link oder versuche es "
 "später erneut."
 
-#: feeds/refresh.py:148
+#: feeds/refresh.py:151
 msgid "The address no longer serves a feed Sikio can read."
 msgstr "Unter der Adresse liegt kein Feed mehr, den Sikio lesen kann."
 
-#: feeds/refresh.py:150
+#: feeds/refresh.py:153
 msgid "The address no longer exists on its server."
 msgstr "Die Adresse gibt es auf ihrem Server nicht mehr."
 
-#: feeds/refresh.py:152
+#: feeds/refresh.py:155
 msgid "The feed is larger than Sikio reads."
 msgstr "Der Feed ist größer, als Sikio liest."
 
-#: feeds/refresh.py:154
+#: feeds/refresh.py:157
 msgid "The address redirects too often."
 msgstr "Die Adresse leitet zu oft weiter."
 
-#: feeds/refresh.py:156
+#: feeds/refresh.py:159
 msgid "The address leads somewhere Sikio does not fetch from."
 msgstr "Die Adresse führt an einen Ort, von dem Sikio nichts abruft."
 
-#: feeds/refresh.py:158
+#: feeds/refresh.py:161
 msgid "The server could not be reached. Sikio will try again."
 msgstr "Der Server war nicht erreichbar. Sikio versucht es erneut."
 
@@ -225,7 +225,7 @@ msgstr "am Ende der Queue"
 msgid "The archive, unheard"
 msgstr "ungehört im Archiv"
 
-#: forms.py:92 templates/_sidebar.html:15
+#: forms.py:92 templates/_sidebar.html:18
 msgid "Tags"
 msgstr "Tags"
 
@@ -309,15 +309,15 @@ msgid_plural "%(day)s, %(count)d items"
 msgstr[0] "%(day)s, %(count)d Eintrag"
 msgstr[1] "%(day)s, %(count)d Einträge"
 
-#: library.py:61
+#: library.py:60
 msgid "Only the newest"
 msgstr "Nur den neuesten"
 
-#: library.py:62
+#: library.py:61
 msgid "All, oldest first"
 msgstr "Alle, älteste zuerst"
 
-#: library.py:63
+#: library.py:62
 msgid "None"
 msgstr "Keine"
 
@@ -325,7 +325,7 @@ msgstr "Keine"
 msgid "Podcast"
 msgstr "Podcast"
 
-#: models.py:23 models.py:394
+#: models.py:23 models.py:396
 msgid "Mediathek"
 msgstr "TV-Mediathek"
 
@@ -401,19 +401,19 @@ msgstr "In Sekunden."
 msgid "A YouTube Short."
 msgstr "Ein YouTube-Short."
 
-#: models.py:314
+#: models.py:316
 msgid "Shows YouTube Shorts."
 msgstr "Zeigt YouTube-Shorts."
 
-#: models.py:391
+#: models.py:393
 msgid "podcasts"
 msgstr "Podcasts"
 
-#: models.py:397
+#: models.py:399
 msgid "platforms"
 msgstr "Plattformen"
 
-#: models.py:401
+#: models.py:403
 msgid "Platforms"
 msgstr "Plattformen"
 
@@ -546,11 +546,11 @@ msgstr ""
 "Diese Plattform ist auf dieser Instanz abgeschaltet. Frag einen "
 "Administrator."
 
-#: subscriptions.py:117
+#: subscriptions.py:121
 msgid "Every active source was checked less than a minute ago."
 msgstr "Alle aktiven Quellen wurden vor weniger als einer Minute abgefragt."
 
-#: subscriptions.py:125
+#: subscriptions.py:129
 msgid "This source was checked less than a minute ago."
 msgstr "Diese Quelle wurde vor weniger als einer Minute abgefragt."
 
@@ -738,7 +738,8 @@ msgstr "Tastenkürzel"
 msgid "Close"
 msgstr "Schließen"
 
-#: templates/_shortcuts.html:16
+#: templates/_shortcuts.html:16 templates/member.html:87
+#: templates/places.html:8 templates/places.html:13
 msgid "Library"
 msgstr "Bibliothek"
 
@@ -787,26 +788,26 @@ msgstr "Vollbild, bei einem Video"
 msgid "Esc closes the search or this overview."
 msgstr "Esc schließt die Suche oder diese Übersicht."
 
-#: templates/_sidebar.html:6
+#: templates/_sidebar.html:9
 msgid "Lists"
 msgstr "Listen"
 
-#: templates/_sidebar.html:26 templates/member.html:36
+#: templates/_sidebar.html:29 templates/member.html:36
 #: templates/subscriptions.html:8
 msgid "Subscriptions"
 msgstr "Abos"
 
-#: templates/_sidebar.html:30 templates/_sidebar.html:31
+#: templates/_sidebar.html:33 templates/_sidebar.html:34
 #: templates/add_source.html:8 templates/add_source.html:13
-#: templates/member.html:39 templates/subscriptions.html:149
+#: templates/member.html:39 templates/subscriptions.html:150
 msgid "Add a source"
 msgstr "Quelle hinzufügen"
 
-#: templates/_sidebar.html:39
+#: templates/_sidebar.html:42
 msgid "Subscriptions shown"
 msgstr "Angezeigte Abos"
 
-#: templates/_sidebar.html:58
+#: templates/_sidebar.html:61
 msgid "No subscription has new items."
 msgstr "Kein Abo hat neue Einträge."
 
@@ -941,7 +942,7 @@ msgstr[0] "%(total)s Eintrag"
 msgstr[1] "%(total)s Einträge"
 
 #: templates/library.html:47 templates/library.html:48
-#: templates/subscriptions.html:128 templates/subscriptions.html:129
+#: templates/subscriptions.html:129 templates/subscriptions.html:130
 msgid "Open website"
 msgstr "Website öffnen"
 
@@ -976,11 +977,11 @@ msgstr "Einstellungen"
 msgid "Sign out"
 msgstr "Abmelden"
 
-#: templates/member.html:61
+#: templates/member.html:64
 msgid "Sikio is free and open source software under the AGPL-3.0."
 msgstr "Sikio ist freie Open-Source-Software unter der AGPL-3.0."
 
-#: templates/member.html:67
+#: templates/member.html:70
 msgid "Main navigation"
 msgstr "Hauptnavigation"
 
@@ -1035,53 +1036,53 @@ msgstr "Gespeichert."
 msgid "The settings could not be saved."
 msgstr "Die Einstellungen konnten nicht gespeichert werden."
 
-#: templates/subscriptions.html:14
+#: templates/subscriptions.html:15
 msgid "Your subscriptions"
 msgstr "Deine Abos"
 
-#: templates/subscriptions.html:16
+#: templates/subscriptions.html:17
 #, python-format
 msgid "%(count)s source"
 msgid_plural "%(count)s sources"
 msgstr[0] "%(count)s Quelle"
 msgstr[1] "%(count)s Quellen"
 
-#: templates/subscriptions.html:27
+#: templates/subscriptions.html:28
 msgid "Check all"
 msgstr "Alle abfragen"
 
-#: templates/subscriptions.html:37
+#: templates/subscriptions.html:38
 msgid "Order"
 msgstr "Sortierung"
 
-#: templates/subscriptions.html:75
+#: templates/subscriptions.html:76
 msgid "Polling paused"
 msgstr "Abfrage pausiert"
 
-#: templates/subscriptions.html:77
+#: templates/subscriptions.html:78
 msgid "Checking…"
 msgstr "Wird abgefragt …"
 
-#: templates/subscriptions.html:79
+#: templates/subscriptions.html:80
 msgid "Active"
 msgstr "Aktiv"
 
-#: templates/subscriptions.html:85
+#: templates/subscriptions.html:86
 msgid "Items already imported stay."
 msgstr "Bereits geladene Einträge bleiben erhalten."
 
-#: templates/subscriptions.html:96 templates/subscriptions.html:97
+#: templates/subscriptions.html:97 templates/subscriptions.html:98
 msgid "Check now"
 msgstr "Jetzt abfragen"
 
-#: templates/subscriptions.html:103 templates/subscriptions.html:104
+#: templates/subscriptions.html:104 templates/subscriptions.html:105
 msgid "Pause polling"
 msgstr "Abfrage pausieren"
 
-#: templates/subscriptions.html:111 templates/subscriptions.html:112
+#: templates/subscriptions.html:112 templates/subscriptions.html:113
 msgid "Resume polling"
 msgstr "Abfrage fortsetzen"
 
-#: templates/subscriptions.html:148
+#: templates/subscriptions.html:149
 msgid "Your collection starts with one good source."
 msgstr "Deine Sammlung beginnt mit einer guten Quelle."

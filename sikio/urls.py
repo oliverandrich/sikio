@@ -46,6 +46,7 @@ urlpatterns = [
     path("account/settings/", account.settings_page, name="settings"),
     path("add/", sources.add_source, name="add"),
     path("subscriptions/", subscriptions.subscriptions_page, name="subscriptions"),
+    path("library/", views.places, name="places"),
     path("", include((library, "library"))),
     path("favicon.ico", views.favicon),
     path("pictures/<str:reference>", views.picture, name="picture"),

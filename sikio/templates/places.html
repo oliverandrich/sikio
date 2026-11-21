@@ -1,0 +1,17 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends "member.html" %}
+{% comment %}
+    The library's places as a page; below lg it stands in for the sidebar, which it renders
+    itself, so member.html leaves it out. Its counts follow live like the sidebar's elsewhere;
+    the page loads again for a subscription that appears or goes.
+{% endcomment %}
+{% block title %}{% translate "Library" %}{% endblock %}
+
+{% block content %}
+    <div id="places"
+         data-live-reload
+         class="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-6 sm:px-10 lg:py-10">
+        <h1 class="text-title font-semibold">{% translate "Library" %}</h1>
+        {% include "_sidebar.html" %}
+    </div>
+{% endblock content %}

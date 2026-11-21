@@ -354,3 +354,12 @@ def subscriptions_shown(request: HttpRequest) -> HttpResponseRedirect:
         target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
     )
     return HttpResponseRedirect(target if safe else reverse("library:start"))
+
+
+@login_required
+def places(request: HttpRequest) -> HttpResponse:
+    """The library's lists, tags and subscriptions as a page, for phones, which hide the sidebar.
+
+    The sidebar context processor supplies them, so the page holds no query of its own.
+    """
+    return render(request, "places.html", {"places": True})

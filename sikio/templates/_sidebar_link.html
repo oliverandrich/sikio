@@ -3,7 +3,7 @@
 <a id="{{ link.id }}"
    href="{{ link.url }}"
    {% if link.active %}aria-current="page"{% endif %}
-   class="group flex min-h-9 items-center justify-between gap-2 rounded-control px-2.5 text-label {% if link.active %}bg-selection font-semibold text-accent{% else %}text-muted hover:bg-surface hover:text-ink{% endif %}">
+   class="group flex min-h-9 items-center in-[#places]:min-h-11 justify-between gap-2 rounded-control px-2.5 text-label {% if link.active %}bg-selection font-semibold text-accent{% else %}text-muted hover:bg-surface hover:text-ink{% endif %}">
     <span class="flex min-w-0 items-center gap-2.5">
         {% if link.image %}
             <img src="{{ link.image }}"

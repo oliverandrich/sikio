@@ -162,6 +162,8 @@ Member pages extend `member.html` and fill its block `content`: a sidebar from `
 `member.html` replaces the block `page` of `base.html`, which holds `content` for plain pages.
 Library views pass `sidebar.sidebar(user, filters, counts)` as `sidebar`; it holds the links and their counts.
 Elsewhere the context processor `sikio.context_processors.sidebar` supplies it lazily, with no link marked.
+Below lg `/library/` stands in for the sidebar; the tab bar's third tab leads there.
+It renders `_sidebar.html` in its content, and `member.html` leaves the header's copy out, so the ids stay unique.
 ithibati's pages extend `account.html` through `ITHIBATI["BASE_TEMPLATE"]`.
 It extends `member.html` for a signed-in account and `base.html` otherwise, such as for signing in.
 `/account/settings/` saves the start page, the language and `play_on`; see `sikio.account`.

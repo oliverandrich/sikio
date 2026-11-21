@@ -53,7 +53,10 @@
                     </nav>
                 </details>
             </div>
-            {% include "_sidebar.html" %}
+            {# The places page shows the sidebar in its content, so its ids stay unique. #}
+            {% if not places %}
+                {% include "_sidebar.html" %}
+            {% endif %}
             {# AGPL section 13: the source of the running code; below lg the account menu offers it. #}
             <p id="colophon"
                class="hidden text-meta text-muted lg:block lg:px-2.5 lg:pb-1">
@@ -65,7 +68,7 @@
             <nav id="main-navigation"
                  aria-label="{% translate 'Main navigation' %}"
                  class="fixed inset-x-0 bottom-0 z-30 flex h-[calc(var(--nav-bar)+var(--safe-bottom))] items-stretch justify-around border-t border-line bg-ground/85 pb-[var(--safe-bottom)] backdrop-blur-md lg:hidden">
-                {# The first two lists: the inbox and the queue. #}
+                {# The first two lists, the inbox and the queue, and the page of every place. #}
                 {% for tab in sidebar.views|slice:":2" %}
                     <a id="tab-{{ tab.status }}"
                        href="{{ tab.url }}"
@@ -75,6 +78,13 @@
                         <span>{{ tab.label }}</span>
                     </a>
                 {% endfor %}
+                <a id="tab-places"
+                   href="{% url 'places' %}"
+                   {% if places %}aria-current="page"{% endif %}
+                   class="flex min-w-16 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-muted aria-[current=page]:text-accent">
+                    {% lucide "library" size=24 aria_hidden="true" %}
+                    <span>{% translate "Library" %}</span>
+                </a>
             </nav>
         </header>
         <div id="member-content" class="min-w-0">
