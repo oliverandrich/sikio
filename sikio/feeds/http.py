@@ -7,12 +7,14 @@ PublicBackend therefore resolves the name where it connects, refuses the name un
 address is public, and connects to the checked address. TLS still verifies the host name.
 """
 
+import contextvars
 import functools
 import math
 import re
 import socket
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
+from contextlib import contextmanager
 from dataclasses import dataclass
 from ipaddress import IPv4Address, IPv6Address, ip_address, ip_network
 from urllib.parse import urljoin, urlsplit, urlunsplit
@@ -196,6 +198,36 @@ def client() -> httpx2.Client:
     return httpx2.Client(transport=PublicTransport(), trust_env=False)
 
 
+# The monotonic time by which every fetch must end, set by deadline().
+_DEADLINE: contextvars.ContextVar[float] = contextvars.ContextVar("deadline", default=math.inf)
+
+
+@contextmanager
+def deadline(seconds: float) -> Iterator[None]:
+    """Bounds every fetch inside the block, together, to `seconds` from now.
+
+    A thread started inside inherits it only through in_context().
+    """
+    token = _DEADLINE.set(min(_DEADLINE.get(), time.monotonic() + seconds))
+    try:
+        yield
+    finally:
+        _DEADLINE.reset(token)
+
+
+def in_context[**P, T](function: Callable[P, T]) -> Callable[P, T]:
+    """`function` run in a copy of the caller's context, for a pool's thread: it keeps the
+    deadline."""
+    context = contextvars.copy_context()
+
+    @functools.wraps(function)
+    def run(*args: P.args, **kwargs: P.kwargs) -> T:
+        # A context runs in one thread at a time, so each call takes its own copy.
+        return context.copy().run(function, *args, **kwargs)
+
+    return run
+
+
 def get(
     url: str,
     *,
@@ -208,6 +240,7 @@ def get(
     `timeout` bounds the whole fetch in seconds, every redirect included.
     """
     deadline = time.monotonic() + (math.inf if timeout is None else timeout)
+    deadline = min(deadline, _DEADLINE.get())
     for _ in range(MAX_REDIRECTS + 1):
         url = normalize(url)
         response = _fetch(url, headers or {}, max_bytes, deadline)

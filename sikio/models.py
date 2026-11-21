@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from datetime import datetime
+from urllib.parse import parse_qs, urlsplit
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
@@ -180,6 +181,13 @@ class Feed(models.Model):
 
     def __str__(self) -> str:
         return self.title
+
+    @property
+    def channel_id(self) -> str | None:
+        """The YouTube channel a feed follows whole, from its URL; None for any other feed."""
+        if self.kind != FeedKind.YOUTUBE:
+            return None
+        return parse_qs(urlsplit(self.url).query).get("channel_id", [None])[0]
 
 
 class FeedAlias(models.Model):

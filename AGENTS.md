@@ -312,6 +312,8 @@ The answer leaves through `HX-Redirect`, since `form-action 'self'` blocks a for
 `POST /api/v1/token` exchanges the code and its verifier for a token; a code serves one attempt within a minute.
 The database holds digests of codes and tokens only.
 `api.extension_api` admits a bearer token alone, never a session; it answers 401 with `invalid_token` otherwise.
+`docs/api.md` documents the endpoints: subscriptions, match, lookup and items.
+`lookup`, subscribing and adding run discovery inside `http.deadline(api.DEADLINE)`, 30 seconds for every fetch together.
 `/account/extensions/` lists the connected extensions and disconnects them.
 The `@cron` task `prune_extension_grants` deletes expired codes hourly.
 
@@ -439,6 +441,7 @@ Its `PublicBackend` resolves each host where it connects and refuses it unless e
 Only ports 80 and 443 pass; TLS verifies the host name.
 `http.get()` follows up to four redirects and checks each one like the first URL.
 It sends `Accept-Encoding: identity`, refuses compressed bodies and caps the body at 8 MB by default.
+`http.deadline(seconds)` bounds every fetch inside its block together; `http.in_context()` carries it into a pool's thread.
 `sikio.feeds.parser` reads podcast RSS and YouTube Atom; it refuses any document with `DOCTYPE` or `ENTITY`.
 It parses with expat without namespace processing, so elements keep prefixes such as `itunes:image`.
 Some feeds use a prefix without declaring it, which a namespace-aware parser refuses.

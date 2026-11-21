@@ -271,6 +271,18 @@ class GetTest(SimpleTestCase):
             http.get("https://example.com/", timeout=0.05)
         self.assertLess(time.monotonic() - started, 0.2)
 
+    def test_a_deadline_bounds_every_fetch_inside_it(self):
+        def handler(request):
+            time.sleep(0.03)
+            return httpx2.Response(200, content=b"ok")
+
+        with feed_server(handler), http.deadline(0.05):
+            self.assertEqual(http.get("https://example.com/a").body, b"ok")
+            with self.assertRaises(http.UnavailableError):
+                http.get("https://example.com/b")
+        with feed_server(handler):
+            self.assertEqual(http.get("https://example.com/c").body, b"ok")
+
     def test_a_request_without_a_stub_fails_loudly(self):
         # A missing stub must not pass for a plausible server failure.
         with self.assertRaises(AssertionError):

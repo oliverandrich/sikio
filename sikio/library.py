@@ -627,11 +627,15 @@ def save(user: User, item: Item, at: Literal["inbox", "queue"]) -> Entry:
     """Saves one video or episode to the account's library, without a subscription.
 
     Its feed is stored shared, as for a subscription, and not polled for this. `queue` puts
-    the entry at the end of the queue; `inbox` leaves it new. Raises PlatformOffError.
+    the entry at the end of the queue; `inbox` leaves it new. Raises PlatformOffError, and
+    DiscoveryError for an entry an administrator removed.
     """
     with transaction.atomic():
         feed = store_found(item.found)
-        entry = Entry.objects.get(feed=feed, external_id=item.external_id)
+        entry = Entry.objects.filter(feed=feed, external_id=item.external_id).first()
+        if entry is None:
+            # An administrator removed it; store() skips a blocked entry.
+            raise DiscoveryError("not_found")
         # The receivers give the entry its state and tell the account's pages.
         user.saved.add(entry)
     if at == "queue":

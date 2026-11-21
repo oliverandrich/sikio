@@ -199,7 +199,7 @@ def _apple_item(found: Found, parts) -> Item:
     try:
         results = _json(f"{APPLE_ORIGIN}/lookup?{query}")["results"]
         guid = next(hit["episodeGuid"] for hit in results if str(hit.get("trackId")) == episode)
-    except (DiscoveryError, KeyError, TypeError, StopIteration) as error:
+    except (DiscoveryError, AttributeError, KeyError, TypeError, StopIteration) as error:
         raise DiscoveryError("not_found") from error
     held = external_id(str(guid))
     if not any(entry.external_id == held for entry in found.feed.entries):
@@ -309,7 +309,7 @@ def _linked_feeds(page: _Page, base: str) -> list[Found]:
     urls = list(candidates)[:MAX_CANDIDATES]
     # The candidates are fetched at once, so discovery waits for the slowest, not their sum.
     with ThreadPoolExecutor(max_workers=MAX_CANDIDATES) as pool:
-        answers = list(pool.map(refresh.poll, urls))
+        answers = list(pool.map(http.in_context(refresh.poll), urls))
     # Two links may lead to one feed, such as through a redirect; it is settled once.
     fetched: dict[str, tuple[str, refresh.Polled]] = {}
     for url, polled in zip(urls, answers, strict=True):
@@ -408,7 +408,7 @@ def _channel_feed(channel_id: str, picture: str | None = None) -> Found:
     else:
         # The page is read beside the feed fetch; neither waits for the other.
         with ThreadPoolExecutor(max_workers=1) as pool:
-            reading = pool.submit(_channel_picture, channel_id)
+            reading = pool.submit(http.in_context(_channel_picture), channel_id)
             found = fetch(feed_url)
             picture = reading.result()
     found.feed.icon_url = picture

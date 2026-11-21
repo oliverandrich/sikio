@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import json
+import time
 from datetime import timedelta
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
@@ -544,3 +545,17 @@ class ArtworkTaskTest(TestCase):
         self.stores()
         feed.refresh_from_db()
         self.assertEqual(feed.icon_url, "https://is1-ssl.mzstatic.com/600.jpg")
+
+
+class DeadlineTest(TestCase):
+    def test_a_page_s_feeds_are_fetched_within_the_callers_deadline(self):
+        from sikio.feeds import http
+        from tests.feed_fixtures import podcast
+
+        def handler(request):
+            time.sleep(0.1)
+            return httpx2.Response(200, text=podcast())
+
+        page_ = discovery._Page.read(page(alternate("https://example.org/feed.xml")).encode())
+        with feed_server(handler), http.deadline(0.05), self.assertRaises(DiscoveryError):
+            discovery._linked_feeds(page_, "https://example.org/show")
