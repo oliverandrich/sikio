@@ -48,7 +48,8 @@ class LiveListBrowserTest(LibraryBrowserTestCase):
         self.page.set_viewport_size(WIDE)
 
     def test_a_save_elsewhere_moves_the_rows_bar_and_time_left(self):
-        self.page.goto(self.url("/inbox/"))
+        # The start queues the entry, and the inbox would drop its row as it loads again.
+        self.page.goto(self.url("/all/"))
         self.wait_for_stream(self.user.pk)
         bar = self.page.locator(f"#progress-{self.one.pk}")
         expect(bar).to_be_hidden()

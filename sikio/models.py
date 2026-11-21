@@ -307,6 +307,8 @@ class Subscription(models.Model):
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="subscriptions")
     feed = models.ForeignKey(Feed, on_delete=models.CASCADE, related_name="subscriptions")
+    # django-types knows a foreign key's column only from an annotation.
+    feed_id: int
     # The account's own name for the feed; empty uses the feed's title.
     name = models.CharField(max_length=512, blank=True)
     paused = models.BooleanField(default=False)

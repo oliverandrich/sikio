@@ -9,6 +9,7 @@ from urllib.parse import urlsplit
 
 import structlog
 from django.utils import timezone
+from django.utils.translation import gettext as _
 
 from sikio.feeds import http, parser, store
 from sikio.feeds.parser import ParsedFeed
@@ -138,3 +139,23 @@ def _retry_after(response: http.Response) -> int | None:
     except TypeError, ValueError:
         return None
     return max(int((at - timezone.now()).total_seconds()), 0) if at.tzinfo else None
+
+
+def explain(reason: str) -> str:
+    """A failed poll's reason in words, for the account whose subscription it concerns; "" for
+    none."""
+    match reason:
+        case "":
+            return ""
+        case "InvalidFeedError" | "UnsupportedEncodingError":
+            return _("The address no longer serves a feed Sikio can read.")
+        case "gone":
+            return _("The address no longer exists on its server.")
+        case "TooLargeError":
+            return _("The feed is larger than Sikio reads.")
+        case "TooManyRedirectsError":
+            return _("The address redirects too often.")
+        case "UnsafeURLError":
+            return _("The address leads somewhere Sikio does not fetch from.")
+        case _:
+            return _("The server could not be reached. Sikio will try again.")

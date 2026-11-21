@@ -39,10 +39,11 @@ export function createReloader({ reload, blocked = () => false, later = setTimeo
   };
 }
 
-// A library page loads again in place; morphing keeps the scroll position, the focus and
-// unchanged elements. The header tells the view to answer an item that left with its list.
+// A page marked data-live-reload, such as a library page or the subscriptions, loads again in
+// place; morphing keeps the scroll position, the focus and unchanged elements. The header tells
+// the library to answer an item that left with its list.
 export function reloadPage() {
-  if (!document.getElementById("list-scroll")) return;
+  if (!document.querySelector("[data-live-reload]")) return;
   globalThis.htmx.ajax("GET", window.location.href, {
     target: "#page-content",
     select: "#page-content",

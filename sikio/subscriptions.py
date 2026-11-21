@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The account's subscriptions: their state, checks on request, pausing and the order.
+
+Editing and unsubscribing open the dialogs of the source's page, so this page holds none.
+A check runs as a task; the page shows it as pending until the task tells the account's pages
+to load again, through `sikio.live`.
+"""
+
+from dataclasses import dataclass
+from functools import cached_property
+from typing import cast
+
+from django.contrib.auth.decorators import login_required
+from django.http import Http404, HttpResponse, HttpResponseBadRequest
+from django.shortcuts import render
+from django.utils import timezone
+from django.utils.translation import gettext as _
+from django.views.decorators.http import require_http_methods
+
+from sikio import library, paths, pictures
+from sikio.feeds import refresh, store
+from sikio.forms import DELIVERIES
+from sikio.models import FeedKind, Subscription, SubscriptionOrder, User
+from sikio.views import HtmxHttpRequest
+
+
+# Each delivery's label, by its value.
+DELIVERED = {str(value): label for value, label in DELIVERIES}
+
+
+@dataclass(frozen=True)
+class Row:
+    """A subscription as the page lists it."""
+
+    subscription: Subscription
+
+    @cached_property
+    def name(self) -> str:
+        return str(self.subscription)
+
+    @cached_property
+    def feed(self):
+        return self.subscription.feed
+
+    @cached_property
+    def link(self) -> str:
+        return paths.source_path(self.feed.pk, self.name)
+
+    @cached_property
+    def picture(self) -> str:
+        icons = pictures.source_icons(self.feed)
+        return pictures.url(icons) if icons else ""
+
+    @cached_property
+    def address(self) -> str:
+        """The feed's URL without its scheme; the page shows it whole on hover."""
+        return self.feed.url.removeprefix("https://")
+
+    @cached_property
+    def kind(self) -> str:
+        return str(FeedKind(self.feed.kind).label)
+
+    @cached_property
+    def delivery(self) -> str:
+        return str(DELIVERED[self.subscription.delivery])
+
+    @cached_property
+    def problem(self) -> str:
+        return refresh.explain(self.feed.last_error)
+
+    @cached_property
+    def checking(self) -> bool:
+        """Whether a check is pending."""
+        return store.holds(self.feed.refresh_claimed_at, timezone.now())
+
+
+@require_http_methods(["GET", "POST"])
+@login_required
+def subscriptions_page(request: HtmxHttpRequest) -> HttpResponse:
+    """Lists the account's subscriptions; a POST runs `action` and shows the page again."""
+    user = cast(User, request.user)
+    notice = ""
+    if request.method == "POST":
+        try:
+            notice = _act(user, request.POST.get("action", ""), request.POST)
+        except Subscription.DoesNotExist:
+            raise Http404 from None
+        except ValueError:
+            return HttpResponseBadRequest()
+    subscriptions = list(Subscription.objects.filter(user=user).select_related("feed"))
+    if user.subscriptions_order == SubscriptionOrder.ADDED:
+        subscriptions.sort(key=lambda each: each.created_at, reverse=True)
+    else:
+        subscriptions.sort(key=lambda each: str(each).casefold())
+    context = {
+        "rows": [Row(each) for each in subscriptions],
+        "active": any(not each.paused for each in subscriptions),
+        "orders": SubscriptionOrder.choices,
+        "order": user.subscriptions_order,
+        "notice": notice,
+    }
+    return render(request, "subscriptions.html", context)
+
+
+def _act(user: User, action: str, data) -> str:
+    """Runs a POSTed action; returns a notice for the page, or "".
+
+    Raises ValueError for an unknown action or value, Subscription.DoesNotExist for another
+    account's subscription.
+    """
+    if action == "order":
+        order = data.get("order", "")
+        if order not in SubscriptionOrder.values:
+            raise ValueError(order)
+        user.subscriptions_order = order
+        user.save(update_fields=["subscriptions_order"])
+        return ""
+    if action == "refresh_all":
+        if library.refresh_all(user):
+            return ""
+        return _("Every active source was checked less than a minute ago.")
+    pk = data.get("subscription", "")
+    if not (pk.isascii() and pk.isdigit()):
+        raise ValueError(pk)
+    match action:
+        case "refresh":
+            if library.refresh(user, int(pk)):
+                return ""
+            return _("This source was checked less than a minute ago.")
+        case "pause" | "resume":
+            library.pause(user, int(pk), paused=action == "pause")
+            return ""
+        case _:
+            raise ValueError(action)

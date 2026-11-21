@@ -23,7 +23,7 @@
         <div class="flex items-center justify-between pb-1">
             <h2 id="subscriptions-heading"
                 class="flex min-h-7 items-center px-2.5 text-meta font-semibold tracking-wider text-muted uppercase">
-                {% translate "Subscriptions" %}
+                <a href="{% url 'subscriptions' %}" class="hover:text-ink">{% translate "Subscriptions" %}</a>
             </h2>
             <a id="sidebar-add"
                href="{% url 'add' %}"

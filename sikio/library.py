@@ -529,6 +529,37 @@ def unsubscribe(user: User, pk: int) -> None:
         subscription.delete()
 
 
+# A feed checked within this span is not checked again on request.
+RECHECK = timedelta(minutes=1)
+
+
+def refresh(user: User, pk: int) -> bool:
+    """Checks the feed of the account's subscription soon, unless it was checked just now or a
+    check is pending. Returns whether a check was queued.
+
+    Raises Subscription.DoesNotExist for another account's subscription.
+    """
+    subscription = Subscription.objects.get(user=user, pk=pk)
+    return bool(_queue_checks(user, Feed.objects.filter(pk=subscription.feed_id)))
+
+
+def refresh_all(user: User) -> int:
+    """Checks every feed of the account's unpaused subscriptions soon, as refresh() does one.
+
+    Returns how many checks were queued.
+    """
+    followed = Subscription.objects.filter(user=user, paused=False).values("feed")
+    return len(_queue_checks(user, Feed.objects.filter(pk__in=followed)))
+
+
+def _queue_checks(user: User, feeds: QuerySet[Feed]) -> list[int]:
+    """Claims the feeds not checked within RECHECK for checks that tell `user` when they end."""
+    # tasks imports this module through store's chain, so the import waits until here.
+    from sikio import tasks  # noqa: PLC0415
+
+    return tasks.claim(feeds.exclude(last_checked_at__gt=timezone.now() - RECHECK), user.pk)
+
+
 def pause(user: User, pk: int, *, paused: bool) -> None:
     """Pauses or resumes polling for the account's subscription."""
     subscription = Subscription.objects.get(user=user, pk=pk)

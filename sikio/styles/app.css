@@ -507,3 +507,8 @@ html { background-color: var(--color-ground); color-scheme: light dark; }
 #add-result:has(#kind-video:checked) #add-found > li:not([data-kind="video"]) {
   display: none;
 }
+
+/* An icon button in a row of the subscriptions page. */
+@utility row-action {
+  @apply flex size-11 items-center justify-center rounded-control text-muted hover:bg-ground hover:text-ink focus-visible:outline-2 focus-visible:outline-accent sm:size-9;
+}

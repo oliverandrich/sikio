@@ -177,6 +177,11 @@ Each row carries a token signed by `django.core.signing` with its feed's URL, al
 Subscribing fetches the feed again through it; the signature keeps a client from tying a link of its choice to a feed.
 Every row opens the one dialog through an invoker command, `command="show-modal"`.
 `assets/js/subscribe.mjs` gives the dialog the row's token and title from the `command` event's source.
+`/subscriptions/` lists the account's subscriptions; see `sikio.subscriptions`.
+Editing and unsubscribing open the dialogs of the source's page, through `?dialog=`.
+`library.refresh()` and `refresh_all()` claim feeds not checked within a minute and queue `refresh_feed`.
+The task names the account that asked, whose pages load again when the check ends.
+`refresh.explain()` puts a failed poll's reason in words, for this page and the sidebar.
 The library's URLs end in a slash; `sikio.paths.library_path()` builds them, and its converters read them.
 Feeds, tags and items appear as their id and a title slug; reading takes the id only.
 A list loads `sikio.rows.BATCH` rows at a time; `rows.py` adds the date headings of `date_groups.py`.
@@ -343,7 +348,7 @@ It calls `live.changed()` when an entry's status or queue rank changed, and on e
 Modules that `sikio.live` imports, such as `library` and `store`, send the signal `sikio.signals.library_changed` instead.
 Receivers in `sikio/receivers.py` call it for subscriptions, tags, saved and starred entries, the admin included.
 `store.deliver()` tells every account that received new entries; `store.remove_entries()` every account that held them.
-`assets/js/live.mjs` loads a library page again on `library-changed`, swapping `#page-content` with `outerMorph`.
+`assets/js/live.mjs` loads a page marked `data-live-reload` again on `library-changed`, swapping `#page-content` with `outerMorph`.
 The first change reloads at once; changes within the next second reload once after it.
 An open dialog or a focused field in `#page-content` holds the reload until it closes or loses the focus.
 One transaction tells each account once, however many receivers call `live.changed()`.

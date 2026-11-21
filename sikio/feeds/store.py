@@ -112,6 +112,11 @@ def unclaimed(field: str, now: datetime) -> Q:
     return Q(**{f"{field}__isnull": True}) | Q(**{f"{field}__lt": now - CLAIM_TIMEOUT})
 
 
+def holds(claimed_at: datetime | None, now: datetime) -> bool:
+    """Whether a claim made at `claimed_at` still holds, as unclaimed() decides for rows."""
+    return claimed_at is not None and claimed_at >= now - CLAIM_TIMEOUT
+
+
 def _upsert_feed(parsed: ParsedFeed, now: datetime, etag: str, last_modified: str) -> Feed:
     feed = Feed(
         etag=etag,

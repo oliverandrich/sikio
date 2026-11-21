@@ -5,6 +5,7 @@ from django.db.models.functions import Lower
 from django.utils.translation import gettext_lazy as _
 
 from sikio import library, paths, pictures
+from sikio.feeds import refresh
 from sikio.library import Filters
 from sikio.models import Subscription, SubscriptionsShown, Tag, User
 
@@ -108,7 +109,7 @@ def sidebar(user: User, filters: Filters | None, counts: library.Tally) -> dict:
                 "url": paths.source_path(feed.pk, name),
                 "count": count,
                 "active": active,
-                "problem": feed.last_error,
+                "problem": refresh.explain(feed.last_error),
             }
         )
     return {

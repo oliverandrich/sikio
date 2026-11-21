@@ -5,7 +5,8 @@ import httpx2
 from django.urls import reverse
 from playwright.sync_api import expect
 
-from sikio.models import Subscription, User
+from sikio import library
+from sikio.models import Feed, Subscription, User
 from tests.feed_fixtures import podcast
 from tests.test_feeds_discovery import serve
 from tests.utils import feed_server
@@ -100,3 +101,26 @@ class AddSourceBrowserTest(LibraryBrowserTestCase):
             self.page.locator("dialog[open] button:not([type])").click()
             expect(self.page.locator("#page-content h1")).to_contain_text("Late Hours")
         self.assertTrue(Subscription.objects.filter(user=self.user, feed__url=feed).exists())
+
+
+class SubscriptionsBrowserTest(LibraryBrowserTestCase):
+    def setUp(self):
+        super().setUp()
+        self.page.set_viewport_size(WIDE)
+        self.subscription = Subscription.objects.get(user=self.user, feed=self.feed)
+        self.row = self.page.locator(f"#subscription-{self.subscription.pk}")
+
+    def test_a_check_clears_the_feeds_problem(self):
+        Feed.objects.filter(pk=self.feed.pk).update(last_error="gone")
+        with serve({self.feed.url: podcast()}):
+            self.page.goto(self.url("/subscriptions/"))
+            expect(self.row).to_contain_text("no longer exists")
+            self.row.get_by_role("button", name="Check now").click()
+            expect(self.row).not_to_contain_text("no longer exists")
+        self.assertEqual(Feed.objects.get(pk=self.feed.pk).last_error, "")
+
+    def test_pausing_elsewhere_shows_on_the_page(self):
+        self.page.goto(self.url("/subscriptions/"))
+        self.wait_for_stream(self.user.pk)
+        library.pause(self.user, self.subscription.pk, paused=True)
+        expect(self.row).to_contain_text("Polling paused")

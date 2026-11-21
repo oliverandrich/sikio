@@ -7,12 +7,12 @@ from functools import partial
 from crontask import cron
 from django.core.management import call_command
 from django.db import transaction
-from django.db.models import Case, Exists, F, OuterRef, Q, URLField, Value, When
+from django.db.models import Case, Exists, F, OuterRef, Q, QuerySet, URLField, Value, When
 from django.tasks import DEFAULT_TASK_BACKEND_ALIAS, task, task_backends
 from django.utils import timezone
 from django_tasks_db import DatabaseBackend
 
-from sikio import pictures
+from sikio import live, pictures
 from sikio.feeds import discovery, refresh, store
 from sikio.models import Feed, Subscription
 
@@ -58,36 +58,49 @@ def claim_due_feeds() -> None:
     A feed is stored once, so it is fetched once, however many accounts subscribe to it.
     """
     now = timezone.now()
+    # Due within the next minute, so a check is not put off by a full interval.
+    claim(
+        active_feeds().filter(
+            Q(next_check_at__isnull=True) | Q(next_check_at__lte=now + timedelta(minutes=1))
+        )
+    )
+
+
+def claim(feeds: QuerySet[Feed], asked_by: int | None = None) -> list[int]:
+    """Claims the unclaimed `feeds` and queues one refresh_feed each; returns their ids.
+
+    Another claim of a feed, such as by a second scheduler run, skips it. `asked_by` is the
+    account that asked for the checks.
+    """
+    now = timezone.now()
     with transaction.atomic():
         due = list(
-            active_feeds()
-            .filter(
-                # Due within the next minute, so a check is not put off by a full interval.
-                Q(next_check_at__isnull=True) | Q(next_check_at__lte=now + timedelta(minutes=1)),
-                store.unclaimed("refresh_claimed_at", now),
-            )
-            # A second scheduler run skips the feeds this one holds.
+            feeds.filter(store.unclaimed("refresh_claimed_at", now))
             .select_for_update(skip_locked=True)
             .values_list("pk", flat=True)
         )
         Feed.objects.filter(pk__in=due).update(refresh_claimed_at=now)
         # After the commit, so an immediate task backend does not run inside the row locks.
         for feed_id in due:
-            transaction.on_commit(partial(refresh_feed.enqueue, feed_id))
+            transaction.on_commit(partial(refresh_feed.enqueue, feed_id, asked_by))
+    return due
 
 
 @task
-def refresh_feed(feed_id: int) -> None:
+def refresh_feed(feed_id: int, asked_by: int | None = None) -> None:
     """Refreshes a claimed feed and releases its claim.
 
     It refreshes nothing when every subscription was paused or removed while the task waited.
-    A failed fetch sets the feed's next check, so the task itself is never retried.
+    A failed fetch sets the feed's next check, so the task itself is never retried. `asked_by`
+    is the account that asked for the check; its pages load again when the check ends.
     """
     try:
         if feed := active_feeds().filter(pk=feed_id).first():
             refresh.refresh(feed)
     finally:
         Feed.objects.filter(pk=feed_id).update(refresh_claimed_at=None)
+        if asked_by is not None:
+            live.changed([asked_by])
 
 
 @task

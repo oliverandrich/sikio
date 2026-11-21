@@ -745,8 +745,9 @@ class KeysBrowserTest(PlayerBrowserTestCase):
     def playing_paused(self) -> None:
         self.play(self.one)
         self.pause()
-        # The keys go to the page, not to the button that has the focus.
-        self.page.locator("h2").first.click()
+        # The keys go to the page, not to the button that has the focus. The list's title is
+        # no link, unlike the sidebar's headings.
+        self.page.locator("#page-content h1").first.click()
 
     def test_p_plays_the_detail_without_a_player_and_then_pauses_and_plays(self):
         self.page.goto(self.url(f"/queue/{self.one.pk}/"))
