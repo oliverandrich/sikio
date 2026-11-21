@@ -4,3 +4,5 @@ docker/Dockerfile
 .venv
 justfile
 tests
+# Documentation and local notes do not belong in the image.
+docs

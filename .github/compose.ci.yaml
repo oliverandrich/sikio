@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Runs docs/compose.yaml in CI with the image the job just built instead of the published one.
+services:
+  web:
+    image: sikio:ci
+  worker:
+    image: sikio:ci
+  scheduler:
+    image: sikio:ci

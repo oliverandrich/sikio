@@ -86,3 +86,7 @@ assets/css/tailwind.css
 
 # Picture cache in DEBUG
 /cache/
+
+# Secrets of a compose example run from docs/
+docs/.env
+docs/sikio.env

@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Sikio beside a shared PostgreSQL server and caddy-docker-proxy. The networks `db` and `caddy`
+# exist already. The database password goes into a URL, so use letters and digits only. Caddy
+# reads the labels of the web service and reaches it on the `caddy` network, so no port is
+# published. The worker and the scheduler need the database only.
+x-sikio: &sikio
+  image: ghcr.io/oliverandrich/sikio:0.10
+  restart: unless-stopped
+  env_file: sikio.env
+  environment:
+    SITE_URL: https://sikio.example.org
+    ALLOWED_HOSTS: sikio.example.org
+    DATABASE_URL: postgres://sikio:${SIKIO_DB_PASSWORD:?set SIKIO_DB_PASSWORD}@postgres/sikio
+  volumes:
+    - sikio-data:/data
+  networks: [db]
+
+services:
+  web:
+    <<: *sikio
+    command: web
+    labels:
+      caddy: sikio.example.org
+      caddy.reverse_proxy: "{{upstreams 8000}}"
+    networks: [db, caddy]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready')"]
+      interval: 10s
+      start_period: 30s
+
+  worker:
+    <<: *sikio
+    command: worker
+    depends_on:
+      web:
+        condition: service_healthy
+
+  scheduler:
+    <<: *sikio
+    command: scheduler
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  sikio-data:
+
+networks:
+  db:
+    external: true
+  caddy:
+    external: true

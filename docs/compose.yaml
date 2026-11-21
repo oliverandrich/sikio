@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Sikio with its own PostgreSQL. Copy it next to a sikio.env that holds SECRET_KEY and a .env that
+# holds POSTGRES_PASSWORD, and adjust the host name. The password goes into a URL, so use letters
+# and digits only. Caddy on the host terminates TLS and forwards to 127.0.0.1:8000; see
+# docs/Caddyfile.
+x-sikio: &sikio
+  image: ghcr.io/oliverandrich/sikio:0.10
+  restart: unless-stopped
+  env_file: sikio.env
+  environment:
+    SITE_URL: https://sikio.example.org
+    ALLOWED_HOSTS: sikio.example.org
+    DATABASE_URL: postgres://sikio:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db/sikio
+  volumes:
+    - sikio-data:/data
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sikio
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: sikio
+    volumes:
+      # PostgreSQL 18 keeps its data in a versioned directory below this mount.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: on first start a temporary server listens on the socket alone, then restarts.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "sikio", "-d", "sikio"]
+      interval: 5s
+      retries: 10
+
+  # The web process migrates the database as it starts, so the others wait for it.
+  web:
+    <<: *sikio
+    command: web
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready')"]
+      interval: 10s
+      start_period: 30s
+
+  worker:
+    <<: *sikio
+    command: worker
+    depends_on:
+      web:
+        condition: service_healthy
+
+  scheduler:
+    <<: *sikio
+    command: scheduler
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  # The picture cache. Sikio downloads a missing picture again, so it needs no backup.
+  sikio-data:
+  postgres-data:

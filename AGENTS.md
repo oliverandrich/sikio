@@ -549,6 +549,9 @@ Deployments run behind Caddy, which terminates TLS and compresses responses.
 Outside `DEBUG` Sikio trusts `X-Forwarded-Proto` (`SECURE_PROXY_SSL_HEADER`), so the proxy must be the only way in.
 Without it, the CSRF check refuses every POST from the browser's https origin.
 Cookies are `Secure` and plain HTTP redirects to HTTPS; `SECURE_HSTS_SECONDS` (default 0) is the operator's choice.
+`docs/compose.yaml` runs web, worker, scheduler and PostgreSQL; `docs/compose.caddy-docker-proxy.yaml` joins shared networks.
+CI starts `docs/compose.yaml` with the built image and checks health, the sign-in page, `claim`, worker and scheduler.
+A version tag such as `v0.10.0` publishes the image to `ghcr.io/oliverandrich/sikio` for amd64 and arm64.
 The build skips the system checks, since they need runtime settings such as `SITE_URL`.
 The test runner sets a picture directory and no HTTPS redirect, so the suite runs without `.env` as in CI.
 Outside `DEBUG`, granian serves `STATIC_ROOT` itself with a one-year cache.

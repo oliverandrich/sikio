@@ -71,6 +71,29 @@ jobs:
       - uses: docker/build-push-action@v7
         with:
           file: docker/Dockerfile
-          push: false
+          load: true
+          tags: sikio:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
+      # Runs the documented compose example with the built image, as an operator would.
+      - name: Start the compose example
+        working-directory: docs
+        run: |
+          echo "SECRET_KEY=$(openssl rand -base64 48)" > sikio.env
+          echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)" > .env
+          docker compose -f compose.yaml -f ../.github/compose.ci.yaml up --detach --wait
+      - name: Smoke test
+        working-directory: docs
+        run: |
+          compose="docker compose -f compose.yaml -f ../.github/compose.ci.yaml"
+          curl --fail --silent http://127.0.0.1:8000/health/ready
+          # Caddy sends X-Forwarded-Proto; without it, Sikio redirects to https.
+          curl --fail --silent --output /dev/null \
+            --header "Host: sikio.example.org" --header "X-Forwarded-Proto: https" \
+            http://127.0.0.1:8000/login/
+          $compose exec -T web python manage.py claim | grep --quiet "/invite/#"
+          test "$($compose ps --status running --quiet worker scheduler | wc -l)" -eq 2
+      - name: Show the logs
+        if: failure()
+        working-directory: docs
+        run: docker compose -f compose.yaml -f ../.github/compose.ci.yaml logs

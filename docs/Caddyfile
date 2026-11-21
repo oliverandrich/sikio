@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Caddy on the host in front of docs/compose.yaml. Caddy obtains the certificate, redirects HTTP
+# to HTTPS and sets X-Forwarded-Proto, which Sikio trusts. It passes server-sent events through
+# without buffering on its own.
+sikio.example.org {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8000
+}

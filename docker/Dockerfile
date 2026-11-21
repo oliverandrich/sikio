@@ -62,6 +62,12 @@ FROM linux-base AS webapp
 # Create a non-root user
 RUN useradd -m appuser
 
+# The picture cache lives outside the image, so a new release keeps it. A named volume mounted
+# here takes the directory's owner on first use, so the non-root user can write to it.
+ENV PICTURE_CACHE_DIR=/data/pictures
+RUN mkdir -p /data/pictures && chown -R appuser:appuser /data
+VOLUME /data
+
 # Copy python, virtual env and static assets
 COPY --from=builder-base $UV_PYTHON_INSTALL_DIR $UV_PYTHON_INSTALL_DIR
 COPY --from=builder-base $UV_PROJECT_ENVIRONMENT $UV_PROJECT_ENVIRONMENT
