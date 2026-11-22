@@ -88,7 +88,7 @@ It defaults to the upstream repository; a deployment of modified code sets its o
 `sikio.E004` refuses anything but an absolute http or https URL.
 `PEERTUBE_SEARCH_URL` (default Sepia Search) is the index `/add/` asks for PeerTube channels and videos.
 `sikio.E008` refuses anything but an https origin without port or path.
-`MEDIATHEK_URL` (default the public MediathekViewWeb) is the instance asked for Mediathek feeds.
+`MEDIATHEK_URL` (default the public MediathekViewWeb) is the instance asked for Mediathek feeds and searches.
 `sikio.E009` refuses it like `sikio.E008`.
 `ACCOUNT_IDENTITY` is `username` (default) or `email`; `sikio.E005` refuses anything else.
 It names accounts or addresses them; choose it before the first account exists.
@@ -212,7 +212,13 @@ It extends `member.html` for a signed-in account and `base.html` otherwise, such
 Each control posts itself on change, and the server saves the field `HX-Source` names.
 `/add/` adds a source from a pasted link or a search; see `sikio.sources`. `?url=` looks a link up at once.
 Discovery runs inside the request; the page keeps nothing on the server.
-A term searches Apple Podcasts, YouTube's and PeerTube's channels and videos at once, for at most five seconds.
+A term searches Apple Podcasts, YouTube's and PeerTube's channels and videos and the Mediathek at once, for at most five seconds.
+Kinds that share a search function ask it once; `discovery.mediathek_search()` returns series and programmes.
+A Mediathek series hit names the series feed, `!channel #topic,words` with 20 programmes.
+Subscribing with every present item runs `discovery.fetch(whole=True)`: one page of `MEDIATHEK_WHOLE` programmes.
+A programme's row saves it alone; its token carries the programme, since the search cannot find it again.
+`discovery.mediathek_item()` turns it into an entry of its series without a fetch, a `preview`.
+The row's answer replaces its form alone, through the partial `add_source.html#saved-row`.
 A PeerTube hit names a channel's page, not its feed; its token carries `page`.
 Subscribing then runs `discovery.peertube_page()`, which takes only a PeerTube feed on the page's host.
 The page then stays as the feed's alias.
@@ -519,6 +525,8 @@ Until Sikio plays video files, a Mediathek entry's MP4 plays in the audio face.
 A poll replaces title, media, audio and embed URLs, video id and date (`store.REPLACED`).
 An empty value leaves any other stored field as it is.
 It writes only entries whose values changed, and never clears the Shorts flag.
+With `backfill`, such as a longer page of a series, subscribers receive only entries newer than the newest stored.
+A `preview`, built without a fetch, backfills too and leaves a known feed's title, validators and schedule.
 New entries reach subscriptions with `queue` or `skip` delivery in the same transaction.
 `store.lock_queue()` locks the account row; take it before computing a queue rank.
 Every entry an account sees has a `PlaybackState`; `library.tally()` counts unfinished entries from these states alone.
@@ -554,7 +562,7 @@ The `@cron` task `sync_hub` runs hourly: it asks the hub for new and due subscri
 The hub verifies at `GET /websub/<token>` and pushes signed `POST`s there; a push only brings the next check forward.
 A push during a running refresh leaves the feed due, through `HubSubscription.announced_at`.
 A feed whose hub announces videos is checked once a day; while an announced video is missing, at the base interval.
-`http.post()` sends the hub's form with the same address checks as `get()` and follows no redirect.
+`http.post()` sends a form or JSON with the same address checks as `get()` and follows no redirect.
 `sikio.feeds.chapters.load()` fetches a chapters file on first use and keeps the result on the entry.
 The detail renders without a pending file; `#item-reading` then loads it with `?part=reading`.
 A failed fetch is not kept; the cache holds the next attempt back for an hour.

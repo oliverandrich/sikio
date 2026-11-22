@@ -133,6 +133,59 @@ class AddSourceBrowserTest(LibraryBrowserTestCase):
         feed = Subscription.objects.get(user=self.user, feed__url=PEERTUBE_FEED_URL).feed
         self.assertEqual(feed.kind, "peertube")
 
+    def test_a_mediathek_programme_saves_in_its_row_and_its_series_subscribes(self):
+        from tests.feed_fixtures import mediathek
+        from tests.feed_fixtures import (
+            MAUS_SERIES,
+            MEDIATHEK_PUBLIC,
+            mediathek_results,
+            programme,
+        )
+
+        self.page.set_viewport_size(WIDE)
+        routes = {
+            f"{MEDIATHEK_PUBLIC}/api/query": mediathek_results(programme()),
+            MAUS_SERIES.split("?")[0]: mediathek(),
+        }
+        with serve(routes):
+            self.page.goto(self.url("/add/"))
+            self.page.fill("#add-q", "maus")
+            self.page.click("#add-form button")
+            expect(self.page.locator("#add-found > li")).to_have_count(2)
+            self.page.click("label[for=kind-mediathek-programme]")
+            visible = self.page.locator("#add-found > li:visible")
+            expect(visible).to_have_count(1)
+            visible.get_by_role("button", name="To the queue").click()
+            expect(visible.get_by_role("status")).to_contain_text("to the queue")
+            # The list stays, so another programme or the series can follow.
+            expect(self.page.locator("#add-found > li")).to_have_count(2)
+            self.page.click("label[for=kind-mediathek-series]")
+            series = self.page.locator('#add-found > li[data-kind="mediathek-series"]')
+            series.locator("button[command=show-modal]").click()
+            self.page.locator("dialog[open] button:not([type])").click()
+            expect(self.page.locator("#page-content h1")).to_contain_text(
+                "Die Sendung mit der Maus"
+            )
+        self.assertEqual(self.user.saved.get().title, "Sachgeschichte: Immer geradeaus")
+        self.assertTrue(Subscription.objects.filter(user=self.user, feed__url=MAUS_SERIES).exists())
+
+    def test_a_mediathek_programme_row_fits_a_phone(self):
+        from tests.feed_fixtures import MEDIATHEK_PUBLIC, mediathek_results, programme
+
+        self.page.set_viewport_size(PHONE)
+        with serve({f"{MEDIATHEK_PUBLIC}/api/query": mediathek_results(programme())}):
+            self.page.goto(self.url("/add/"))
+            self.page.fill("#add-q", "maus")
+            self.page.click("#add-form button")
+            row = self.page.locator('#add-found > li[data-kind="mediathek-programme"]')
+            self.page.click("label[for=kind-mediathek-programme]")
+            expect(row.get_by_role("button", name="To the queue")).to_be_visible()
+        fits = row.evaluate("row => row.scrollWidth <= row.clientWidth")
+        self.assertTrue(fits)
+        self.assertLessEqual(
+            self.page.evaluate("document.documentElement.scrollWidth"), PHONE["width"]
+        )
+
 
 class SubscriptionsBrowserTest(LibraryBrowserTestCase):
     def setUp(self):

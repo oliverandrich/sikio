@@ -16,6 +16,8 @@ from sikio.feeds.discovery import DiscoveryError, Found
 from sikio.feeds.parser import ParsedFeed
 from sikio.models import DescriptionFormat, Feed, FeedKind
 from tests.feed_fixtures import (
+    MAUS_SERIES,
+    MEDIATHEK_PUBLIC,
     MEDIATHEK_FEED_URL,
     PODCAST_PAGE,
     PEERTUBE_EMBED,
@@ -24,8 +26,10 @@ from tests.feed_fixtures import (
     PEERTUBE_WATCH,
     YOUTUBE_FEED_URL,
     YOUTUBE_SHORTS_URL,
+    mediathek_results,
     mediathek,
     peertube,
+    programme,
     podcast,
     podcast_naming,
     youtube,
@@ -413,6 +417,123 @@ class MediathekTest(TestCase):
         self.assertEqual(found.feed.url, MEDIATHEK_FEED_URL)
         self.assertEqual(found.feed.kind, FeedKind.MEDIATHEK)
         self.assertEqual(found.aliases, ())
+
+
+class MediathekSearchTest(TestCase):
+    def search(self, reply, requested: list | None = None):
+        def handler(request):
+            if requested is not None:
+                requested.append((str(request.url), json.loads(request.content)))
+            if isinstance(reply, httpx2.Response):
+                return reply
+            return httpx2.Response(200, text=json.dumps(reply))
+
+        with feed_server(handler):
+            return discovery.mediathek_search("maus")
+
+    def test_asks_for_one_page_of_titles_and_topics_newest_first(self):
+        requested: list = []
+        self.search(mediathek_results(), requested)
+        [(url, query)] = requested
+        self.assertEqual(url, f"{MEDIATHEK_PUBLIC}/api/query")
+        self.assertEqual(query["queries"], [{"fields": ["title", "topic"], "query": "maus"}])
+        self.assertEqual((query["sortBy"], query["sortOrder"]), ("timestamp", "desc"))
+        self.assertEqual((query["offset"], query["size"], query["future"]), (0, 75, False))
+
+    @override_settings(MEDIATHEK_URL="https://mvw.example.org")
+    def test_asks_the_configured_instance(self):
+        requested: list = []
+        self.search(mediathek_results(), requested)
+        self.assertEqual(requested[0][0], "https://mvw.example.org/api/query")
+
+    def test_finds_a_series_and_its_programme(self):
+        series, found = self.search(mediathek_results(programme()))
+        self.assertEqual(series.kind, "mediathek-series")
+        self.assertEqual(
+            (series.url, series.title), (MAUS_SERIES, "Die Sendung mit der Maus · ARD")
+        )
+        self.assertEqual(series.author, "Sachgeschichte: Immer geradeaus")
+        self.assertEqual(found.kind, "mediathek-programme")
+        self.assertEqual(found.url, MAUS_SERIES)
+        self.assertEqual(found.title, "Sachgeschichte: Immer geradeaus")
+        self.assertEqual(found.author, "Die Sendung mit der Maus · ARD")
+        assert found.programme is not None
+        self.assertEqual(found.programme.media_url, "https://ard.example.org/maus/1-hd.mp4")
+
+    def test_one_series_holds_its_programmes_in_order(self):
+        hits = mediathek_results(
+            programme(),
+            programme(id="2", title="Lachgeschichte", url_website="https://ard.example.org/2"),
+            programme(id="3", channel="WDR", topic="Quarks", title="Quarks", url_website=""),
+        )
+        found = self.search(hits)
+        self.assertEqual(
+            [(hit.kind, hit.title) for hit in found],
+            [
+                ("mediathek-series", "Die Sendung mit der Maus · ARD"),
+                ("mediathek-series", "Quarks · WDR"),
+                ("mediathek-programme", "Sachgeschichte: Immer geradeaus"),
+                ("mediathek-programme", "Lachgeschichte"),
+                ("mediathek-programme", "Quarks"),
+            ],
+        )
+
+    def test_a_programme_without_topic_belongs_to_its_channel_alone(self):
+        [found] = self.search(mediathek_results(programme(topic="")))
+        self.assertEqual(found.kind, "mediathek-programme")
+        self.assertEqual(
+            found.url, f"{MEDIATHEK_PUBLIC}/feed?everywhere=false&future=false&query=%21ARD&size=20"
+        )
+        self.assertEqual(found.author, "ARD")
+
+    def test_leaves_out_variants_copies_and_programmes_without_an_https_file(self):
+        hits = mediathek_results(
+            programme(title="Sachgeschichte (Audiodeskription)", id="a"),
+            programme(id="geo", url_video_hd="https://ard.example.org/geo/1.mp4"),
+            programme(),
+            programme(
+                id="h", title="Nur http", url_video="http://a.example.org/1.mp4", url_video_hd=None
+            ),
+            programme(id="x", title=5),
+            "x",
+        )
+        found = [hit for hit in self.search(hits) if hit.kind == "mediathek-programme"]
+        self.assertEqual([hit.title for hit in found], ["Sachgeschichte: Immer geradeaus"])
+        assert found[0].programme is not None
+        self.assertEqual(found[0].programme.media_url, "https://ard.example.org/maus/1-hd.mp4")
+
+    def test_a_failed_search_is_unavailable(self):
+        for reply in (httpx2.Response(500), {"result": 5}, ["x"]):
+            with self.subTest(reply=reply), self.assertRaises(DiscoveryError) as raised:
+                self.search(reply)
+            self.assertEqual(raised.exception.reason, "mediathek_unavailable")
+
+    def test_a_programme_becomes_an_item_of_its_series(self):
+        [_series, found] = self.search(mediathek_results(programme()))
+        assert found.programme is not None
+        item = discovery.mediathek_item(found.programme)
+        self.assertEqual(item.found.feed.url, MAUS_SERIES)
+        self.assertEqual(item.found.feed.kind, FeedKind.MEDIATHEK)
+        self.assertEqual(item.found.feed.title, "Die Sendung mit der Maus · ARD")
+        entry = item.entry
+        # The id the series' feed gives the same programme.
+        self.assertEqual(
+            entry.external_id,
+            "https://www.ardmediathek.de/video/maus-1 Sachgeschichte: Immer geradeaus",
+        )
+        self.assertEqual(entry.media_url, "https://ard.example.org/maus/1-hd.mp4")
+        self.assertEqual(entry.published_at, datetime(2026, 10, 4, 7, 30, tzinfo=UTC))
+        self.assertEqual((entry.duration, entry.description_format), (1800, DescriptionFormat.TEXT))
+        self.assertEqual(entry.description, "Wie fährt ein Zug geradeaus?")
+
+    def test_a_whole_series_is_fetched_once_with_a_hundred_programmes(self):
+        requested: list = []
+        with serve({MAUS_SERIES.split("?")[0]: mediathek()}, requested):
+            found = discovery.fetch(MAUS_SERIES, whole=True)
+        self.assertEqual(parse_qs(urlsplit(requested[0]).query)["size"], ["100"])
+        # Its refreshes ask for the stored page, without the validators of this one.
+        self.assertEqual(found.feed.url, MAUS_SERIES)
+        self.assertEqual((found.etag, found.last_modified), ("", ""))
 
 
 class PeerTubeTest(TestCase):

@@ -655,7 +655,12 @@ def store_found(found: Found, *, platform: bool = True) -> Feed:
     if platform and not getattr(Platforms.load(), parsed.kind):
         raise PlatformOffError(parsed.kind)
     return store.store(
-        parsed, aliases=found.aliases, etag=found.etag, last_modified=found.last_modified
+        parsed,
+        aliases=found.aliases,
+        etag=found.etag,
+        last_modified=found.last_modified,
+        backfill=found.backfill,
+        preview=found.preview,
     ).feed
 
 

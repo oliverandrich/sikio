@@ -253,12 +253,21 @@ def get(
     raise TooManyRedirectsError(url)
 
 
-def post(url: str, form: Mapping[str, str], *, timeout: float | None = None) -> Response:
-    """Posts `form` to `url` and returns the answer. A redirect is returned, not followed:
-    a redirected POST would arrive without its body."""
+def post(
+    url: str,
+    form: Mapping[str, str] | None = None,
+    *,
+    json: object = None,
+    max_bytes: int = MAX_BYTES,
+    timeout: float | None = None,
+) -> Response:
+    """Posts `form`, or `json` as JSON, to `url` and returns the answer.
+
+    A redirect is returned, not followed: a redirected POST would arrive without its body.
+    """
     deadline = time.monotonic() + (math.inf if timeout is None else timeout)
     deadline = min(deadline, _DEADLINE.get())
-    return _fetch(normalize(url), {}, MAX_BYTES, deadline, form=form)
+    return _fetch(normalize(url), {}, max_bytes, deadline, form=form, json=json, post=True)
 
 
 def _fetch(
@@ -268,6 +277,8 @@ def _fetch(
     deadline: float,
     *,
     form: Mapping[str, str] | None = None,
+    json: object = None,
+    post: bool = False,
 ) -> Response:
     started = time.monotonic()
     deadline = min(started + RESPONSE_TIMEOUT, deadline)
@@ -276,9 +287,10 @@ def _fetch(
         raise UnavailableError("timeout")
     try:
         with client().stream(
-            "GET" if form is None else "POST",
+            "POST" if post else "GET",
             url,
             data=form,
+            json=json,
             headers={"User-Agent": USER_AGENT, **headers, "Accept-Encoding": "identity"},
             timeout=httpx2.Timeout(min(left, READ_TIMEOUT), connect=min(left, CONNECT_TIMEOUT)),
         ) as answer:

@@ -11,6 +11,7 @@ cannot play them.
 import hashlib
 import re
 from collections.abc import Callable, Iterable
+from typing import Protocol
 from dataclasses import dataclass, field
 from itertools import islice
 from datetime import UTC, datetime
@@ -211,7 +212,7 @@ def _mediathek(channel: Element, items: list[Element], url: str) -> ParsedFeed:
         kind=FeedKind.MEDIATHEK,
         ttl=_ttl(channel),
         # Every item is read: a later item may be the open copy of an earlier one.
-        entries=_one_per_programme(entries)[:MAX_ENTRIES],
+        entries=one_per_programme(entries)[:MAX_ENTRIES],
     )
 
 
@@ -240,8 +241,7 @@ def _mediathek_entry(item: Element) -> ParsedEntry | None:
     page = _page(item, MEDIATHEK_PUBLIC, "websiteUrl")
     notes, kind = _notes(item, [("description", DescriptionFormat.TEXT)])
     return ParsedEntry(
-        # MediathekViewWeb's guid changes between fetches. A page may hold several programmes.
-        external_id=external_id(f"{page} {title}" if page else guid),
+        external_id=mediathek_id(page, title, guid),
         title=title,
         media_url=media_url,
         page_url=page,
@@ -253,13 +253,31 @@ def _mediathek_entry(item: Element) -> ParsedEntry | None:
     )
 
 
-def _one_per_programme(entries: Iterable[ParsedEntry]) -> list[ParsedEntry]:
+def mediathek_id(page: str, title: str, guid: str) -> str:
+    """A programme's external id: its page and title, else MediathekViewWeb's guid.
+
+    The guid changes between fetches. A page may hold several programmes.
+    """
+    return external_id(f"{page} {title}" if page else guid)
+
+
+class Copy(Protocol):
+    """A copy of a programme, in a feed or in a search."""
+
+    @property
+    def external_id(self) -> str: ...
+
+    @property
+    def media_url(self) -> str: ...
+
+
+def one_per_programme[T: Copy](entries: Iterable[T]) -> list[T]:
     """One copy of each programme in the order of its first copy, the open one if any.
 
     MediathekViewWeb lists a copy blocked outside Germany, Austria or Switzerland beside the open
     one. Both carry the same external id.
     """
-    kept: dict[str, ParsedEntry] = {}
+    kept: dict[str, T] = {}
     for entry in entries:
         first = kept.get(entry.external_id)
         if first is None or (

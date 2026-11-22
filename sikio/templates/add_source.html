@@ -7,6 +7,44 @@
 {% endcomment %}
 {% block title %}{% translate "Add a source" %}{% endblock %}
 
+{% partialdef save-form %}
+    {% comment %}
+        Saves `token`'s item without a subscription. In a search's row (`in_row`) the answer
+        replaces this form alone, so the list stays.
+    {% endcomment %}
+    <form method="post"
+          action="{% url 'add' %}"
+          hx-post="{% url 'add' %}"
+          {% if in_row %}hx-target="this" hx-swap="outerHTML"{% else %}hx-target="#add-result" hx-swap="innerHTML"{% endif %}
+          class="flex shrink-0 gap-2">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="save">
+        <input type="hidden" name="token" value="{{ token }}">
+        {% if in_row %}<input type="hidden" name="in" value="row">{% endif %}
+        <button name="at"
+                value="inbox"
+                class="rounded-control border border-line px-3 py-1.5 text-label font-semibold">
+            {% translate "To the inbox" %}
+        </button>
+        <button name="at"
+                value="queue"
+                class="rounded-control bg-accent px-3 py-1.5 text-label font-semibold text-on-accent">
+            {% translate "To the queue" %}
+        </button>
+    </form>
+{% endpartialdef save-form %}
+
+{% partialdef saved-row %}
+    {% if saved %}
+        <p role="status" class="shrink-0 text-label">
+            {{ saved }}
+            <a href="{{ saved_link }}" class="font-semibold text-link">{% translate "Open it" %}</a>
+        </p>
+    {% else %}
+        <p role="alert" class="shrink-0 text-label text-warning">{{ notice }}</p>
+    {% endif %}
+{% endpartialdef saved-row %}
+
 {% block content %}
     <div class="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-6 sm:px-10 lg:py-10">
         <header>
@@ -64,26 +102,9 @@
                                 <p class="truncate font-semibold text-ink">{{ item.title }}</p>
                                 <p class="truncate text-meta text-muted">{{ item.detail }}</p>
                             </div>
-                            <form method="post"
-                                  action="{% url 'add' %}"
-                                  hx-post="{% url 'add' %}"
-                                  hx-target="#add-result"
-                                  hx-swap="innerHTML"
-                                  class="flex shrink-0 gap-2">
-                                {% csrf_token %}
-                                <input type="hidden" name="action" value="save">
-                                <input type="hidden" name="token" value="{{ item.token }}">
-                                <button name="at"
-                                        value="inbox"
-                                        class="rounded-control border border-line px-3 py-1.5 text-label font-semibold">
-                                    {% translate "To the inbox" %}
-                                </button>
-                                <button name="at"
-                                        value="queue"
-                                        class="rounded-control bg-accent px-3 py-1.5 text-label font-semibold text-on-accent">
-                                    {% translate "To the queue" %}
-                                </button>
-                            </form>
+                            {% with token=item.token %}
+                                {% partial save-form %}
+                            {% endwith %}
                         </div>
                     </section>
                 {% endif %}
@@ -132,7 +153,11 @@
                                     <p class="truncate font-semibold text-ink">{{ row.offer.title }}</p>
                                     <p class="truncate text-meta text-muted">{{ row.offer.detail }}</p>
                                 </div>
-                                {% if row.subscribed %}
+                                {% if row.offer.programme %}
+                                    {% with token=row.token in_row=True %}
+                                        {% partial save-form %}
+                                    {% endwith %}
+                                {% elif row.subscribed %}
                                     <a href="{{ row.subscribed }}" class="shrink-0 text-label font-semibold text-link">{% translate "Already subscribed" %}</a>
                                 {% else %}
                                     {# assets/js/subscribe.mjs gives the dialog this row's token and title. #}

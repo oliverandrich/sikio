@@ -308,6 +308,20 @@ class PostTest(SimpleTestCase):
         with self.assertRaises(http.UnsafeURLError):
             http.post("ftp://hub.example/subscribe", {})
 
+    def test_sends_json_and_caps_the_answer(self):
+        seen = []
+
+        def handler(request: httpx2.Request) -> httpx2.Response:
+            seen.append((request.headers["content-type"], request.content))
+            return httpx2.Response(200, content=b"x" * 11)
+
+        with feed_server(handler):
+            answer = http.post("https://api.example/query", json={"size": 1}, max_bytes=11)
+            with self.assertRaises(http.TooLargeError):
+                http.post("https://api.example/query", json={"size": 1}, max_bytes=10)
+        self.assertEqual(answer.body, b"x" * 11)
+        self.assertEqual(seen[0], ("application/json", b'{"size":1}'))
+
 
 class TransientTest(SimpleTestCase):
     def test_server_trouble_may_pass(self):

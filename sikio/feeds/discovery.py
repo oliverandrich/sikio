@@ -10,10 +10,11 @@ import re
 from collections.abc import Callable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
+from functools import cached_property
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from typing import Any, Literal
-from urllib.parse import parse_qs, quote, urlencode, urlsplit
+from urllib.parse import parse_qs, parse_qsl, quote, urlencode, urlsplit
 
 from django.conf import settings
 from django.utils.translation import gettext as _
@@ -23,12 +24,18 @@ from sikio.feeds.parser import (
     YOUTUBE_CHANNEL,
     YOUTUBE_HOSTS,
     YOUTUBE_VIDEO,
+    MAX_VALUE,
+    MEDIATHEK_PUBLIC,
+    MEDIATHEK_VARIANT,
     ParsedEntry,
     MAX_NOTES,
     ParsedFeed,
     duration,
     external_id,
+    excerpt,
     mediathek_feed,
+    mediathek_id,
+    one_per_programme,
     parse_date,
 )
 from sikio.models import DescriptionFormat, Feed, FeedKind
@@ -61,6 +68,15 @@ YOUTUBE_HITS = 20
 YOUTUBE_CHANNELS = "EgIQAg=="
 YOUTUBE_VIDEOS = "EgIQAQ=="
 JSON_BYTES = 1_000_000
+# One page per Mediathek search; its maintainer asks for sparing use. Variants take part of it.
+MEDIATHEK_HITS = 75
+MEDIATHEK_BYTES = 2_000_000
+# A series feed asks for one page of this many programmes.
+MEDIATHEK_PAGE = 20
+# A series subscribed with every present item is fetched once with this many.
+MEDIATHEK_WHOLE = 100
+# A programme's description travels in the page's signed token, so it is capped.
+MEDIATHEK_BLURB = 2000
 # PeerTube's feed of an instance's videos; a query narrows it to a channel or an account.
 PEERTUBE_FEED = "/feeds/videos.xml"
 
@@ -82,6 +98,10 @@ class Found:
     last_modified: str = ""
     # The other URLs that led to the feed.
     aliases: tuple[str, ...] = ()
+    # Entries a poll never sees, such as a longer page of a series; see store.store().
+    backfill: bool = False
+    # Built from a search's data without a fetch; a stored feed keeps its state.
+    preview: bool = False
 
 
 @dataclass(frozen=True)
@@ -96,8 +116,53 @@ class SearchResult:
     title: str
     author: str
     icon_url: str
-    kind: Literal["podcast", "channel", "video", "peertube-channel", "peertube-video"] = "podcast"
+    kind: Literal[
+        "podcast",
+        "channel",
+        "video",
+        "peertube-channel",
+        "peertube-video",
+        "mediathek-series",
+        "mediathek-programme",
+    ] = "podcast"
     link: str = ""
+    # A Mediathek programme, which is saved on its own; see mediathek_item().
+    programme: Programme | None = None
+
+
+@dataclass(frozen=True)
+class Programme:
+    """A programme the Mediathek search found, with what its entry needs."""
+
+    id: str
+    title: str
+    channel: str
+    topic: str
+    description: str
+    # Unix seconds.
+    published_at: int
+    duration: int | None
+    media_url: str
+    page_url: str
+
+    @property
+    def external_id(self) -> str:
+        return mediathek_id(self.page_url, self.title, self.id)
+
+    @cached_property
+    def series(self) -> tuple[str, str]:
+        """The URL and title of its series' feed: the topic on its channel, or the channel.
+
+        Commas join a topic's words; spaces would also match topics holding only some of them.
+        The query's form matches the Elixir version's, so a moved library finds its series.
+        """
+        if self.topic:
+            words = ",".join(word for word in re.split(r"[ ,]", self.topic) if word)
+            selector, title = f"!{self.channel} #{words}", f"{self.topic} · {self.channel}"
+        else:
+            selector, title = f"!{self.channel}", self.channel
+        query = {"everywhere": "false", "future": "false", "query": selector}
+        return f"{MEDIATHEK_PUBLIC}/feed?{urlencode(query | {'size': MEDIATHEK_PAGE})}", title
 
 
 def intent(text: str) -> tuple[str, str] | None:
@@ -229,15 +294,21 @@ def _same_page(url: str) -> str:
     return parts._replace(fragment="", path=parts.path.rstrip("/")).geturl()
 
 
-def fetch(url: str, aliases: Sequence[str] = ()) -> Found:
+def fetch(url: str, aliases: Sequence[str] = (), *, whole: bool = False) -> Found:
     """Fetches a known feed URL, adding `aliases`, such as those an earlier discovery found.
 
-    Raises DiscoveryError with the reason of the failed poll.
+    With `whole`, a Mediathek series is asked once for MEDIATHEK_WHOLE programmes; see
+    _whole_series(). Raises DiscoveryError with the reason of the failed poll.
     """
-    polled = refresh.poll(url)
+    whole = whole and mediathek_feed(url)
+    polled = refresh.poll(_whole_series(url) if whole else url)
     if polled.feed is None:
         raise DiscoveryError(polled.error)
-    found = _settled(polled, url)
+    if whole:
+        # Its refreshes ask `url`, so validators of the longer page must not answer them.
+        assert polled.feed is not None
+        polled = replace(polled, feed=replace(polled.feed, url=url), etag="", last_modified="")
+    found = replace(_settled(polled, url), backfill=whole)
     known = dict.fromkeys([*found.aliases, *aliases])
     return replace(found, aliases=tuple(alias for alias in known if alias != found.feed.url))
 
@@ -760,6 +831,102 @@ def peertube_video_search(term: str) -> list[SearchResult]:
     return _peertube_search(term, "videos", filters, _peertube_video)
 
 
+def mediathek_search(term: str) -> list[SearchResult]:
+    """Programmes of the German public broadcasters' media libraries that match `term`.
+
+    MediathekViewWeb at MEDIATHEK_URL searches titles and topics, newest first. The hits are
+    each series in the order of its first programme, then the programmes themselves.
+    Variants and copies are left out. A programme's file is the HD one where there is one.
+    """
+    query = {
+        "queries": [{"fields": ["title", "topic"], "query": term_of(term)}],
+        "sortBy": "timestamp",
+        "sortOrder": "desc",
+        "future": False,
+        "offset": 0,
+        "size": MEDIATHEK_HITS,
+    }
+    try:
+        found = _json(f"{settings.MEDIATHEK_URL}/api/query", body=query, max_bytes=MEDIATHEK_BYTES)
+    except DiscoveryError as error:
+        raise DiscoveryError("mediathek_unavailable") from error
+    result = found.get("result")
+    results = result.get("results") if isinstance(result, dict) else None
+    if not isinstance(results, list):
+        raise DiscoveryError("mediathek_unavailable")
+    programmes = one_per_programme(filter(None, map(_programme, results)))[:SEARCH_HITS]
+    series: dict[str, SearchResult] = {}
+    hits = []
+    for programme in programmes:
+        url, title = programme.series
+        if programme.topic and url not in series:
+            series[url] = SearchResult(url, title, programme.title, "", "mediathek-series")
+        hits.append(
+            SearchResult(
+                url, programme.title, title, "", "mediathek-programme", programme=programme
+            )
+        )
+    return [*series.values(), *hits]
+
+
+def _programme(hit: object) -> Programme | None:
+    """A hit with a title, an id, a date and an https file; None for a variant."""
+    if not isinstance(hit, dict):
+        return None
+    title, guid, at = _string(hit.get("title")).strip(), hit.get("id"), hit.get("timestamp")
+    if not title or MEDIATHEK_VARIANT.search(title) or not isinstance(guid, str) or not guid:
+        return None
+    if not isinstance(at, int) or isinstance(at, bool) or not 0 <= at < 2**33:
+        return None
+    # The content security policy admits media from https only.
+    files = (
+        http.resolve(_string(hit.get(name)), MEDIATHEK_PUBLIC)
+        for name in ("url_video_hd", "url_video")
+    )
+    media_url = next((url for url in files if url and url.startswith("https:")), None)
+    if media_url is None:
+        return None
+    seconds = hit.get("duration")
+    programme = Programme(
+        id=guid[:MAX_VALUE],
+        title=title[:MAX_VALUE],
+        channel=_string(hit.get("channel")).strip()[:MAX_VALUE],
+        topic=_string(hit.get("topic")).strip()[:MAX_VALUE],
+        description=_string(hit.get("description")).strip()[:MEDIATHEK_BLURB],
+        published_at=at,
+        duration=duration(str(seconds)) if isinstance(seconds, int) else None,
+        media_url=media_url,
+        page_url=http.resolve(_string(hit.get("url_website")), MEDIATHEK_PUBLIC) or "",
+    )
+    # A feed is stored by its URL, which has a bounded length.
+    return programme if len(programme.series[0]) <= http.MAX_URL_LENGTH else None
+
+
+def mediathek_item(programme: Programme) -> Item:
+    """A programme of the search as an item of its series, saved without a fetch."""
+    url, title = programme.series
+    entry = ParsedEntry(
+        external_id=programme.external_id,
+        title=programme.title,
+        description_format=DescriptionFormat.TEXT,
+        media_url=programme.media_url,
+        page_url=programme.page_url,
+        description=programme.description,
+        excerpt=excerpt(programme.description, DescriptionFormat.TEXT),
+        published_at=datetime.fromtimestamp(programme.published_at, UTC),
+        duration=programme.duration,
+    )
+    feed = ParsedFeed(url=url, title=title[:MAX_VALUE], kind=FeedKind.MEDIATHEK, entries=[entry])
+    return Item(Found(feed, preview=True), entry.external_id)
+
+
+def _whole_series(url: str) -> str:
+    """A series feed's URL for one page of MEDIATHEK_WHOLE programmes."""
+    parts = urlsplit(url)
+    query = dict(parse_qsl(parts.query, keep_blank_values=True)) | {"size": str(MEDIATHEK_WHOLE)}
+    return parts._replace(query=urlencode(query)).geturl()
+
+
 def _peertube_search(
     term: str, kind: str, filters: dict, read: Callable[[dict, str], SearchResult | None]
 ) -> list[SearchResult]:
@@ -866,9 +1033,13 @@ def _directory_picture(url: Any) -> str:
     return http.resolve(url, APPLE_ORIGIN) or "" if isinstance(url, str) else ""
 
 
-def _json(url: str) -> dict:
+def _json(url: str, *, body: object = None, max_bytes: int = JSON_BYTES) -> dict:
+    """A JSON object from `url`, or from posting `body` as JSON there."""
     try:
-        response = http.get(url, max_bytes=JSON_BYTES)
+        if body is None:
+            response = http.get(url, max_bytes=max_bytes)
+        else:
+            response = http.post(url, json=body, max_bytes=max_bytes)
         if response.status != 200:
             raise DiscoveryError("unavailable")
         data = json.loads(response.body)

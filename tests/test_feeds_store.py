@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 
 from django.db import connection
@@ -345,3 +346,44 @@ class DeliveryTest(TestCase):
         store.store(feed(entry()))
         store.store(feed(entry(title="Two")))
         self.assertEqual(len(self.states()), 1)
+
+
+class BackfillTest(TestCase):
+    """A sized page or a saved programme brings entries no poll would have delivered."""
+
+    def setUp(self):
+        self.user = baker.make(User)
+        self.stored = store.store(feed(entry("current")), etag='"v1"').feed
+        baker.make(Subscription, user=self.user, feed=self.stored, delivery=Delivery.INBOX)
+
+    def delivered(self) -> list[str]:
+        return list(
+            PlaybackState.objects.filter(user=self.user).values_list(
+                "entry__external_id", flat=True
+            )
+        )
+
+    def test_older_entries_reach_no_subscriber_and_newer_ones_do(self):
+        older = entry("older", published_at=PUBLISHED - timedelta(days=30))
+        newer = entry("newer", published_at=PUBLISHED + timedelta(days=1))
+        store.store(feed(entry("current"), older, newer), backfill=True)
+        self.assertEqual(self.delivered(), ["newer"])
+        self.assertTrue(Entry.objects.filter(external_id="older").exists())
+
+    def test_a_preview_keeps_the_feeds_state(self):
+        before = Feed.objects.get(pk=self.stored.pk)
+        later = entry("newer", published_at=PUBLISHED + timedelta(days=1))
+        store.store(feed(later, title="From a search"), preview=True)
+        after = Feed.objects.get(pk=self.stored.pk)
+        self.assertEqual(
+            (after.title, after.etag, after.last_checked_at, after.next_check_at),
+            (before.title, '"v1"', before.last_checked_at, before.next_check_at),
+        )
+        self.assertEqual(self.delivered(), ["newer"])
+
+    def test_a_preview_creates_a_feed_it_does_not_know(self):
+        stored = store.store(
+            replace(feed(entry()), url="https://example.org/new.xml"), preview=True
+        )
+        self.assertEqual(stored.feed.title, "Small Hours")
+        self.assertIsNotNone(stored.feed.next_check_at)

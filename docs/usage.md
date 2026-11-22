@@ -21,9 +21,12 @@ A link is looked up at once:
 - A link to one episode or video also offers that item alone.
   **To the inbox** or **To the queue** saves it without a subscription.
 
-Other input of 2 to 120 characters searches Apple Podcasts, YouTube and PeerTube at once.
+Other input of 2 to 120 characters searches Apple Podcasts, YouTube, PeerTube and the Mediathek at once.
 YouTube is searched through its results page, without an API key.
 PeerTube is searched through an index of many instances, Sepia Search by default.
+The Mediathek is searched through MediathekViewWeb, in titles and topics.
+It finds series, which you subscribe to, and single programmes, which you save to the inbox or the queue.
+A series subscribed with all its items takes its newest 100 programmes; later checks see the newest 20.
 The requests come from the server, so these services see the term and the server's address, not yours.
 The hits appear in one list, best match first, after at most five seconds.
 Without a filter the list shows the best 20.
@@ -167,4 +170,3 @@ Existing subscriptions keep receiving new items.
 ## What Sikio does not do yet
 
 PeerTube videos and Mediathek programmes play only their sound so far.
-The Mediathek search, which the Elixir version had, is not ported yet.

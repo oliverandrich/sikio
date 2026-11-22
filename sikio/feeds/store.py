@@ -67,21 +67,30 @@ def store(
     wait: int | None = None,
     etag: str = "",
     last_modified: str = "",
+    backfill: bool = False,
+    preview: bool = False,
 ) -> Stored:
     """Upserts `parsed` and delivers its new entries, in one transaction.
 
     `aliases` are other URLs of the feed. `wait` is the delay the server asked for, in seconds.
     `etag` and `last_modified` are the response's validators for the next conditional GET.
+    With `backfill`, `parsed` may hold entries a poll never sees, such as a page of a series.
+    Subscribers then receive only entries newer than the newest one stored.
+    A `preview` was not fetched; it backfills and leaves a known feed's state as it is.
     """
     now = timezone.now()
     with transaction.atomic():
-        feed = _upsert_feed(parsed, now, etag, last_modified)
+        # The row lock serialises stores of one feed, as the upsert's conflict update does.
+        known = Feed.objects.select_for_update().filter(url=parsed.url).first() if preview else None
+        feed = known or _upsert_feed(parsed, now, etag, last_modified)
         FeedAlias.objects.bulk_create(
             [FeedAlias(feed=feed, url=url) for url in aliases], ignore_conflicts=True
         )
+        newest = _newest(feed) if backfill or preview else None
         new = _store_entries(feed, parsed.entries, now)
-        deliver(feed, new)
-        Feed.objects.filter(pk=feed.pk).update(next_check_at=next_check_at(feed, now, wait))
+        deliver(feed, [entry for entry in new if _newer(entry, newest)])
+        if known is None:
+            Feed.objects.filter(pk=feed.pk).update(next_check_at=next_check_at(feed, now, wait))
         # Only a podcast whose document names no artwork can need some; the claim checks the rest.
         missing = parsed.kind == FeedKind.PODCAST and not parsed.icon_url
         if missing and _claim_artwork(feed.pk, now):
@@ -91,6 +100,15 @@ def store(
             # A task asks Apple's directory, so no poll waits for it.
             transaction.on_commit(partial(tasks.fetch_artwork.enqueue, feed.pk))
         return Stored(Feed.objects.get(pk=feed.pk), [entry.pk for entry in new])
+
+
+def _newest(feed: Feed) -> datetime | None:
+    return Entry.objects.filter(feed=feed).aggregate(newest=Max("published_at"))["newest"]
+
+
+def _newer(entry: Entry, newest: datetime | None) -> bool:
+    """Whether a poll would have delivered `entry`: nothing is stored, or it is newer."""
+    return newest is None or (entry.published_at is not None and entry.published_at > newest)
 
 
 def artwork_due(now: datetime) -> Q:

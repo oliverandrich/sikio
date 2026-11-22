@@ -8,9 +8,31 @@ from django.core import signing
 from django.test import TestCase
 from model_bakery import baker
 
-from sikio import sources
-from sikio.models import Entry, Feed, FeedAlias, Platforms, Subscription, User
-from tests.feed_fixtures import PEERTUBE_FEED_URL, PEERTUBE_ORIGIN, peertube, podcast
+from sikio import library, sources
+from sikio.feeds import discovery
+from sikio.models import (
+    Delivery,
+    Entry,
+    Feed,
+    FeedAlias,
+    PlaybackState,
+    Platforms,
+    Subscription,
+    User,
+)
+from tests.feed_fixtures import (
+    MAUS_SERIES,
+    MEDIATHEK_PUBLIC,
+    MEDIATHEK_FEED_URL,
+    PEERTUBE_FEED_URL,
+    PEERTUBE_ORIGIN,
+    mediathek_programme,
+    mediathek_results,
+    mediathek,
+    peertube,
+    programme,
+    podcast,
+)
 from tests.test_feeds_discovery import (
     CHANNEL_HIT,
     INDEX,
@@ -162,6 +184,7 @@ class SearchTestCase(AddSourceTestCase):
         youtube_answer=None,
         peertube_channels=None,
         peertube_videos=None,
+        mediathek_answer=None,
         asked=None,
     ):
         from tests.test_youtube_search import channel, results, video
@@ -173,6 +196,7 @@ class SearchTestCase(AddSourceTestCase):
             or results(channel(title="Small Hours Live"), video()),
             f"{INDEX}/api/v1/search/video-channels": peertube_channels or {"data": []},
             f"{INDEX}/api/v1/search/videos": peertube_videos or {"data": []},
+            f"{MEDIATHEK_PUBLIC}/api/query": mediathek_answer or mediathek_results(),
         }
 
         def handler(request):
@@ -365,3 +389,130 @@ class PeerTubeAddTest(SearchTestCase):
         asked = []
         self.search("talks", asked=asked)
         self.assertFalse(any(url.startswith(INDEX) for url in asked))
+
+
+class MediathekAddTest(SearchTestCase):
+    def mediathek_search(self, *hits: dict, **answers):
+        return self.search(
+            "maus", mediathek_answer=mediathek_results(*(hits or (programme(),))), **answers
+        )
+
+    def save_token(self, page) -> str:
+        found = re.search(r'name="token" value="([^"]+)"', page.content.decode())
+        assert found, "no programme row offers saving"
+        return found[1]
+
+    def save(self, token: str, at: str = "queue"):
+        return self.client.post(
+            ADD,
+            {"action": "save", "token": token, "at": at, "in": "row"},
+            headers={"HX-Request": "true"},
+        )
+
+    def test_series_and_programmes_are_hits_of_their_own(self):
+        page = self.mediathek_search()
+        for kind in ("mediathek-series", "mediathek-programme"):
+            self.assertContains(page, f'data-kind="{kind}"')
+        self.assertContains(page, "Mediathek series")
+        self.assertContains(page, "Mediathek programmes")
+
+    def test_one_search_asks_the_mediathek_once(self):
+        asked = []
+        self.mediathek_search(asked=asked)
+        self.assertEqual(asked.count(f"{MEDIATHEK_PUBLIC}/api/query"), 1)
+
+    def test_a_programme_is_saved_to_the_queue_without_a_subscription(self):
+        token = self.save_token(self.mediathek_search())
+        # Saving fetches nothing: the signed row holds the programme.
+        with serve({}):
+            page = self.save(token)
+        self.assertContains(page, "Added Sachgeschichte: Immer geradeaus to the queue.")
+        self.assertNotContains(page, 'id="add-saved"')
+        entry = self.alice.saved.get()
+        self.assertEqual(entry.feed.url, MAUS_SERIES)
+        self.assertEqual(entry.media_url, "https://ard.example.org/maus/1-hd.mp4")
+        self.assertFalse(Subscription.objects.exists())
+
+    def test_a_programme_row_offers_saving_even_when_its_series_is_followed(self):
+        baker.make(Subscription, user=self.alice, feed=baker.make(Feed, url=MAUS_SERIES))
+        page = self.mediathek_search()
+        self.assertContains(page, "Already subscribed", count=1)
+        self.save_token(page)
+
+    def test_the_mediathek_switched_off_saves_nothing(self):
+        token = self.save_token(self.mediathek_search())
+        Platforms.objects.update_or_create(pk=1, defaults={"mediathek": False})
+        self.save(token)
+        self.assertFalse(self.alice.saved.exists())
+
+    def subscribe_series(self, existing: str) -> list[str]:
+        tokens = re.findall(r'data-token="([^"]+)"', self.mediathek_search().content.decode())
+        token = next(t for t in tokens if signing.loads(t, salt=sources.SALT)["url"] == MAUS_SERIES)
+        asked: list[str] = []
+        data = {"action": "subscribe", "token": token, "existing": existing, "delivery": "inbox"}
+        with serve({MAUS_SERIES.split("?")[0]: mediathek()}, asked):
+            self.client.post(ADD, data, headers={"HX-Request": "true"})
+        self.assertEqual(Subscription.objects.get(user=self.alice).feed.url, MAUS_SERIES)
+        return asked
+
+    def test_a_series_taken_whole_is_fetched_with_a_hundred_programmes(self):
+        [asked] = self.subscribe_series("all")
+        self.assertIn("size=100", asked)
+
+    def test_a_series_subscribed_otherwise_asks_its_own_page(self):
+        self.assertEqual(self.subscribe_series("newest"), [MAUS_SERIES])
+
+    def test_a_failing_search_says_so(self):
+        page = self.search("maus", mediathek_answer=httpx2.Response(503))
+        self.assertContains(page, "The Mediathek search is unavailable")
+
+    def test_the_mediathek_switched_off_is_not_asked(self):
+        Platforms.objects.update_or_create(pk=1, defaults={"mediathek": False})
+        asked = []
+        self.mediathek_search(asked=asked)
+        self.assertNotIn(f"{MEDIATHEK_PUBLIC}/api/query", asked)
+
+    def test_a_pasted_series_feed_counts_as_a_series(self):
+        page = self.look_up(MEDIATHEK_FEED_URL, {MEDIATHEK_FEED_URL: mediathek()})
+        self.assertContains(page, 'data-kind="mediathek-series"')
+
+    def test_a_programme_token_subscribes_nothing(self):
+        token = self.save_token(self.mediathek_search())
+        data = {"action": "subscribe", "token": token, "existing": "none", "delivery": "inbox"}
+        page = self.client.post(ADD, data, headers={"HX-Request": "true"})
+        self.assertEqual(page.status_code, 400)
+        self.assertFalse(Subscription.objects.exists())
+
+    def test_a_programme_of_an_older_release_has_expired(self):
+        signed = {"programme": {**programme(), "renamed": True}}
+        page = self.save(signing.dumps(signed, salt=sources.SALT))
+        self.assertEqual(page.status_code, 400)
+        self.assertContains(page, "expired", status_code=400)
+
+    def follower(self) -> User:
+        """Another account, which receives the series' new programmes in its queue."""
+        bob = baker.make(User)
+        with serve({MAUS_SERIES.split("?")[0]: mediathek()}):
+            [found] = discovery.discover(MAUS_SERIES)
+        library.subscribe(bob, found, existing="none", delivery=Delivery.QUEUE)
+        return bob
+
+    def test_an_older_programme_saved_reaches_no_follower_of_its_series(self):
+        bob = self.follower()
+        older = programme(id="old", title="Alt", timestamp=1700000000, url_website="")
+        self.save(self.save_token(self.mediathek_search(older)))
+        self.assertTrue(self.alice.saved.filter(title="Alt").exists())
+        self.assertFalse(PlaybackState.objects.filter(user=bob, entry__title="Alt").exists())
+
+    def test_a_whole_series_reaches_no_follower_with_its_older_programmes(self):
+        bob = self.follower()
+        before = PlaybackState.objects.filter(user=bob).count()
+        older = mediathek_programme("Alt", "https://ard.example.org/alt.mp4", guid="alt")
+        tokens = re.findall(r'data-token="([^"]+)"', self.mediathek_search().content.decode())
+        data = {"action": "subscribe", "token": tokens[0], "existing": "all", "delivery": "inbox"}
+        with serve(
+            {MAUS_SERIES.split("?")[0]: mediathek().replace("</channel>", older + "</channel>")}
+        ):
+            self.client.post(ADD, data, headers={"HX-Request": "true"})
+        self.assertTrue(Entry.objects.filter(title="Alt").exists())
+        self.assertEqual(PlaybackState.objects.filter(user=bob).count(), before)

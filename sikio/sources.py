@@ -5,12 +5,13 @@ one of them is subscribed.
 Discovery and the searches run inside the request; the searches run at once, with a deadline.
 The page keeps nothing on the server: each row carries a signed token with its feed's URL,
 aliases and picture, and subscribing fetches the feed again through it. The signature keeps a
-client from tying a link of its choice to a feed as an alias.
+client from tying a link of its choice to a feed as an alias. A Mediathek programme's row
+carries the programme itself, since the search cannot look one up again.
 """
 
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, wait
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from typing import cast
 
 from django.contrib.auth.decorators import login_required
@@ -21,7 +22,7 @@ from django.shortcuts import render
 from django.utils.formats import date_format
 from django.utils.functional import Promise
 from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy, ngettext
+from django.utils.translation import gettext_lazy, ngettext, pgettext_lazy
 from django.views.decorators.http import require_http_methods
 from django_htmx.http import HttpResponseLocation
 
@@ -59,6 +60,8 @@ class Kind:
     names_channel: bool = False
     # A PeerTube index knows a channel's page, not its feed; subscribing looks the page up.
     names_page: bool = False
+    # A Mediathek programme is saved on its own, not subscribed.
+    saves: bool = False
 
 
 KINDS = {
@@ -91,12 +94,29 @@ KINDS = {
         names_channel=True,
         names_page=True,
     ),
+    # One search finds both kinds.
+    "mediathek-series": Kind(
+        gettext_lazy("Mediathek series"),
+        # English uses one word for one and several series; German does not.
+        pgettext_lazy("one", "Mediathek series"),
+        discovery.mediathek_search,
+        "mediathek",
+    ),
+    "mediathek-programme": Kind(
+        gettext_lazy("Mediathek programmes"),
+        gettext_lazy("Mediathek programme"),
+        discovery.mediathek_search,
+        "mediathek",
+        names_channel=True,
+        saves=True,
+    ),
 }
 # Each feed kind as the kind of hit a search finds; see Offer.
 FOUND_KINDS = {
     FeedKind.PODCAST: "podcast",
     FeedKind.YOUTUBE: "channel",
     FeedKind.PEERTUBE: "peertube-channel",
+    FeedKind.MEDIATHEK: "mediathek-series",
 }
 
 
@@ -116,6 +136,8 @@ class Offer:
     detail: str
     # The URL names a page, not a feed; see Kind.names_page.
     page: bool = False
+    # A programme saved on its own; see Kind.saves.
+    programme: discovery.Programme | None = None
 
 
 @dataclass(frozen=True)
@@ -141,6 +163,9 @@ def _rows(user: User, offers: list[Offer], top: int | None = None) -> list[Row]:
     """
     urls: dict[str, list[int]] = {}
     for n, offer in enumerate(offers):
+        # A programme's row saves it, whether or not the account follows its series.
+        if offer.programme:
+            continue
         for url in (offer.url, *offer.aliases):
             urls.setdefault(url, []).append(n)
     following: dict[int, str] = {}
@@ -158,9 +183,12 @@ def _rows(user: User, offers: list[Offer], top: int | None = None) -> list[Row]:
                 following[n] = paths.source_path(feed.pk, str(subscription))
     rows = []
     for n, offer in enumerate(offers):
-        signed = {"url": offer.url, "aliases": list(offer.aliases), "icon": offer.icon_url}
-        if offer.page:
-            signed["page"] = True
+        if offer.programme:
+            signed = {"programme": asdict(offer.programme)}
+        else:
+            signed = {"url": offer.url, "aliases": list(offer.aliases), "icon": offer.icon_url}
+            if offer.page:
+                signed["page"] = True
         rows.append(
             Row(
                 offer=offer,
@@ -194,7 +222,9 @@ def _found(found: discovery.Found) -> Offer:
 def _hit(hit: discovery.SearchResult) -> Offer:
     detail = " · ".join(filter(None, [str(KINDS[hit.kind].label), hit.author]))
     kind = KINDS[hit.kind]
-    return Offer(hit.url, (), hit.title, hit.kind, hit.icon_url, detail, kind.names_page)
+    return Offer(
+        hit.url, (), hit.title, hit.kind, hit.icon_url, detail, kind.names_page, hit.programme
+    )
 
 
 def _search(user: User, term: str) -> dict:
@@ -204,19 +234,20 @@ def _search(user: User, term: str) -> dict:
     except discovery.DiscoveryError:
         return {"notice": _("Enter between 2 and 120 characters to search.")}
     platforms = Platforms.load()
-    asked = {
-        SEARCHES.submit(kind.search, term): name
-        for name, kind in KINDS.items()
-        if getattr(platforms, kind.platform)
-    }
+    # Kinds that share a search ask it once.
+    searches: dict[Callable, list[str]] = {}
+    for name, kind in KINDS.items():
+        if getattr(platforms, kind.platform):
+            searches.setdefault(kind.search, []).append(name)
+    asked = {SEARCHES.submit(search, term): names for search, names in searches.items()}
     done, late = wait(asked, timeout=DEADLINE)
     hits: list[discovery.SearchResult] = []
-    failed = {asked[future] for future in late}
+    failed = {name for future in late for name in asked[future]}
     for future in done:
         try:
             hits += future.result()
         except discovery.DiscoveryError:
-            failed.add(asked[future])
+            failed.update(asked[future])
     hits.sort(
         key=lambda hit: -score(term, hit.title, hit.author if KINDS[hit.kind].names_channel else "")
     )
@@ -240,6 +271,8 @@ def _unavailable(platform: str) -> str:
             return _("Apple Podcasts search is unavailable right now. You can still paste a link.")
         case "youtube":
             return _("YouTube search is unavailable right now.")
+        case "mediathek":
+            return _("The Mediathek search is unavailable right now. Try again later.")
     return _("PeerTube search is unavailable right now.")
 
 
@@ -301,13 +334,16 @@ def add_source(request: HtmxHttpRequest) -> HttpResponse:
     return render(request, "add_source.html", context)
 
 
-def _notice(request: HtmxHttpRequest, text: str, status: int = 200) -> HttpResponse:
-    """The result area with a notice; htmx swaps a 400 into it too."""
-    return render(request, "add_source.html#result", {"notice": text}, status=status)
+def _notice(
+    request: HtmxHttpRequest, text: str, status: int = 200, *, partial: str | None = None
+) -> HttpResponse:
+    """The result area, or a row's answer, with a notice; htmx swaps a 400 into it too."""
+    return render(request, partial or "add_source.html#result", {"notice": text}, status=status)
 
 
-def _expired(request: HtmxHttpRequest) -> HttpResponse:
-    return _notice(request, _("This preview has expired. Look the link up again."), 400)
+def _expired(request: HtmxHttpRequest, partial: str | None = None) -> HttpResponse:
+    text = _("This preview has expired. Look the link up again.")
+    return _notice(request, text, 400, partial=partial)
 
 
 def _subscribe(request: HtmxHttpRequest, user: User) -> HttpResponse:
@@ -319,11 +355,14 @@ def _subscribe(request: HtmxHttpRequest, user: User) -> HttpResponse:
         if signed.get("page"):
             found = discovery.peertube_page(signed["url"])
         else:
-            found = discovery.fetch(signed["url"], signed["aliases"])
+            # A Mediathek series holds one page; taking every item asks once for more.
+            whole = form.cleaned_data["existing"] == "all"
+            found = discovery.fetch(signed["url"], signed["aliases"], whole=whole)
         # A YouTube feed names no picture; the search's avatar stands in.
         if not found.feed.icon_url:
             found.feed.icon_url = signed.get("icon", "")
-    except signing.BadSignature:
+    except signing.BadSignature, KeyError:
+        # A programme's token names no feed to subscribe to.
         return _expired(request)
     except discovery.DiscoveryError as error:
         return _notice(request, discovery.explain(error.reason))
@@ -340,20 +379,31 @@ def _subscribe(request: HtmxHttpRequest, user: User) -> HttpResponse:
 
 
 def _save(request: HtmxHttpRequest, user: User) -> HttpResponse:
-    """Saves the item a signed link leads to, in the inbox or at the end of the queue."""
+    """Saves the item a signed link or programme names, in the inbox or at the end of the queue.
+
+    A search's row keeps the list: its answer replaces the row's form alone.
+    """
     at = request.POST.get("at")
+    partial = "add_source.html#saved-row" if request.POST.get("in") == "row" else None
     try:
         signed = signing.loads(request.POST.get("token", ""), salt=SALT, max_age=TOKEN_SECONDS)
     except signing.BadSignature:
-        return _expired(request)
+        return _expired(request, partial)
     if at not in ("inbox", "queue"):
-        return _expired(request)
+        return _expired(request, partial)
     try:
-        entry = library.save(user, discovery.item(signed["url"]), at)
+        if "programme" in signed:
+            item = discovery.mediathek_item(discovery.Programme(**signed["programme"]))
+        else:
+            item = discovery.item(signed["url"])
+        entry = library.save(user, item, at)
+    except TypeError:
+        # A token from before a release may name fields Programme no longer has.
+        return _expired(request, partial)
     except discovery.DiscoveryError as error:
-        return _notice(request, discovery.explain(error.reason))
+        return _notice(request, discovery.explain(error.reason), partial=partial)
     except library.PlatformOffError:
-        return _notice(request, str(PLATFORM_OFF))
+        return _notice(request, str(PLATFORM_OFF), partial=partial)
     message = (
         _("Added %(title)s to the queue.") if at == "queue" else _("Added %(title)s to the inbox.")
     )
@@ -361,4 +411,4 @@ def _save(request: HtmxHttpRequest, user: User) -> HttpResponse:
         "saved": message % {"title": entry.title},
         "saved_link": paths.library_path(Filters(status=at), item=entry),
     }
-    return render(request, "add_source.html#result", context)
+    return render(request, partial or "add_source.html#result", context)

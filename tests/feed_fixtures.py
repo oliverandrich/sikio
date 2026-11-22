@@ -3,6 +3,8 @@
 
 import re
 
+from sikio.feeds.parser import MEDIATHEK_PUBLIC
+
 PODCAST_SITE = "https://example.org/show"
 PODCAST_PAGE = "https://example.org/episodes/1"
 YOUTUBE_FEED_URL = "https://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv"
@@ -172,3 +174,30 @@ def mediathek_programme(title: str, file: str, page: str = MEDIATHEK_PAGE, guid:
     """One item as MediathekViewWeb writes it, for `mediathek(items)`."""
     return f"""<item><title>{title}</title><guid>{guid or title}=</guid>
       <enclosure url="{file}" type="video/mp4"/><websiteUrl>{page}</websiteUrl></item>"""
+
+
+# The series feed the Elixir version names, so a moved library finds it as followed.
+MAUS_SERIES = (
+    f"{MEDIATHEK_PUBLIC}/feed?everywhere=false&future=false"
+    "&query=%21ARD+%23Die%2CSendung%2Cmit%2Cder%2CMaus&size=20"
+)
+
+
+def programme(**fields) -> dict:
+    """A hit of MediathekViewWeb's query API."""
+    return {
+        "id": "maus-1=",
+        "channel": "ARD",
+        "topic": "Die Sendung mit der Maus",
+        "title": "Sachgeschichte: Immer geradeaus",
+        "description": "Wie fährt ein Zug geradeaus?",
+        "timestamp": 1791099000,
+        "duration": 1800,
+        "url_video": "https://ard.example.org/maus/1.mp4",
+        "url_video_hd": "https://ard.example.org/maus/1-hd.mp4",
+        "url_website": "https://www.ardmediathek.de/video/maus-1",
+    } | fields
+
+
+def mediathek_results(*hits: object) -> dict:
+    return {"result": {"results": list(hits)}, "err": None}

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-22 11:30+0000\n"
+"POT-Creation-Date: 2026-11-22 17:59+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -129,7 +129,7 @@ msgstr "Abo bearbeiten"
 msgid "Unsubscribe"
 msgstr "Abo entfernen"
 
-#: feeds/discovery.py:246
+#: feeds/discovery.py:308
 msgid ""
 "Please use a public http or https URL. Local and private addresses cannot be "
 "imported."
@@ -137,7 +137,7 @@ msgstr ""
 "Verwende eine öffentliche http- oder https-URL. Lokale und private Adressen "
 "können nicht importiert werden."
 
-#: feeds/discovery.py:251
+#: feeds/discovery.py:313
 msgid ""
 "No podcast or YouTube feed found. Try the show's RSS URL or the channel's "
 "URL."
@@ -145,7 +145,7 @@ msgstr ""
 "Kein Podcast- oder YouTube-Feed gefunden. Versuche die RSS-URL der Sendung "
 "oder die URL des Kanals."
 
-#: feeds/discovery.py:255
+#: feeds/discovery.py:317
 msgid ""
 "YouTube did not reveal this channel. Try its channel URL; private or "
 "unavailable videos cannot be resolved."
@@ -153,43 +153,43 @@ msgstr ""
 "YouTube hat diesen Kanal nicht preisgegeben. Versuche die Kanal-URL; private "
 "oder nicht verfügbare Videos lassen sich nicht auflösen."
 
-#: feeds/discovery.py:259
+#: feeds/discovery.py:321
 msgid "This source is not a supported podcast or YouTube feed."
 msgstr "Diese Quelle ist kein unterstützter Podcast- oder YouTube-Feed."
 
-#: feeds/discovery.py:261
+#: feeds/discovery.py:323
 msgid "This page or feed is too large to import. Try a direct feed URL."
 msgstr ""
 "Diese Seite oder dieser Feed ist zu groß für den Import. Versuche eine "
 "direkte Feed-URL."
 
-#: feeds/discovery.py:263
+#: feeds/discovery.py:325
 msgid "Could not read this source. Please check the link or try again later."
 msgstr ""
 "Diese Quelle konnte nicht gelesen werden. Prüfe den Link oder versuche es "
 "später erneut."
 
-#: feeds/refresh.py:162
+#: feeds/refresh.py:181
 msgid "The address no longer serves a feed Sikio can read."
 msgstr "Unter der Adresse liegt kein Feed mehr, den Sikio lesen kann."
 
-#: feeds/refresh.py:164
+#: feeds/refresh.py:183
 msgid "The address no longer exists on its server."
 msgstr "Die Adresse gibt es auf ihrem Server nicht mehr."
 
-#: feeds/refresh.py:166
+#: feeds/refresh.py:185
 msgid "The feed is larger than Sikio reads."
 msgstr "Der Feed ist größer, als Sikio liest."
 
-#: feeds/refresh.py:168
+#: feeds/refresh.py:187
 msgid "The address redirects too often."
 msgstr "Die Adresse leitet zu oft weiter."
 
-#: feeds/refresh.py:170
+#: feeds/refresh.py:189
 msgid "The address leads somewhere Sikio does not fetch from."
 msgstr "Die Adresse führt an einen Ort, von dem Sikio nichts abruft."
 
-#: feeds/refresh.py:172
+#: feeds/refresh.py:191
 msgid "The server could not be reached. Sikio will try again."
 msgstr "Der Server war nicht erreichbar. Sikio versucht es erneut."
 
@@ -321,7 +321,7 @@ msgstr "Alle, älteste zuerst"
 msgid "None"
 msgstr "Keine"
 
-#: models.py:26 sources.py:61
+#: models.py:26 sources.py:71
 msgid "Podcast"
 msgstr "Podcast"
 
@@ -500,11 +500,11 @@ msgstr "Noch keine Einträge."
 msgid "New items arrive as your sources publish them."
 msgstr "Neue Einträge kommen, sobald deine Quellen sie veröffentlichen."
 
-#: settings.py:269
+#: settings.py:274
 msgid "English"
 msgstr "Englisch"
 
-#: settings.py:270
+#: settings.py:275
 msgid "German"
 msgstr "Deutsch"
 
@@ -516,78 +516,101 @@ msgstr "Verlauf"
 msgid "Favourites"
 msgstr "Favoriten"
 
-#: sources.py:61
+#: sources.py:71
 msgid "Podcasts"
 msgstr "Podcasts"
 
-#: sources.py:63
+#: sources.py:73
 msgid "YouTube channels"
 msgstr "YouTube-Kanäle"
 
-#: sources.py:64
+#: sources.py:74
 msgid "YouTube channel"
 msgstr "YouTube-Kanal"
 
-#: sources.py:69
+#: sources.py:79
 msgid "YouTube videos"
 msgstr "YouTube-Videos"
 
-#: sources.py:70
+#: sources.py:80
 msgid "YouTube video"
 msgstr "YouTube-Video"
 
-#: sources.py:75
+#: sources.py:86
 msgid "PeerTube channels"
 msgstr "PeerTube-Kanäle"
 
-#: sources.py:76
+#: sources.py:87
 msgid "PeerTube channel"
 msgstr "PeerTube-Kanal"
 
-#: sources.py:81
+#: sources.py:93
 msgid "PeerTube videos"
 msgstr "PeerTube-Videos"
 
-#: sources.py:82
+#: sources.py:94
 msgid "PeerTube video"
 msgstr "PeerTube-Video"
 
-#: sources.py:175
+#: sources.py:102
+msgid "Mediathek series"
+msgstr "Mediathek-Serien"
+
+#: sources.py:104
+msgctxt "one"
+msgid "Mediathek series"
+msgstr "Mediathek-Serie"
+
+#: sources.py:109
+msgid "Mediathek programmes"
+msgstr "Mediathek-Sendungen"
+
+#: sources.py:110
+msgid "Mediathek programme"
+msgstr "Mediathek-Sendung"
+
+#: sources.py:209
 #, python-format
 msgid "%(count)d item"
 msgid_plural "%(count)d items"
 msgstr[0] "%(count)d Eintrag"
 msgstr[1] "%(count)d Einträge"
 
-#: sources.py:200
+#: sources.py:237
 msgid "Enter between 2 and 120 characters to search."
 msgstr "Gib zum Suchen 2 bis 120 Zeichen ein."
 
-#: sources.py:221
+#: sources.py:273
 msgid ""
 "Apple Podcasts search is unavailable right now. You can still paste a link."
 msgstr ""
 "Die Suche von Apple Podcasts ist gerade nicht verfügbar. Du kannst weiterhin "
 "einen Link einfügen."
 
-#: sources.py:224
+#: sources.py:275
 msgid "YouTube search is unavailable right now."
 msgstr "Die YouTube-Suche ist gerade nicht verfügbar."
 
-#: sources.py:226
+#: sources.py:277
+msgid "The Mediathek search is unavailable right now. Try again later."
+msgstr ""
+"Die Suche der Mediathek ist gerade nicht verfügbar. Versuche es später "
+"erneut."
+
+#: sources.py:278
 msgid "PeerTube search is unavailable right now."
 msgstr "Die PeerTube-Suche ist gerade nicht verfügbar."
 
-#: sources.py:301
+#: sources.py:347
 msgid "This preview has expired. Look the link up again."
 msgstr "Diese Vorschau ist abgelaufen. Schlag den Link noch einmal nach."
 
-#: sources.py:350
+#: sources.py:407
 #, python-format
 msgid "Added %(title)s to the queue."
 msgstr "%(title)s steht in der Queue."
 
-#: sources.py:350
+#: sources.py:407
 #, python-format
 msgid "Added %(title)s to the inbox."
 msgstr "%(title)s liegt in der Inbox."
@@ -896,7 +919,7 @@ msgid "Subscriptions"
 msgstr "Abos"
 
 #: templates/_sidebar.html:33 templates/_sidebar.html:34
-#: templates/add_source.html:8 templates/add_source.html:13
+#: templates/add_source.html:8 templates/add_source.html:52
 #: templates/member.html:39 templates/subscriptions.html:174
 msgid "Add a source"
 msgstr "Quelle hinzufügen"
@@ -913,71 +936,71 @@ msgstr "Kein Abo hat neue Einträge."
 msgid "Source code"
 msgstr "Quelltext"
 
-#: templates/add_source.html:15
-msgid "Paste a link, or search for a show by its name."
-msgstr "Füge einen Link ein oder suche eine Sendung nach ihrem Namen."
-
 #: templates/add_source.html:28
-msgid "Link or search"
-msgstr "Link oder Suchbegriff"
-
-#: templates/add_source.html:38
-msgid "A link or a show’s name"
-msgstr "Link oder Name einer Sendung"
-
-#: templates/add_source.html:41
-msgid "Find"
-msgstr "Finden"
-
-#: templates/add_source.html:45
-msgid "Looking it up…"
-msgstr "Wird nachgeschlagen …"
-
-#: templates/add_source.html:52
-msgid "Open it"
-msgstr "Öffnen"
-
-#: templates/add_source.html:58
-msgid "Only this item"
-msgstr "Nur dieser Eintrag"
-
-#: templates/add_source.html:79
 msgid "To the inbox"
 msgstr "In die Inbox"
 
-#: templates/add_source.html:84
+#: templates/add_source.html:33
 msgid "To the queue"
 msgstr "In die Queue"
 
-#: templates/add_source.html:99
+#: templates/add_source.html:42 templates/add_source.html:91
+msgid "Open it"
+msgstr "Öffnen"
+
+#: templates/add_source.html:54
+msgid "Paste a link, or search for a show by its name."
+msgstr "Füge einen Link ein oder suche eine Sendung nach ihrem Namen."
+
+#: templates/add_source.html:67
+msgid "Link or search"
+msgstr "Link oder Suchbegriff"
+
+#: templates/add_source.html:77
+msgid "A link or a show’s name"
+msgstr "Link oder Name einer Sendung"
+
+#: templates/add_source.html:80
+msgid "Find"
+msgstr "Finden"
+
+#: templates/add_source.html:84
+msgid "Looking it up…"
+msgstr "Wird nachgeschlagen …"
+
+#: templates/add_source.html:97
+msgid "Only this item"
+msgstr "Nur dieser Eintrag"
+
+#: templates/add_source.html:121
 msgid "Nothing found."
 msgstr "Nichts gefunden."
 
-#: templates/add_source.html:108
+#: templates/add_source.html:130
 msgid "Show"
 msgstr "Zeigen"
 
-#: templates/add_source.html:110
+#: templates/add_source.html:132
 msgid "Best"
 msgstr "Beste Treffer"
 
-#: templates/add_source.html:137
+#: templates/add_source.html:163
 msgid "Already subscribed"
 msgstr "Bereits abonniert"
 
-#: templates/add_source.html:146 templates/add_source.html:177
+#: templates/add_source.html:172 templates/add_source.html:203
 msgid "Subscribe"
 msgstr "Abonnieren"
 
-#: templates/add_source.html:183 templates/dialogs/base.html:41
+#: templates/add_source.html:209 templates/dialogs/base.html:41
 msgid "Cancel"
 msgstr "Abbrechen"
 
-#: templates/add_source.html:192
+#: templates/add_source.html:218
 msgid "Coming from another app?"
 msgstr "Du kommst von einer anderen App?"
 
-#: templates/add_source.html:193 templates/subscriptions.html:23
+#: templates/add_source.html:219 templates/subscriptions.html:23
 msgid "Import OPML"
 msgstr "OPML importieren"
 
