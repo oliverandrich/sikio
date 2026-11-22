@@ -13,7 +13,7 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from html.parser import HTMLParser
 from typing import Any, Literal
-from urllib.parse import parse_qs, urlencode, urlsplit
+from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
 from django.utils.translation import gettext as _
 
@@ -23,10 +23,13 @@ from sikio.feeds.parser import (
     YOUTUBE_HOSTS,
     YOUTUBE_VIDEO,
     ParsedEntry,
+    MAX_NOTES,
     ParsedFeed,
+    duration,
     external_id,
+    parse_date,
 )
-from sikio.models import DescriptionFormat, Feed
+from sikio.models import DescriptionFormat, Feed, FeedKind
 
 # Hosts of YouTube links people paste; parser.YOUTUBE_HOSTS serve the pages and feeds.
 YOUTUBE_LINK_HOSTS = (
@@ -56,6 +59,8 @@ YOUTUBE_HITS = 20
 YOUTUBE_CHANNELS = "EgIQAg=="
 YOUTUBE_VIDEOS = "EgIQAQ=="
 JSON_BYTES = 1_000_000
+# PeerTube's feed of an instance's videos; a query narrows it to a channel or an account.
+PEERTUBE_FEED = "/feeds/videos.xml"
 
 
 class DiscoveryError(Exception):
@@ -149,6 +154,12 @@ def item_in(url: str, found: list[Found]) -> Item:
         return _video_item(found[0], video_id, short=path[:1] == ["shorts"])
     if parts.hostname in APPLE_HOSTS:
         return _apple_item(found[0], parts)
+    # A watch link names its video by id; a page of another site may link a PeerTube feed too.
+    if (video_id := _watched(path)) and found and found[0].feed.kind == FeedKind.PEERTUBE:
+        try:
+            return _peertube_item(found[0], video_id)
+        except DiscoveryError:
+            pass
     # An episode page links its show's feed; the entry whose link is the page is the episode.
     # A link to a feed or to a show's page finds no such entry.
     page = _same_page(parts.geturl())
@@ -301,7 +312,129 @@ def _webpage(url: str) -> list[Found]:
         return [_settled(polled, url)]
     if response.status != 200:
         raise DiscoveryError(polled.error)
+    # Before link discovery: a PeerTube video page links its comment feed.
+    if (feed_url := _peertube_feed(response.url)) is not None:
+        return [fetch(feed_url)]
     return _linked_feeds(_Page.read(response.body), response.url)
+
+
+def _peertube_feed(url: str) -> str | None:
+    """The feed a link of a PeerTube instance leads to; None for a host that runs other software.
+
+    Any host may run PeerTube, so its NodeInfo decides. A link the routes do not know raises
+    DiscoveryError("not_found"). Channels and accounts are named in links but numbered in feeds.
+    """
+    parts = urlsplit(url)
+    origin = f"{parts.scheme}://{parts.netloc}"
+    if not _runs_peertube(origin):
+        return None
+    path = [part for part in parts.path.split("/") if part]
+    if video_id := _watched(path):
+        video = _peertube_api(origin, "videos", video_id)
+        return _owner_feed(origin, "videoChannelId", video.get("channel"))
+    match path:
+        case [] | ["videos"]:
+            return origin + PEERTUBE_FEED
+        case ["c" | "video-channels", name, *_]:
+            return _owner_feed(
+                origin, "videoChannelId", _peertube_api(origin, "video-channels", name)
+            )
+        case ["a" | "accounts", name, *_]:
+            return _owner_feed(origin, "accountId", _peertube_api(origin, "accounts", name))
+    raise DiscoveryError("not_found")
+
+
+def _watched(path: list[str]) -> str:
+    """The video id of a PeerTube watch path, in its short or long spelling; else empty."""
+    match path:
+        case ["w", video_id, *_] | ["videos", "watch", video_id, *_]:
+            return video_id
+    return ""
+
+
+def _runs_peertube(origin: str) -> bool:
+    """Whether NodeInfo names PeerTube. Only its 2.0 document on the same host counts."""
+    try:
+        links = _json(f"{origin}/.well-known/nodeinfo").get("links")
+        href = next(
+            link["href"]
+            for link in (links if isinstance(links, list) else [])
+            if isinstance(link, dict)
+            and str(link.get("rel", "")).endswith("/schema/2.0")
+            and isinstance(link.get("href"), str)
+        )
+        if urlsplit(href).hostname != urlsplit(origin).hostname:
+            return False
+        software = _json(href).get("software")
+    # urlsplit() refuses a malformed address, such as an unclosed IPv6 bracket.
+    except DiscoveryError, StopIteration, ValueError:
+        return False
+    return isinstance(software, dict) and str(software.get("name", "")).lower() == "peertube"
+
+
+def _peertube_api(origin: str, resource: str, name: str) -> dict:
+    """What the instance's API states about a video, channel or account. A video takes either id."""
+    try:
+        return _json(f"{origin}/api/v1/{resource}/{quote(name, safe='')}")
+    except DiscoveryError as error:
+        raise DiscoveryError("not_found") from error
+
+
+def _owner_feed(origin: str, parameter: str, owner: object) -> str:
+    """The feed of a channel or an account, which the API numbers."""
+    owner_id = owner.get("id") if isinstance(owner, dict) else None
+    if type(owner_id) is not int:
+        raise DiscoveryError("not_found")
+    return f"{origin}{PEERTUBE_FEED}?{parameter}={owner_id}"
+
+
+def _peertube_item(found: Found, video_id: str) -> Item:
+    """A video of a PeerTube channel feed, which lists only the newest.
+
+    The feed names a video by its short watch address at the instance's origin, which a pasted
+    link may not share. A video the feed no longer lists is built from the API.
+    """
+    feed = urlsplit(found.feed.url)
+    origin = f"{feed.scheme}://{feed.netloc}"
+    video = _peertube_api(origin, "videos", video_id)
+    short = video.get("shortUUID")
+    if not isinstance(short, str) or not short:
+        raise DiscoveryError("not_found")
+    watch = f"{origin}/w/{quote(short, safe='')}"
+    held = external_id(watch)
+    if not any(entry.external_id == held for entry in found.feed.entries):
+        found.feed.entries.insert(0, _peertube_api_entry(origin, watch, video))
+    return Item(found, held)
+
+
+def _peertube_api_entry(origin: str, watch: str, video: dict) -> ParsedEntry:
+    """An entry from the API's answer, with what the feed would state of it."""
+    files = video.get("files")
+    # The audio-only file has resolution 0, as in the feed's renditions.
+    audio = next(
+        (
+            each["fileUrl"]
+            for each in (files if isinstance(files, list) else [])
+            if isinstance(each, dict)
+            and isinstance(each.get("resolution"), dict)
+            and each["resolution"].get("id") == 0
+            and isinstance(each.get("fileUrl"), str)
+        ),
+        "",
+    )
+    seconds = video.get("duration")
+    return ParsedEntry(
+        external_id=external_id(watch),
+        title=str(video.get("name") or watch)[:512],
+        description_format=DescriptionFormat.TEXT,
+        description=str(video.get("description") or "")[:MAX_NOTES],
+        audio_url=http.resolve(audio, origin) or "",
+        embed_url=http.resolve(str(video.get("embedPath") or ""), origin) or "",
+        page_url=watch,
+        image_url=http.resolve(str(video.get("thumbnailPath") or ""), origin) or "",
+        published_at=parse_date(str(video.get("publishedAt") or "")),
+        duration=duration(str(seconds)) if type(seconds) is int else None,
+    )
 
 
 def _linked_feeds(page: _Page, base: str) -> list[Found]:

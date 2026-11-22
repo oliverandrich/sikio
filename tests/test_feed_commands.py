@@ -12,13 +12,21 @@ from sikio.models import (
     Entry,
     Feed,
     FeedAlias,
+    FeedKind,
     PlaybackState,
     PlaybackStatus,
     Platforms,
     Subscription,
     User,
 )
-from tests.feed_fixtures import podcast
+from tests.feed_fixtures import (
+    PEERTUBE_AUDIO,
+    PEERTUBE_EMBED,
+    PEERTUBE_FEED_URL,
+    PEERTUBE_ORIGIN,
+    podcast,
+)
+from tests.test_feeds_discovery import instance, serve
 from tests.utils import feed_server
 
 FEED_URL = "https://example.org/feed.xml"
@@ -130,6 +138,29 @@ class SubscribeTest(CommandTestCase):
         Platforms.objects.update_or_create(pk=1, defaults={"podcast": False})
         with self.assertRaisesMessage(CommandError, "podcast"):
             call_command("subscribe", "alice", FEED_URL)
+        self.assertFalse(Subscription.objects.exists())
+
+
+class PeerTubeSubscribeTest(CommandTestCase):
+    CHANNEL = f"{PEERTUBE_ORIGIN}/c/talks/videos"
+
+    def setUp(self):
+        super().setUp()
+        self.user = baker.make(User, username="alice")
+        self.enterContext(serve({self.CHANNEL: "<html></html>", **instance()}))
+
+    def test_subscribes_an_account_to_a_channel(self):
+        self.run_command("subscribe", "alice", self.CHANNEL)
+        feed = Feed.objects.get(url=PEERTUBE_FEED_URL)
+        self.assertEqual(feed.kind, FeedKind.PEERTUBE)
+        entry = Entry.objects.get(feed=feed)
+        self.assertEqual((entry.embed_url, entry.audio_url), (PEERTUBE_EMBED, PEERTUBE_AUDIO))
+        self.assertTrue(Subscription.objects.filter(user=self.user, feed=feed).exists())
+
+    def test_peertube_switched_off_takes_no_new_subscription(self):
+        Platforms.objects.update_or_create(pk=1, defaults={"peertube": False})
+        with self.assertRaisesMessage(CommandError, "peertube"):
+            call_command("subscribe", "alice", self.CHANNEL)
         self.assertFalse(Subscription.objects.exists())
 
 

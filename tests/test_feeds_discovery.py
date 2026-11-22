@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import json
 import time
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
@@ -12,12 +12,18 @@ from model_bakery import baker
 
 from sikio import tasks
 from sikio.feeds import discovery, store
-from sikio.feeds.discovery import DiscoveryError
+from sikio.feeds.discovery import DiscoveryError, Found
 from sikio.feeds.parser import ParsedFeed
-from sikio.models import Feed, FeedKind
+from sikio.models import DescriptionFormat, Feed, FeedKind
 from tests.feed_fixtures import (
+    PODCAST_PAGE,
+    PEERTUBE_EMBED,
+    PEERTUBE_FEED_URL,
+    PEERTUBE_ORIGIN,
+    PEERTUBE_WATCH,
     YOUTUBE_FEED_URL,
     YOUTUBE_SHORTS_URL,
+    peertube,
     podcast,
     podcast_naming,
     youtube,
@@ -352,6 +358,195 @@ class YouTubeTest(TestCase):
 APPLE_SHOW = "https://podcasts.apple.com/de/podcast/small-hours/id123456789"
 LOOKUP = "https://itunes.apple.com/lookup"
 SEARCH = "https://itunes.apple.com/search"
+
+
+NODEINFO = f"{PEERTUBE_ORIGIN}/.well-known/nodeinfo"
+NODEINFO_DOCUMENT = f"{PEERTUBE_ORIGIN}/nodeinfo/2.0.json"
+SHORT_ID = "kq1hZBTdKAD9bVpwFCyWGr"
+LONG_ID = "9c9de5e8-0a1e-484a-b099-e80766180a6d"
+COMMENTS = f"{PEERTUBE_ORIGIN}/feeds/video-comments.xml?videoId={LONG_ID}"
+
+
+def nodeinfo(software: str = "peertube", href: str = NODEINFO_DOCUMENT) -> dict:
+    return {
+        NODEINFO: {
+            "links": [{"rel": "http://nodeinfo.diaspora.software/ns/schema/2.0", "href": href}]
+        },
+        NODEINFO_DOCUMENT: {"software": {"name": software, "version": "7.0.0"}},
+    }
+
+
+def video(**fields) -> dict:
+    return {"shortUUID": SHORT_ID, "uuid": LONG_ID, "channel": {"id": 7}, **fields}
+
+
+def instance(**routes) -> dict:
+    """A PeerTube instance: NodeInfo, a page that links its comment feed, the channel feed."""
+    return {
+        **nodeinfo(),
+        f"{PEERTUBE_ORIGIN}/api/v1/videos/{SHORT_ID}": video(),
+        f"{PEERTUBE_ORIGIN}/api/v1/videos/{LONG_ID}": video(),
+        f"{PEERTUBE_ORIGIN}/api/v1/video-channels/talks": {"id": 7},
+        f"{PEERTUBE_ORIGIN}/api/v1/accounts/alice": {"id": 3},
+        PEERTUBE_FEED_URL: peertube(),
+        f"{PEERTUBE_ORIGIN}/feeds/videos.xml?accountId=3": peertube(),
+        f"{PEERTUBE_ORIGIN}/feeds/videos.xml": peertube(),
+        COMMENTS: podcast(),
+        **routes,
+    }
+
+
+class PeerTubeTest(TestCase):
+    def setUp(self):
+        self.page = page(alternate(COMMENTS))
+
+    def discover(self, url: str, routes: dict | None = None) -> Found:
+        with serve({url: self.page, **instance(**(routes or {}))}):
+            [found] = discovery.discover(url)
+        return found
+
+    def test_a_channel_link_gives_the_channel_feed(self):
+        for path in ("/c/talks", "/c/talks/videos", "/video-channels/talks"):
+            with self.subTest(path=path):
+                found = self.discover(PEERTUBE_ORIGIN + path)
+                self.assertEqual(found.feed.url, PEERTUBE_FEED_URL)
+                self.assertEqual(found.feed.kind, FeedKind.PEERTUBE)
+
+    def test_an_account_link_gives_the_account_feed(self):
+        for path in ("/a/alice", "/accounts/alice/video-channels"):
+            with self.subTest(path=path):
+                found = self.discover(PEERTUBE_ORIGIN + path)
+                self.assertEqual(found.feed.url, f"{PEERTUBE_ORIGIN}/feeds/videos.xml?accountId=3")
+
+    def test_a_video_link_gives_its_channels_feed_not_its_comments(self):
+        # The watch page links its comment feed, which link discovery would subscribe to.
+        for path in (f"/w/{SHORT_ID}", f"/videos/watch/{LONG_ID}"):
+            with self.subTest(path=path):
+                self.assertEqual(self.discover(PEERTUBE_ORIGIN + path).feed.url, PEERTUBE_FEED_URL)
+
+    def test_the_instance_gives_its_feed_of_every_video(self):
+        for path in ("/", "/videos"):
+            with self.subTest(path=path):
+                found = self.discover(PEERTUBE_ORIGIN + path)
+                self.assertEqual(found.feed.url, f"{PEERTUBE_ORIGIN}/feeds/videos.xml")
+
+    def test_another_path_of_an_instance_finds_nothing(self):
+        with self.assertRaises(DiscoveryError) as raised:
+            self.discover(f"{PEERTUBE_ORIGIN}/about/instance")
+        self.assertEqual(raised.exception.reason, "not_found")
+
+    def test_an_unknown_channel_finds_nothing(self):
+        with self.assertRaises(DiscoveryError) as raised:
+            self.discover(f"{PEERTUBE_ORIGIN}/c/missing")
+        self.assertEqual(raised.exception.reason, "not_found")
+
+    def test_other_software_falls_back_to_the_links_of_the_page(self):
+        found = self.discover(f"{PEERTUBE_ORIGIN}/c/talks", nodeinfo(software="mastodon"))
+        self.assertEqual(found.feed.url, COMMENTS)
+
+    def test_nodeinfo_on_another_host_does_not_count(self):
+        # A document on one host may point anywhere; only the host itself says what it runs.
+        other = "https://other.example.org/nodeinfo/2.0.json"
+        elsewhere = {**nodeinfo(href=other), other: {"software": {"name": "peertube"}}}
+        found = self.discover(f"{PEERTUBE_ORIGIN}/c/talks", elsewhere)
+        self.assertEqual(found.feed.url, COMMENTS)
+
+    def test_a_malformed_nodeinfo_counts_as_other_software(self):
+        # Any site may serve this document, so a broken one is no server error.
+        for links in (
+            {"links": [{"rel": "x/schema/2.0", "href": "https://[oops/x"}]},
+            {"links": 5},
+        ):
+            with self.subTest(links=links):
+                found = self.discover(f"{PEERTUBE_ORIGIN}/c/talks", {NODEINFO: links})
+                self.assertEqual(found.feed.url, COMMENTS)
+
+    def test_a_feed_url_asks_no_nodeinfo(self):
+        requested: list[str] = []
+        with serve(instance(), requested):
+            discovery.discover(PEERTUBE_FEED_URL)
+        self.assertEqual(requested, [PEERTUBE_FEED_URL])
+
+
+class PeerTubeItemTest(TestCase):
+    def item(self, url: str, routes: dict | None = None) -> discovery.Item:
+        with serve({url: page(alternate(COMMENTS)), **instance(**(routes or {}))}):
+            return discovery.item(url)
+
+    def test_a_video_link_names_the_entry_of_its_channel_feed(self):
+        for path in (f"/w/{SHORT_ID}", f"/videos/watch/{LONG_ID}"):
+            with self.subTest(path=path):
+                found = self.item(PEERTUBE_ORIGIN + path)
+                self.assertEqual(found.external_id, PEERTUBE_WATCH)
+                self.assertEqual(found.entry.embed_url, PEERTUBE_EMBED)
+                self.assertEqual(found.found.feed.url, PEERTUBE_FEED_URL)
+
+    def test_a_video_the_feed_no_longer_lists_is_built_from_the_api(self):
+        older = video(
+            shortUUID="older1234567890abcdefg",
+            name="An older talk",
+            embedPath="/videos/embed/older",
+            thumbnailPath="/lazy-static/thumbnails/older.jpg",
+            publishedAt="2025-03-01T10:00:00.000Z",
+            duration=600,
+            description="An older description.",
+            files=[
+                {"resolution": {"id": 720}, "fileUrl": f"{PEERTUBE_ORIGIN}/older-720.mp4"},
+                {"resolution": {"id": 0}, "fileUrl": f"{PEERTUBE_ORIGIN}/older-0.m4a"},
+            ],
+        )
+        found = self.item(
+            f"{PEERTUBE_ORIGIN}/w/older", {f"{PEERTUBE_ORIGIN}/api/v1/videos/older": older}
+        )
+        entry = found.entry
+        self.assertEqual(found.external_id, f"{PEERTUBE_ORIGIN}/w/older1234567890abcdefg")
+        self.assertEqual(entry.title, "An older talk")
+        self.assertEqual(entry.embed_url, f"{PEERTUBE_ORIGIN}/videos/embed/older")
+        self.assertEqual(entry.audio_url, f"{PEERTUBE_ORIGIN}/older-0.m4a")
+        self.assertEqual(entry.media_url, "")
+        self.assertEqual(entry.page_url, found.external_id)
+        self.assertEqual(entry.image_url, f"{PEERTUBE_ORIGIN}/lazy-static/thumbnails/older.jpg")
+        self.assertEqual(entry.duration, 600)
+        self.assertEqual(entry.description, "An older description.")
+        self.assertEqual(entry.description_format, DescriptionFormat.TEXT)
+        self.assertEqual(entry.published_at, datetime(2025, 3, 1, 10, tzinfo=UTC))
+        # The feed's own entry stays.
+        self.assertIn(PEERTUBE_WATCH, [each.external_id for each in found.found.feed.entries])
+
+    def test_malformed_files_build_an_entry_without_audio(self):
+        for files in (5, [{"resolution": 720, "fileUrl": "x"}, "x"]):
+            with self.subTest(files=files):
+                answer = video(shortUUID="older1234567890abcdefg", files=files)
+                found = self.item(
+                    f"{PEERTUBE_ORIGIN}/w/older", {f"{PEERTUBE_ORIGIN}/api/v1/videos/older": answer}
+                )
+                self.assertEqual(found.entry.audio_url, "")
+
+    def test_a_redirected_link_names_the_video_as_its_feed_does(self):
+        # The feed's guid carries the instance's own origin, not the pasted one.
+        pasted = f"https://www.video.example.org/w/{SHORT_ID}"
+        moved = httpx2.Response(301, headers={"location": f"{PEERTUBE_ORIGIN}/w/{SHORT_ID}"})
+        found = self.item(pasted, {pasted: moved, f"{PEERTUBE_ORIGIN}/w/{SHORT_ID}": page()})
+        self.assertEqual(found.external_id, PEERTUBE_WATCH)
+        self.assertEqual(len(found.found.feed.entries), 1)
+
+    def test_an_episode_page_beside_a_linked_peertube_feed_still_finds_its_episode(self):
+        # A blog may link a PeerTube channel before its podcast feed.
+        blog = PODCAST_PAGE
+        podcast_feed = "https://example.org/feed.xml"
+        routes = {
+            blog: page(alternate(PEERTUBE_FEED_URL) + alternate(podcast_feed)),
+            PEERTUBE_FEED_URL: peertube(),
+            podcast_feed: podcast(),
+        }
+        with serve(routes):
+            found = discovery.item(blog)
+        self.assertEqual(found.found.feed.url, podcast_feed)
+
+    def test_a_channel_link_is_no_item(self):
+        with self.assertRaises(DiscoveryError) as raised:
+            self.item(f"{PEERTUBE_ORIGIN}/c/talks")
+        self.assertEqual(raised.exception.reason, "not_an_item")
 
 
 def hit(

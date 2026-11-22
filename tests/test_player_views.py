@@ -172,6 +172,32 @@ class VideoDockTest(PlayerViewTestCase):
         self.assertContains(page, 'id="start-playback"')
 
 
+class PeerTubeAudioTest(PlayerViewTestCase):
+    """Until Sikio plays PeerTube video, a PeerTube entry plays its audio-only file."""
+
+    AUDIO = "https://video.example.org/audio-0.m4a"
+
+    def setUp(self):
+        super().setUp()
+        Entry.objects.filter(pk=self.one.pk).update(
+            media_url="", audio_url=self.AUDIO, embed_url="https://video.example.org/videos/embed/1"
+        )
+
+    def test_the_dock_plays_the_audio_file(self):
+        page = self.start()
+        self.assertContains(page, f'<audio src="{self.AUDIO}"')
+        self.assertContains(page, "data-audio-face")
+
+    def test_the_detail_offers_it_to_play(self):
+        page = self.client.get(f"/queue/{self.one.pk}/")
+        self.assertContains(page, 'id="start-playback"')
+
+    def test_an_entry_without_a_file_offers_nothing_to_play(self):
+        Entry.objects.filter(pk=self.one.pk).update(audio_url="")
+        page = self.client.get(f"/queue/{self.one.pk}/")
+        self.assertNotContains(page, 'id="start-playback"')
+
+
 class ProgressViewTest(PlayerViewTestCase):
     def setUp(self):
         super().setUp()

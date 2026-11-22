@@ -81,3 +81,38 @@ def youtube() -> str:
   </entry>
 </feed>
 """  # noqa: E501
+
+
+PEERTUBE_ORIGIN = "https://video.example.org"
+PEERTUBE_FEED_URL = f"{PEERTUBE_ORIGIN}/feeds/videos.xml?videoChannelId=7"
+PEERTUBE_WATCH = f"{PEERTUBE_ORIGIN}/w/kq1hZBTdKAD9bVpwFCyWGr"
+PEERTUBE_EMBED = f"{PEERTUBE_ORIGIN}/videos/embed/9c9de5e8-0a1e-484a-b099-e80766180a6d"
+PEERTUBE_AUDIO = f"{PEERTUBE_ORIGIN}/static/streaming-playlists/hls/x/audio-0.m4a"
+
+
+def peertube(generator: str = f"PeerTube - {PEERTUBE_ORIGIN}") -> str:
+    """A channel feed as PeerTube 7 writes it: the podcast namespace, renditions per item."""
+    return f"""<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:media="http://search.yahoo.com/mrss/" xmlns:podcast="https://podcastindex.org/namespace/1.0">
+  <channel>
+    <title>Talks</title>
+    <link>{PEERTUBE_ORIGIN}/c/talks/videos</link>
+    <generator>{generator}</generator>
+    <image><url>{PEERTUBE_ORIGIN}/lazy-static/avatars/talks.png</url></image>
+    <item>
+      <title>A talk</title>
+      <link>{PEERTUBE_WATCH}</link>
+      <guid>{PEERTUBE_WATCH}</guid>
+      <pubDate>Thu, 17 Sep 2026 12:00:00 GMT</pubDate>
+      <description><![CDATA[<p>What the talk is about.</p>]]></description>
+      <enclosure url="{PEERTUBE_ORIGIN}/download/videos/talk-1080.mp4" length="1000" type="video/mp4"/>
+      <media:group>
+        <media:content url="{PEERTUBE_ORIGIN}/static/streaming-playlists/hls/x/1080.mp4" type="video/mp4" medium="video" height="1080" duration="1830"/>
+        <media:content url="{PEERTUBE_AUDIO}" type="audio/mp4" medium="audio" height="0" duration="1830"/>
+      </media:group>
+      <media:embed url="{PEERTUBE_EMBED}"/>
+      <media:thumbnail url="{PEERTUBE_ORIGIN}/lazy-static/thumbnails/talk.jpg" height="122" width="223"/>
+    </item>
+  </channel>
+</rss>
+"""  # noqa: E501

@@ -493,11 +493,17 @@ Only ports 80 and 443 pass; TLS verifies the host name.
 `http.get()` follows up to four redirects and checks each one like the first URL.
 It sends `Accept-Encoding: identity`, refuses compressed bodies and caps the body at 8 MB by default.
 `http.deadline(seconds)` bounds every fetch inside its block together; `http.in_context()` carries it into a pool's thread.
-`sikio.feeds.parser` reads podcast RSS and YouTube Atom; it refuses any document with `DOCTYPE` or `ENTITY`.
+`sikio.feeds.parser` reads podcast RSS, PeerTube RSS and YouTube Atom; it refuses any document with `DOCTYPE` or `ENTITY`.
 It parses with expat without namespace processing, so elements keep prefixes such as `itunes:image`.
 Some feeds use a prefix without declaring it, which a namespace-aware parser refuses.
+A `<generator>` starting with PeerTube marks a PeerTube feed, which also declares the podcast namespace.
+Without one, an audio item marks a podcast, and a video item with `media:embed` marks PeerTube.
+A PeerTube entry has `embed_url` and the audio-only `audio_url`, but no `media_url`.
+Its video renditions are HLS fragments, which a browser cannot play as files.
+Until Sikio plays PeerTube video, `Entry.audio_file` plays the audio-only file in the audio face.
 `sikio.feeds.store.store()` upserts a parsed feed and its entries in one transaction.
-A poll replaces title, media URL and date; an empty value leaves any other stored field as it is.
+A poll replaces title, media, audio and embed URLs, video id and date (`store.REPLACED`).
+An empty value leaves any other stored field as it is.
 It writes only entries whose values changed, and never clears the Shorts flag.
 New entries reach subscriptions with `queue` or `skip` delivery in the same transaction.
 `store.lock_queue()` locks the account row; take it before computing a queue rank.
@@ -513,6 +519,11 @@ It sets `refresh_claimed_at` and enqueues one `refresh_feed` task per feed.
 Tasks are never retried; the feed's `next_check_at` is the schedule.
 `sikio.feeds.discovery` turns a pasted link or a search term into feeds; it raises `DiscoveryError`.
 It reads feed URLs, links in web pages, YouTube channels, handles and videos, and Apple Podcasts links.
+A page that is no feed is asked for NodeInfo before link discovery: a PeerTube video page links its comment feed.
+Only NodeInfo 2.0 on the same host counts.
+PeerTube links lead through the instance API to a channel, account or instance feed.
+`discovery.item()` names a PeerTube video by `origin/w/<shortUUID>`, as its feed does.
+A video the feed no longer lists is built from the API.
 Requests for YouTube pages carry `Cookie: SOCS=CAI`; without it, YouTube sends a consent page in the EU.
 `store()` enqueues `fetch_artwork` for a podcast without artwork, which asks Apple's directory.
 It first claims the feed through `artwork_claimed_at`, so a pending task is not enqueued twice.

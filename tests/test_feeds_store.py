@@ -177,6 +177,17 @@ class EntryTest(TestCase):
             ("Two", "https://audio.example.org/2.mp3", later),
         )
 
+    def test_stores_and_replaces_a_videos_embed_and_audio_file(self):
+        embed = "https://video.example.org/videos/embed/1"
+        store.store(feed(entry(embed_url=embed, audio_url="https://video.example.org/1.m4a")))
+        stored = stored_entry()
+        self.assertEqual(
+            (stored.embed_url, stored.audio_url), (embed, "https://video.example.org/1.m4a")
+        )
+        # An instance that stops offering the audio file no longer serves the old one.
+        store.store(feed(entry(embed_url=embed, audio_url="")))
+        self.assertEqual(stored_entry().audio_url, "")
+
     def test_replaces_the_date_even_with_none(self):
         store.store(feed(entry()))
         store.store(feed(entry(published_at=None)))

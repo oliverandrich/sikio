@@ -314,6 +314,11 @@ class Entry(models.Model):
     def __str__(self) -> str:
         return self.title
 
+    @property
+    def audio_file(self) -> str:
+        """The file Sikio's audio controls play: a podcast's, else a video's audio-only file."""
+        return self.media_url or self.audio_url
+
 
 class BlockedEntry(models.Model):
     """An entry an administrator removed. A refresh does not bring it back."""

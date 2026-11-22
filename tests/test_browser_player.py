@@ -121,6 +121,19 @@ class PlayerBrowserTest(PlayerBrowserTestCase):
         self.eventually(lambda: self.stored(self.one).position > 0.3)
         self.assertIsNotNone(self.stored(self.one).session_id)
 
+    def test_a_peertube_video_plays_its_audio_file(self):
+        # Until Sikio plays PeerTube video, the audio-only file plays in Sikio's controls.
+        audio = Entry.objects.get(pk=self.one.pk).media_url
+        Entry.objects.filter(pk=self.one.pk).update(
+            media_url="", audio_url=audio, embed_url="https://video.example.org/videos/embed/1"
+        )
+        self.play(self.one)
+        audio_src = self.page.locator("#player audio").evaluate("audio => audio.currentSrc")
+        self.assertEqual(audio_src, audio)
+        self.page.wait_for_timeout(600)
+        self.pause()
+        self.eventually(lambda: self.stored(self.one).position > 0.3)
+
     def test_navigation_keeps_the_audio_playing(self):
         self.play(self.one)
         self.page.evaluate("document.querySelector('#player audio').dataset.mark = 'kept'")

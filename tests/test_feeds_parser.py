@@ -7,6 +7,11 @@ from sikio.feeds import parser
 from sikio.feeds.parser import parse
 from sikio.models import DescriptionFormat, FeedKind
 from tests.feed_fixtures import (
+    PEERTUBE_AUDIO,
+    PEERTUBE_EMBED,
+    PEERTUBE_FEED_URL,
+    PEERTUBE_ORIGIN,
+    PEERTUBE_WATCH,
     PODCAST_PAGE,
     PODCAST_SITE,
     YOUTUBE_FEED_URL,
@@ -14,6 +19,7 @@ from tests.feed_fixtures import (
     podcast_lasting,
     podcast_naming,
     podcast_noting,
+    peertube,
     podcast_published,
     thin_podcast,
     without_notes,
@@ -363,23 +369,50 @@ class RefusalTest(SimpleTestCase):
         with self.assertRaises(parser.InvalidFeedError):
             parse(podcast(title=""), FEED_URL)
 
-    def test_refuses_peertube_until_sikio_plays_it(self):
-        # PeerTube feeds declare the podcast namespace, which alone marks an empty podcast.
-        generated = (
-            '<rss xmlns:podcast="https://podcastindex.org/namespace/1.0"><channel>'
-            "<title>Videos</title><generator>PeerTube - https://video.example.org</generator>"
-            "</channel></rss>"
-        )
-        video_items = (
-            '<rss xmlns:podcast="https://podcastindex.org/namespace/1.0"><channel>'
-            "<title>Videos</title><item><title>A talk</title>"
-            '<media:embed url="https://video.example.org/videos/embed/x" />'
-            '<enclosure url="https://video.example.org/x.mp4" type="video/mp4" /></item>'
-            "</channel></rss>"
-        )
-        for body in (generated, video_items):
-            with self.subTest(body=body), self.assertRaises(parser.InvalidFeedError):
-                parse(body, FEED_URL)
+
+class PeerTubeTest(SimpleTestCase):
+    def test_reads_a_channel_feed(self):
+        feed = parse(peertube(), PEERTUBE_FEED_URL)
+        self.assertEqual(feed.kind, FeedKind.PEERTUBE)
+        self.assertEqual(feed.title, "Talks")
+        self.assertEqual(feed.icon_url, f"{PEERTUBE_ORIGIN}/lazy-static/avatars/talks.png")
+
+    def test_an_entry_names_its_embed_and_audio_file_but_no_video_file(self):
+        # The video renditions are HLS fragments; the instance's API names the playlist later.
+        [entry] = parse(peertube(), PEERTUBE_FEED_URL).entries
+        self.assertEqual(entry.external_id, PEERTUBE_WATCH)
+        self.assertEqual(entry.title, "A talk")
+        self.assertEqual(entry.embed_url, PEERTUBE_EMBED)
+        self.assertEqual(entry.audio_url, PEERTUBE_AUDIO)
+        self.assertEqual(entry.media_url, "")
+        self.assertEqual(entry.page_url, PEERTUBE_WATCH)
+        self.assertEqual(entry.duration, 1830)
+        self.assertEqual(entry.image_url, f"{PEERTUBE_ORIGIN}/lazy-static/thumbnails/talk.jpg")
+        self.assertEqual(entry.description, "<p>What the talk is about.</p>")
+        self.assertEqual(entry.description_format, DescriptionFormat.HTML)
+        self.assertEqual(entry.published_at, datetime(2026, 9, 17, 12, tzinfo=UTC))
+
+    def test_items_with_an_embed_and_a_video_file_mark_peertube_without_a_generator(self):
+        # The feed declares the podcast namespace, which alone would mark an empty podcast.
+        feed = parse(peertube(generator=""), PEERTUBE_FEED_URL)
+        self.assertEqual(feed.kind, FeedKind.PEERTUBE)
+
+    def test_an_empty_channel_is_peertube_by_its_generator(self):
+        body = peertube()
+        body = body[: body.index("<item>")] + body[body.index("</item>") + len("</item>") :]
+        feed = parse(body, PEERTUBE_FEED_URL)
+        self.assertEqual(feed.kind, FeedKind.PEERTUBE)
+        self.assertEqual(feed.entries, [])
+
+    def test_an_item_without_an_embed_is_dropped(self):
+        body = peertube().replace(f'<media:embed url="{PEERTUBE_EMBED}"/>', "")
+        self.assertEqual(parse(body, PEERTUBE_FEED_URL).entries, [])
+
+    def test_an_item_without_an_audio_file_keeps_its_embed(self):
+        body = peertube().replace(f'url="{PEERTUBE_AUDIO}"', 'url=""')
+        [entry] = parse(body, PEERTUBE_FEED_URL).entries
+        self.assertEqual(entry.audio_url, "")
+        self.assertEqual(entry.embed_url, PEERTUBE_EMBED)
 
 
 class ChapterTest(SimpleTestCase):

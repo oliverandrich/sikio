@@ -43,7 +43,7 @@ FEED_FIELDS = [
     "updated_at",
 ]
 # A poll always sets these. A changed media URL means the file moved.
-REPLACED = ("title", "media_url", "video_id", "published_at")
+REPLACED = ("title", "media_url", "audio_url", "embed_url", "video_id", "published_at")
 # A poll that omits these keeps the stored value, so a trimmed document erases nothing.
 KEPT = ("page_url", "image_url", "chapters_url", "excerpt", "duration", "chapters")
 # A podcast Apple's directory does not list is asked about again after this time.

@@ -17,8 +17,8 @@ from sikio.models import (
     Tag,
     User,
 )
-from tests.feed_fixtures import podcast
-from tests.test_feeds_discovery import serve
+from tests.feed_fixtures import PEERTUBE_FEED_URL, PEERTUBE_ORIGIN, PEERTUBE_WATCH, podcast
+from tests.test_feeds_discovery import instance, serve, video
 from tests.utils import give_states
 
 FEED = "https://example.org/feed.xml"
@@ -178,6 +178,35 @@ class RestoreTest(TestCase):
         self.assertGreater(state.queue_rank or 0, 1)
         self.assertEqual(summary["entries"], {"restored": 1, "kept": 0, "missing": 0})
         self.assertEqual(summary["subscriptions"]["imported"], 1)
+
+    def test_a_peertube_channel_moves_with_its_videos(self):
+        # A video the channel feed no longer lists comes back through the instance's API.
+        older = f"{PEERTUBE_ORIGIN}/w/older1234567890abcdefg"
+        routes = {
+            **instance(),
+            older: "<html></html>",
+            f"{PEERTUBE_ORIGIN}/api/v1/videos/older1234567890abcdefg": video(
+                shortUUID="older1234567890abcdefg", name="An older talk"
+            ),
+        }
+        content = document(
+            [subscription_record(url=PEERTUBE_FEED_URL, kind="peertube", title="Talks")],
+            [
+                entry_record(
+                    feed_url=PEERTUBE_FEED_URL, external_id=PEERTUBE_WATCH, page_url=PEERTUBE_WATCH
+                ),
+                entry_record(
+                    feed_url=PEERTUBE_FEED_URL, external_id=older, page_url=older, queue=1
+                ),
+            ],
+        )
+        summary = self.restore(content, routes)
+        self.assertTrue(
+            Subscription.objects.filter(user=self.bob, feed__url=PEERTUBE_FEED_URL).exists()
+        )
+        self.assertEqual(self.state(PEERTUBE_WATCH).status, "in_progress")
+        self.assertIsNotNone(self.state(older).queue_rank)
+        self.assertEqual(summary["entries"], {"restored": 2, "kept": 0, "missing": 0})
 
     def test_an_existing_subscription_keeps_its_settings_and_a_state_in_use(self):
         stored = store.store(transfer_feed())

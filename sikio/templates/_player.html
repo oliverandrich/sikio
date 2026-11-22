@@ -73,7 +73,7 @@
                 </div>
             {% else %}
                 {% include "_audio_face.html" with face=dock.face %}
-                {% if entry.media_url %}<audio src="{{ entry.media_url }}" preload="metadata"></audio>{% endif %}
+                {% if entry.audio_file %}<audio src="{{ entry.audio_file }}" preload="metadata"></audio>{% endif %}
             {% endif %}
             <p data-player-notice role="status" class="player-notice"></p>
             {# The capsule's progress, from --played. #}

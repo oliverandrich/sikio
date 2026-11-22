@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Parses podcast RSS and YouTube Atom.
+"""Parses podcast RSS, PeerTube RSS and YouTube Atom.
 
 Feed documents are untrusted, so a document with a DTD or entity declaration is refused.
 Expat reads the document without namespace processing: elements keep their prefix, such as
 `itunes:image`, and an undeclared prefix, which some feeds have, is no error.
 YouTube Atom must come from a YouTube host. Generic blog feeds are refused, because the player
-cannot play them. PeerTube feeds are refused until Sikio plays them.
+cannot play them.
 """
 
 import hashlib
@@ -53,6 +53,9 @@ class ParsedEntry:
     title: str
     description_format: DescriptionFormat
     media_url: str = ""
+    # A PeerTube video's audio-only file and its embed, which names the video for the API.
+    audio_url: str = ""
+    embed_url: str = ""
     video_id: str = ""
     page_url: str = ""
     image_url: str = ""
@@ -133,25 +136,36 @@ def _rss(root: Element, url: str) -> ParsedFeed:
     if channel is None:
         raise InvalidFeedError("no channel")
     items = _children(channel, "item")
-    # PeerTube RSS declares the podcast namespace too, so it is told apart first.
-    if _value(channel, "generator").startswith("PeerTube"):
-        raise InvalidFeedError("PeerTube")
-    if not any(_podcast_item(item) for item in items):
-        if any(_peertube_item(item) for item in items):
-            raise InvalidFeedError("PeerTube")
-        # A show that has not published yet looks like a blog whose items were all refused.
-        if not {"xmlns:itunes", "xmlns:podcast"} & set(root.keys()):
-            raise InvalidFeedError("no playable items")
+    kind = _rss_kind(root, channel, items)
+    read = _peertube_entry if kind == FeedKind.PEERTUBE else _podcast_entry
     return ParsedFeed(
         url=url,
         title=_value(channel, "title"),
-        kind=FeedKind.PODCAST,
+        kind=kind,
         page_url=_page(channel, url),
         icon_url=_image(channel, url),
         self_url=_self_url(root, channel, url),
         ttl=_ttl(channel),
-        entries=_first_entries(items, lambda item: _podcast_entry(item, url)),
+        entries=_first_entries(items, lambda item: read(item, url)),
     )
+
+
+def _rss_kind(root: Element, channel: Element, items: list[Element]) -> FeedKind:
+    """PeerTube by its generator, else by the items, where audio wins.
+
+    PeerTube RSS declares the podcast namespace, so the generator is read first. A podcast with
+    one video episode stays a podcast; read as PeerTube, its audio episodes would be dropped.
+    """
+    if _value(channel, "generator").startswith("PeerTube"):
+        return FeedKind.PEERTUBE
+    if any(_podcast_item(item) for item in items):
+        return FeedKind.PODCAST
+    if any(_peertube_item(item) for item in items):
+        return FeedKind.PEERTUBE
+    # A show that has not published yet looks like a blog whose items were all refused.
+    if {"xmlns:itunes", "xmlns:podcast"} & set(root.keys()):
+        return FeedKind.PODCAST
+    raise InvalidFeedError("no playable items")
 
 
 def _youtube(root: Element, url: str) -> ParsedFeed:
@@ -209,6 +223,40 @@ def _podcast_entry(item: Element, feed_url: str) -> ParsedEntry | None:
         published_at=parse_date(_value(item, "pubDate")),
         image_url=_image(item, feed_url),
         duration=duration(_value(item, "itunes:duration")),
+        description=notes,
+        description_format=kind,
+        excerpt=excerpt(notes, kind),
+    )
+
+
+def _peertube_entry(item: Element, feed_url: str) -> ParsedEntry | None:
+    """A video without a file to play: its renditions are HLS fragments, not files.
+
+    The instance's API names the playlist at play time, found through the embed URL. The feed
+    gives that URL, so a later PeerTube release may change its format. The audio-only file has
+    height 0 and plays as it is.
+    """
+    title = _value(item, "title")
+    embed_url = http.resolve(_attr(_child(item, "media:embed"), "url"), feed_url)
+    if not title or not embed_url:
+        return None
+    renditions = _children(_child(item, "media:group"), "media:content")
+    audio = next((node for node in renditions if _attr(node, "height") == "0"), None)
+    notes, kind = _notes(
+        item,
+        [("content:encoded", DescriptionFormat.HTML), ("description", DescriptionFormat.HTML)],
+    )
+    return ParsedEntry(
+        external_id=external_id(_text(_child(item, "guid")).strip() or embed_url),
+        title=title,
+        audio_url=http.resolve(_attr(audio, "url"), feed_url) or "",
+        embed_url=embed_url,
+        page_url=_page(item, feed_url),
+        chapters_url=_chapters_url(item, feed_url),
+        published_at=parse_date(_value(item, "pubDate")),
+        image_url=_image(item, feed_url),
+        # Every rendition carries the same duration.
+        duration=duration(next(filter(None, (_attr(node, "duration") for node in renditions)), "")),
         description=notes,
         description_format=kind,
         excerpt=excerpt(notes, kind),
