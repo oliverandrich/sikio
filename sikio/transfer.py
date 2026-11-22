@@ -10,6 +10,7 @@ One invalid value refuses the whole file, so an import never applies half of one
 """
 
 import json
+import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import datetime
@@ -40,6 +41,8 @@ MAX_SUBSCRIPTIONS = 500
 MAX_ENTRIES = 20_000
 # External ids may join a page address and a title, so they may be longer than an address.
 MAX_STRING = 8192
+# The parser's digest of a guid too long to index; see parser.external_id().
+HASHED = re.compile(r"\Asha256:[0-9A-Fa-f]{64}\Z")
 MAX_LABEL = 2048
 LOCALES = ("", "en", "de")
 
@@ -238,6 +241,17 @@ def _subscription(values: Any) -> Source:
     )
 
 
+def _external_id(value: str) -> str:
+    """The id as the parser stores it.
+
+    Sikio's Elixir version keeps Mediathek ids of page and title unhashed. It writes a digest in
+    upper case.
+    """
+    if HASHED.match(value):
+        return value.lower()
+    return parser.external_id(value)
+
+
 def _entry(values: Any) -> EntryRecord:
     queue = values["queue"]
     if queue is not None and (isinstance(queue, bool) or not isinstance(queue, int) or queue < 1):
@@ -245,8 +259,7 @@ def _entry(values: Any) -> EntryRecord:
     completed = _text(values["completed_at"], 64, optional=True)
     return EntryRecord(
         feed_url=_text(values["feed_url"], URL_LENGTH),
-        # Sikio's Elixir version keeps ids the parser hashes, such as Mediathek page and title.
-        external_id=parser.external_id(_text(values["external_id"], MAX_STRING)),
+        external_id=_external_id(_text(values["external_id"], MAX_STRING)),
         page_url=_text(values["page_url"], URL_LENGTH, optional=True),
         title=_text(values["title"], MAX_LABEL, empty=True, optional=True),
         status=_choice(values["status"], PlaybackStatus.values),

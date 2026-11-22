@@ -6,7 +6,7 @@ from django.test import TestCase
 from model_bakery import baker
 
 from sikio import transfer
-from sikio.feeds import store
+from sikio.feeds import parser, store
 from sikio.models import (
     Entry,
     Feed,
@@ -186,6 +186,17 @@ class RestoreTest(TestCase):
         self.assertGreater(state.queue_rank or 0, 1)
         self.assertEqual(summary["entries"], {"restored": 1, "kept": 0, "missing": 0})
         self.assertEqual(summary["subscriptions"]["imported"], 1)
+
+    def test_an_id_the_elixir_version_hashed_finds_its_entry(self):
+        # The Elixir version writes the digest in upper case.
+        guid = "b" * 2001
+        hashed = parser.external_id(guid)
+        content = document(
+            [subscription_record()],
+            [entry_record(external_id="sha256:" + hashed.removeprefix("sha256:").upper())],
+        )
+        summary = self.restore(content, {FEED: podcast().replace("episode-1", guid)})
+        self.assertEqual(summary["entries"], {"restored": 1, "kept": 0, "missing": 0})
 
     def test_an_entry_id_too_long_to_index_finds_its_entry(self):
         # Sikio's Elixir version stores Mediathek ids of page and title unhashed.
