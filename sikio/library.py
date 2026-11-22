@@ -631,7 +631,8 @@ def save(user: User, item: Item, at: Literal["inbox", "queue"]) -> Entry:
     DiscoveryError for an entry an administrator removed.
     """
     with transaction.atomic():
-        feed = store_found(item.found)
+        # Its feed's page may no longer list it; subscribers received only that page.
+        feed = store_found(replace(item.found, backfill=True))
         entry = Entry.objects.filter(feed=feed, external_id=item.external_id).first()
         if entry is None:
             # An administrator removed it; store() skips a blocked entry.

@@ -148,3 +148,41 @@ class SaveTest(TestCase):
         with self.assertRaises(library.PlatformOffError):
             library.save(self.alice, self.item(), "inbox")
         self.assertFalse(self.alice.saved.exists())
+
+
+class SavedOldItemTest(TestCase):
+    """An item its feed's page no longer lists reaches the saving account alone."""
+
+    def test_subscribers_of_its_feed_receive_nothing(self):
+        from datetime import UTC, datetime
+
+        from model_bakery import baker
+
+        from sikio import library
+        from sikio.feeds import store
+        from sikio.feeds.parser import ParsedEntry, ParsedFeed
+        from sikio.models import Delivery, DescriptionFormat, FeedKind, PlaybackState, User
+
+        def parsed(external_id: str, year: int) -> ParsedFeed:
+            entry = ParsedEntry(
+                external_id=external_id,
+                title=external_id,
+                description_format=DescriptionFormat.HTML,
+                media_url=f"https://audio.example.org/{external_id}.mp3",
+                published_at=datetime(year, 1, 1, tzinfo=UTC),
+            )
+            return ParsedFeed(
+                url="https://example.org/feed.xml",
+                title="Show",
+                kind=FeedKind.PODCAST,
+                icon_url="https://img.example.org/show.jpg",
+                entries=[entry],
+            )
+
+        alice, bob = baker.make(User), baker.make(User)
+        feed = store.store(parsed("current", 2026)).feed
+        baker.make("sikio.Subscription", user=bob, feed=feed, delivery=Delivery.QUEUE)
+        item = discovery.Item(discovery.Found(parsed("old", 2020)), "old")
+        library.save(alice, item, "inbox")
+        self.assertTrue(alice.saved.filter(external_id="old").exists())
+        self.assertFalse(PlaybackState.objects.filter(user=bob, entry__external_id="old").exists())

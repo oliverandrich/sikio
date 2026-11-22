@@ -233,6 +233,7 @@ Each row carries a token signed by `django.core.signing` with its feed's URL, al
 `discovery.item_in()` finds it among the feeds `discover()` already returned, so `/add/` fetches a link once.
 A video its channel's feed no longer lists is built from oEmbed and dated by its watch page, or left undated.
 A link to one item offers it alone on `/add/`; `library.save()` stores its feed without a subscription and saves it.
+It stores with `backfill`, so the feed's subscribers receive no item older than its newest.
 Subscribing fetches the feed again through it; the signature keeps a client from tying a link of its choice to a feed.
 Every row opens the one dialog through an invoker command, `command="show-modal"`.
 `assets/js/subscribe.mjs` gives the dialog the row's token and title from the `command` event's source.
