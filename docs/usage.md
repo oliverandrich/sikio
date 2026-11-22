@@ -15,6 +15,7 @@ A link is looked up at once:
 - An Apple Podcasts link to a show or an episode.
 - A YouTube channel, handle, video, Shorts or live link.
   A video leads to its channel.
+- A PeerTube channel, account or video link.
 - A link to one episode or video also offers that item alone.
   **To the inbox** or **To the queue** saves it without a subscription.
 
