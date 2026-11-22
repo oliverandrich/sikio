@@ -105,6 +105,34 @@ class AddSourceBrowserTest(LibraryBrowserTestCase):
             expect(self.page.locator("#page-content h1")).to_contain_text("Late Hours")
         self.assertTrue(Subscription.objects.filter(user=self.user, feed__url=feed).exists())
 
+    def test_a_peertube_channel_hit_filters_and_subscribes_through_its_page(self):
+        from tests.feed_fixtures import PEERTUBE_FEED_URL
+        from tests.test_feeds_discovery import CHANNEL_HIT, INDEX, VIDEO_HIT, instance, serve
+
+        self.page.set_viewport_size(WIDE)
+        routes = {
+            f"{INDEX}/api/v1/search/video-channels": {"data": [CHANNEL_HIT]},
+            f"{INDEX}/api/v1/search/videos": {"data": [VIDEO_HIT]},
+            CHANNEL_HIT["url"]: "<html></html>",
+            **instance(),
+        }
+        with serve(routes):
+            self.page.goto(self.url("/add/"))
+            self.page.fill("#add-q", "talks")
+            self.page.click("#add-form button")
+            expect(self.page.locator("#add-found > li")).to_have_count(2)
+            self.page.click("label[for=kind-peertube-channel]")
+            visible = self.page.locator("#add-found > li:visible")
+            expect(visible).to_have_count(1)
+            expect(visible).to_have_attribute("data-kind", "peertube-channel")
+            video = self.page.locator('#add-found > li[data-kind="peertube-video"]')
+            self.assertEqual(video.evaluate("row => getComputedStyle(row).display"), "none")
+            visible.locator("button[command=show-modal]").click()
+            self.page.locator("dialog[open] button:not([type])").click()
+            expect(self.page.locator("#page-content h1")).to_contain_text("Talks")
+        feed = Subscription.objects.get(user=self.user, feed__url=PEERTUBE_FEED_URL).feed
+        self.assertEqual(feed.kind, "peertube")
+
 
 class SubscriptionsBrowserTest(LibraryBrowserTestCase):
     def setUp(self):

@@ -8,6 +8,7 @@ from django.test import SimpleTestCase, TestCase
 from sikio.checks import (
     check_account_identity,
     check_feed_settings,
+    check_peertube_search_url,
     check_site_url,
     check_source_url,
 )
@@ -152,6 +153,36 @@ class SourceUrlTest(SimpleTestCase):
         for invalid in ("", "code.example/sikio", "ftp://code.example/sikio", "https://"):
             with self.subTest(invalid or "empty"):
                 self.assertEqual(self.errors(invalid), ["sikio.E004"])
+
+
+class PeerTubeSearchUrlTest(SimpleTestCase):
+    def errors(self, url: str) -> list[str | None]:
+        with self.settings(PEERTUBE_SEARCH_URL=url):
+            return [error.id for error in check_peertube_search_url(None)]
+
+    def test_defaults_to_sepia_search_and_drops_a_trailing_slash(self):
+        self.assertEqual(
+            evaluate_settings()["PEERTUBE_SEARCH_URL"], "https://search.joinpeertube.org"
+        )
+        configured = evaluate_settings(PEERTUBE_SEARCH_URL="https://index.example.org/")
+        self.assertEqual(configured["PEERTUBE_SEARCH_URL"], "https://index.example.org")
+
+    def test_must_be_an_https_origin_on_the_default_port(self):
+        self.assertEqual(self.errors("https://index.example.org"), [])
+        invalid = (
+            "",
+            "http://index.example.org",
+            "https://index.example.org:8443",
+            "https://index.example.org/search",
+            "index.example.org",
+            "https://index.example.org:abc",
+            "https://index.example.org?a=b",
+            "https://index.example.org#top",
+            "https://user:secret@index.example.org",
+        )
+        for url in invalid:
+            with self.subTest(url=url):
+                self.assertEqual(self.errors(url), ["sikio.E008"])
 
 
 class AccountIdentityTest(SimpleTestCase):

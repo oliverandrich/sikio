@@ -15,6 +15,7 @@ from html.parser import HTMLParser
 from typing import Any, Literal
 from urllib.parse import parse_qs, quote, urlencode, urlsplit
 
+from django.conf import settings
 from django.utils.translation import gettext as _
 
 from sikio.feeds import http, refresh
@@ -94,7 +95,7 @@ class SearchResult:
     title: str
     author: str
     icon_url: str
-    kind: Literal["podcast", "channel", "video"] = "podcast"
+    kind: Literal["podcast", "channel", "video", "peertube-channel", "peertube-video"] = "podcast"
     link: str = ""
 
 
@@ -314,7 +315,9 @@ def _webpage(url: str) -> list[Found]:
         raise DiscoveryError(polled.error)
     # Before link discovery: a PeerTube video page links its comment feed.
     if (feed_url := _peertube_feed(response.url)) is not None:
-        return [fetch(feed_url)]
+        # A channel's or an account's page leads to its feed for good, so it becomes an alias.
+        path = [part for part in urlsplit(response.url).path.split("/") if part]
+        return [fetch(feed_url, () if _watched(path) else (url, response.url))]
     return _linked_feeds(_Page.read(response.body), response.url)
 
 
@@ -350,6 +353,19 @@ def _watched(path: list[str]) -> str:
         case ["w", video_id, *_] | ["videos", "watch", video_id, *_]:
             return video_id
     return ""
+
+
+def peertube_page(url: str) -> Found:
+    """The feed of a PeerTube channel's page that a search index named. Raises DiscoveryError.
+
+    The index is untrusted, and the row showed its title, not the feed's. Only a PeerTube feed on
+    the page's own host counts, so a row cannot lead to an unrelated feed.
+    """
+    host = urlsplit(http.normalize(url)).hostname
+    for found in discover(url):
+        if found.feed.kind == FeedKind.PEERTUBE and urlsplit(found.feed.url).hostname == host:
+            return found
+    raise DiscoveryError("not_found")
 
 
 def _runs_peertube(origin: str) -> bool:
@@ -701,10 +717,7 @@ def _channel_feed_url(channel_id: str) -> str:
 
 
 def _thumbnail(hit: dict) -> str:
-    """The smallest picture that fills a 48 px row at twice the density, else the largest.
-
-    Channel avatars come without a scheme.
-    """
+    """A hit's picture; see _fitting(). Channel avatars come without a scheme."""
     sized = [
         (picture["width"], picture["url"])
         for picture in (hit.get("thumbnail") or {}).get("thumbnails") or []
@@ -712,11 +725,100 @@ def _thumbnail(hit: dict) -> str:
         and isinstance(picture.get("width"), int)
         and isinstance(picture.get("url"), str)
     ]
+    return http.resolve(_fitting(sized), "https://www.youtube.com") or ""
+
+
+def _fitting(sized: list[tuple[int, str]]) -> str:
+    """Of (width, url) pairs, the smallest that fills a 48 px row at twice the density, else the
+    largest; "" for none."""
     if not sized:
         return ""
     filling = [each for each in sized if each[0] >= 96]
     _width, url = min(filling) if filling else max(sized)
-    return http.resolve(url, "https://www.youtube.com") or ""
+    return url
+
+
+def peertube_channel_search(term: str) -> list[SearchResult]:
+    """PeerTube channels whose names match `term`, from the index PEERTUBE_SEARCH_URL names.
+
+    The index answers PeerTube's search API across instances. A hit names the channel's page;
+    its feed needs the channel's id on its instance, so subscribing resolves the page.
+    """
+    return _peertube_search(term, "video-channels", {}, _peertube_channel)
+
+
+def peertube_video_search(term: str) -> list[SearchResult]:
+    """PeerTube videos that match `term`, as the channel search finds channels.
+
+    A hit subscribes to the video's channel. Sensitive and live videos are left out.
+    """
+    filters = {"nsfw": "false", "isLive": "false"}
+    return _peertube_search(term, "videos", filters, _peertube_video)
+
+
+def _peertube_search(
+    term: str, kind: str, filters: dict, read: Callable[[dict, str], SearchResult | None]
+) -> list[SearchResult]:
+    base = settings.PEERTUBE_SEARCH_URL
+    query = urlencode({"search": term_of(term), "count": SEARCH_HITS, **filters})
+    try:
+        hits = _json(f"{base}/api/v1/search/{kind}?{query}").get("data")
+    except DiscoveryError as error:
+        raise DiscoveryError("peertube_unavailable") from error
+    if not isinstance(hits, list):
+        raise DiscoveryError("peertube_unavailable")
+    results: dict[str, SearchResult] = {}
+    for hit in hits:
+        if isinstance(hit, dict) and (result := read(hit, base)):
+            results.setdefault(result.link or result.url, result)
+    return list(results.values())[:SEARCH_HITS]
+
+
+def _peertube_channel(hit: dict, base: str) -> SearchResult | None:
+    title, host = hit.get("displayName"), hit.get("host")
+    url = http.resolve(_string(hit.get("url")), base)
+    if not url or not isinstance(title, str):
+        return None
+    avatars = hit.get("avatars")
+    # Older instances name the file `url`, or only its `path` on the instance.
+    sized = [
+        (avatar["width"], avatar.get("fileUrl") or avatar.get("url") or avatar.get("path"))
+        for avatar in (avatars if isinstance(avatars, list) else [])
+        if isinstance(avatar, dict) and isinstance(avatar.get("width"), int)
+    ]
+    picture = _fitting([(width, link) for width, link in sized if isinstance(link, str)])
+    return SearchResult(
+        url=url,
+        title=title[:512],
+        author=_string(host)[:512],
+        icon_url=http.resolve(picture, url) or "",
+        kind="peertube-channel",
+    )
+
+
+def _string(value: object) -> str:
+    """A value of untrusted JSON as text; "" for anything else."""
+    return value if isinstance(value, str) else ""
+
+
+def _peertube_video(hit: dict, base: str) -> SearchResult | None:
+    """A video's hit; it names its channel, which a subscription follows."""
+    title, owner = hit.get("name"), hit.get("channel")
+    if not isinstance(title, str) or not isinstance(owner, dict):
+        return None
+    channel = owner.get("displayName")
+    link = http.resolve(_string(hit.get("url")), base)
+    url = http.resolve(_string(owner.get("url")), base)
+    if not link or not url or not isinstance(channel, str):
+        return None
+    return SearchResult(
+        url=url,
+        title=title[:512],
+        author=channel[:512],
+        icon_url=http.resolve(_string(hit.get("thumbnailUrl")), link) or "",
+        kind="peertube-video",
+        link=link,
+    )
 
 
 def directory_artwork(title: str, feed_url: str) -> str:

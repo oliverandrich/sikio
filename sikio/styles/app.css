@@ -504,7 +504,9 @@ html { background-color: var(--color-ground); color-scheme: light dark; }
 #add-result:has(#kind-all:checked) #add-found > li:not([data-top]),
 #add-result:has(#kind-podcast:checked) #add-found > li:not([data-kind="podcast"]),
 #add-result:has(#kind-channel:checked) #add-found > li:not([data-kind="channel"]),
-#add-result:has(#kind-video:checked) #add-found > li:not([data-kind="video"]) {
+#add-result:has(#kind-video:checked) #add-found > li:not([data-kind="video"]),
+#add-result:has(#kind-peertube-channel:checked) #add-found > li:not([data-kind="peertube-channel"]),
+#add-result:has(#kind-peertube-video:checked) #add-found > li:not([data-kind="peertube-video"]) {
   display: none;
 }
 

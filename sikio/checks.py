@@ -66,6 +66,26 @@ def check_source_url(app_configs, **kwargs) -> list[Error]:
     ]
 
 
+def check_peertube_search_url(app_configs, **kwargs) -> list[Error]:
+    """An https origin: sikio.feeds.http reaches ports 80 and 443, and the API paths follow it."""
+    url = urlsplit(settings.PEERTUBE_SEARCH_URL)
+    try:
+        port = url.port
+    except ValueError:
+        port = -1
+    # The search paths follow the origin, and sikio.feeds.http refuses credentials in a URL.
+    extra = url.path or url.query or url.fragment or url.username
+    if url.scheme == "https" and url.hostname and port is None and not extra:
+        return []
+    return [
+        Error(
+            f"PEERTUBE_SEARCH_URL must be an https origin, not {settings.PEERTUBE_SEARCH_URL!r}.",
+            hint="Set the PEERTUBE_SEARCH_URL environment variable, such as https://search.joinpeertube.org.",
+            id="sikio.E008",
+        )
+    ]
+
+
 def check_account_identity(app_configs, **kwargs) -> list[Error]:
     try:
         ithibati_conf.identifier()

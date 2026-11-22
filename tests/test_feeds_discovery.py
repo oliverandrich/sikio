@@ -424,6 +424,11 @@ class PeerTubeTest(TestCase):
             with self.subTest(path=path):
                 self.assertEqual(self.discover(PEERTUBE_ORIGIN + path).feed.url, PEERTUBE_FEED_URL)
 
+    def test_a_channel_page_becomes_an_alias_and_a_video_page_does_not(self):
+        channel = self.discover(f"{PEERTUBE_ORIGIN}/c/talks")
+        self.assertEqual(channel.aliases, (f"{PEERTUBE_ORIGIN}/c/talks",))
+        self.assertEqual(self.discover(f"{PEERTUBE_ORIGIN}/w/{SHORT_ID}").aliases, ())
+
     def test_the_instance_gives_its_feed_of_every_video(self):
         for path in ("/", "/videos"):
             with self.subTest(path=path):
@@ -547,6 +552,85 @@ class PeerTubeItemTest(TestCase):
         with self.assertRaises(DiscoveryError) as raised:
             self.item(f"{PEERTUBE_ORIGIN}/c/talks")
         self.assertEqual(raised.exception.reason, "not_an_item")
+
+
+INDEX = "https://search.joinpeertube.org"
+CHANNEL_HIT = {
+    "url": f"{PEERTUBE_ORIGIN}/video-channels/talks",
+    "displayName": "Talks",
+    "host": "video.example.org",
+    "avatars": [
+        {"width": 48, "fileUrl": f"{PEERTUBE_ORIGIN}/lazy-static/avatars/48.png"},
+        {"width": 120, "fileUrl": f"{PEERTUBE_ORIGIN}/lazy-static/avatars/120.png"},
+        {"width": 600, "path": "/lazy-static/avatars/600.png"},
+    ],
+}
+VIDEO_HIT = {
+    "url": f"{PEERTUBE_ORIGIN}/videos/watch/{LONG_ID}",
+    "name": "A talk",
+    "thumbnailUrl": f"{PEERTUBE_ORIGIN}/lazy-static/thumbnails/talk.jpg",
+    "channel": {"displayName": "Talks", "url": f"{PEERTUBE_ORIGIN}/video-channels/talks"},
+}
+
+
+class PeerTubeSearchTest(SimpleTestCase):
+    def search(self, kind: str, answer, requested: list | None = None):
+        searches = {
+            "video-channels": discovery.peertube_channel_search,
+            "videos": discovery.peertube_video_search,
+        }
+        with serve({f"{INDEX}/api/v1/search/{kind}": answer}, requested):
+            return searches[kind]("talks")
+
+    def test_finds_channels_by_their_page(self):
+        [found] = self.search("video-channels", {"data": [CHANNEL_HIT]})
+        self.assertEqual(found.url, f"{PEERTUBE_ORIGIN}/video-channels/talks")
+        self.assertEqual((found.title, found.author), ("Talks", "video.example.org"))
+        self.assertEqual(found.kind, "peertube-channel")
+        # The smallest avatar that fills a 48 px row at twice the density.
+        self.assertEqual(found.icon_url, f"{PEERTUBE_ORIGIN}/lazy-static/avatars/120.png")
+
+    def test_finds_videos_with_their_channel(self):
+        [found] = self.search("videos", {"data": [VIDEO_HIT]})
+        self.assertEqual(found.url, f"{PEERTUBE_ORIGIN}/video-channels/talks")
+        self.assertEqual(found.link, f"{PEERTUBE_ORIGIN}/videos/watch/{LONG_ID}")
+        self.assertEqual(
+            (found.title, found.author, found.kind), ("A talk", "Talks", "peertube-video")
+        )
+        self.assertEqual(found.icon_url, f"{PEERTUBE_ORIGIN}/lazy-static/thumbnails/talk.jpg")
+
+    def test_asks_for_fifty_hits_without_sensitive_or_live_videos(self):
+        requested: list[str] = []
+        self.search("videos", {"data": []}, requested)
+        query = parse_qs(urlsplit(requested[0]).query)
+        self.assertEqual(query["search"], ["talks"])
+        self.assertEqual(query["count"], ["50"])
+        self.assertEqual((query["nsfw"], query["isLive"]), (["false"], ["false"]))
+
+    def test_leaves_out_hits_it_cannot_read(self):
+        broken = [
+            "x",
+            {"url": "ftp://video.example.org/c/x", "displayName": "X"},
+            {"url": f"{PEERTUBE_ORIGIN}/c/x", "displayName": 5},
+            {**CHANNEL_HIT, "avatars": 5},
+        ]
+        found = self.search("video-channels", {"data": broken})
+        self.assertEqual([hit.icon_url for hit in found], [""])
+        videos = [{**VIDEO_HIT, "channel": None}, {**VIDEO_HIT, "channel": {"displayName": "T"}}]
+        self.assertEqual(self.search("videos", {"data": videos}), [])
+
+    def test_a_failed_index_is_unavailable(self):
+        for answer in (httpx2.Response(500), {"data": 5}, ["x"]):
+            with self.subTest(answer=answer), self.assertRaises(DiscoveryError) as raised:
+                self.search("video-channels", answer)
+            self.assertEqual(raised.exception.reason, "peertube_unavailable")
+
+    def test_the_index_comes_from_the_settings(self):
+        requested: list[str] = []
+        with self.settings(PEERTUBE_SEARCH_URL="https://index.example.org"):
+            with serve({}, requested), self.assertRaises(DiscoveryError):
+                discovery.peertube_channel_search("talks")
+        self.assertTrue(requested[0].startswith("https://index.example.org/api/v1/search/"))
 
 
 def hit(

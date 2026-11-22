@@ -9,9 +9,16 @@ from django.test import TestCase
 from model_bakery import baker
 
 from sikio import sources
-from sikio.models import Entry, Feed, Platforms, Subscription, User
-from tests.feed_fixtures import podcast
-from tests.test_feeds_discovery import page, serve
+from sikio.models import Entry, Feed, FeedAlias, Platforms, Subscription, User
+from tests.feed_fixtures import PEERTUBE_FEED_URL, PEERTUBE_ORIGIN, peertube, podcast
+from tests.test_feeds_discovery import (
+    CHANNEL_HIT,
+    INDEX,
+    VIDEO_HIT,
+    instance,
+    page,
+    serve,
+)
 from tests.utils import feed_server
 
 ADD = "/add/"
@@ -146,8 +153,17 @@ def apple(*names: tuple[str, str]) -> dict:
     }
 
 
-class SearchTest(AddSourceTestCase):
-    def search(self, term: str, *, apple_answer=None, youtube_answer=None, asked=None):
+class SearchTestCase(AddSourceTestCase):
+    def search(
+        self,
+        term: str,
+        *,
+        apple_answer=None,
+        youtube_answer=None,
+        peertube_channels=None,
+        peertube_videos=None,
+        asked=None,
+    ):
         from tests.test_youtube_search import channel, results, video
 
         answers = {
@@ -155,6 +171,8 @@ class SearchTest(AddSourceTestCase):
             or apple(("Late Hours", OTHER), ("Small Hours", FEED)),
             "https://www.youtube.com/results": youtube_answer
             or results(channel(title="Small Hours Live"), video()),
+            f"{INDEX}/api/v1/search/video-channels": peertube_channels or {"data": []},
+            f"{INDEX}/api/v1/search/videos": peertube_videos or {"data": []},
         }
 
         def handler(request):
@@ -178,6 +196,8 @@ class SearchTest(AddSourceTestCase):
             r'<p class="truncate font-semibold text-ink">([^<]+)</p>', page.content.decode()
         )
 
+
+class SearchTest(SearchTestCase):
     def test_hits_of_every_source_rank_by_their_title(self):
         page = self.search("small hours")
         titles = self.titles(page)
@@ -274,3 +294,74 @@ class SaveItemTest(AddSourceTestCase):
         )
         self.assertEqual(page.status_code, 400)
         self.assertFalse(self.alice.saved.exists())
+
+
+class PeerTubeAddTest(SearchTestCase):
+    CHANNEL = CHANNEL_HIT["url"]
+
+    def peertube_search(self, **answers):
+        hits = {
+            "peertube_channels": {"data": [CHANNEL_HIT]},
+            "peertube_videos": {"data": [VIDEO_HIT]},
+        }
+        return self.search("talks", **(hits | answers))
+
+    def test_channels_and_videos_are_hits_of_their_own(self):
+        page = self.peertube_search()
+        for kind in ("peertube-channel", "peertube-video"):
+            self.assertContains(page, f'data-kind="{kind}"')
+        self.assertContains(page, "PeerTube channels")
+        self.assertContains(page, "PeerTube videos")
+        self.assertContains(page, "YouTube channels")
+
+    def test_a_channel_hit_subscribes_through_its_page(self):
+        tokens = re.findall(r'data-token="([^"]+)"', self.peertube_search().content.decode())
+        signed = [signing.loads(token, salt=sources.SALT) for token in tokens]
+        token = tokens[next(n for n, each in enumerate(signed) if each["url"] == self.CHANNEL)]
+        data = {"action": "subscribe", "token": token, "existing": "none", "delivery": "inbox"}
+        with serve({self.CHANNEL: page(), **instance()}):
+            self.client.post(ADD, data, headers={"HX-Request": "true"})
+        feed = Subscription.objects.get(user=self.alice).feed
+        self.assertEqual(feed.url, PEERTUBE_FEED_URL)
+        # The page stays known, so a later search marks the hit.
+        self.assertTrue(FeedAlias.objects.filter(feed=feed, url=self.CHANNEL).exists())
+        self.assertContains(self.peertube_search(), "Already subscribed", count=2)
+
+    def subscribe_hit(self, hit: dict, routes: dict):
+        answers = {"peertube_channels": {"data": [hit]}, "peertube_videos": {"data": []}}
+        tokens = re.findall(
+            r'data-token="([^"]+)"', self.search("talks", **answers).content.decode()
+        )
+        token = next(t for t in tokens if signing.loads(t, salt=sources.SALT)["url"] == hit["url"])
+        data = {"action": "subscribe", "token": token, "existing": "none", "delivery": "inbox"}
+        with serve(routes):
+            return self.client.post(ADD, data, headers={"HX-Request": "true"})
+
+    def test_a_hit_that_leads_elsewhere_subscribes_nothing(self):
+        # The index is untrusted: a row named "Talks" may point at any page.
+        elsewhere = {**CHANNEL_HIT, "url": "https://example.org/"}
+        for routes in (
+            {"https://example.org/": linking(FEED), FEED: podcast()},
+            {"https://example.org/": linking(FEED, OTHER), FEED: podcast(), OTHER: podcast("Late")},
+            {"https://example.org/": linking(PEERTUBE_FEED_URL), PEERTUBE_FEED_URL: peertube()},
+        ):
+            with self.subTest(feeds=len(routes) - 1):
+                page = self.subscribe_hit(elsewhere, routes)
+                self.assertEqual(page.status_code, 200)
+                self.assertFalse(Subscription.objects.exists())
+
+    def test_a_peertube_link_offers_a_channel(self):
+        routes = {f"{PEERTUBE_ORIGIN}/c/talks": page(), **instance()}
+        self.assertContains(
+            self.look_up(f"{PEERTUBE_ORIGIN}/c/talks", routes), 'data-kind="peertube-channel"'
+        )
+
+    def test_a_failing_index_says_so(self):
+        page = self.peertube_search(peertube_channels=httpx2.Response(503))
+        self.assertContains(page, "PeerTube search is unavailable")
+
+    def test_peertube_switched_off_is_not_asked(self):
+        Platforms.objects.update_or_create(pk=1, defaults={"peertube": False})
+        asked = []
+        self.search("talks", asked=asked)
+        self.assertFalse(any(url.startswith(INDEX) for url in asked))

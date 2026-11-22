@@ -18,9 +18,10 @@ A link is looked up at once:
 - A link to one episode or video also offers that item alone.
   **To the inbox** or **To the queue** saves it without a subscription.
 
-Other input of 2 to 120 characters searches Apple Podcasts and YouTube's channels and videos at once.
+Other input of 2 to 120 characters searches Apple Podcasts, YouTube and PeerTube at once.
 YouTube is searched through its results page, without an API key.
-The request comes from the server, so YouTube sees the term and the server's address, not yours.
+PeerTube is searched through an index of many instances, Sepia Search by default.
+The requests come from the server, so these services see the term and the server's address, not yours.
 The hits appear in one list, best match first, after at most five seconds.
 Without a filter the list shows the best 20.
 Buttons above the list filter it by kind and show every hit of that kind.

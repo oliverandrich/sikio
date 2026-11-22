@@ -195,6 +195,10 @@ LOGOUT_REDIRECT_URL = "ithibati:login"
 WEBSUB = env.bool("WEBSUB", default=not DEBUG)
 # Minutes between checks of a feed that publishes often. sikio.checks requires at least 5.
 FEED_POLL_MINUTES = env.int("FEED_POLL_MINUTES", default=60)
+# The index /add/ asks for PeerTube channels and videos across instances; see sikio.checks.
+PEERTUBE_SEARCH_URL = env.str(
+    "PEERTUBE_SEARCH_URL", default="https://search.joinpeertube.org"
+).rstrip("/")
 # Downloaded artwork. Outside the image in production, so a new release keeps the cache.
 PICTURE_CACHE_DIR = env.path(
     "PICTURE_CACHE_DIR", default=BASE_DIR / "cache" / "pictures" if DEBUG else None

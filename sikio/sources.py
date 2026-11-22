@@ -15,6 +15,7 @@ from typing import cast
 
 from django.contrib.auth.decorators import login_required
 from django.core import signing
+from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import render
 from django.utils.formats import date_format
@@ -29,7 +30,7 @@ from sikio.feeds import discovery
 from sikio.forms import SubscribeForm
 from sikio.feeds.search_rank import score
 from sikio.library import Filters
-from sikio.models import PLATFORM_OFF, FeedKind, Platforms, Subscription, User
+from sikio.models import PLATFORM_OFF, FeedAlias, FeedKind, Platforms, Subscription, User
 from sikio.views import HtmxHttpRequest
 
 SALT = "sikio.sources"
@@ -54,19 +55,48 @@ class Kind:
     label: str | Promise
     search: Callable[[str], list[discovery.SearchResult]]
     platform: str
+    # A video's hit names its channel, whose name counts in the ranking too.
+    names_channel: bool = False
+    # A PeerTube index knows a channel's page, not its feed; subscribing looks the page up.
+    names_page: bool = False
 
 
 KINDS = {
     "podcast": Kind(gettext_lazy("Podcasts"), gettext_lazy("Podcast"), discovery.search, "podcast"),
     "channel": Kind(
-        gettext_lazy("Channels"),
+        gettext_lazy("YouTube channels"),
         gettext_lazy("YouTube channel"),
         discovery.youtube_channel_search,
         "youtube",
     ),
     "video": Kind(
-        gettext_lazy("Videos"), gettext_lazy("Video"), discovery.youtube_video_search, "youtube"
+        gettext_lazy("YouTube videos"),
+        gettext_lazy("YouTube video"),
+        discovery.youtube_video_search,
+        "youtube",
+        names_channel=True,
     ),
+    "peertube-channel": Kind(
+        gettext_lazy("PeerTube channels"),
+        gettext_lazy("PeerTube channel"),
+        discovery.peertube_channel_search,
+        "peertube",
+        names_page=True,
+    ),
+    "peertube-video": Kind(
+        gettext_lazy("PeerTube videos"),
+        gettext_lazy("PeerTube video"),
+        discovery.peertube_video_search,
+        "peertube",
+        names_channel=True,
+        names_page=True,
+    ),
+}
+# Each feed kind as the kind of hit a search finds; see Offer.
+FOUND_KINDS = {
+    FeedKind.PODCAST: "podcast",
+    FeedKind.YOUTUBE: "channel",
+    FeedKind.PEERTUBE: "peertube-channel",
 }
 
 
@@ -84,6 +114,8 @@ class Offer:
     icon_url: str
     # The line below the title, such as the kind and the item count.
     detail: str
+    # The URL names a page, not a feed; see Kind.names_page.
+    page: bool = False
 
 
 @dataclass(frozen=True)
@@ -112,13 +144,23 @@ def _rows(user: User, offers: list[Offer], top: int | None = None) -> list[Row]:
         for url in (offer.url, *offer.aliases):
             urls.setdefault(url, []).append(n)
     following: dict[int, str] = {}
-    subscriptions = Subscription.objects.filter(user=user, feed__url__in=urls)
+    # A search hit may name a page that became the feed's alias, such as a PeerTube channel's.
+    aliased: dict[int, set[str]] = {}
+    for feed_id, url in FeedAlias.objects.filter(url__in=urls).values_list("feed_id", "url"):
+        aliased.setdefault(feed_id, set()).add(url)
+    subscriptions = Subscription.objects.filter(user=user).filter(
+        Q(feed__url__in=urls) | Q(feed_id__in=aliased)
+    )
     for subscription in subscriptions.select_related("feed"):
-        for n in urls[subscription.feed.url]:
-            following[n] = paths.source_path(subscription.feed.pk, str(subscription))
+        feed = subscription.feed
+        for url in {feed.url, *aliased.get(feed.pk, ())} & urls.keys():
+            for n in urls[url]:
+                following[n] = paths.source_path(feed.pk, str(subscription))
     rows = []
     for n, offer in enumerate(offers):
         signed = {"url": offer.url, "aliases": list(offer.aliases), "icon": offer.icon_url}
+        if offer.page:
+            signed["page"] = True
         rows.append(
             Row(
                 offer=offer,
@@ -143,7 +185,7 @@ def _found(found: discovery.Found) -> Offer:
         url=feed.url,
         aliases=found.aliases,
         title=feed.title,
-        kind="channel" if feed.kind == FeedKind.YOUTUBE else "podcast",
+        kind=FOUND_KINDS.get(FeedKind(feed.kind), "podcast"),
         icon_url=feed.icon_url,
         detail=" · ".join(parts),
     )
@@ -151,7 +193,8 @@ def _found(found: discovery.Found) -> Offer:
 
 def _hit(hit: discovery.SearchResult) -> Offer:
     detail = " · ".join(filter(None, [str(KINDS[hit.kind].label), hit.author]))
-    return Offer(hit.url, (), hit.title, hit.kind, hit.icon_url, detail)
+    kind = KINDS[hit.kind]
+    return Offer(hit.url, (), hit.title, hit.kind, hit.icon_url, detail, kind.names_page)
 
 
 def _search(user: User, term: str) -> dict:
@@ -174,14 +217,12 @@ def _search(user: User, term: str) -> dict:
             hits += future.result()
         except discovery.DiscoveryError:
             failed.add(asked[future])
-    hits.sort(key=lambda hit: -score(term, hit.title, hit.author if hit.kind == "video" else ""))
-    notices = []
-    if "podcast" in failed:
-        notices.append(
-            _("Apple Podcasts search is unavailable right now. You can still paste a link.")
-        )
-    if failed & {"channel", "video"}:
-        notices.append(_("YouTube search is unavailable right now."))
+    hits.sort(
+        key=lambda hit: -score(term, hit.title, hit.author if KINDS[hit.kind].names_channel else "")
+    )
+    # In the order of KINDS, one notice per platform.
+    unavailable = (_unavailable(kind.platform) for name, kind in KINDS.items() if name in failed)
+    notices = list(dict.fromkeys(unavailable))
     counts = {name: sum(hit.kind == name for hit in hits) for name in KINDS}
     filters = [(name, KINDS[name].filter, count) for name, count in counts.items() if count]
     return {
@@ -190,6 +231,16 @@ def _search(user: User, term: str) -> dict:
         "notices": notices,
         "searched": True,
     }
+
+
+def _unavailable(platform: str) -> str:
+    """The notice for a platform whose search failed."""
+    match platform:
+        case "podcast":
+            return _("Apple Podcasts search is unavailable right now. You can still paste a link.")
+        case "youtube":
+            return _("YouTube search is unavailable right now.")
+    return _("PeerTube search is unavailable right now.")
 
 
 @dataclass(frozen=True)
@@ -265,7 +316,10 @@ def _subscribe(request: HtmxHttpRequest, user: User) -> HttpResponse:
         return _expired(request)
     try:
         signed = signing.loads(form.cleaned_data["token"], salt=SALT, max_age=TOKEN_SECONDS)
-        found = discovery.fetch(signed["url"], signed["aliases"])
+        if signed.get("page"):
+            found = discovery.peertube_page(signed["url"])
+        else:
+            found = discovery.fetch(signed["url"], signed["aliases"])
         # A YouTube feed names no picture; the search's avatar stands in.
         if not found.feed.icon_url:
             found.feed.icon_url = signed.get("icon", "")

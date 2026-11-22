@@ -86,6 +86,8 @@ The settings module raises nothing itself, so tests can evaluate it with any env
 `SOURCE_URL` is the address of the running code's source, which every page offers under AGPL section 13.
 It defaults to the upstream repository; a deployment of modified code sets its own.
 `sikio.E004` refuses anything but an absolute http or https URL.
+`PEERTUBE_SEARCH_URL` (default Sepia Search) is the index `/add/` asks for PeerTube channels and videos.
+`sikio.E008` refuses anything but an https origin without port or path.
 `ACCOUNT_IDENTITY` is `username` (default) or `email`; `sikio.E005` refuses anything else.
 It names accounts or addresses them; choose it before the first account exists.
 Settings pass it on as `ITHIBATI["IDENTIFIER"]`, and code reads it through `ithibati.conf.identifier()`.
@@ -208,7 +210,11 @@ It extends `member.html` for a signed-in account and `base.html` otherwise, such
 Each control posts itself on change, and the server saves the field `HX-Source` names.
 `/add/` adds a source from a pasted link or a search; see `sikio.sources`. `?url=` looks a link up at once.
 Discovery runs inside the request; the page keeps nothing on the server.
-A term searches Apple Podcasts and YouTube's channels and videos at once, for at most five seconds.
+A term searches Apple Podcasts, YouTube's and PeerTube's channels and videos at once, for at most five seconds.
+A PeerTube hit names a channel's page, not its feed; its token carries `page`.
+Subscribing then runs `discovery.peertube_page()`, which takes only a PeerTube feed on the page's host.
+The page then stays as the feed's alias.
+A hit counts as followed when its URL is a followed feed's URL or alias.
 `sources.KINDS` names each kind of hit with its labels, search and platform; the searches share one thread pool.
 YouTube has no search without an API key; `discovery.youtube_channel_search()` reads its results page.
 A platform switched off is not asked. `sikio.feeds.search_rank.score()` orders the hits of every source.
