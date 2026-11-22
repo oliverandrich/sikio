@@ -17,6 +17,7 @@ class ProjectConfig(AppConfig):
         checks.register(project_checks.check_feed_settings)
         checks.register(project_checks.check_source_url)
         checks.register(project_checks.check_peertube_search_url)
+        checks.register(project_checks.check_mediathek_url)
         checks.register(project_checks.check_account_identity)
         checks.register(project_checks.check_secret_key)
         # A deploy check: the worker and the scheduler serve no HTTP and need no host names.

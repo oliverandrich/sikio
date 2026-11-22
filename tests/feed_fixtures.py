@@ -116,3 +116,59 @@ def peertube(generator: str = f"PeerTube - {PEERTUBE_ORIGIN}") -> str:
   </channel>
 </rss>
 """  # noqa: E501
+
+
+MEDIATHEK_FEED_URL = (
+    "https://mediathekviewweb.de/feed?query=%21ard+%23Die%2CSendung%2Cmit%2Cder%2CMaus&size=20"
+)
+MEDIATHEK_PAGE = "https://www.ardmediathek.de/video/maus-1"
+MEDIATHEK_FILE = "https://ard.example.org/maus/1.mp4"
+
+
+def mediathek(items: str = "") -> str:
+    """A MediathekViewWeb search feed: one programme, its sign-language copy, one over http.
+
+    `items` goes in front of the first item.
+    """
+    return f"""<?xml version="1.0" encoding="UTF-8"?><rss xmlns:dc="http://purl.org/dc/elements/1.1/" version="2.0">
+  <channel>
+    <title><![CDATA[MVW - !ard #Die,Sendung,mit,der,Maus | Überall]]></title>
+    <generator>RSS for Node</generator>
+    <ttl>75</ttl>
+    {items}
+    <item>
+      <title><![CDATA[Sachgeschichte: Immer geradeaus]]></title>
+      <description><![CDATA[Wie fährt ein Zug geradeaus?]]></description>
+      <link>{MEDIATHEK_FILE}</link>
+      <guid isPermaLink="false">maus-1=</guid>
+      <category><![CDATA[Die Sendung mit der Maus]]></category>
+      <dc:creator><![CDATA[ARD]]></dc:creator>
+      <pubDate>Sun, 04 Oct 2026 07:30:00 GMT</pubDate>
+      <enclosure url="{MEDIATHEK_FILE}" length="1000" type="video/mp4"/>
+      <duration>1800</duration>
+      <websiteUrl>{MEDIATHEK_PAGE}</websiteUrl>
+    </item>
+    <item>
+      <title><![CDATA[Sachgeschichte: Immer geradeaus (Gebärdensprache)]]></title>
+      <link>https://ard.example.org/maus/1-dgs.mp4</link>
+      <guid isPermaLink="false">maus-1-dgs=</guid>
+      <category><![CDATA[Die Sendung mit der Maus]]></category>
+      <dc:creator><![CDATA[ARD]]></dc:creator>
+      <pubDate>Sun, 04 Oct 2026 07:30:00 GMT</pubDate>
+      <enclosure url="https://ard.example.org/maus/1-dgs.mp4" length="1000" type="video/mp4"/>
+    </item>
+    <item>
+      <title><![CDATA[Nur über http]]></title>
+      <guid isPermaLink="false">maus-2=</guid>
+      <pubDate>Sun, 27 Sep 2026 07:30:00 GMT</pubDate>
+      <enclosure url="http://ard.example.org/maus/2.mp4" length="1000" type="video/mp4"/>
+    </item>
+  </channel>
+</rss>
+"""  # noqa: E501
+
+
+def mediathek_programme(title: str, file: str, page: str = MEDIATHEK_PAGE, guid: str = "") -> str:
+    """One item as MediathekViewWeb writes it, for `mediathek(items)`."""
+    return f"""<item><title>{title}</title><guid>{guid or title}=</guid>
+      <enclosure url="{file}" type="video/mp4"/><websiteUrl>{page}</websiteUrl></item>"""

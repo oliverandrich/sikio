@@ -199,6 +199,9 @@ FEED_POLL_MINUTES = env.int("FEED_POLL_MINUTES", default=60)
 PEERTUBE_SEARCH_URL = env.str(
     "PEERTUBE_SEARCH_URL", default="https://search.joinpeertube.org"
 ).rstrip("/")
+# The MediathekViewWeb instance asked for Mediathek feeds; sikio.feeds.refresh.poll() moves the
+# public instance's feed addresses there. See sikio.checks.
+MEDIATHEK_URL = env.str("MEDIATHEK_URL", default="https://mediathekviewweb.de").rstrip("/")
 # Downloaded artwork. Outside the image in production, so a new release keeps the cache.
 PICTURE_CACHE_DIR = env.path(
     "PICTURE_CACHE_DIR", default=BASE_DIR / "cache" / "pictures" if DEBUG else None

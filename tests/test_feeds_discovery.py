@@ -6,7 +6,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 import httpx2
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
 from model_bakery import baker
 
@@ -16,6 +16,7 @@ from sikio.feeds.discovery import DiscoveryError, Found
 from sikio.feeds.parser import ParsedFeed
 from sikio.models import DescriptionFormat, Feed, FeedKind
 from tests.feed_fixtures import (
+    MEDIATHEK_FEED_URL,
     PODCAST_PAGE,
     PEERTUBE_EMBED,
     PEERTUBE_FEED_URL,
@@ -23,6 +24,7 @@ from tests.feed_fixtures import (
     PEERTUBE_WATCH,
     YOUTUBE_FEED_URL,
     YOUTUBE_SHORTS_URL,
+    mediathek,
     peertube,
     podcast,
     podcast_naming,
@@ -394,6 +396,23 @@ def instance(**routes) -> dict:
         COMMENTS: podcast(),
         **routes,
     }
+
+
+class MediathekTest(TestCase):
+    @override_settings(MEDIATHEK_URL="https://mvw.example.org")
+    def test_a_pasted_feed_address_is_asked_at_the_configured_instance(self):
+        requested = []
+
+        def handler(request):
+            requested.append(request.url.host)
+            return httpx2.Response(200, text=mediathek())
+
+        with feed_server(handler):
+            [found] = discovery.discover(MEDIATHEK_FEED_URL)
+        self.assertEqual(requested, ["mvw.example.org"])
+        self.assertEqual(found.feed.url, MEDIATHEK_FEED_URL)
+        self.assertEqual(found.feed.kind, FeedKind.MEDIATHEK)
+        self.assertEqual(found.aliases, ())
 
 
 class PeerTubeTest(TestCase):

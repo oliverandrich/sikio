@@ -18,7 +18,7 @@ from typing import Any
 from django.db.models import Exists, OuterRef, Q
 
 from sikio import library, playback
-from sikio.feeds import discovery
+from sikio.feeds import discovery, parser
 from sikio.library import Existing, Source
 from sikio.models import (
     URL_LENGTH,
@@ -245,7 +245,8 @@ def _entry(values: Any) -> EntryRecord:
     completed = _text(values["completed_at"], 64, optional=True)
     return EntryRecord(
         feed_url=_text(values["feed_url"], URL_LENGTH),
-        external_id=_text(values["external_id"], MAX_STRING),
+        # Sikio's Elixir version keeps ids the parser hashes, such as Mediathek page and title.
+        external_id=parser.external_id(_text(values["external_id"], MAX_STRING)),
         page_url=_text(values["page_url"], URL_LENGTH, optional=True),
         title=_text(values["title"], MAX_LABEL, empty=True, optional=True),
         status=_choice(values["status"], PlaybackStatus.values),

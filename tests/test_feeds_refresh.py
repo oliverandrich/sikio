@@ -11,7 +11,14 @@ from structlog.testing import capture_logs
 from sikio.feeds import refresh
 from sikio.feeds.parser import ParsedFeed
 from sikio.models import Entry, Feed, FeedKind
-from tests.feed_fixtures import YOUTUBE_FEED_URL, YOUTUBE_SHORTS_URL, podcast, youtube
+from tests.feed_fixtures import (
+    MEDIATHEK_FEED_URL,
+    YOUTUBE_FEED_URL,
+    YOUTUBE_SHORTS_URL,
+    mediathek,
+    podcast,
+    youtube,
+)
 from tests.utils import feed_server
 
 URL = "https://example.org/feed.xml"
@@ -19,6 +26,60 @@ URL = "https://example.org/feed.xml"
 
 def answering(status: int = 200, body: str = "", **headers: str):
     return feed_server(lambda request: httpx2.Response(status, headers=headers, text=body))
+
+
+class MediathekPollTest(TestCase):
+    def asked(self, url: str = MEDIATHEK_FEED_URL) -> tuple[list[str], refresh.Polled]:
+        requested = []
+
+        def handler(request):
+            requested.append(str(request.url))
+            return httpx2.Response(200, text=mediathek() if "mediathek" in url else podcast())
+
+        with feed_server(handler):
+            polled = refresh.poll(url)
+        return requested, polled
+
+    def test_asks_the_public_instance_by_default(self):
+        requested, polled = self.asked()
+        self.assertEqual(requested, [MEDIATHEK_FEED_URL])
+        assert polled.feed is not None
+        self.assertEqual(polled.feed.kind, FeedKind.MEDIATHEK)
+
+    @override_settings(MEDIATHEK_URL="https://mvw.example.org")
+    def test_asks_the_configured_instance_and_keeps_the_public_address(self):
+        # Subscriptions and library files name the feed by its public address.
+        requested, polled = self.asked()
+        query = MEDIATHEK_FEED_URL.partition("?")[2]
+        self.assertEqual(requested, [f"https://mvw.example.org/feed?{query}"])
+        assert polled.feed is not None
+        self.assertEqual(polled.feed.url, MEDIATHEK_FEED_URL)
+        self.assertEqual(polled.feed.kind, FeedKind.MEDIATHEK)
+
+    @override_settings(MEDIATHEK_URL="https://mvw.example.org")
+    @override_settings(MEDIATHEK_URL="https://mvw.example.org")
+    def test_an_address_in_another_case_is_asked_at_the_configured_instance(self):
+        # Library and OPML imports store the address as the file writes it.
+        requested, polled = self.asked("HTTPS://MediathekViewWeb.de/feed?query=x")
+        self.assertEqual(requested, ["https://mvw.example.org/feed?query=x"])
+        assert polled.feed is not None
+        self.assertEqual(polled.feed.kind, FeedKind.MEDIATHEK)
+
+    def test_a_redirect_of_the_public_instance_keeps_the_feed(self):
+        def handler(request):
+            if request.url.host == "mediathekviewweb.de":
+                return httpx2.Response(
+                    301, headers={"location": "https://www.mediathekviewweb.de/feed/"}
+                )
+            return httpx2.Response(200, text=mediathek())
+
+        with feed_server(handler):
+            polled = refresh.poll(MEDIATHEK_FEED_URL)
+        assert polled.feed is not None
+        self.assertEqual(polled.feed.url, MEDIATHEK_FEED_URL)
+
+    def test_other_feeds_keep_their_address(self):
+        self.assertEqual(self.asked(URL)[0], [URL])
 
 
 class PollTest(TestCase):

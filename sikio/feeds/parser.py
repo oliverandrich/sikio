@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Parses podcast RSS, PeerTube RSS and YouTube Atom.
+"""Parses podcast RSS, PeerTube RSS, MediathekViewWeb RSS and YouTube Atom.
 
 Feed documents are untrusted, so a document with a DTD or entity declaration is refused.
 Expat reads the document without namespace processing: elements keep their prefix, such as
@@ -16,7 +16,7 @@ from itertools import islice
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 from xml.etree.ElementTree import Element, TreeBuilder
 from xml.parsers import expat
 
@@ -41,6 +41,14 @@ MAX_EXTERNAL_ID = 2000
 LONGEST_RUNTIME = 7 * 24 * 60 * 60
 PLAY_TIME_PART = re.compile(r"\A\d{1,6}(\.\d*)?\Z")
 DURATION_PART = re.compile(r"\A\d{1,10}\Z")
+MEDIATHEK_PUBLIC = "https://mediathekviewweb.de"
+MEDIATHEK_HOST = "mediathekviewweb.de"
+# Copies for audio description, plain language or sign language, and trailers.
+MEDIATHEK_VARIANT = re.compile(
+    r"Audiodeskription|Hörfassung|klare Sprache|Gebärdensprache|\bTrailer\b", re.IGNORECASE
+)
+# The ARD marks blocked files with /geo/, ZDF and 3sat with /de/, ORF with cms-austria.
+GEO_BLOCKED = re.compile(r"/geo/|/de/|cms-austria")
 
 
 class InvalidFeedError(Exception):
@@ -136,6 +144,8 @@ def _rss(root: Element, url: str) -> ParsedFeed:
     if channel is None:
         raise InvalidFeedError("no channel")
     items = _children(channel, "item")
+    if mediathek_feed(url):
+        return _mediathek(channel, items, url)
     kind = _rss_kind(root, channel, items)
     read = _peertube_entry if kind == FeedKind.PEERTUBE else _podcast_entry
     return ParsedFeed(
@@ -166,6 +176,97 @@ def _rss_kind(root: Element, channel: Element, items: list[Element]) -> FeedKind
     if {"xmlns:itunes", "xmlns:podcast"} & set(root.keys()):
         return FeedKind.PODCAST
     raise InvalidFeedError("no playable items")
+
+
+def mediathek_feed(url: str) -> bool:
+    """A search feed of the public MediathekViewWeb instance.
+
+    Its items look like neither podcast nor PeerTube items, so the address marks it. Another
+    instance's feed is parsed under the public address; see `refresh.poll()`.
+    """
+    parts = urlsplit(url)
+    try:
+        port = parts.port
+    except ValueError:
+        return False
+    # An imported address keeps the case its file wrote.
+    return (
+        parts.scheme == "https"
+        and parts.hostname == MEDIATHEK_HOST
+        and port is None
+        and parts.username is None
+        and parts.path == "/feed"
+    )
+
+
+def _mediathek(channel: Element, items: list[Element], url: str) -> ParsedFeed:
+    """A series: the topic and broadcaster as the first item names them, else its search."""
+    first = items[0] if items else None
+    topic, broadcaster = _value(first, "category"), _value(first, "dc:creator")
+    title = " · ".join(filter(None, (topic, broadcaster))) if topic else _searched(url)
+    entries = filter(None, map(_mediathek_entry, items))
+    return ParsedFeed(
+        url=url,
+        title=title[:MAX_VALUE],
+        kind=FeedKind.MEDIATHEK,
+        ttl=_ttl(channel),
+        # Every item is read: a later item may be the open copy of an earlier one.
+        entries=_one_per_programme(entries)[:MAX_ENTRIES],
+    )
+
+
+def _searched(url: str) -> str:
+    """The topic and channel of a search such as `!ard #Die,Sendung`."""
+    words = " ".join(parse_qs(urlsplit(url).query).get("query", [])).split()
+    channels = " ".join(word[1:] for word in words if word.startswith("!"))
+    topics = " ".join(
+        word.removeprefix("#").replace(",", " ") for word in words if not word.startswith("!")
+    )
+    return " · ".join(filter(None, (topics, channels)))
+
+
+def _mediathek_entry(item: Element) -> ParsedEntry | None:
+    """A programme with an https file. The content security policy admits media from https only."""
+    title = _value(item, "title")
+    media_url = http.resolve(_attr(_child(item, "enclosure"), "url"), MEDIATHEK_PUBLIC) or ""
+    guid = _text(_child(item, "guid")).strip()
+    if (
+        not title
+        or MEDIATHEK_VARIANT.search(title)
+        or not media_url.startswith("https:")
+        or not guid
+    ):
+        return None
+    page = _page(item, MEDIATHEK_PUBLIC, "websiteUrl")
+    notes, kind = _notes(item, [("description", DescriptionFormat.TEXT)])
+    return ParsedEntry(
+        # MediathekViewWeb's guid changes between fetches. A page may hold several programmes.
+        external_id=external_id(f"{page} {title}" if page else guid),
+        title=title,
+        media_url=media_url,
+        page_url=page,
+        published_at=parse_date(_value(item, "pubDate")),
+        duration=duration(_value(item, "duration")),
+        description=notes,
+        description_format=kind,
+        excerpt=excerpt(notes, kind),
+    )
+
+
+def _one_per_programme(entries: Iterable[ParsedEntry]) -> list[ParsedEntry]:
+    """One copy of each programme in the order of its first copy, the open one if any.
+
+    MediathekViewWeb lists a copy blocked outside Germany, Austria or Switzerland beside the open
+    one. Both carry the same external id.
+    """
+    kept: dict[str, ParsedEntry] = {}
+    for entry in entries:
+        first = kept.get(entry.external_id)
+        if first is None or (
+            GEO_BLOCKED.search(first.media_url) and not GEO_BLOCKED.search(entry.media_url)
+        ):
+            kept[entry.external_id] = entry
+    return list(kept.values())
 
 
 def _youtube(root: Element, url: str) -> ParsedFeed:
@@ -329,9 +430,9 @@ def _ttl(channel: Element) -> int | None:
     return int(value) if value.isascii() and value.isdigit() and int(value) > 0 else None
 
 
-def _page(node: Element, feed_url: str) -> str:
-    """The page from `<link>`, checked like artwork: it is untrusted and rendered as a link."""
-    return http.resolve(_text(_child(node, "link")), feed_url) or ""
+def _page(node: Element, feed_url: str, name: str = "link") -> str:
+    """The page from `<link>` or `name`, checked like artwork: it is untrusted and a link."""
+    return http.resolve(_text(_child(node, name)), feed_url) or ""
 
 
 def _image(node: Element | None, feed_url: str) -> str:

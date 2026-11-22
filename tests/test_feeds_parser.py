@@ -7,6 +7,9 @@ from sikio.feeds import parser
 from sikio.feeds.parser import parse
 from sikio.models import DescriptionFormat, FeedKind
 from tests.feed_fixtures import (
+    MEDIATHEK_FEED_URL,
+    MEDIATHEK_FILE,
+    MEDIATHEK_PAGE,
     PEERTUBE_AUDIO,
     PEERTUBE_EMBED,
     PEERTUBE_FEED_URL,
@@ -15,6 +18,8 @@ from tests.feed_fixtures import (
     PODCAST_PAGE,
     PODCAST_SITE,
     YOUTUBE_FEED_URL,
+    mediathek,
+    mediathek_programme,
     podcast,
     podcast_lasting,
     podcast_naming,
@@ -413,6 +418,108 @@ class PeerTubeTest(SimpleTestCase):
         [entry] = parse(body, PEERTUBE_FEED_URL).entries
         self.assertEqual(entry.audio_url, "")
         self.assertEqual(entry.embed_url, PEERTUBE_EMBED)
+
+
+class MediathekTest(SimpleTestCase):
+    def test_reads_a_search_feed_without_variants_or_http_files(self):
+        feed = parse(mediathek(), MEDIATHEK_FEED_URL)
+        self.assertEqual(feed.kind, FeedKind.MEDIATHEK)
+        self.assertEqual(feed.title, "Die Sendung mit der Maus · ARD")
+        self.assertEqual(feed.ttl, 75)
+        self.assertEqual((feed.page_url, feed.icon_url, feed.self_url), ("", "", ""))
+        [entry] = feed.entries
+        self.assertEqual(entry.title, "Sachgeschichte: Immer geradeaus")
+        self.assertEqual(entry.media_url, MEDIATHEK_FILE)
+        self.assertEqual(entry.page_url, MEDIATHEK_PAGE)
+        self.assertEqual(entry.published_at, datetime(2026, 10, 4, 7, 30, tzinfo=UTC))
+        self.assertEqual(entry.duration, 1800)
+        self.assertEqual(entry.description, "Wie fährt ein Zug geradeaus?")
+        self.assertEqual(entry.description_format, DescriptionFormat.TEXT)
+        self.assertEqual(entry.excerpt, "Wie fährt ein Zug geradeaus?")
+
+    def test_an_entry_is_known_by_its_page_and_title(self):
+        # MediathekViewWeb's guid changes between fetches.
+        [entry] = parse(mediathek(), MEDIATHEK_FEED_URL).entries
+        self.assertEqual(entry.external_id, f"{MEDIATHEK_PAGE} Sachgeschichte: Immer geradeaus")
+
+    def test_keeps_a_page_longer_than_other_values(self):
+        page = MEDIATHEK_PAGE + "/" + "x" * 600
+        item = mediathek_programme("Lang", "https://ard.example.org/x.mp4", page=page)
+        self.assertEqual(parse(mediathek(item), MEDIATHEK_FEED_URL).entries[0].page_url, page)
+
+    def test_an_entry_without_page_is_known_by_its_guid(self):
+        item = mediathek_programme("Ohne Seite", "https://ard.example.org/x.mp4", page="", guid="x")
+        entries = parse(mediathek(item), MEDIATHEK_FEED_URL).entries
+        self.assertEqual(entries[0].external_id, "x=")
+        self.assertEqual(entries[0].page_url, "")
+
+    def test_drops_every_variant(self):
+        for variant in (
+            "Audiodeskription",
+            "Hörfassung",
+            "klare Sprache",
+            "Gebärdensprache",
+            "Trailer",
+            "trailer",
+        ):
+            with self.subTest(variant=variant):
+                item = mediathek_programme(f"Folge 2 ({variant})", "https://ard.example.org/2.mp4")
+                titles = [e.title for e in parse(mediathek(item), MEDIATHEK_FEED_URL).entries]
+                self.assertEqual(titles, ["Sachgeschichte: Immer geradeaus"])
+
+    def test_a_word_containing_trailer_is_no_variant(self):
+        item = mediathek_programme(
+            "Trailerpark", "https://ard.example.org/2.mp4", page="", guid="t"
+        )
+        titles = [e.title for e in parse(mediathek(item), MEDIATHEK_FEED_URL).entries]
+        self.assertEqual(titles, ["Trailerpark", "Sachgeschichte: Immer geradeaus"])
+
+    def test_the_open_copy_takes_the_place_of_a_geo_blocked_one(self):
+        for blocked in ("/geo/de-at-ch/maus/1.mp4", "/de/maus/1.mp4", "/cms-austria/maus/1.mp4"):
+            with self.subTest(blocked=blocked):
+                copies = mediathek_programme(
+                    "Sachgeschichte: Immer geradeaus", f"https://ard.example.org{blocked}", guid="g"
+                ) + mediathek_programme("Lachgeschichte", "https://ard.example.org/maus/lach.mp4")
+                entries = parse(mediathek(copies), MEDIATHEK_FEED_URL).entries
+                self.assertEqual(
+                    [(e.title, e.media_url) for e in entries],
+                    [
+                        ("Sachgeschichte: Immer geradeaus", MEDIATHEK_FILE),
+                        ("Lachgeschichte", "https://ard.example.org/maus/lach.mp4"),
+                    ],
+                )
+
+    def test_the_first_copy_stays_when_every_copy_is_blocked_or_open(self):
+        copy = mediathek_programme(
+            "Sachgeschichte: Immer geradeaus", "https://ard.example.org/copy.mp4", guid="c"
+        )
+        [entry] = parse(mediathek(copy), MEDIATHEK_FEED_URL).entries
+        self.assertEqual(entry.media_url, "https://ard.example.org/copy.mp4")
+
+    def test_programmes_without_page_stay_apart(self):
+        items = mediathek_programme("Gleich", "https://a.example.org/1.mp4", page="", guid="1")
+        items += mediathek_programme("Gleich", "https://a.example.org/2.mp4", page="", guid="2")
+        entries = parse(mediathek(items), MEDIATHEK_FEED_URL).entries
+        self.assertEqual([e.external_id for e in entries[:2]], ["1=", "2="])
+
+    def test_only_the_public_feed_address_marks_a_mediathek_feed(self):
+        for url in (
+            "https://example.org/feed?query=x",
+            "http://mediathekviewweb.de/feed?query=x",
+            "https://mediathekviewweb.de/other?query=x",
+        ):
+            with self.subTest(url=url), self.assertRaises(parser.InvalidFeedError):
+                parse(mediathek(), url)
+
+    def test_a_series_without_programmes_is_named_after_its_search(self):
+        body = mediathek()
+        body = body[: body.index("<item>")] + body[body.rindex("</item>") + len("</item>") :]
+        feed = parse(body, MEDIATHEK_FEED_URL)
+        self.assertEqual((feed.title, feed.entries), ("Die Sendung mit der Maus · ard", []))
+
+    def test_the_topic_alone_names_a_series_without_broadcaster(self):
+        feed = parse(mediathek().replace("<![CDATA[ARD]]>", ""), MEDIATHEK_FEED_URL)
+        self.assertEqual(feed.title, "Die Sendung mit der Maus")
 
 
 class ChapterTest(SimpleTestCase):

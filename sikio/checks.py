@@ -66,24 +66,33 @@ def check_source_url(app_configs, **kwargs) -> list[Error]:
     ]
 
 
-def check_peertube_search_url(app_configs, **kwargs) -> list[Error]:
+def _https_origin(name: str, example: str, error_id: str) -> list[Error]:
     """An https origin: sikio.feeds.http reaches ports 80 and 443, and the API paths follow it."""
-    url = urlsplit(settings.PEERTUBE_SEARCH_URL)
+    value = getattr(settings, name)
+    url = urlsplit(value)
     try:
         port = url.port
     except ValueError:
         port = -1
-    # The search paths follow the origin, and sikio.feeds.http refuses credentials in a URL.
+    # sikio.feeds.http refuses credentials in a URL.
     extra = url.path or url.query or url.fragment or url.username
     if url.scheme == "https" and url.hostname and port is None and not extra:
         return []
     return [
         Error(
-            f"PEERTUBE_SEARCH_URL must be an https origin, not {settings.PEERTUBE_SEARCH_URL!r}.",
-            hint="Set the PEERTUBE_SEARCH_URL environment variable, such as https://search.joinpeertube.org.",
-            id="sikio.E008",
+            f"{name} must be an https origin, not {value!r}.",
+            hint=f"Set the {name} environment variable, such as {example}.",
+            id=error_id,
         )
     ]
+
+
+def check_peertube_search_url(app_configs, **kwargs) -> list[Error]:
+    return _https_origin("PEERTUBE_SEARCH_URL", "https://search.joinpeertube.org", "sikio.E008")
+
+
+def check_mediathek_url(app_configs, **kwargs) -> list[Error]:
+    return _https_origin("MEDIATHEK_URL", "https://mediathekviewweb.de", "sikio.E009")
 
 
 def check_account_identity(app_configs, **kwargs) -> list[Error]:

@@ -28,6 +28,7 @@ from sikio.feeds.parser import (
     ParsedFeed,
     duration,
     external_id,
+    mediathek_feed,
     parse_date,
 )
 from sikio.models import DescriptionFormat, Feed, FeedKind
@@ -120,6 +121,9 @@ def discover(url: str) -> list[Found]:
         return [_youtube(url)]
     if host in APPLE_HOSTS:
         return [_apple_link(url)]
+    # refresh.poll() asks the configured MediathekViewWeb instance.
+    if mediathek_feed(url):
+        return [fetch(url)]
     return _webpage(url)
 
 

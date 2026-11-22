@@ -88,6 +88,8 @@ It defaults to the upstream repository; a deployment of modified code sets its o
 `sikio.E004` refuses anything but an absolute http or https URL.
 `PEERTUBE_SEARCH_URL` (default Sepia Search) is the index `/add/` asks for PeerTube channels and videos.
 `sikio.E008` refuses anything but an https origin without port or path.
+`MEDIATHEK_URL` (default the public MediathekViewWeb) is the instance asked for Mediathek feeds.
+`sikio.E009` refuses it like `sikio.E008`.
 `ACCOUNT_IDENTITY` is `username` (default) or `email`; `sikio.E005` refuses anything else.
 It names accounts or addresses them; choose it before the first account exists.
 Settings pass it on as `ITHIBATI["IDENTIFIER"]`, and code reads it through `ithibati.conf.identifier()`.
@@ -499,7 +501,7 @@ Only ports 80 and 443 pass; TLS verifies the host name.
 `http.get()` follows up to four redirects and checks each one like the first URL.
 It sends `Accept-Encoding: identity`, refuses compressed bodies and caps the body at 8 MB by default.
 `http.deadline(seconds)` bounds every fetch inside its block together; `http.in_context()` carries it into a pool's thread.
-`sikio.feeds.parser` reads podcast RSS, PeerTube RSS and YouTube Atom; it refuses any document with `DOCTYPE` or `ENTITY`.
+`sikio.feeds.parser` reads podcast RSS, PeerTube RSS, MediathekViewWeb RSS and YouTube Atom; it refuses any document with `DOCTYPE` or `ENTITY`.
 It parses with expat without namespace processing, so elements keep prefixes such as `itunes:image`.
 Some feeds use a prefix without declaring it, which a namespace-aware parser refuses.
 A `<generator>` starting with PeerTube marks a PeerTube feed, which also declares the podcast namespace.
@@ -507,6 +509,12 @@ Without one, an audio item marks a podcast, and a video item with `media:embed` 
 A PeerTube entry has `embed_url` and the audio-only `audio_url`, but no `media_url`.
 Its video renditions are HLS fragments, which a browser cannot play as files.
 Until Sikio plays PeerTube video, `Entry.audio_file` plays the audio-only file in the audio face.
+A feed at `https://mediathekviewweb.de/feed` is a Mediathek search, marked by its address.
+Its entries drop variants such as sign language and trailers, and keep one copy per page and title.
+A copy without geo-blocking replaces a blocked one.
+An entry's id joins its page and title, since MediathekViewWeb's guid changes between fetches.
+`refresh.poll()` asks such a feed at `MEDIATHEK_URL` and parses the answer under the public address.
+Until Sikio plays video files, a Mediathek entry's MP4 plays in the audio face.
 `sikio.feeds.store.store()` upserts a parsed feed and its entries in one transaction.
 A poll replaces title, media, audio and embed URLs, video id and date (`store.REPLACED`).
 An empty value leaves any other stored field as it is.

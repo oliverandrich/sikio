@@ -8,6 +8,7 @@ from email.utils import parsedate_to_datetime
 from urllib.parse import urlsplit
 
 import structlog
+from django.conf import settings
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -36,17 +37,34 @@ class Polled:
 
 
 def poll(url: str, etag: str = "", last_modified: str = "") -> Polled:
-    """Fetches `url`, sending the stored validators, and parses a 200 response."""
+    """Fetches `url`, sending the stored validators, and parses a 200 response.
+
+    A MediathekViewWeb feed under the public address is asked at `MEDIATHEK_URL`. It is parsed
+    under the public address, after any redirect too, so subscriptions keep naming it.
+    """
     headers = {"If-None-Match": etag, "If-Modified-Since": last_modified}
+    mediathek = parser.mediathek_feed(url)
+    asked = _mediathek_at(url) if mediathek else url
     try:
-        response = http.get(url, headers={name: value for name, value in headers.items() if value})
+        response = http.get(
+            asked, headers={name: value for name, value in headers.items() if value}
+        )
     except http.FetchError as error:
         return Polled(error=type(error).__name__)
-    return answered(response)
+    return answered(response, url if mediathek else None)
 
 
-def answered(response: http.Response) -> Polled:
-    """Reads a response to a feed request."""
+def _mediathek_at(url: str) -> str:
+    """The public instance's feed address, moved to the configured instance."""
+    instance = urlsplit(settings.MEDIATHEK_URL)
+    return urlsplit(url)._replace(scheme=instance.scheme, netloc=instance.netloc).geturl()
+
+
+def answered(response: http.Response, stored_as: str | None = None) -> Polled:
+    """Reads a response to a feed request.
+
+    `stored_as` names the feed when it was asked at another address.
+    """
     if response.status == 304:
         return Polled(not_modified=True, wait=_max_age(response))
     # 404 and 410 are permanent, unlike a temporary outage.
@@ -58,7 +76,8 @@ def answered(response: http.Response) -> Polled:
         return Polled(error="unavailable")
     try:
         # Relative links resolve against the URL that answered, after any redirect.
-        parsed = parser.parse(response.body, response.url)
+        # A feed asked at another address resolves against its stored one.
+        parsed = parser.parse(response.body, stored_as or response.url)
     except parser.InvalidFeedError:
         return Polled(error="InvalidFeedError")
     _mark_shorts(parsed)

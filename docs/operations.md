@@ -24,7 +24,7 @@ Any other command runs as given, such as `python manage.py claim`.
 Sikio reads its settings from environment variables.
 Every process stops without `SECRET_KEY` (`settings.E001`).
 `check --deploy` stops `web` without `ALLOWED_HOSTS` (`settings.E002`).
-It also stops `web` for a wrong `SITE_URL`, `FEED_POLL_MINUTES`, `PICTURE_CACHE_DIR`, `SOURCE_URL`, `PEERTUBE_SEARCH_URL` or `ACCOUNT_IDENTITY`.
+It also stops `web` for a wrong `SITE_URL`, `FEED_POLL_MINUTES`, `PICTURE_CACHE_DIR`, `SOURCE_URL`, `PEERTUBE_SEARCH_URL`, `MEDIATHEK_URL` or `ACCOUNT_IDENTITY`.
 In email mode it stops `web` without mail settings.
 A value of the wrong type, such as a word for a number, stops every process as the settings load.
 
@@ -43,6 +43,7 @@ A value of the wrong type, such as a word for a number, stops every process as t
 | `WEBSUB` | `true` | `false` to subscribe no YouTube channel at Google's hub; see [WebSub](#youtube-channels-by-websub) |
 | `FEED_POLL_MINUTES` | `60` | The shortest interval between checks of a feed; at least 5 |
 | `PEERTUBE_SEARCH_URL` | `https://search.joinpeertube.org` | The index searched for PeerTube channels and videos; an https origin |
+| `MEDIATHEK_URL` | `https://mediathekviewweb.de` | The MediathekViewWeb instance asked for Mediathek feeds; an https origin |
 | `SOURCE_URL` | this repository | The source of the running code, which every page offers (AGPL section 13) |
 | `LANGUAGE_CODE` | `en` | The language for visitors whose browser asks for none Sikio speaks |
 | `TIME_ZONE` | `UTC` | The zone of the scheduler and of dates without a reader's zone |

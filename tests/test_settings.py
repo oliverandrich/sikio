@@ -8,6 +8,7 @@ from django.test import SimpleTestCase, TestCase
 from sikio.checks import (
     check_account_identity,
     check_feed_settings,
+    check_mediathek_url,
     check_peertube_search_url,
     check_site_url,
     check_source_url,
@@ -183,6 +184,23 @@ class PeerTubeSearchUrlTest(SimpleTestCase):
         for url in invalid:
             with self.subTest(url=url):
                 self.assertEqual(self.errors(url), ["sikio.E008"])
+
+
+class MediathekUrlTest(SimpleTestCase):
+    def errors(self, url: str) -> list[str | None]:
+        with self.settings(MEDIATHEK_URL=url):
+            return [error.id for error in check_mediathek_url(None)]
+
+    def test_defaults_to_the_public_instance_and_drops_a_trailing_slash(self):
+        self.assertEqual(evaluate_settings()["MEDIATHEK_URL"], "https://mediathekviewweb.de")
+        configured = evaluate_settings(MEDIATHEK_URL="https://mvw.example.org/")
+        self.assertEqual(configured["MEDIATHEK_URL"], "https://mvw.example.org")
+
+    def test_must_be_an_https_origin_on_the_default_port(self):
+        self.assertEqual(self.errors("https://mvw.example.org"), [])
+        for url in ("http://mvw.example.org", "https://mvw.example.org/api", "mvw.example.org"):
+            with self.subTest(url=url):
+                self.assertEqual(self.errors(url), ["sikio.E009"])
 
 
 class AccountIdentityTest(SimpleTestCase):

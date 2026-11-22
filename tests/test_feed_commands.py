@@ -20,10 +20,13 @@ from sikio.models import (
     User,
 )
 from tests.feed_fixtures import (
+    MEDIATHEK_FEED_URL,
+    MEDIATHEK_FILE,
     PEERTUBE_AUDIO,
     PEERTUBE_EMBED,
     PEERTUBE_FEED_URL,
     PEERTUBE_ORIGIN,
+    mediathek,
     podcast,
 )
 from tests.test_feeds_discovery import instance, serve
@@ -161,6 +164,28 @@ class PeerTubeSubscribeTest(CommandTestCase):
         Platforms.objects.update_or_create(pk=1, defaults={"peertube": False})
         with self.assertRaisesMessage(CommandError, "peertube"):
             call_command("subscribe", "alice", self.CHANNEL)
+        self.assertFalse(Subscription.objects.exists())
+
+
+class MediathekSubscribeTest(CommandTestCase):
+    def setUp(self):
+        super().setUp()
+        self.user = baker.make(User, username="alice")
+        self.enterContext(serve({MEDIATHEK_FEED_URL: mediathek()}))
+
+    def test_subscribes_an_account_to_a_search_feed(self):
+        self.run_command("subscribe", "alice", MEDIATHEK_FEED_URL)
+        feed = Feed.objects.get(url=MEDIATHEK_FEED_URL)
+        self.assertEqual(
+            (feed.kind, feed.title), (FeedKind.MEDIATHEK, "Die Sendung mit der Maus · ARD")
+        )
+        self.assertEqual(Entry.objects.get(feed=feed).media_url, MEDIATHEK_FILE)
+        self.assertTrue(Subscription.objects.filter(user=self.user, feed=feed).exists())
+
+    def test_the_mediathek_switched_off_takes_no_new_subscription(self):
+        Platforms.objects.update_or_create(pk=1, defaults={"mediathek": False})
+        with self.assertRaisesMessage(CommandError, "mediathek"):
+            call_command("subscribe", "alice", MEDIATHEK_FEED_URL)
         self.assertFalse(Subscription.objects.exists())
 
 

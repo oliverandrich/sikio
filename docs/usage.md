@@ -16,6 +16,8 @@ A link is looked up at once:
 - A YouTube channel, handle, video, Shorts or live link.
   A video leads to its channel.
 - A PeerTube channel, account or video link.
+- A search feed of MediathekViewWeb, for programmes of the German public broadcasters.
+  Sign-language, audio-description and plain-language copies and trailers are left out.
 - A link to one episode or video also offers that item alone.
   **To the inbox** or **To the queue** saves it without a subscription.
 
@@ -105,6 +107,7 @@ The player sits beside the item it plays, or in a corner, or as a capsule on a p
 - Podcasts play in Sikio's own controls, at 0.75× to 2× speed.
 - Chapters come from the feed or from timestamps in the show notes, and each plays from its start.
 - YouTube videos play in YouTube's privacy-enhanced embed with YouTube's own controls.
+- PeerTube videos and Mediathek programmes play their sound in Sikio's own controls.
 - An item counts as finished in its last minute, or at 90 % when it is under ten minutes long.
 - The position is saved every five seconds, after seeking, on pause and when the tab is hidden.
 - **Play on with the queue**, on by default, plays the next queued item when one ends.
@@ -163,4 +166,5 @@ Existing subscriptions keep receiving new items.
 
 ## What Sikio does not do yet
 
-PeerTube channels and the German public broadcasters' media libraries, which the Elixir version supported, are not ported yet.
+PeerTube videos and Mediathek programmes play only their sound so far.
+The Mediathek search, which the Elixir version had, is not ported yet.

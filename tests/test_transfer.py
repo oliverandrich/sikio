@@ -17,7 +17,15 @@ from sikio.models import (
     Tag,
     User,
 )
-from tests.feed_fixtures import PEERTUBE_FEED_URL, PEERTUBE_ORIGIN, PEERTUBE_WATCH, podcast
+from tests.feed_fixtures import (
+    MEDIATHEK_FEED_URL,
+    PEERTUBE_FEED_URL,
+    PEERTUBE_ORIGIN,
+    PEERTUBE_WATCH,
+    mediathek,
+    mediathek_programme,
+    podcast,
+)
 from tests.test_feeds_discovery import instance, serve, video
 from tests.utils import give_states
 
@@ -178,6 +186,19 @@ class RestoreTest(TestCase):
         self.assertGreater(state.queue_rank or 0, 1)
         self.assertEqual(summary["entries"], {"restored": 1, "kept": 0, "missing": 0})
         self.assertEqual(summary["subscriptions"]["imported"], 1)
+
+    def test_an_entry_id_too_long_to_index_finds_its_entry(self):
+        # Sikio's Elixir version stores Mediathek ids of page and title unhashed.
+        page = "https://www.ardmediathek.de/video/" + "x" * 1900
+        title = "Lang " * 40
+        programme = mediathek_programme(title, "https://ard.example.org/lang.mp4", page=page)
+        long_id = f"{page} {title.strip()}"
+        content = document(
+            [subscription_record(url=MEDIATHEK_FEED_URL, kind="mediathek", title="Maus")],
+            [entry_record(feed_url=MEDIATHEK_FEED_URL, external_id=long_id, page_url=page)],
+        )
+        summary = self.restore(content, {MEDIATHEK_FEED_URL: mediathek(programme)})
+        self.assertEqual(summary["entries"], {"restored": 1, "kept": 0, "missing": 0})
 
     def test_a_peertube_channel_moves_with_its_videos(self):
         # A video the channel feed no longer lists comes back through the instance's API.
