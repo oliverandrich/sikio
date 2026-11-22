@@ -1,5 +1,6 @@
 .*
-docker/docker-compose.yml
+# .* above covers the context root only.
+**/.env
 docker/Dockerfile
 .venv
 justfile

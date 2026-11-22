@@ -5,7 +5,9 @@ from collections.abc import Callable
 from datetime import timedelta
 from functools import partial
 
+import structlog
 from crontask import cron
+from django.conf import settings
 from django.core.management import call_command
 from django.db import transaction
 from django.db.models import Case, Exists, F, OuterRef, Q, QuerySet, URLField, Value, When
@@ -14,11 +16,24 @@ from django.template.loader import render_to_string
 from django.utils import timezone, translation
 from django_pg_sse import broadcast
 from django_tasks_db import DatabaseBackend
+from django_tasks_db.models import DBTaskResult
 
 from ithibati.models import AddressRequest, Invitation
 from sikio import extensions, library, live, opml, pictures, transfer
 from sikio.feeds import discovery, hub, refresh, store
 from sikio.models import Feed, Subscription, User
+
+logger = structlog.get_logger(__name__)
+
+
+class StaleTaskError(Exception):
+    """A task stayed RUNNING longer than TASKS_STALE_AFTER_MINUTES."""
+
+
+def uses_database_backend() -> bool:
+    """django-tasks-db's commands and models serve only its own backend."""
+    return isinstance(task_backends[DEFAULT_TASK_BACKEND_ALIAS], DatabaseBackend)
+
 
 # A claim older than this counts as lost, such as after a worker crash.
 # It must outlast the wait of a refresh task in a full queue, or a feed is enqueued twice.
@@ -28,9 +43,34 @@ from sikio.models import Feed, Subscription, User
 @task
 def prune_task_results() -> None:
     """Delete finished task results older than two weeks from every queue."""
-    # prune_db_task_results rejects any other backend.
-    if isinstance(task_backends[DEFAULT_TASK_BACKEND_ALIAS], DatabaseBackend):
+    if uses_database_backend():
         call_command("prune_db_task_results", queue_name="*", min_age_days=14, verbosity=0)
+
+
+@cron("*/15 * * * *")
+@task
+def fail_stale_tasks() -> None:
+    """Mark tasks FAILED that are RUNNING longer than settings.TASKS_STALE_AFTER_MINUTES.
+
+    A worker killed during a task leaves its row RUNNING. django-tasks-db never resumes it.
+    This task does not requeue it either.
+    A task that is still alive overwrites FAILED when it ends.
+    """
+    if not uses_database_backend():
+        return
+    limit = settings.TASKS_STALE_AFTER_MINUTES
+    stale = DBTaskResult.objects.filter(
+        backend_name=DEFAULT_TASK_BACKEND_ALIAS,
+        status=TaskResultStatus.RUNNING,
+        started_at__lt=timezone.now() - timedelta(minutes=limit),
+    )
+    # The row locks keep a worker from saving its result between the read and set_failed().
+    with transaction.atomic():
+        rows = list(stale.select_for_update(skip_locked=True))
+        for row in rows:
+            row.set_failed(StaleTaskError(f"RUNNING for more than {limit} minutes"))
+    for row in rows:
+        logger.warning("stale_task_failed", task_id=str(row.id), task_path=row.task_path)
 
 
 @cron("17 * * * *")
@@ -202,10 +242,8 @@ def importing(user_id: int) -> bool:
 
     Only the database backend keeps tasks to ask; another runs each at once.
     """
-    if not isinstance(task_backends[DEFAULT_TASK_BACKEND_ALIAS], DatabaseBackend):
+    if not uses_database_backend():
         return False
-    from django_tasks_db.models import DBTaskResult  # noqa: PLC0415
-
     return DBTaskResult.objects.filter(
         task_path=import_library.module_path,
         status__in=[TaskResultStatus.READY, TaskResultStatus.RUNNING],

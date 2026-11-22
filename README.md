@@ -37,12 +37,11 @@ You need [mise](https://mise.jdx.dev) and a running PostgreSQL server.
 ```sh
 mise trust
 mise run bootstrap
-mise run migrate
 mise run manage claim
 mise run debugserver
 ```
 
-`bootstrap` writes `.env`, installs the dependencies, builds the CSS and creates the database.
+`bootstrap` writes `.env`, installs the dependencies, creates and migrates the database, and builds the CSS.
 `claim` prints an invitation for the first account.
 Open it on **http://localhost:8000** and create your first passkey.
 [AGENTS.md](AGENTS.md) holds the project's conventions and its main `mise run` tasks.

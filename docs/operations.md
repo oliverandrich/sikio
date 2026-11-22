@@ -15,12 +15,15 @@ It runs three processes from one image:
 | `scheduler` | `scheduler` | Queues recurring tasks; a second scheduler on the same database waits and exits |
 
 Only `web` migrates, so start the others after it.
+On `SIGTERM` the worker finishes its current task; the compose files give it 60 seconds.
+A longer task, such as a large library import, is killed and later marked failed.
 Any other command runs as given, such as `python manage.py claim`.
 
 ## Settings
 
 Sikio reads its settings from environment variables.
-`check --deploy` stops `web` without `SECRET_KEY` or `ALLOWED_HOSTS`.
+Every process stops without `SECRET_KEY` (`settings.E001`).
+`check --deploy` stops `web` without `ALLOWED_HOSTS` (`settings.E002`).
 It also stops `web` for a wrong `SITE_URL`, `FEED_POLL_MINUTES`, `PICTURE_CACHE_DIR`, `SOURCE_URL` or `ACCOUNT_IDENTITY`.
 In email mode it stops `web` without mail settings.
 A value of the wrong type, such as a word for a number, stops every process as the settings load.
@@ -36,13 +39,14 @@ A value of the wrong type, such as a word for a number, stops every process as t
 | `PICTURE_CACHE_DIR` | `/data/pictures` in the image | Absolute path for cached pictures; mount a volume there |
 | `ACCOUNT_IDENTITY` | `username` | `username` or `email`; see [Naming or addressing accounts](#naming-or-addressing-accounts) |
 | `EMAIL_URL` | `console:` | The mail server, such as `smtp://USER:PASSWORD@mail.example.org:587/?tls=True` |
-| `DEFAULT_FROM_EMAIL` | `webmaster@localhost` | The sender of invitations and address confirmations |
+| `DEFAULT_FROM_EMAIL` | the URL's `?_default_from_email=`, else `webmaster@localhost` | The sender of invitations and address confirmations |
 | `WEBSUB` | `true` | `false` to subscribe no YouTube channel at Google's hub; see [WebSub](#youtube-channels-by-websub) |
 | `FEED_POLL_MINUTES` | `60` | The shortest interval between checks of a feed; at least 5 |
 | `SOURCE_URL` | this repository | The source of the running code, which every page offers (AGPL section 13) |
 | `LANGUAGE_CODE` | `en` | The language for visitors whose browser asks for none Sikio speaks |
 | `TIME_ZONE` | `UTC` | The zone of the scheduler and of dates without a reader's zone |
 | `SECURE_HSTS_SECONDS` | `0` | HSTS lifetime; browsers keep it for its whole term, so raise it deliberately |
+| `TASKS_STALE_AFTER_MINUTES` | `60` | When a task still running counts as lost and is marked failed |
 | `EVENTS_RETENTION_HOURS` | `24` | How far back a reconnecting browser receives missed live events |
 | `CACHE_URL` | the database | `db://django_cache?max_entries=N` changes the cache size |
 | `LOG_FORMAT` | `json` | `json` or `console` |
@@ -119,7 +123,7 @@ A member changes their address under Settings, and the link goes to the new addr
 Once the member confirms, Sikio writes the new address and notifies the old one.
 An account may ask for five address changes a day.
 
-Email mode needs `EMAIL_URL` and `DEFAULT_FROM_EMAIL`.
+Email mode needs `EMAIL_URL` and a sender in `DEFAULT_FROM_EMAIL`.
 Without them, `web` refuses to start (`ithibati.E001`).
 For port 465, use `?ssl=True` instead of `?tls=True`.
 A failed delivery keeps the invitation and shows its link to the inviter instead.
@@ -171,6 +175,7 @@ Tasks run on the database through django-tasks, so no message broker is needed.
 | Task | When | What |
 | --- | --- | --- |
 | `claim_due_feeds` | every 5 minutes | Queues a refresh for each followed feed due within the next minute |
+| `fail_stale_tasks` | every 15 minutes | Marks tasks failed that run longer than `TASKS_STALE_AFTER_MINUTES` |
 | `sync_hub` | hourly at :23 | Subscribes followed YouTube channels at Google's hub |
 | `prune_stream_events` | hourly at :17 | Deletes live events older than `EVENTS_RETENTION_HOURS` |
 | `prune_extension_grants` | hourly at :29 | Deletes unused codes of browser extensions |

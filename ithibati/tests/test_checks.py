@@ -11,7 +11,7 @@ class MailCheckTest(SimpleTestCase):
     def errors(self, identifier="email", backend=SMTP, sender="sikio@example.org", *, debug=False):
         with self.settings(
             ITHIBATI={**settings.ITHIBATI, "IDENTIFIER": identifier},
-            EMAIL_BACKEND=backend,
+            MAILERS={"default": {"BACKEND": backend}},
             DEFAULT_FROM_EMAIL=sender,
             DEBUG=debug,
         ):
@@ -24,6 +24,15 @@ class MailCheckTest(SimpleTestCase):
             ["ithibati.E001"],
         )
         self.assertEqual(self.errors(sender="webmaster@localhost"), ["ithibati.E001"])
+
+    def test_a_mailer_without_a_backend_sends_through_smtp(self):
+        with self.settings(
+            ITHIBATI={**settings.ITHIBATI, "IDENTIFIER": "email"},
+            MAILERS={"default": {"OPTIONS": {"host": "mail.example.org"}}},
+            DEFAULT_FROM_EMAIL="sikio@example.org",
+            DEBUG=False,
+        ):
+            self.assertEqual(check_mail(None), [])
 
     def test_named_accounts_and_debug_need_none(self):
         console = "django.core.mail.backends.console.EmailBackend"

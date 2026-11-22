@@ -80,32 +80,36 @@ def check_account_identity(app_configs, **kwargs) -> list[Error]:
     return []
 
 
+# Without these two, the app starts and /health answers 200, yet pages fail.
+# A missing SECRET_KEY answers every page with 500 and missing ALLOWED_HOSTS with 400.
+# Django's deploy checks report both only as warnings.
+
+
 def check_secret_key(app_configs, **kwargs) -> list[Error]:
-    """Without a key every page answers 500, while /health still answers, so the start stops."""
-    try:
-        # Django refuses to read an empty key.
-        key = settings.SECRET_KEY
-    except ImproperlyConfigured:
-        key = ""
-    if settings.DEBUG or key:
+    if settings.DEBUG:
         return []
+    try:
+        # Django refuses to return an empty SECRET_KEY.
+        if settings.SECRET_KEY:
+            return []
+    except ImproperlyConfigured:
+        pass
     return [
         Error(
-            "SECRET_KEY must be set outside DEBUG.",
-            hint="Set the SECRET_KEY environment variable to a long random value.",
-            id="sikio.E006",
+            "SECRET_KEY is empty.",
+            hint="Set the SECRET_KEY environment variable.",
+            id="settings.E001",
         )
     ]
 
 
 def check_allowed_hosts(app_configs, **kwargs) -> list[Error]:
-    """Without a host every page but /health answers 400, so the start stops."""
     if settings.DEBUG or settings.ALLOWED_HOSTS:
         return []
     return [
         Error(
-            "ALLOWED_HOSTS must name at least one host outside DEBUG.",
-            hint="Set the ALLOWED_HOSTS environment variable, such as sikio.example.",
-            id="sikio.E007",
+            "ALLOWED_HOSTS is empty.",
+            hint="Set the ALLOWED_HOSTS environment variable to the site's host names.",
+            id="settings.E002",
         )
     ]

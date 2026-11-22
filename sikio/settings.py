@@ -16,7 +16,7 @@ from django.utils.csp import CSP
 from django.utils.translation import gettext_lazy as _
 from environs import Env, validate
 
-from sikio import log_config
+from sikio import email_url, log_config
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -293,14 +293,18 @@ STORAGES = {
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
-# Email backend
-# https://docs.djangoproject.com/en/6.1/ref/settings/#email-backend
+# Email through MAILERS, configured by one URL
+# https://docs.djangoproject.com/en/6.1/ref/settings/#mailers
 # https://docs.djangoproject.com/en/6.1/topics/email/
-EMAIL_CONFIG = env.dj_email_url("EMAIL_URL", default="console:")
-vars().update(EMAIL_CONFIG)
-# The sender of invitations and address confirmations. ithibati.E001 refuses Django's default
-# for addressed accounts outside DEBUG.
-DEFAULT_FROM_EMAIL = env.str("DEFAULT_FROM_EMAIL", default="webmaster@localhost")
+vars().update(email_url.settings(env.str("EMAIL_URL", default="console:")))
+# The sender of invitations and address confirmations, or the URL's ?_default_from_email=.
+# ithibati.E001 refuses Django's default for addressed accounts outside DEBUG.
+DEFAULT_FROM_EMAIL = env.str(
+    "DEFAULT_FROM_EMAIL", default=vars().get("DEFAULT_FROM_EMAIL", "webmaster@localhost")
+)
+# Only addressed accounts send mail. ithibati.E001 refuses a development backend for them,
+# while Django's mail.E001 would also stop an instance of named accounts without EMAIL_URL.
+SILENCED_SYSTEM_CHECKS = ["mail.E001"]
 
 # Caches
 # https://docs.djangoproject.com/en/6.1/ref/settings/#caches
@@ -326,6 +330,10 @@ TASKS = {
         "BACKEND": env.str("TASKS_BACKEND", default="django_tasks_db.DatabaseBackend"),
     },
 }
+# Minutes until tasks.fail_stale_tasks marks a RUNNING task FAILED.
+TASKS_STALE_AFTER_MINUTES = env.int(
+    "TASKS_STALE_AFTER_MINUTES", default=60, validate=validate.Range(min=1)
+)
 
 # Server-sent events through django-pg-sse
 # https://github.com/oliverandrich/django-pg-sse

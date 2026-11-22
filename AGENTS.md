@@ -30,7 +30,7 @@ Its tests live in `ithibati/tests/`, so they leave with it.
 Run everything through mise. It pins Python and uv, and loads `.env`.
 
 ```bash
-mise run bootstrap       # first setup: .env, dependencies, CSS, git, pre-commit hook
+mise run bootstrap       # first setup: .env, dependencies, database, CSS, git, pre-commit hook
 mise run upgrade         # upgrade all dependencies
 mise run debugserver     # granian (ASGI), Tailwind, worker and scheduler; Ctrl-C stops all
 mise run runserver       # WSGI dev server with Tailwind; use it for breakpoint()
@@ -40,8 +40,9 @@ mise run shell           # shell_plus
 mise run worker          # run queued tasks (database task backend only)
 mise run scheduler       # enqueue @cron tasks on their schedule
 mise run manage <args>   # any other manage.py command
-mise run lint            # pre-commit: ruff, basedpyright, django-upgrade, djade
-mise run test            # test suite with coverage
+mise run lint            # pre-commit: ruff, basedpyright, django-upgrade, djade, license markers
+mise run license --fix   # add the SPDX marker to files that lack it
+mise run test            # test suite with coverage, without the browser tests
 mise run test-browser    # build the CSS, then the browser tests in Chromium, tagged browser
 mise run css             # build assets/css/tailwind.css once
 mise run messages        # update and compile the German catalogues
@@ -49,13 +50,18 @@ mise run messages        # update and compile the German catalogues
 
 ## License markers
 
-Sikio is licensed under AGPL-3.0-or-later.
-Every source file has `SPDX-License-Identifier: AGPL-3.0-or-later` in its first five lines.
-Use the comment syntax of the file's language, such as `{# … #}` in templates.
-A file copied out of the repository keeps its license statement through the marker.
-`mise run license` checks it, and `mise run lint` runs it through pre-commit.
-New migrations need the marker added by hand after `makemigrations`.
+Source files name their license in an SPDX line near the top: `SPDX-License-Identifier: AGPL-3.0-or-later`.
+A copied file keeps its license statement only through this line.
+`.mise/tasks/license` checks the package, `tests/`, `assets/js/`, `.mise/tasks/`, `docker/` and `manage.py`.
+`[tool.license]` in `pyproject.toml` adds `ithibati/` and `assets/css/` through `extra-paths`.
+An extra path that does not exist or lies outside the project stops the check.
+In a git repository the check leaves out ignored files, such as the built `tailwind.css`.
+The line follows a shebang or a build directive.
+Django templates carry it as a `{# #}` comment in front of their first line, so it renders nothing.
+Files of a type without comments, such as JSON or images, carry none.
 Third-party code under `assets/vendor` and the translation catalogues are excluded.
+pre-commit runs the check; `mise run license --fix` adds missing lines, also to new migrations.
+After a change of the license, `--fix` replaces the license each line names.
 
 ## Done means checked
 
@@ -87,7 +93,7 @@ Settings pass it on as `ITHIBATI["IDENTIFIER"]`, and code reads it through `ithi
 The database constraint takes both forms, so a mode needs no migration.
 ithibati labels the sign-in and invitation fields by it.
 With `email`, an invitation binds an address, and ithibati mails its link through Django's mail settings.
-`EMAIL_URL` names the server and `DEFAULT_FROM_EMAIL` the sender; `ithibati.E001` refuses local backends outside `DEBUG`.
+`EMAIL_URL` names the server and `DEFAULT_FROM_EMAIL` the sender; see the mail paragraph below.
 `ithibati.mail.send()` renders `ithibati/email/<name>_subject.txt`, `<name>.txt` and `<name>.html`.
 Plain-text templates turn autoescaping off; the HTML template keeps it.
 sikio's templates in `sikio/templates/ithibati/email/` extend ithibati's and replace the block `intro`.
@@ -108,11 +114,18 @@ Mount it as a volume, so a new image keeps the cache.
 
 PostgreSQL is the only supported database, through psycopg 3.
 `DATABASE_URL` defaults to `postgres:///<package>` over the local Unix socket.
-`mise run manage createdb` creates that database; `mise run bootstrap` calls it.
+`mise run manage createdb` creates that database.
+`mise run bootstrap` calls it and then migrates.
 Tests need a running PostgreSQL server and the CREATEDB privilege.
 Django's connection pool is on; `DATABASE_POOL=false` turns it off for PgBouncer in transaction mode.
 Each process holds 1 to 10 connections, set by `DATABASE_POOL_MIN_SIZE` and `DATABASE_POOL_MAX_SIZE`.
 Under ASGI each concurrent sync view holds one, so the maximum caps concurrent requests per process.
+
+`EMAIL_URL` configures email and defaults to `console:`.
+`sikio/email_url.py` turns it into the `MAILERS` setting.
+Django 6.1 deprecates the `EMAIL_*` settings, so settings.py sets none of them.
+settings.py silences Django's deploy check `mail.E001`, which refuses `console:` outside `DEBUG`.
+Only addressed accounts send mail, and `ithibati.E001` refuses a development backend for them.
 
 The default cache is Django's `DatabaseCache` in the table `django_cache`.
 `migrate` creates it through a post_migrate receiver in `<package>/cache.py`.
@@ -389,6 +402,15 @@ The day-of-week field takes names such as `Mon`, not numbers.
 `mise run scheduler` enqueues each task on its schedule, in `TIME_ZONE`.
 `prune_task_results` deletes finished results older than 14 days at 03:00.
 
+`django.tasks` has no retries.
+A worker killed during a task leaves its row `RUNNING`.
+`fail_stale_tasks` runs every 15 minutes.
+It marks a row `FAILED` with `StaleTaskError` after `TASKS_STALE_AFTER_MINUTES`, default 60.
+A task still alive at that point overwrites `FAILED` when it ends.
+Keep the limit above the runtime of the longest task.
+Keep tasks short and idempotent.
+Split long work into several tasks.
+
 `<package>/scheduler_lock.py` lets one scheduler run per database through an advisory lock.
 A second scheduler exits after 15 seconds.
 A transaction-pooling PgBouncer breaks the lock.
@@ -442,6 +464,8 @@ htmx dispatches it as a DOM event on the stream element; `event.detail.data` hol
 `can_subscribe()` in `<package>/events.py` decides who may read a topic.
 `public:…` is open to everyone, `user:<id>` to that user; every other kind stays closed.
 Add a case for each new kind of topic, such as chat rooms with a membership check.
+A refused topic gets a 403 with an empty body.
+In `DEBUG`, django-htmx replaces the page with that error response, so the page turns blank.
 It runs when a stream opens, so taking access away needs `close_streams(user=...)` or `close_streams(session=...)`.
 Each closed stream receives an event named `closed`, and htmx reconnects through the check again.
 Add `hx-sse:close="closed"` to a stream element that should stop instead.
@@ -555,6 +579,7 @@ Cookies are `Secure` and plain HTTP redirects to HTTPS; `SECURE_HSTS_SECONDS` (d
 `docs/compose.yaml` runs web, worker, scheduler and PostgreSQL; `docs/compose.caddy-docker-proxy.yaml` joins shared networks.
 CI starts `docs/compose.yaml` with the built image and checks health, the sign-in page, `claim`, worker and scheduler.
 A version tag such as `v0.10.0` publishes the image to `ghcr.io/oliverandrich/sikio` for amd64 and arm64.
+It is tagged `0.10.0`, `0.10` and `latest`; a pre-release tag such as `v0.11.0-rc.1` only as itself.
 The build skips the system checks, since they need runtime settings such as `SITE_URL`.
 The test runner sets a picture directory and no HTTPS redirect, so the suite runs without `.env` as in CI.
 Outside `DEBUG`, granian serves `STATIC_ROOT` itself with a one-year cache.
@@ -571,8 +596,14 @@ granian's default is its backlog of 1024 divided by the workers.
 `manage.py serve` sets 8192 per worker instead; `GRANIAN_BACKPRESSURE` overrides it.
 The arguments `worker` and `scheduler` start the task worker and the scheduler from the same image.
 Only the web process migrates, so start the others after it.
-`SECRET_KEY` and `ALLOWED_HOSTS` must be set outside `DEBUG`; `sikio.E006` and `sikio.E007` stop the start without them.
-Otherwise `/health` would answer while every page fails.
+On the first SIGTERM the worker finishes its current task, then exits.
+Docker sends SIGKILL after 10 seconds, which leaves a longer task `RUNNING`.
+The worker's `stop_grace_period` in the compose files is 60 seconds; a large library import can take longer.
+`SECRET_KEY` and `ALLOWED_HOSTS` must be set outside `DEBUG`.
+`sikio/checks.py` reports them as `settings.E001` and `settings.E002`.
+`settings.E001` stops every command that runs the system checks, the worker included.
+`settings.E002` is a deploy check, so it stops `check --deploy` and with it the web start.
+A process started without the entrypoint skips `check --deploy` and these deploy checks.
 
 `GET /health` answers `{"status": "ok"}` without touching the database.
 `GET /health/ready` also checks the database and the cache, and answers 503 when one fails.

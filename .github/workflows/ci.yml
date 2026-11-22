@@ -28,7 +28,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      # A fresh checkout has no .env, and the settings refuse an empty key outside DEBUG.
+      # A fresh checkout has no .env, and settings.E001 refuses an empty key outside DEBUG.
       SECRET_KEY: ci-only-not-secret
       DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
     steps:
@@ -92,7 +92,12 @@ jobs:
             --header "Host: sikio.example.org" --header "X-Forwarded-Proto: https" \
             http://127.0.0.1:8000/login/
           $compose exec -T web python manage.py claim | grep --quiet "/invite/#"
-          test "$($compose ps --status running --quiet worker scheduler | wc -l)" -eq 2
+          # A process that exits at start shows as running between restarts, so count restarts.
+          sleep 10
+          for service in worker scheduler; do
+            state="$(docker inspect --format '{{.State.Running}} {{.RestartCount}}' "$($compose ps --quiet "$service")")"
+            test "$state" = "true 0" || { echo "$service: running, restarts = $state" >&2; exit 1; }
+          done
       - name: Show the logs
         if: failure()
         working-directory: docs

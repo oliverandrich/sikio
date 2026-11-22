@@ -13,6 +13,8 @@ dependencies = [
   "click>=8.5.0",
   "django[argon2]>=6.1.1",
   "environs[django]>=15.2.0",
+  # email_url.py imports it directly; environs[django] only pulls it in.
+  "dj-email-url>=1.0.6",
   "django-tailwind-cli[django-extensions]>=4.9.0",
   "psycopg[binary,pool]>=3.3.9",
   "granian[pname]>=2.8.8",
@@ -38,6 +40,7 @@ dev = [
   "django-test-plus>=2.6.2",
   "django-rich>=2.2.0",
   "basedpyright>=1.40.2",
+  # The browser tests; `uv run python -m playwright install chromium` fetches the browser.
   "playwright>=1.65.2",
 ]
 
@@ -140,3 +143,7 @@ ban-relative-imports = "all"
 [tool.ruff.lint.per-file-ignores]
 "tests/**/*" = ["TID252"]
 "tests.py" = ["TID252"]
+
+# Directories the license task checks besides the defaults; see .mise/tasks/license.
+[tool.license]
+extra-paths = ["ithibati", "assets/css"]

@@ -1395,6 +1395,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "click" },
+    { name = "dj-email-url" },
     { name = "django", extra = ["argon2"] },
     { name = "django-browser-reload" },
     { name = "django-click" },
@@ -1430,6 +1431,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "click", specifier = ">=8.5.0" },
+    { name = "dj-email-url", specifier = ">=1.0.6" },
     { name = "django", extras = ["argon2"], specifier = ">=6.1.1" },
     { name = "django-browser-reload", specifier = ">=1.21.0" },
     { name = "django-click", specifier = ">=2.5.0" },
