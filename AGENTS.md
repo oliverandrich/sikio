@@ -223,6 +223,7 @@ A PeerTube hit names a channel's page, not its feed; its token carries `page`.
 Subscribing then runs `discovery.peertube_page()`, which takes only a PeerTube feed on the page's host.
 The page then stays as the feed's alias.
 A hit counts as followed when its URL is a followed feed's URL or alias.
+An alias of a gone feed counts for nothing, and the next feed stored with that URL takes it over.
 `sources.KINDS` names each kind of hit with its labels, search and platform; the searches share one thread pool.
 YouTube has no search without an API key; `discovery.youtube_channel_search()` reads its results page.
 A platform switched off is not asked. `sikio.feeds.search_rank.score()` orders the hits of every source.

@@ -171,7 +171,9 @@ def _rows(user: User, offers: list[Offer], top: int | None = None) -> list[Row]:
     following: dict[int, str] = {}
     # A search hit may name a page that became the feed's alias, such as a PeerTube channel's.
     aliased: dict[int, set[str]] = {}
-    for feed_id, url in FeedAlias.objects.filter(url__in=urls).values_list("feed_id", "url"):
+    # A gone feed's page may name another feed now, such as a reused PeerTube channel name.
+    current = FeedAlias.objects.filter(url__in=urls).exclude(feed__last_error="gone")
+    for feed_id, url in current.values_list("feed_id", "url"):
         aliased.setdefault(feed_id, set()).add(url)
     subscriptions = Subscription.objects.filter(user=user).filter(
         Q(feed__url__in=urls) | Q(feed_id__in=aliased)

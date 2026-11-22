@@ -92,6 +92,13 @@ class FeedTest(TestCase):
         self.assertEqual(again.icon_url, "https://img.example.org/show.jpg")
         self.assertEqual(again.page_url, "https://example.org/show")
 
+    def test_takes_the_alias_of_a_feed_that_is_gone(self):
+        # A PeerTube channel's name may be reused after its channel was deleted.
+        gone = baker.make(Feed, url="https://other.example.org/feed", last_error="gone")
+        baker.make(FeedAlias, feed=gone, url="https://example.org/c/talks")
+        stored = store.store(feed(), aliases=["https://example.org/c/talks"]).feed
+        self.assertEqual(FeedAlias.objects.get(url="https://example.org/c/talks").feed, stored)
+
     def test_names_aliases_once_and_leaves_another_feeds_alias_alone(self):
         other = baker.make(Feed, url="https://other.example.org/feed")
         baker.make(FeedAlias, feed=other, url="http://other.example.org/feed")

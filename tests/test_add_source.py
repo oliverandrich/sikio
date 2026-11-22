@@ -351,6 +351,13 @@ class PeerTubeAddTest(SearchTestCase):
         self.assertTrue(FeedAlias.objects.filter(feed=feed, url=self.CHANNEL).exists())
         self.assertContains(self.peertube_search(), "Already subscribed", count=2)
 
+    def test_the_page_of_a_followed_feed_that_is_gone_can_be_subscribed_again(self):
+        # Its channel was deleted, and a new channel took its name.
+        gone = baker.make(Feed, url="https://video.example.org/old.xml", last_error="gone")
+        baker.make(FeedAlias, feed=gone, url=self.CHANNEL)
+        baker.make(Subscription, user=self.alice, feed=gone)
+        self.assertNotContains(self.peertube_search(), "Already subscribed")
+
     def subscribe_hit(self, hit: dict, routes: dict):
         answers = {"peertube_channels": {"data": [hit]}, "peertube_videos": {"data": []}}
         tokens = re.findall(

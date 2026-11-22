@@ -86,6 +86,9 @@ def store(
         FeedAlias.objects.bulk_create(
             [FeedAlias(feed=feed, url=url) for url in aliases], ignore_conflicts=True
         )
+        # Another feed keeps its alias, unless that feed is gone and the URL leads here now.
+        gone = FeedAlias.objects.filter(url__in=aliases, feed__last_error="gone")
+        gone.exclude(feed=feed).update(feed=feed)
         newest = _newest(feed) if backfill or preview else None
         new = _store_entries(feed, parsed.entries, now)
         deliver(feed, [entry for entry in new if _newer(entry, newest)])
