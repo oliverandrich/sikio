@@ -35,10 +35,6 @@ def uses_database_backend() -> bool:
     return isinstance(task_backends[DEFAULT_TASK_BACKEND_ALIAS], DatabaseBackend)
 
 
-# A claim older than this counts as lost, such as after a worker crash.
-# It must outlast the wait of a refresh task in a full queue, or a feed is enqueued twice.
-
-
 @cron("0 3 * * *")
 @task
 def prune_task_results() -> None:
