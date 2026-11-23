@@ -285,6 +285,7 @@ Without a player, p presses the detail's `#start-playback`. Both key maps skip e
 Every htmx request of a tab with a player sends `X-Playing-Entry`; Archive all spares that entry unless its checkbox says otherwise.
 From lg a list without a selection loads its first row's detail and replaces the address; see `list.selectFirst`.
 `_shortcuts.html` lists the keys; `assets/js/share.mjs` shares an item's original or copies it.
+A `details[data-menu]` closes on a click outside, Escape or a choice inside, through `assets/js/menu.mjs`.
 `library.place()` resolves a feed or tag list to a `Place`: its title, feed, subscription or tag.
 Dialogs, the head's segments and the website link read the place, so they need no lookups of their own.
 A subscribed feed's head opens its settings; `library.configure()` saves what `SubscriptionForm` reads.

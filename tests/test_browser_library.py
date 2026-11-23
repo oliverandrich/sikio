@@ -376,6 +376,28 @@ class ActionBrowserTest(LibraryBrowserTestCase):
         expect(self.page.locator("#view-queue-count")).to_be_hidden()
 
 
+class MenuBrowserTest(LibraryBrowserTestCase):
+    def setUp(self):
+        super().setUp()
+        self.items = daily(self.feed, 1)
+        self.page.set_viewport_size(WIDE)
+        give_states()
+
+    def test_a_click_outside_or_escape_closes_each_menu(self):
+        self.page.goto(self.url(f"/all/{self.items[0].pk}/"))
+        for menu in ("#user-menu", "#item-more"):
+            with self.subTest(menu=menu):
+                details = self.page.locator(menu)
+                self.page.click(f"{menu} summary")
+                expect(details).to_have_attribute("open", "")
+                self.page.click("#list-total")
+                expect(details).not_to_have_attribute("open", "")
+                self.page.click(f"{menu} summary")
+                self.page.keyboard.press("Escape")
+                expect(details).not_to_have_attribute("open", "")
+                expect(self.page.locator(f"{menu} summary")).to_be_focused()
+
+
 class QueueBrowserTest(LibraryBrowserTestCase):
     def setUp(self):
         super().setUp()

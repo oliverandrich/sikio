@@ -15,6 +15,7 @@ import { openDialog } from "./dialogs.mjs";
 import { schedulePlacement, unwatchPlayer, watchPlayer } from "./dock_place.mjs";
 import { busy, createReloader, fromOtherTab, listen, reloadPage, sendTab } from "./live.mjs";
 import { markSelected, mountToggle, openList, selectFirst } from "./list.mjs";
+import { mountMenu, unmountMenu } from "./menu.mjs";
 import { mountQueue } from "./queue_sort.mjs";
 import {
   checkPlayer,
@@ -58,6 +59,7 @@ register("dialog[data-modal]", { mount: openDialog });
 register("[data-share-url]", { mount: mountShare });
 register("dialog#subscribe", { mount: mountSubscribe });
 register("[data-toggle]", { mount: mountToggle });
+register("details[data-menu]", { mount: (menu) => mountMenu(menu), unmount: unmountMenu });
 register("#player", { mount: mountPlayer, unmount: unmountPlayer });
 register("#player-dock", { mount: rejoinPlayer });
 const reloader = createReloader({ reload: reloadPage, blocked: busy });
