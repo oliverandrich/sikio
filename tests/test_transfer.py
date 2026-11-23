@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import json
+from pathlib import Path
 from unittest import mock
 
 from django.test import TestCase
@@ -19,12 +20,16 @@ from sikio.models import (
 )
 from tests.feed_fixtures import (
     MEDIATHEK_FEED_URL,
+    MEDIATHEK_PAGE,
     PEERTUBE_FEED_URL,
     PEERTUBE_ORIGIN,
     PEERTUBE_WATCH,
+    YOUTUBE_FEED_URL,
     mediathek,
     mediathek_programme,
+    peertube,
     podcast,
+    youtube,
 )
 from tests.test_feeds_discovery import instance, serve, video
 from tests.utils import give_states
@@ -246,6 +251,40 @@ class RestoreTest(TestCase):
         self.assertEqual(self.state(PEERTUBE_WATCH).status, "in_progress")
         self.assertIsNotNone(self.state(older).queue_rank)
         self.assertEqual(summary["entries"], {"restored": 2, "kept": 0, "missing": 0})
+
+    def test_an_elixir_export_moves_every_kind(self):
+        # The shapes of a real export, with invented sources.
+        content = (Path(__file__).parent / "fixtures/elixir-library.json").read_bytes()
+        # The Elixir version orders the Mediathek query unlike MEDIATHEK_FEED_URL.
+        mediathek_url = json.loads(content)["subscriptions"][3]["url"]
+        routes = {
+            FEED: podcast(),
+            YOUTUBE_FEED_URL: youtube(),
+            PEERTUBE_FEED_URL: peertube(),
+            mediathek_url: mediathek(),
+        }
+        summary = self.restore(content, routes)
+        self.assertEqual(
+            dict(Subscription.objects.filter(user=self.bob).values_list("feed__kind", "feed__url")),
+            {
+                "podcast": FEED,
+                "youtube": YOUTUBE_FEED_URL,
+                "peertube": PEERTUBE_FEED_URL,
+                "mediathek": mediathek_url,
+            },
+        )
+        # The saved video of a feed without subscription and route stays missing.
+        self.assertEqual(summary["entries"], {"restored": 4, "kept": 0, "missing": 1})
+        self.assertFalse(PlaybackState.objects.filter(entry__external_id="yt:video:gonegonegon"))
+        self.assertEqual(self.state().status, "heard")
+        talk = self.state(PEERTUBE_WATCH)
+        self.assertEqual((talk.status, talk.position), ("heard", 1126.1165656063015))
+        self.assertIsNotNone(talk.completed_at)
+        programme = self.state(f"{MEDIATHEK_PAGE} Sachgeschichte: Immer geradeaus")
+        self.assertEqual(programme.status, "heard")
+        video = self.state("yt:video:abcdefghijk")
+        self.assertEqual((video.status, video.position), ("new", 0))
+        self.assertIsNotNone(video.queue_rank)
 
     def test_an_existing_subscription_keeps_its_settings_and_a_state_in_use(self):
         stored = store.store(transfer_feed())

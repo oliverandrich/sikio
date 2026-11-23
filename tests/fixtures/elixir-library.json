@@ -1,0 +1,114 @@
+{
+  "version": 1,
+  "format": "sikio-account",
+  "preferences": {"start_tag": null, "locale": null, "play_on": false, "start_view": "queue"},
+  "entries": [
+    {
+      "completed_at": "2026-05-03T19:41:07.512345Z",
+      "duration": 3723.0,
+      "external_id": "episode-1",
+      "favourite": false,
+      "feed_url": "https://example.org/feed.xml",
+      "page_url": "https://example.org/episodes/1",
+      "position": 3723.0,
+      "queue": null,
+      "saved": false,
+      "status": "heard",
+      "title": "One & two"
+    },
+    {
+      "completed_at": null,
+      "duration": null,
+      "external_id": "yt:video:abcdefghijk",
+      "favourite": false,
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv",
+      "page_url": "https://www.youtube.com/watch?v=abcdefghijk",
+      "position": null,
+      "queue": 1,
+      "saved": false,
+      "status": "new",
+      "title": "A good video"
+    },
+    {
+      "completed_at": "2026-06-11T06:02:55.000001Z",
+      "duration": 1843.933,
+      "external_id": "https://video.example.org/w/kq1hZBTdKAD9bVpwFCyWGr",
+      "favourite": false,
+      "feed_url": "https://video.example.org/feeds/videos.xml?videoChannelId=7",
+      "page_url": "https://video.example.org/w/kq1hZBTdKAD9bVpwFCyWGr",
+      "position": 1126.1165656063015,
+      "queue": null,
+      "saved": false,
+      "status": "heard",
+      "title": "A talk"
+    },
+    {
+      "completed_at": "2026-10-04T08:00:12.250000Z",
+      "duration": 1800.0,
+      "external_id": "https://www.ardmediathek.de/video/maus-1 Sachgeschichte: Immer geradeaus",
+      "favourite": false,
+      "feed_url": "https://mediathekviewweb.de/feed?size=20&query=%21ard+%23Die%2CSendung%2Cmit%2Cder%2CMaus&everywhere=false&future=false",
+      "page_url": "https://www.ardmediathek.de/video/maus-1",
+      "position": 1800.0,
+      "queue": null,
+      "saved": false,
+      "status": "heard",
+      "title": "Sachgeschichte: Immer geradeaus"
+    },
+    {
+      "completed_at": "2026-02-14T21:13:40.004200Z",
+      "duration": 612.0,
+      "external_id": "yt:video:gonegonegon",
+      "favourite": true,
+      "feed_url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCgonegonegonegonegonego",
+      "page_url": "https://www.youtube.com/watch?v=gonegonegon",
+      "position": 612.0,
+      "queue": null,
+      "saved": true,
+      "status": "heard",
+      "title": "A video its channel lost"
+    }
+  ],
+  "subscriptions": [
+    {
+      "delivery": "inbox",
+      "kind": "podcast",
+      "name": null,
+      "paused": false,
+      "shorts": false,
+      "tags": [],
+      "title": "Small Hours",
+      "url": "https://example.org/feed.xml"
+    },
+    {
+      "delivery": "inbox",
+      "kind": "youtube",
+      "name": null,
+      "paused": false,
+      "shorts": false,
+      "tags": [],
+      "title": "Good Channel",
+      "url": "https://www.youtube.com/feeds/videos.xml?channel_id=UCabcdefghijklmnopqrstuv"
+    },
+    {
+      "delivery": "queue",
+      "kind": "peertube",
+      "name": null,
+      "paused": false,
+      "shorts": false,
+      "tags": [],
+      "title": "Talks",
+      "url": "https://video.example.org/feeds/videos.xml?videoChannelId=7"
+    },
+    {
+      "delivery": "inbox",
+      "kind": "mediathek",
+      "name": null,
+      "paused": false,
+      "shorts": false,
+      "tags": [],
+      "title": "Die Sendung mit der Maus · ARD",
+      "url": "https://mediathekviewweb.de/feed?size=20&query=%21ard+%23Die%2CSendung%2Cmit%2Cder%2CMaus&everywhere=false&future=false"
+    }
+  ]
+}
