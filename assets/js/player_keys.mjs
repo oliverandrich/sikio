@@ -14,6 +14,8 @@ const LETTERS = { p: { name: "toggle" }, u: { name: "mute" }, x: { name: "fullsc
 // The player command of a keydown, or null. A held arrow repeats a skip, nothing else repeats.
 export function playerKey(event) {
   if (elsewhere(event)) return null;
+  // A video in full screen shows the browser's controls, which take the keys.
+  if (event.target?.tagName === "VIDEO" && event.target.controls) return null;
   const arrow = { ArrowLeft: -1, ArrowRight: 1 }[event.key];
   if (arrow && event.shiftKey) return event.repeat ? null : { name: "chapter", direction: arrow };
   if (arrow) return { name: "skip", by: arrow < 0 ? BACK : AHEAD };

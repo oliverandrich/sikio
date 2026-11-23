@@ -212,7 +212,8 @@ PICTURE_CACHE_DIR = env.path(
 # Every opening beyond 'self' belongs to the player. Templates carry no inline script.
 SECURE_CSP = {
     "default-src": [CSP.SELF],
-    # The YouTube IFrame API is the only external script.
+    # The YouTube IFrame API is the only external script. The policy admits no blob: worker, so
+    # hls.js runs with enableWorker off.
     "script-src": [CSP.SELF, "https://www.youtube.com"],
     # htmx inserts its request indicator styles inline.
     "style-src": [CSP.SELF, CSP.UNSAFE_INLINE],

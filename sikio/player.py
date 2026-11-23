@@ -22,15 +22,24 @@ from django.views.decorators.http import require_GET, require_POST
 from sikio import live, paths, pictures, playback
 from sikio.library import Filters
 from sikio.forms import EntryForm, ProgressForm, SessionForm, StartForm, StopForm
-from sikio.models import Entry, PlaybackState, PlaybackStatus, User
+from sikio.models import Entry, FeedKind, PlaybackState, PlaybackStatus, User
 from sikio.playback import EndedSessionError, StaleSessionError
 from sikio.face import Face
-from sikio.feeds import chapters
+from sikio.feeds import chapters, discovery, http
+from sikio.feeds.discovery import DiscoveryError
 from sikio.rows import known_length
 
 
 def _gone() -> str:
     return _("This item is no longer in your library.")
+
+
+# Seconds a start waits for a PeerTube instance to name a video's stream.
+STREAM_SECONDS = 5
+
+
+def _unreachable() -> str:
+    return _("This video's instance could not be reached. Try again later.")
 
 
 def _interrupted() -> str:
@@ -44,6 +53,8 @@ class Dock:
     state: PlaybackState
     # A rejoined dock comes back paused, so its embed must not play by itself.
     paused: bool = False
+    # The video file or HLS playlist a <video> plays; see video().
+    video: str = ""
 
     @property
     def entry(self) -> Entry:
@@ -102,19 +113,51 @@ class Dock:
         return Face(int(self.state.position), self.length, found)
 
 
+def video(entry: Entry) -> str:
+    """The video file or HLS playlist a <video> plays; empty for other entries.
+
+    A PeerTube entry's stream comes from its instance's API on every call. Raises
+    DiscoveryError.
+    """
+    if entry.feed.kind != FeedKind.PEERTUBE:
+        return entry.media_url if entry.native_video else ""
+    if not entry.embed_url:
+        return ""
+    with http.deadline(STREAM_SECONDS):
+        return discovery.peertube_stream(entry.embed_url)
+
+
 def _dock(
     request: HttpRequest,
     state: PlaybackState | None = None,
     *,
     notice: str = "",
     paused: bool = False,
+    stream: str | None = None,
 ) -> HttpResponse:
-    context = {
-        "dock": Dock(state, paused) if state is not None else None,
-        "notice": notice,
-        "stale": _interrupted(),
-    }
+    """The dock of `state`; without `stream`, video() looks the entry's video up first."""
+    dock = None
+    if state is not None:
+        try:
+            dock = Dock(state, paused, video(state.entry) if stream is None else stream)
+        except DiscoveryError:
+            notice = _unreachable()
+    context = {"dock": dock, "notice": notice, "stale": _interrupted()}
     return render(request, "_player.html", context)
+
+
+def _start(
+    request: HttpRequest, user: User, entry_id: int, position: float | None = None
+) -> HttpResponse:
+    """Starts the entry once its video is known, so an unreachable instance changes nothing.
+
+    A start ends any other player's session of the entry. Raises Entry.DoesNotExist.
+    """
+    try:
+        stream = video(playback.reachable_entry(user, entry_id))
+    except DiscoveryError:
+        return _dock(request, notice=_unreachable())
+    return _dock(request, playback.start(user, entry_id, position), stream=stream)
 
 
 @require_GET
@@ -161,10 +204,9 @@ def start(request: HttpRequest) -> HttpResponse:
         return _dock(request, notice=_gone())
     user = cast(User, request.user)
     try:
-        state = playback.start(user, entry_id, form.cleaned_data.get("position"))
+        return _start(request, user, entry_id, form.cleaned_data.get("position"))
     except Entry.DoesNotExist:
         return _dock(request, notice=_gone())
-    return _dock(request, state)
 
 
 @require_POST
@@ -208,7 +250,7 @@ def next_entry(request: HttpRequest) -> HttpResponse:
     if following is None:
         return _dock(request)
     try:
-        return _dock(request, playback.start(user, following))
+        return _start(request, user, following)
     except Entry.DoesNotExist:
         return _dock(request)
 

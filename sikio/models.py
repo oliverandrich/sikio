@@ -29,6 +29,10 @@ class FeedKind(models.TextChoices):
     MEDIATHEK = "mediathek", _("Mediathek")
 
 
+# Kinds whose entries play in a <video> with Sikio's controls.
+NATIVE_VIDEO_KINDS = (FeedKind.PEERTUBE, FeedKind.MEDIATHEK)
+
+
 class DescriptionFormat(models.TextChoices):
     HTML = "html", "HTML"
     TEXT = "text", _("Text")
@@ -318,6 +322,24 @@ class Entry(models.Model):
     def audio_file(self) -> str:
         """The file Sikio's audio controls play: a podcast's, else a video's audio-only file."""
         return self.media_url or self.audio_url
+
+    @property
+    def native_video(self) -> bool:
+        """Whether a <video> plays the entry: a PeerTube or Mediathek entry; reads its feed."""
+        return self.feed.kind in NATIVE_VIDEO_KINDS
+
+    @property
+    def playable(self) -> bool:
+        """Whether Sikio can play the entry; reads its feed."""
+        if self.video_id:
+            return True
+        match self.feed.kind:
+            case FeedKind.PEERTUBE:
+                # The instance names the stream at each start.
+                return bool(self.embed_url)
+            case FeedKind.MEDIATHEK:
+                return bool(self.media_url)
+        return bool(self.audio_file)
 
 
 class BlockedEntry(models.Model):

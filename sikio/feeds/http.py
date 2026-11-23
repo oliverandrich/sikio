@@ -120,7 +120,8 @@ def resolve(href: str, base: str) -> str | None:
         return None
     try:
         return normalize(urljoin(base, href))
-    except UnsafeURLError:
+    # urljoin() refuses a malformed address, such as an unclosed IPv6 bracket.
+    except UnsafeURLError, ValueError:
         return None
 
 

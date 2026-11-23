@@ -4,6 +4,7 @@ import re
 import uuid
 from urllib.parse import parse_qs, urlsplit
 
+import httpx2
 from django.conf import settings
 from django.test import Client
 from model_bakery import baker
@@ -19,6 +20,7 @@ from sikio.models import (
     User,
 )
 from tests.test_playback import PlaybackTestCase
+from tests.utils import feed_server
 
 MEDIA = "https://example.org/one.mp3"
 
@@ -172,28 +174,111 @@ class VideoDockTest(PlayerViewTestCase):
         self.assertContains(page, 'id="start-playback"')
 
 
-class PeerTubeAudioTest(PlayerViewTestCase):
-    """Until Sikio plays PeerTube video, a PeerTube entry plays its audio-only file."""
+class NativeVideoTestCase(PlayerViewTestCase):
+    """PeerTube and Mediathek entries play their video in a <video> with Sikio's controls."""
 
     AUDIO = "https://video.example.org/audio-0.m4a"
+    EMBED = "https://video.example.org/videos/embed/abc"
+    API = "https://video.example.org/api/v1/videos/abc"
+    PLAYLIST = "https://video.example.org/static/streaming-playlists/hls/abc/master.m3u8"
+    FILM = "https://media.example.org/film.mp4"
 
-    def setUp(self):
-        super().setUp()
-        Entry.objects.filter(pk=self.one.pk).update(
-            media_url="", audio_url=self.AUDIO, embed_url="https://video.example.org/videos/embed/1"
+    def kind(self, kind: FeedKind, **fields) -> None:
+        Feed.objects.filter(pk=self.feed.pk).update(kind=kind)
+        Entry.objects.filter(pk=self.one.pk).update(**{"media_url": "", **fields})
+
+    def instance(self, answer: httpx2.Response | None = None):
+        playlists = [{"playlistUrl": self.PLAYLIST}]
+        found = answer or httpx2.Response(200, json={"streamingPlaylists": playlists})
+        return feed_server(
+            lambda request: found if str(request.url) == self.API else httpx2.Response(404)
         )
 
-    def test_the_dock_plays_the_audio_file(self):
-        page = self.start()
-        self.assertContains(page, f'<audio src="{self.AUDIO}"')
-        self.assertContains(page, "data-audio-face")
 
-    def test_the_detail_offers_it_to_play(self):
+class MediathekVideoTest(NativeVideoTestCase):
+    def setUp(self):
+        super().setUp()
+        self.kind(FeedKind.MEDIATHEK, media_url=self.FILM)
+
+    def test_the_dock_plays_the_film_in_a_video_with_sikios_controls(self):
+        page = self.start()
+        self.assertContains(page, f'data-src="{self.FILM}"')
+        self.assertContains(page, "<video")
+        self.assertContains(page, "playsinline")
+        self.assertContains(page, "data-audio-face")
+        self.assertContains(page, "data-audio-fullscreen")
+        self.assertNotContains(page, "<audio")
+        self.assertNotContains(page, "<iframe")
+
+    def test_the_dock_names_hls_js_and_the_failure_text(self):
+        page = self.start()
+        self.assertContains(page, "data-hls=")
+        self.assertContains(page, "vendor/hls.js/hls.min.mjs")
+        self.assertContains(page, "This video could not be loaded.")
+
+    def test_the_detail_cue_shows_the_picture_above_sikios_controls(self):
         page = self.client.get(f"/queue/{self.one.pk}/")
+        self.assertContains(page, 'class="video-cue"')
+        self.assertContains(page, 'id="audio-cue"')
         self.assertContains(page, 'id="start-playback"')
 
-    def test_an_entry_without_a_file_offers_nothing_to_play(self):
-        Entry.objects.filter(pk=self.one.pk).update(audio_url="")
+    def test_an_entry_without_a_film_offers_nothing_to_play(self):
+        Entry.objects.filter(pk=self.one.pk).update(media_url="")
+        page = self.client.get(f"/queue/{self.one.pk}/")
+        self.assertNotContains(page, 'id="start-playback"')
+
+
+class PeerTubeVideoTest(NativeVideoTestCase):
+    def setUp(self):
+        super().setUp()
+        self.kind(FeedKind.PEERTUBE, audio_url=self.AUDIO, embed_url=self.EMBED)
+
+    def test_the_dock_plays_the_stream_the_instance_names_now(self):
+        with self.instance():
+            page = self.start()
+        self.assertContains(page, f'data-src="{self.PLAYLIST}"')
+        self.assertNotContains(page, "<audio")
+
+    def test_a_rejoined_dock_asks_the_instance_again(self):
+        state = playback.start(self.alice, self.one.pk)
+        with self.instance():
+            page = self.client.get("/player/", {"entry": self.one.pk, "session": state.session_id})
+        self.assertContains(page, f'data-src="{self.PLAYLIST}"')
+
+    def test_an_unreachable_instance_answers_with_a_notice_and_starts_nothing(self):
+        with self.instance(httpx2.Response(503)):
+            page = self.start()
+        self.assertContains(page, "This video&#x27;s instance could not be reached.")
+        self.assertNotContains(page, 'id="player"')
+        # Another device's player of the entry keeps its session.
+        started = PlaybackState.objects.filter(entry=self.one, session_id__isnull=False)
+        self.assertFalse(started.exists())
+
+    def test_a_malformed_stream_address_answers_with_the_notice(self):
+        broken = httpx2.Response(200, json={"streamingPlaylists": [{"playlistUrl": "https://[x/"}]})
+        with self.instance(broken):
+            page = self.start()
+        self.assertContains(page, "This video&#x27;s instance could not be reached.")
+
+    def test_next_starts_nothing_when_the_following_instance_is_unreachable(self):
+        Entry.objects.filter(pk=self.two.pk).update(embed_url=self.EMBED)
+        self.ranked(self.one, self.two)
+        with self.instance():
+            self.start()
+        fields = {"entry": self.one.pk, "session": self.session()}
+        with self.instance(httpx2.Response(503)):
+            page = self.client.post("/player/next/", fields)
+        self.assertContains(page, "This video&#x27;s instance could not be reached.")
+        self.assertIsNone(self.stored(self.one).session_id)
+        self.assertIsNone(self.stored(self.two).session_id)
+
+    def test_the_detail_offers_it_to_play_without_asking_the_instance(self):
+        page = self.client.get(f"/queue/{self.one.pk}/")
+        self.assertContains(page, 'id="start-playback"')
+        self.assertContains(page, 'class="video-cue"')
+
+    def test_an_entry_without_an_embed_offers_nothing_to_play(self):
+        Entry.objects.filter(pk=self.one.pk).update(embed_url="")
         page = self.client.get(f"/queue/{self.one.pk}/")
         self.assertNotContains(page, 'id="start-playback"')
 

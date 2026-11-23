@@ -10,6 +10,7 @@ from sikio import rows
 from sikio.models import (
     Entry,
     Feed,
+    FeedKind,
     PlaybackState,
     PlaybackStatus,
     StartView,
@@ -25,7 +26,9 @@ from tests.utils import feed_server, give_states
 class LibraryViewTestCase(TestCase):
     def setUp(self):
         self.alice = baker.make(User, username="alice", start_view=StartView.INBOX)
-        self.feed = baker.make(Feed, title="Small Hours", url="https://example.org/feed.xml")
+        self.feed = baker.make(
+            Feed, title="Small Hours", kind=FeedKind.PODCAST, url="https://example.org/feed.xml"
+        )
         self.quiet = baker.make(Feed, title="Quiet Show", url="https://example.org/quiet.xml")
         self.subscription = baker.make(Subscription, user=self.alice, feed=self.feed)
         baker.make(Subscription, user=self.alice, feed=self.quiet, name="a calm one")

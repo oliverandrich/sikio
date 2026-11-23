@@ -7,7 +7,16 @@ from model_bakery import baker
 
 from sikio import library
 from sikio.library import Filters
-from sikio.models import Entry, Feed, PlaybackState, PlaybackStatus, Subscription, Tag, User
+from sikio.models import (
+    Entry,
+    Feed,
+    FeedKind,
+    PlaybackState,
+    PlaybackStatus,
+    Subscription,
+    Tag,
+    User,
+)
 from tests.utils import give_states
 
 START = datetime(2026, 9, 1, 12, tzinfo=UTC)
@@ -65,7 +74,9 @@ class LibraryTestCase(TestCase):
     def setUp(self):
         self.alice = baker.make(User, username="alice")
         self.bob = baker.make(User, username="bob")
-        self.feed = baker.make(Feed, title="Small Hours", url="https://example.org/feed.xml")
+        self.feed = baker.make(
+            Feed, title="Small Hours", kind=FeedKind.PODCAST, url="https://example.org/feed.xml"
+        )
 
     def episode(self, title: str, days: float | None = 0, feed: Feed | None = None, **fields):
         published = None if days is None else START + timedelta(days=days)

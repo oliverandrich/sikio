@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-22 17:59+0000\n"
+"POT-Creation-Date: 2026-11-23 06:00+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -129,7 +129,7 @@ msgstr "Abo bearbeiten"
 msgid "Unsubscribe"
 msgstr "Abo entfernen"
 
-#: feeds/discovery.py:308
+#: feeds/discovery.py:330
 msgid ""
 "Please use a public http or https URL. Local and private addresses cannot be "
 "imported."
@@ -137,7 +137,7 @@ msgstr ""
 "Verwende eine öffentliche http- oder https-URL. Lokale und private Adressen "
 "können nicht importiert werden."
 
-#: feeds/discovery.py:313
+#: feeds/discovery.py:335
 msgid ""
 "No podcast or YouTube feed found. Try the show's RSS URL or the channel's "
 "URL."
@@ -145,7 +145,7 @@ msgstr ""
 "Kein Podcast- oder YouTube-Feed gefunden. Versuche die RSS-URL der Sendung "
 "oder die URL des Kanals."
 
-#: feeds/discovery.py:317
+#: feeds/discovery.py:339
 msgid ""
 "YouTube did not reveal this channel. Try its channel URL; private or "
 "unavailable videos cannot be resolved."
@@ -153,17 +153,17 @@ msgstr ""
 "YouTube hat diesen Kanal nicht preisgegeben. Versuche die Kanal-URL; private "
 "oder nicht verfügbare Videos lassen sich nicht auflösen."
 
-#: feeds/discovery.py:321
+#: feeds/discovery.py:343
 msgid "This source is not a supported podcast or YouTube feed."
 msgstr "Diese Quelle ist kein unterstützter Podcast- oder YouTube-Feed."
 
-#: feeds/discovery.py:323
+#: feeds/discovery.py:345
 msgid "This page or feed is too large to import. Try a direct feed URL."
 msgstr ""
 "Diese Seite oder dieser Feed ist zu groß für den Import. Versuche eine "
 "direkte Feed-URL."
 
-#: feeds/discovery.py:325
+#: feeds/discovery.py:347
 msgid "Could not read this source. Please check the link or try again later."
 msgstr ""
 "Diese Quelle konnte nicht gelesen werden. Prüfe den Link oder versuche es "
@@ -321,11 +321,11 @@ msgstr "Alle, älteste zuerst"
 msgid "None"
 msgstr "Keine"
 
-#: models.py:26 sources.py:71
+#: models.py:26 sources.py:68
 msgid "Podcast"
 msgstr "Podcast"
 
-#: models.py:29 models.py:454
+#: models.py:29 models.py:472
 msgid "Mediathek"
 msgstr "TV-Mediathek"
 
@@ -401,25 +401,25 @@ msgstr "In Sekunden."
 msgid "A YouTube Short."
 msgstr "Ein YouTube-Short."
 
-#: models.py:370
+#: models.py:388
 msgid "Shows YouTube Shorts."
 msgstr "Zeigt YouTube-Shorts."
 
-#: models.py:442
+#: models.py:460
 msgid "This platform is switched off on this instance. Ask an administrator."
 msgstr ""
 "Diese Plattform ist auf dieser Instanz abgeschaltet. Frag einen "
 "Administrator."
 
-#: models.py:451
+#: models.py:469
 msgid "podcasts"
 msgstr "Podcasts"
 
-#: models.py:457
+#: models.py:475
 msgid "platforms"
 msgstr "Plattformen"
 
-#: models.py:461
+#: models.py:479
 msgid "Platforms"
 msgstr "Plattformen"
 
@@ -439,11 +439,15 @@ msgstr ""
 "%(imported)d importiert · %(existing)d bereits abonniert · %(failed)d "
 "fehlgeschlagen"
 
-#: player.py:33 templates/_detail.html:202
+#: player.py:34 templates/_detail.html:212
 msgid "This item is no longer in your library."
 msgstr "Dieser Eintrag ist nicht mehr in deiner Bibliothek."
 
-#: player.py:37
+#: player.py:42
+msgid "This video's instance could not be reached. Try again later."
+msgstr "Die Instanz dieses Videos war nicht erreichbar. Versuche es später erneut."
+
+#: player.py:46
 msgid ""
 "Your progress changed in another player. Open the item to continue here."
 msgstr ""
@@ -516,101 +520,101 @@ msgstr "Verlauf"
 msgid "Favourites"
 msgstr "Favoriten"
 
-#: sources.py:71
+#: sources.py:68
 msgid "Podcasts"
 msgstr "Podcasts"
 
-#: sources.py:73
+#: sources.py:70
 msgid "YouTube channels"
 msgstr "YouTube-Kanäle"
 
-#: sources.py:74
+#: sources.py:71
 msgid "YouTube channel"
 msgstr "YouTube-Kanal"
 
-#: sources.py:79
+#: sources.py:76
 msgid "YouTube videos"
 msgstr "YouTube-Videos"
 
-#: sources.py:80
+#: sources.py:77
 msgid "YouTube video"
 msgstr "YouTube-Video"
 
-#: sources.py:86
+#: sources.py:83
 msgid "PeerTube channels"
 msgstr "PeerTube-Kanäle"
 
-#: sources.py:87
+#: sources.py:84
 msgid "PeerTube channel"
 msgstr "PeerTube-Kanal"
 
-#: sources.py:93
+#: sources.py:90
 msgid "PeerTube videos"
 msgstr "PeerTube-Videos"
 
-#: sources.py:94
+#: sources.py:91
 msgid "PeerTube video"
 msgstr "PeerTube-Video"
 
-#: sources.py:102
+#: sources.py:99
 msgid "Mediathek series"
 msgstr "Mediathek-Serien"
 
-#: sources.py:104
+#: sources.py:101
 msgctxt "one"
 msgid "Mediathek series"
 msgstr "Mediathek-Serie"
 
-#: sources.py:109
+#: sources.py:106
 msgid "Mediathek programmes"
 msgstr "Mediathek-Sendungen"
 
-#: sources.py:110
+#: sources.py:107
 msgid "Mediathek programme"
 msgstr "Mediathek-Sendung"
 
-#: sources.py:209
+#: sources.py:217
 #, python-format
 msgid "%(count)d item"
 msgid_plural "%(count)d items"
 msgstr[0] "%(count)d Eintrag"
 msgstr[1] "%(count)d Einträge"
 
-#: sources.py:237
+#: sources.py:245
 msgid "Enter between 2 and 120 characters to search."
 msgstr "Gib zum Suchen 2 bis 120 Zeichen ein."
 
-#: sources.py:273
+#: sources.py:281
 msgid ""
 "Apple Podcasts search is unavailable right now. You can still paste a link."
 msgstr ""
 "Die Suche von Apple Podcasts ist gerade nicht verfügbar. Du kannst weiterhin "
 "einen Link einfügen."
 
-#: sources.py:275
+#: sources.py:283
 msgid "YouTube search is unavailable right now."
 msgstr "Die YouTube-Suche ist gerade nicht verfügbar."
 
-#: sources.py:277
+#: sources.py:285
 msgid "The Mediathek search is unavailable right now. Try again later."
 msgstr ""
 "Die Suche der Mediathek ist gerade nicht verfügbar. Versuche es später "
 "erneut."
 
-#: sources.py:278
+#: sources.py:286
 msgid "PeerTube search is unavailable right now."
 msgstr "Die PeerTube-Suche ist gerade nicht verfügbar."
 
-#: sources.py:347
+#: sources.py:355
 msgid "This preview has expired. Look the link up again."
 msgstr "Diese Vorschau ist abgelaufen. Schlag den Link noch einmal nach."
 
-#: sources.py:407
+#: sources.py:418
 #, python-format
 msgid "Added %(title)s to the queue."
 msgstr "%(title)s steht in der Queue."
 
-#: sources.py:407
+#: sources.py:418
 #, python-format
 msgid "Added %(title)s to the inbox."
 msgstr "%(title)s liegt in der Inbox."
@@ -718,7 +722,7 @@ msgstr ""
 msgid "{position} of {duration}"
 msgstr "{position} von {duration}"
 
-#: templates/_audio_face.html:17 templates/_player.html:52
+#: templates/_audio_face.html:17 templates/_player.html:56
 #: templates/_shortcuts.html:32
 msgid "Play or pause"
 msgstr "Abspielen oder anhalten"
@@ -738,6 +742,10 @@ msgstr "30 Sekunden vor"
 #: templates/_audio_face.html:74
 msgid "Playback speed"
 msgstr "Wiedergabegeschwindigkeit"
+
+#: templates/_audio_face.html:80 templates/_audio_face.html:81
+msgid "Full screen"
+msgstr "Vollbild"
 
 #: templates/_calendar.html:23
 msgid "Previous month"
@@ -793,15 +801,15 @@ msgstr "Aus der Queue nehmen"
 msgid "Remove from library"
 msgstr "Aus der Bibliothek entfernen"
 
-#: templates/_detail.html:173
+#: templates/_detail.html:183
 msgid "Chapters"
 msgstr "Kapitel"
 
-#: templates/_detail.html:194
+#: templates/_detail.html:204
 msgid "The publisher sent no notes for this item."
 msgstr "Zu diesem Eintrag hat der Herausgeber keine Notizen geschickt."
 
-#: templates/_detail.html:205
+#: templates/_detail.html:215
 msgid "Choose an item to read its notes."
 msgstr "Wähle einen Eintrag, um seine Notizen zu lesen."
 
@@ -847,7 +855,15 @@ msgstr "YouTube kann dieses Video nicht abspielen."
 msgid "The YouTube player did not load. Try again later."
 msgstr "Der YouTube-Player wurde nicht geladen. Versuche es später erneut."
 
-#: templates/_player.html:58
+#: templates/_player.html:38
+msgid ""
+"This video could not be loaded. The source may be unavailable. Try again "
+"later."
+msgstr ""
+"Dieses Video konnte nicht geladen werden. Die Quelle ist eventuell nicht "
+"erreichbar. Versuche es später erneut."
+
+#: templates/_player.html:62
 msgid "Close player"
 msgstr "Player schließen"
 

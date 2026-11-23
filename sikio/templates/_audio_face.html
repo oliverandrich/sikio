@@ -4,7 +4,7 @@
     replaces the cue without a shift. `face` is a sikio.face.Face. In the dock
     assets/js/audio_face.mjs binds them to the audio element. `cue` is the detail when the face
     is its cue, before any audio loads; assets/js/audio_cue.mjs then starts the player at the
-    chosen place. A cue cannot seek without a length.
+    chosen place. A cue cannot seek without a length. `video` adds the full-screen button.
 {% endcomment %}
 {% load l10n %}
 <div data-audio-face
@@ -73,4 +73,14 @@
             aria-label="{% translate 'Playback speed' %}"
             {% if cue %}disabled{% endif %}
             class="audio-speed">1×</button>
+    {% if video %}
+        <button type="button"
+                data-audio-fullscreen
+                aria-label="{% translate 'Full screen' %}"
+                title="{% translate 'Full screen' %}"
+                {% if cue %}disabled{% endif %}
+                class="audio-fullscreen">
+            {% lucide "maximize" size=20 aria_hidden="true" %}
+        </button>
+    {% endif %}
 </div>

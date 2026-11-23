@@ -770,6 +770,55 @@ VIDEO_HIT = {
 }
 
 
+class PeerTubeStreamTest(SimpleTestCase):
+    API = f"{PEERTUBE_ORIGIN}/api/v1/videos/{LONG_ID}"
+
+    def stream(self, answer: object) -> str:
+        with serve({self.API: answer}):
+            return discovery.peertube_stream(PEERTUBE_EMBED)
+
+    def files(self, *heights: int) -> list[dict]:
+        return [
+            {"resolution": {"id": height}, "fileUrl": f"/static/web-videos/{height}.mp4"}
+            for height in heights
+        ]
+
+    def test_names_the_hls_playlist(self):
+        playlists = [{"playlistUrl": "/static/streaming-playlists/hls/x/master.m3u8"}]
+        answer = video(streamingPlaylists=playlists, files=self.files(720))
+        self.assertEqual(
+            self.stream(answer), f"{PEERTUBE_ORIGIN}/static/streaming-playlists/hls/x/master.m3u8"
+        )
+
+    def test_without_hls_names_the_tallest_file_up_to_1080p(self):
+        # The audio-only file has height 0 and plays no picture.
+        answer = video(streamingPlaylists=[], files=self.files(0, 480, 1080, 2160))
+        self.assertEqual(self.stream(answer), f"{PEERTUBE_ORIGIN}/static/web-videos/1080.mp4")
+
+    def test_without_a_file_up_to_1080p_names_the_smallest_taller_one(self):
+        answer = video(files=self.files(0, 4320, 2160))
+        self.assertEqual(self.stream(answer), f"{PEERTUBE_ORIGIN}/static/web-videos/2160.mp4")
+
+    def test_an_unplayable_answer_raises(self):
+        unsafe = [{"playlistUrl": "javascript:alert(1)"}]
+        # The content security policy admits media from HTTPS only.
+        plain = [{"playlistUrl": "http://video.example.org/master.m3u8"}]
+        answers = (video(), video(files=self.files(0)), video(streamingPlaylists=unsafe))
+        for answer in (*answers, video(streamingPlaylists=plain), "5"):
+            with self.subTest(answer=answer), self.assertRaises(DiscoveryError):
+                self.stream(answer)
+
+    def test_an_unreachable_instance_raises_unavailable(self):
+        with self.assertRaises(DiscoveryError) as raised:
+            self.stream(httpx2.Response(503))
+        self.assertEqual(raised.exception.reason, "unavailable")
+
+    def test_an_embed_address_without_a_video_raises(self):
+        for url in ("http://video.example.org/videos/embed/x", f"{PEERTUBE_ORIGIN}/", "x"):
+            with self.subTest(url=url), serve({}), self.assertRaises(DiscoveryError):
+                discovery.peertube_stream(url)
+
+
 class PeerTubeSearchTest(SimpleTestCase):
     def search(self, kind: str, answer, requested: list | None = None):
         searches = {

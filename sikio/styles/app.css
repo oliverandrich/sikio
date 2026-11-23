@@ -167,7 +167,8 @@
 #capsule-art, #capsule-play, [data-player-progress] { display: none; }
 :is(.player-close, #capsule-play):hover { background: var(--color-ground); }
 .player-video { aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--radius-control); background: black; }
-.player-video iframe { width: 100%; height: 100%; }
+.player-video :is(iframe, video) { width: 100%; height: 100%; }
+.player-video video { object-fit: contain; cursor: pointer; }
 .player-notice { margin-top: .75rem; font-size: var(--text-label); color: var(--color-warning); }
 .player-notice:empty { display: none; }
 /* The play icons follow data-playing, which assets/js/player.mjs sets on #player. */
@@ -196,7 +197,7 @@
 .audio-face {
   display: grid; align-items: center; gap: 1rem .875rem;
   grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr);
-  grid-template-areas: "track track track track track" "speed back play forward sound";
+  grid-template-areas: "track track track track track" "speed back play forward fullscreen";
 }
 .audio-face :is(.audio-speed, .audio-seek):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .audio-play {
@@ -220,6 +221,11 @@
   text-align: center; font-family: var(--font-sans);
 }
 .audio-back { grid-area: back; }
+.audio-fullscreen {
+  @apply round-button; grid-area: fullscreen; justify-self: end; width: 3rem; height: 3rem;
+  color: var(--color-ink);
+}
+.audio-fullscreen:hover { background: var(--color-ground); }
 .audio-forward { grid-area: forward; }
 .audio-skip { @apply round-button; flex-direction: column; width: 3rem; height: 3rem; color: var(--color-ink); }
 .audio-skip:hover { background: var(--color-ground); }
@@ -275,7 +281,7 @@
   .audio-face {
     padding: .875rem 1rem; background: var(--color-ground); border-block: 1px solid var(--color-line);
   }
-  .audio-skip:hover { background: var(--color-surface); }
+  :is(.audio-skip, .audio-fullscreen):hover { background: var(--color-surface); }
   .audio-speed { background: var(--color-surface); box-shadow: 0 0 0 1px var(--color-line); }
   @container (width >= 34rem) {
     .audio-face {
@@ -283,9 +289,13 @@
       grid-template-areas: "play track back forward speed";
       gap: .25rem 1.125rem;
     }
+    .audio-face:has(.audio-fullscreen) {
+      grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
+      grid-template-areas: "play track back forward speed fullscreen";
+    }
     .audio-play { width: 3.5rem; height: 3.5rem; }
     .audio-play svg { width: 1.375rem; height: 1.375rem; }
-    .audio-skip { width: 2.75rem; height: 2.75rem; }
+    :is(.audio-skip, .audio-fullscreen) { width: 2.75rem; height: 2.75rem; }
     .audio-speed { margin-left: .25rem; }
   }
 }
@@ -295,7 +305,7 @@
 :is(#player:not([data-place="compact"]), #player-slot) {
   @container (20rem <= width < 24rem) {
     .audio-face { column-gap: .25rem; }
-    .audio-skip { width: 2.75rem; height: 2.75rem; }
+    :is(.audio-skip, .audio-fullscreen) { width: 2.75rem; height: 2.75rem; }
     .audio-speed { min-width: 3.25rem; padding: 0 .5rem; }
   }
   @container (width < 20rem) {
@@ -303,8 +313,12 @@
       grid-template-columns: auto auto auto auto; grid-template-areas: "track track track track" "speed back play forward";
       justify-content: space-between; gap: .75rem .25rem;
     }
+    .audio-face:has(.audio-fullscreen) {
+      grid-template-columns: repeat(5, auto);
+      grid-template-areas: "track track track track track" "speed back play forward fullscreen";
+    }
     .audio-play { width: 3.25rem; height: 3.25rem; }
-    .audio-skip { width: 2.5rem; height: 2.5rem; }
+    :is(.audio-skip, .audio-fullscreen) { width: 2.5rem; height: 2.5rem; }
     .audio-speed { min-width: 0; padding: 0 .5rem; }
   }
 }
@@ -335,20 +349,25 @@ body:has(#player[data-place="compact"]) :is(#app-header, #list-pane) {
 #player[data-place="compact"] .audio-face {
   grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "play track"; gap: .625rem;
 }
+#player[data-place="compact"] .audio-face:has(.audio-fullscreen) {
+  grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "play track fullscreen";
+}
+#player[data-place="compact"] .player-video + .audio-face { margin-top: .5rem; }
 #player[data-place="compact"] .audio-play { width: 2.25rem; height: 2.25rem; box-shadow: none; }
 #player[data-place="compact"] .audio-play svg { width: .875rem; height: .875rem; }
 #player[data-place="compact"] :is(.audio-skip, .audio-speed) { display: none; }
+#player[data-place="compact"] .audio-fullscreen { width: 2.25rem; height: 2.25rem; }
 #player[data-place="compact"] .audio-track { gap: .25rem; }
 #player[data-place="compact"] .audio-times { font-size: 10px; }
 
 /* From lg the detail column scrolls on its own. Before playback the cue sticks to the column's
    top, and a pinned player that scrolled past its slot does the same, over the notes, so
    starting playback moves nothing. A stuck video takes at most 40 % of the window, centred on
-   black. */
+   black. A cue with a video's picture is too tall to stick. */
 @media (width >= 64rem) {
   /* Sticky offsets count from inside the column's padding, py-6 in _detail.html; the negative
      top cancels it, so the slot sticks where the player does. */
-  #player-slot:not([data-pinned]):has(#audio-cue) {
+  #player-slot:not([data-pinned]):has(#audio-cue):not(:has(.video-cue)) {
     position: sticky; top: -1.5rem; z-index: 10; background: var(--color-surface);
   }
   #player[data-place="pinned"][data-stuck] { position-visibility: always; top: 0; }
@@ -360,7 +379,7 @@ body:has(#player[data-place="compact"]) :is(#app-header, #list-pane) {
    under the bars, which sit at z-index 30. A ground-coloured box-shadow fills the sides, so no
    text shows beside a stuck audio face. */
 @media (width < 64rem) {
-  #player-slot:not([data-pinned]):has(#audio-cue) {
+  #player-slot:not([data-pinned]):has(#audio-cue):not(:has(.video-cue)) {
     position: sticky; top: calc(var(--top-bar) + var(--safe-top)); z-index: 10;
     background: var(--color-ground);
     box-shadow: 0 0 0 100vmax var(--color-ground); clip-path: inset(0 -100vmax);

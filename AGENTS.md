@@ -335,6 +335,15 @@ A save that arrives before the event gets 410, and the dock moves on through `/p
 After each `library-changed`, its own tab's too, the dock asks `GET /player/check/` whether its entry is still in the library.
 The answer is 204, or the dock with the notice that replaces the player; `playback.reachable()` decides.
 It covers every way an entry leaves: an unsubscribe, a removal, a deletion in the admin.
+A PeerTube or Mediathek entry plays in a `<video>` above the audio face; `Entry.native_video` names them.
+A Mediathek entry plays its `media_url`; for PeerTube, `player.video()` requests the instance's API on every dock render.
+`discovery.peertube_stream()` returns the HLS playlist, else the tallest file up to 1080p or the smallest taller one.
+It stores nothing. A start requests it before `playback.start()`, so an unreachable instance starts no session.
+The dock then shows a notice instead of the player.
+`assets/js/video.mjs` sets the source: a film or Safari's HLS directly, other HLS through hls.js.
+hls.js loads on first use by `import()`, without a worker, and caps its levels at 1080p.
+Native controls show in full screen only; `player_keys.mjs` then leaves the keys to them.
+Browser tests play VP9 files from `tests/fixtures/video`, since Playwright's Chromium has no H.264.
 A YouTube entry plays in the youtube-nocookie embed, with `origin` from `SITE_URL`.
 `assets/js/youtube.mjs` wraps the IFrame API in `YouTubeMedia`, which acts like a media element.
 The embed keeps YouTube's controls and Media Session.
@@ -517,13 +526,11 @@ A `<generator>` starting with PeerTube marks a PeerTube feed, which also declare
 Without one, an audio item marks a podcast, and a video item with `media:embed` marks PeerTube.
 A PeerTube entry has `embed_url` and the audio-only `audio_url`, but no `media_url`.
 Its video renditions are HLS fragments, which a browser cannot play as files.
-Until Sikio plays PeerTube video, `Entry.audio_file` plays the audio-only file in the audio face.
 A feed at `https://mediathekviewweb.de/feed` is a Mediathek search, marked by its address.
 Its entries drop variants such as sign language and trailers, and keep one copy per page and title.
 A copy without geo-blocking replaces a blocked one.
 An entry's id joins its page and title, since MediathekViewWeb's guid changes between fetches.
 `refresh.poll()` asks such a feed at `MEDIATHEK_URL` and parses the answer under the public address.
-Until Sikio plays video files, a Mediathek entry's MP4 plays in the audio face.
 `sikio.feeds.store.store()` upserts a parsed feed and its entries in one transaction.
 A poll replaces title, media, audio and embed URLs, video id and date (`store.REPLACED`).
 An empty value leaves any other stored field as it is.

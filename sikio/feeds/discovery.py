@@ -86,6 +86,8 @@ MEDIATHEK_WHOLE = 100
 MEDIATHEK_BLURB = 2000
 # PeerTube's feed of an instance's videos; a query narrows it to a channel or an account.
 PEERTUBE_FEED = "/feeds/videos.xml"
+# The tallest video the player asks for; the dock shows no more.
+MAX_VIDEO_HEIGHT = 1080
 
 
 class DiscoveryError(Exception):
@@ -507,19 +509,8 @@ def _peertube_item(found: Found, video_id: str) -> Item:
 
 def _peertube_api_entry(origin: str, watch: str, video: dict) -> ParsedEntry:
     """An entry from the API's answer, with what the feed would state of it."""
-    files = video.get("files")
     # The audio-only file has resolution 0, as in the feed's renditions.
-    audio = next(
-        (
-            each["fileUrl"]
-            for each in (files if isinstance(files, list) else [])
-            if isinstance(each, dict)
-            and isinstance(each.get("resolution"), dict)
-            and each["resolution"].get("id") == 0
-            and isinstance(each.get("fileUrl"), str)
-        ),
-        "",
-    )
+    audio = next((url for height, url in _peertube_files(video) if height == 0), "")
     seconds = video.get("duration")
     return ParsedEntry(
         external_id=external_id(watch),
@@ -533,6 +524,59 @@ def _peertube_api_entry(origin: str, watch: str, video: dict) -> ParsedEntry:
         published_at=parse_date(str(video.get("publishedAt") or "")),
         duration=duration(str(seconds)) if type(seconds) is int else None,
     )
+
+
+def _peertube_files(video: dict) -> list[tuple[int, str]]:
+    """The API's files as their height and URL, lowest first; the audio-only file has 0."""
+    files = video.get("files")
+    return sorted(
+        (each["resolution"]["id"], each["fileUrl"])
+        for each in (files if isinstance(files, list) else [])
+        if isinstance(each, dict)
+        and isinstance(each.get("resolution"), dict)
+        and type(each["resolution"].get("id")) is int
+        and isinstance(each.get("fileUrl"), str)
+    )
+
+
+def peertube_stream(embed_url: str) -> str:
+    """The HLS playlist or video file the PeerTube API lists for an entry's embed.
+
+    A feed lists HLS fragments only, which a browser cannot play as files. Nothing is stored,
+    since the instance may move or transcode a video again. Raises DiscoveryError; its reason
+    is "unavailable" for a failed request, a status other than 200 or an invalid body.
+    """
+    parts = urlsplit(embed_url)
+    video_id = parts.path.rstrip("/").rpartition("/")[2]
+    if parts.scheme != "https" or not parts.hostname or not video_id:
+        raise DiscoveryError("not_found")
+    origin = f"{parts.scheme}://{parts.netloc}"
+    video = _json(f"{origin}/api/v1/videos/{quote(video_id, safe='')}")
+    playlists = video.get("streamingPlaylists")
+    urls = [
+        each["playlistUrl"]
+        for each in (playlists if isinstance(playlists, list) else [])
+        if isinstance(each, dict) and isinstance(each.get("playlistUrl"), str)
+    ]
+    playlist = http.resolve(urls[0], origin) if urls else None
+    stream = playlist or _web_video(origin, video)
+    # The content security policy admits media from HTTPS only.
+    if not stream or urlsplit(stream).scheme != "https":
+        raise DiscoveryError("not_found")
+    return stream
+
+
+def _web_video(origin: str, video: dict) -> str | None:
+    """The tallest video file up to 1080p, else the smallest taller one.
+
+    Taller files cost bandwidth without a visible gain in the dock. The audio-only file is
+    skipped.
+    """
+    videos = [(height, url) for height, url in _peertube_files(video) if height > 0]
+    fitting = [url for height, url in videos if height <= MAX_VIDEO_HEIGHT]
+    # Without a fitting file, every file is taller and the first is the smallest.
+    chosen = fitting[-1] if fitting else videos[0][1] if videos else None
+    return http.resolve(chosen, origin) if chosen else None
 
 
 def _linked_feeds(page: _Page, base: str) -> list[Found]:

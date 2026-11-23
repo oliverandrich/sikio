@@ -53,3 +53,9 @@ test("back goes to this chapter's start, or the previous one just after a start"
   assert.equal(chapterTarget(starts, 1, -1), 0);
   assert.equal(chapterTarget([30, 60], 10, -1), 0);
 });
+
+test("a video in full screen keeps its keys for the browser's controls", () => {
+  assert.equal(playerKey(key("ArrowRight", { target: { tagName: "VIDEO", controls: true } })), null);
+  const inline = key("p", { target: { tagName: "VIDEO", controls: false } });
+  assert.deepEqual(playerKey(inline), { name: "toggle" });
+});

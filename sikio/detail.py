@@ -13,7 +13,7 @@ from sikio import notes, pictures, playback, rows
 from sikio.face import Face, current
 from sikio.feeds import chapters
 from sikio.library import Filters
-from sikio.models import Entry, FeedKind, PlaybackStatus
+from sikio.models import NATIVE_VIDEO_KINDS, Entry, FeedKind, PlaybackStatus
 
 ORIGINAL_LABELS = {
     FeedKind.PODCAST: _("Open episode page"),
@@ -22,7 +22,7 @@ ORIGINAL_LABELS = {
     FeedKind.MEDIATHEK: _("Open in the Mediathek"),
 }
 
-VIDEO_KINDS = (FeedKind.YOUTUBE, FeedKind.PEERTUBE, FeedKind.MEDIATHEK)
+VIDEO_KINDS = (FeedKind.YOUTUBE, *NATIVE_VIDEO_KINDS)
 
 
 @dataclass(frozen=True)

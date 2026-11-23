@@ -31,7 +31,9 @@ class LibraryBrowserTestCase(BrowserTestCase):
     def setUp(self):
         super().setUp()
         self.user = baker.make(User, username="alice")
-        self.feed = baker.make(Feed, title="Small Hours", url="https://example.org/feed.xml")
+        self.feed = baker.make(
+            Feed, title="Small Hours", kind=FeedKind.PODCAST, url="https://example.org/feed.xml"
+        )
         baker.make(Subscription, user=self.user, feed=self.feed)
         self.sign_in(self.user)
 

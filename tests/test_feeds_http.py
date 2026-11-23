@@ -55,6 +55,10 @@ class ResolveTest(SimpleTestCase):
     def test_an_unsafe_href_is_no_link(self):
         self.assertIsNone(http.resolve("http://localhost:8080/", "https://example.com/"))
 
+    def test_a_malformed_href_is_no_link(self):
+        # urljoin refuses an unclosed IPv6 bracket with a ValueError.
+        self.assertIsNone(http.resolve("https://[bad/x.m3u8", "https://example.com/"))
+
 
 class PublicAddressTest(SimpleTestCase):
     def test_refuses_private_and_special_use_addresses(self):

@@ -128,15 +128,25 @@
                     </details>
                 </div>
             </div>
-            {% if detail.entry.audio_file or detail.entry.video_id %}
+            {% if detail.entry.playable %}
                 {% comment %}
-                    Before playback the slot shows Sikio's controls, or a video's picture; neither
-                    loads media. The playing entry's player then lies over the slot, which spans
-                    the card's full width; see assets/js/dock_place.mjs.
+                    Before playback the slot shows Sikio's controls, a video's picture, or both;
+                    none loads media. The playing entry's player then lies over the slot, which
+                    spans the card's full width; see assets/js/dock_place.mjs.
                 {% endcomment %}
                 <div id="player-slot" class="-mx-6 sm:-mx-12 lg:-mx-6">
                     {% if detail.cue %}
-                        {% include "_audio_face.html" with face=detail.cue cue=detail %}
+                        {% if detail.entry.native_video %}
+                            {# The face's play button names the action; the picture repeats it for the pointer. #}
+                            <button type="button"
+                                    data-play-entry="{{ detail.entry.pk }}"
+                                    tabindex="-1"
+                                    aria-hidden="true"
+                                    class="video-cue">
+                                <img src="{{ detail.artwork }}" alt="">
+                            </button>
+                        {% endif %}
+                        {% include "_audio_face.html" with face=detail.cue cue=detail video=detail.entry.native_video %}
                     {% else %}
                         <button id="start-playback"
                                 type="button"

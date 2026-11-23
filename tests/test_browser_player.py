@@ -27,6 +27,7 @@ WIDE = ViewportSize(width=1280, height=800)
 PHONE = ViewportSize(width=390, height=844)
 SECONDS = 4
 MEDIA = tempfile.mkdtemp(prefix="sikio-media-")
+VIDEO = Path(__file__).parent / "fixtures" / "video"
 
 
 def write_silence(path: Path) -> None:
@@ -120,19 +121,6 @@ class PlayerBrowserTest(PlayerBrowserTestCase):
         self.pause()
         self.eventually(lambda: self.stored(self.one).position > 0.3)
         self.assertIsNotNone(self.stored(self.one).session_id)
-
-    def test_a_peertube_video_plays_its_audio_file(self):
-        # Until Sikio plays PeerTube video, the audio-only file plays in Sikio's controls.
-        audio = Entry.objects.get(pk=self.one.pk).media_url
-        Entry.objects.filter(pk=self.one.pk).update(
-            media_url="", audio_url=audio, embed_url="https://video.example.org/videos/embed/1"
-        )
-        self.play(self.one)
-        audio_src = self.page.locator("#player audio").evaluate("audio => audio.currentSrc")
-        self.assertEqual(audio_src, audio)
-        self.page.wait_for_timeout(600)
-        self.pause()
-        self.eventually(lambda: self.stored(self.one).position > 0.3)
 
     def test_navigation_keeps_the_audio_playing(self):
         self.play(self.one)
@@ -526,6 +514,127 @@ class YouTubeBrowserTest(PlayerBrowserTestCase):
         self.page.goto(self.url(f"/queue/{self.one.pk}/"))
         self.page.locator("#start-playback").click()
         expect(self.page.locator("[data-player-notice]")).to_contain_text("did not load")
+
+
+class NativeVideoBrowserTest(PlayerBrowserTestCase):
+    """PeerTube and Mediathek video in the dock's <video>, from VP9 files in tests/fixtures/video.
+
+    Playwright's Chromium has no H.264 decoder. The routes answer the publishers' HTTPS hosts.
+    """
+
+    EMBED = "https://video.example.org/videos/embed/abc"
+    API = "https://video.example.org/api/v1/videos/abc"
+    PLAYLIST = "https://video.example.org/hls/media.m3u8"
+    FILM = "https://media.example.org/film.mp4"
+
+    def setUp(self):
+        super().setUp()
+        self.page.route("https://video.example.org/hls/**", self.fixture)
+        self.page.route(self.FILM, self.fixture)
+
+    def fixture(self, route) -> None:
+        name = route.request.url.split(".org/", 1)[1]
+        route.fulfill(path=VIDEO / name)
+
+    def as_kind(self, kind: FeedKind, **fields) -> None:
+        Feed.objects.filter(pk=self.feed.pk).update(kind=kind)
+        Entry.objects.filter(pk=self.one.pk).update(**{"media_url": "", **fields})
+
+    def instance(self):
+        playlists = [{"playlistUrl": self.PLAYLIST}]
+        answer = httpx2.Response(200, json={"streamingPlaylists": playlists})
+        return feed_server(
+            lambda request: answer if str(request.url) == self.API else httpx2.Response(404)
+        )
+
+    def video(self, script: str):
+        return self.page.locator("#player video").evaluate(script)
+
+    def test_a_mediathek_film_plays_in_the_video_and_saves_its_position(self):
+        self.as_kind(FeedKind.MEDIATHEK, media_url=self.FILM)
+        self.play(self.one)
+        self.assertEqual(self.video("video => video.currentSrc"), self.FILM)
+        self.eventually(lambda: self.video("video => video.videoWidth") == 64)
+        self.page.wait_for_timeout(600)
+        self.pause()
+        self.eventually(lambda: self.stored(self.one).position > 0.3)
+
+    def test_a_peertube_stream_plays_through_hls_js_from_the_saved_position(self):
+        self.as_kind(FeedKind.PEERTUBE, embed_url=self.EMBED)
+        PlaybackState.objects.filter(user=self.user, entry=self.one).update(position=2.5)
+        with self.instance():
+            self.play(self.one)
+        self.assertTrue(self.video("video => video.currentSrc").startswith("blob:"))
+        self.eventually(lambda: self.video("video => video.videoWidth") == 64)
+        # From the start it would take 2.4 s of playback to get there.
+        self.eventually(lambda: self.video("video => video.currentTime") > 2.4, seconds=1.5)
+
+    def test_the_dock_shows_the_video_above_sikios_controls(self):
+        self.as_kind(FeedKind.MEDIATHEK, media_url=self.FILM)
+        self.page.goto(self.url(f"/queue/{self.one.pk}/"))
+        cue = self.box("#player-slot .video-cue")
+        self.assertLess(cue["y"], self.box("#audio-cue")["y"])
+        self.page.locator("#start-playback").click()
+        expect(self.page.locator("#player[data-playing]")).to_be_attached()
+        video, face = self.box("#player video"), self.box("#player [data-audio-face]")
+        self.assertAlmostEqual(video["width"] / video["height"], 16 / 9, delta=0.05)
+        self.assertGreaterEqual(face["y"], video["y"] + video["height"] - 1)
+        self.assertFalse(self.video("video => video.controls"))
+
+    def test_the_compact_window_shows_the_video_above_play_seek_and_full_screen(self):
+        self.as_kind(FeedKind.MEDIATHEK, media_url=self.FILM)
+        self.play(self.one)
+        self.page.locator(f"#play-{self.two.pk}").click()
+        expect(self.page.locator("#player[data-place=compact]")).to_be_attached()
+        video = self.box("#player video")
+        self.assertAlmostEqual(video["width"] / video["height"], 16 / 9, delta=0.05)
+        play, button = (
+            self.box("#player .audio-play"),
+            self.box("#player .audio-fullscreen"),
+        )
+        self.assertGreater(play["y"], video["y"] + video["height"])
+        self.assertAlmostEqual(
+            play["y"] + play["height"] / 2, button["y"] + button["height"] / 2, delta=2
+        )
+        self.assertGreater(button["x"], play["x"])
+
+    def test_on_a_phone_the_capsule_shows_the_video(self):
+        self.as_kind(FeedKind.MEDIATHEK, media_url=self.FILM)
+        self.page.set_viewport_size(PHONE)
+        self.play(self.one)
+        self.page.locator("#item-back").click()
+        expect(self.page.locator("#player[data-place=floating] video")).to_be_visible()
+        video = self.box("#player video")
+        self.assertEqual((round(video["width"]), round(video["height"])), (96, 54))
+        expect(self.page.locator("#player [data-audio-face]")).to_be_hidden()
+
+    def full_screen(self) -> str | None:
+        # The policy admits no eval, so wait_for_function cannot take an expression.
+        return self.page.evaluate("() => document.fullscreenElement?.tagName ?? null")
+
+    def test_x_shows_the_video_full_screen_with_the_browsers_controls(self):
+        self.as_kind(FeedKind.MEDIATHEK, media_url=self.FILM)
+        self.play(self.one)
+        self.page.keyboard.press("x")
+        self.eventually(lambda: self.full_screen() == "VIDEO")
+        # fullscreenchange, which turns the controls on, may follow fullscreenElement.
+        self.eventually(lambda: self.video("video => video.controls"))
+        self.page.evaluate("() => document.exitFullscreen()")
+        self.eventually(lambda: not self.video("video => video.controls"))
+        self.assertIsNone(self.full_screen())
+        self.page.locator("#player [data-audio-fullscreen]").click()
+        self.eventually(lambda: self.full_screen() == "VIDEO")
+
+    def test_a_stream_that_fails_says_so(self):
+        self.page.unroute("https://video.example.org/hls/**")
+        self.page.route("https://video.example.org/hls/**", lambda route: route.fulfill(status=404))
+        self.as_kind(FeedKind.PEERTUBE, embed_url=self.EMBED)
+        with self.instance():
+            self.page.goto(self.url(f"/queue/{self.one.pk}/"))
+            self.page.locator("#start-playback").click()
+            expect(self.page.locator("#player [data-player-notice]")).to_contain_text(
+                "This video could not be loaded."
+            )
 
 
 class PlacementBrowserTest(PlayerBrowserTestCase):

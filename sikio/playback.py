@@ -86,6 +86,14 @@ def reachable(user: User, entry_id: int) -> bool:
     return Entry.objects.filter(_reachable(user), pk=entry_id).exists()
 
 
+def reachable_entry(user: User, entry_id: int) -> Entry:
+    """The entry with its feed, if the account still follows or chose it.
+
+    Raises Entry.DoesNotExist otherwise.
+    """
+    return Entry.objects.select_related("feed").get(_reachable(user), pk=entry_id)
+
+
 def _locked(user: User, entry_id: int) -> PlaybackState:
     """The account's state of the entry, created when missing and locked until the transaction
     ends. Call it inside `transaction.atomic()`.
