@@ -153,7 +153,15 @@ class Row:
 
     @property
     def picture(self) -> str:
-        return pictures.url([self.offer.icon_url]) if self.offer.icon_url else ""
+        """The hit's icon, else a programme's page picture, then its series' broadcaster icon."""
+        offer = self.offer
+        if offer.icon_url:
+            candidates = [offer.icon_url]
+        else:
+            page = offer.programme.page_url if offer.programme else ""
+            candidates = [pictures.PAGE + page] if page else []
+            candidates += pictures.series_icons(offer.url)
+        return pictures.url(candidates) if candidates else ""
 
 
 def _rows(user: User, offers: list[Offer], top: int | None = None) -> list[Row]:

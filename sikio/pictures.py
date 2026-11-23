@@ -10,12 +10,17 @@ Every cache path is the directory joined with a SHA-256 digest, never a name fro
 
 A page links a picture through `url()`, a signed reference to its candidates. Only signed
 references are fetched, so the view is no open proxy.
+
+A candidate is a picture's URL, or a page that names one: `page <url>` for the preview picture
+of a web page, `icon <site>` for a website's icon. Such a picture is cached under the candidate,
+so a cached one needs no request to its page.
 """
 
 import hashlib
 import os
 import re
 import tempfile
+import threading
 import time
 from base64 import urlsafe_b64encode
 from contextlib import suppress
@@ -26,8 +31,9 @@ from django.conf import settings
 from django.core import signing
 from django.urls import reverse
 
-from sikio.feeds import http
-from sikio.models import Entry, Feed
+from sikio.feeds import broadcasters, discovery, http
+from sikio.feeds.parser import mediathek_feed
+from sikio.models import Entry, Feed, FeedKind
 
 MAX_BYTES = 2_000_000
 # A whole fetch per candidate, redirects included. A list page waits on many pictures at once.
@@ -45,6 +51,17 @@ OWN_FILE = re.compile(r"[A-Za-z0-9_-]{43}(\.failed|\.[^.]+\.partial)?")
 SALT = "picture reference"
 FALLBACK = "images/picture.svg"
 YOUTUBE_SIZES = ("maxresdefault", "mqdefault")
+PAGE = "page "
+ICON = "icon "
+# Pages read for their pictures at once in this process. A list of new Mediathek programmes
+# asks one broadcaster for many pages; the limit keeps that a trickle.
+PAGE_SLOTS = 4
+_page_slots = threading.BoundedSemaphore(PAGE_SLOTS)
+# Seconds a request waits for a slot. It holds a database connection meanwhile; a skipped page
+# leaves no failure marker, so the next request tries again.
+PAGE_WAIT = 10
+# How each kind of page candidate finds its picture.
+LOCATE = {PAGE: discovery.page_picture, ICON: discovery.site_icon}
 
 
 @dataclass(frozen=True)
@@ -60,17 +77,28 @@ def candidates(entry: Entry) -> list[str]:
 
     YouTube serves every thumbnail size under the video id. The feed links the letterboxed 4:3
     size, so the widescreen sizes come first. Not every video has `maxresdefault`.
+    MediathekViewWeb names no picture, so a programme tries its broadcaster's page.
     """
     if entry.video_id:
         own = [f"https://i.ytimg.com/vi/{entry.video_id}/{size}.jpg" for size in YOUTUBE_SIZES]
+    elif entry.image_url:
+        own = [entry.image_url]
+    elif entry.feed.kind == FeedKind.MEDIATHEK and entry.page_url:
+        own = [PAGE + entry.page_url]
     else:
-        own = [entry.image_url] if entry.image_url else []
+        own = []
     return own + source_icons(entry.feed)
 
 
 def source_icons(feed: Feed) -> list[str]:
-    """The URLs to try for a feed's icon. An empty list means the feed shows its initial."""
-    return [feed.icon_url] if feed.icon_url else []
+    """The candidates for a feed's icon. An empty list means the feed shows its initial."""
+    return [feed.icon_url] if feed.icon_url else series_icons(feed.url)
+
+
+def series_icons(feed_url: str) -> list[str]:
+    """A Mediathek series' broadcaster icon, which stands in for its missing picture."""
+    site = broadcasters.site(feed_url) if mediathek_feed(feed_url) else None
+    return [ICON + site] if site else []
 
 
 def reference(urls: list[str], fallback: str = FALLBACK) -> str:
@@ -145,13 +173,24 @@ def _cached(path: Path) -> Picture | None:
 def _download(candidate: str, path: Path) -> Picture | None:
     if _failed_recently(path):
         return None
+    url = candidate
+    prefix, _space, address = candidate.partition(" ")
+    if locate := LOCATE.get(prefix + " "):
+        if not _page_slots.acquire(timeout=PAGE_WAIT):
+            return None
+        try:
+            url = locate(address)
+        except discovery.DiscoveryError as error:
+            return _missed(path, transient=error.reason == "unavailable")
+        finally:
+            _page_slots.release()
     try:
-        response = http.get(candidate, max_bytes=MAX_BYTES, timeout=FETCH_TIMEOUT)
+        response = http.get(url, max_bytes=MAX_BYTES, timeout=FETCH_TIMEOUT)
     except http.FetchError as error:
-        return _missed(path, error)
+        return _missed(path, transient=http.transient(error))
     kind = _type(response.body)
     if response.status != 200 or not _claims_raster(response) or not kind:
-        return _missed(path, response)
+        return _missed(path, transient=http.transient(response))
     try:
         _write(path, response.body)
     except OSError:
@@ -172,8 +211,8 @@ def _failed_recently(path: Path) -> bool:
         return False
 
 
-def _missed(path: Path, result: http.Response | Exception) -> None:
-    retry = TRANSIENT_RETRY_AFTER if http.transient(result) else RETRY_AFTER
+def _missed(path: Path, *, transient: bool) -> None:
+    retry = TRANSIENT_RETRY_AFTER if transient else RETRY_AFTER
     now = time.time()
     with suppress(OSError):
         _marker(path).touch()

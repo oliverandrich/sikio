@@ -574,6 +574,12 @@ A page links a picture through `pictures.url(candidates)`, a signed reference se
 Only signed references are fetched, so the view is no open proxy; the fallback is a static file name.
 Only JPEG, PNG, GIF and WebP are cached, detected from their bytes; an SVG could carry script.
 A failed candidate is retried after a day, or after ten minutes when the failure was transient.
+A candidate `page <url>` is the preview picture a page names; `icon <site>` is a website's icon.
+Either is cached under the candidate, so a cached picture needs no request to its page.
+A Mediathek programme without a picture tries its broadcaster's page, then the broadcaster's icon.
+A series has no icon; `sikio.feeds.broadcasters` names the broadcaster's site by the feed URL's channel.
+At most `pictures.PAGE_SLOTS` pages are read at once per process, each within five seconds.
+A request waits up to `PAGE_WAIT` seconds for a slot, then shows the fallback without a failure marker.
 The `@cron` task `prune_pictures` deletes pictures not served for 30 days, daily at 03:17.
 The `httpx2` logger stays at `WARNING`: its request lines carry URLs, and private feed URLs may hold tokens.
 

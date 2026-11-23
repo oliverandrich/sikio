@@ -13,6 +13,7 @@ from dataclasses import dataclass, replace
 from functools import cached_property
 from datetime import UTC, datetime
 from html.parser import HTMLParser
+from operator import itemgetter
 from typing import Any, Literal
 from urllib.parse import parse_qs, parse_qsl, quote, urlencode, urlsplit
 
@@ -68,6 +69,12 @@ YOUTUBE_HITS = 20
 YOUTUBE_CHANNELS = "EgIQAg=="
 YOUTUBE_VIDEOS = "EgIQAQ=="
 JSON_BYTES = 1_000_000
+# A page read for its pictures: a broadcaster's page or a website's head.
+PAGE_BYTES = 2_000_000
+# The picture view holds one of a few slots while it reads a page, so a hanging page is cut off.
+PAGE_TIMEOUT = 5
+# The width in an icon's `sizes`, such as "180x180". Pages are untrusted, so only ASCII digits.
+ICON_SIZE = re.compile(r"\A([0-9]{1,5})[xX]")
 # One page per Mediathek search; its maintainer asks for sparing use. Variants take part of it.
 MEDIATHEK_HITS = 75
 MEDIATHEK_BYTES = 2_000_000
@@ -1073,6 +1080,9 @@ class _Page(HTMLParser):
         self.og_images: list[str] = []
         self.image_srcs: list[str] = []
         self.channel_ids: list[str] = []
+        # Icons for home screens, and PNG icons, each as (size, href).
+        self.touch_icons: list[tuple[int, str]] = []
+        self.png_icons: list[tuple[int, str]] = []
         self.initial_data = ""
         # A watch page's publishing time, from its microdata.
         self.published = ""
@@ -1097,6 +1107,13 @@ class _Page(HTMLParser):
             self.feed_hrefs.append(href)
         elif tag == "link" and "image_src" in rel:
             self.image_srcs.append(href)
+        elif tag == "link" and {"apple-touch-icon", "apple-touch-icon-precomposed"} & set(rel):
+            self.touch_icons.append((_icon_size(values), href))
+        elif tag == "link" and "icon" in rel:
+            # The picture view takes raster images, not SVG or ICO.
+            png = urlsplit(href).path.lower().endswith(".png")
+            if png or values.get("type", "").lower() == "image/png":
+                self.png_icons.append((_icon_size(values), href))
         elif tag == "meta":
             # The Open Graph property is meant for `property`; some pages name it with `name`.
             if "og:image" in (values.get("property"), values.get("name")):
@@ -1146,6 +1163,48 @@ class _Page(HTMLParser):
         except ValueError:
             return {}
         return data if isinstance(data, dict) else {}
+
+
+def _icon_size(values: dict[str, str]) -> int:
+    """The width an icon's `sizes` names, such as 180 for "180x180"; 0 without a plain one."""
+    found = ICON_SIZE.match(values.get("sizes", ""))
+    return int(found[1]) if found else 0
+
+
+def page_picture(url: str) -> str:
+    """The preview picture a web page names, such as a broadcaster's page of a programme.
+
+    Raises DiscoveryError "unavailable" when the page may answer later, else "not_found".
+    """
+    found, base = _head_page(url)
+    if picture := found.picture(base):
+        return picture
+    raise DiscoveryError("not_found")
+
+
+def site_icon(url: str) -> str:
+    """The icon a website names for home screens: its largest `apple-touch-icon`.
+
+    Without one, its largest PNG icon stands in, else `/apple-touch-icon.png`, where many sites
+    serve one unnamed. Raises DiscoveryError as page_picture() does.
+    """
+    found, base = _head_page(url)
+    for icons in (found.touch_icons, found.png_icons):
+        ranked = sorted(icons, key=itemgetter(0), reverse=True)
+        if icon := next(filter(None, (http.resolve(href, base) for _size, href in ranked)), None):
+            return icon
+    return http.resolve("/apple-touch-icon.png", base) or ""
+
+
+def _head_page(url: str) -> tuple[_Page, str]:
+    """A page read for its pictures, and the URL that answered."""
+    try:
+        response = http.get(url, max_bytes=PAGE_BYTES, timeout=PAGE_TIMEOUT)
+    except http.FetchError as error:
+        raise DiscoveryError("unavailable" if http.transient(error) else "not_found") from error
+    if response.status != 200:
+        raise DiscoveryError("unavailable" if http.transient(response) else "not_found")
+    return _Page.read(response.body), response.url
 
 
 def _youtube_feed_channel(href: str) -> str:

@@ -419,6 +419,63 @@ class MediathekTest(TestCase):
         self.assertEqual(found.aliases, ())
 
 
+class PagePictureTest(SimpleTestCase):
+    PAGE = "https://www.ardmediathek.de/video/maus-1"
+    SITE = "https://www.daserste.de"
+
+    def test_a_page_names_its_open_graph_picture(self):
+        head = '<meta property="og:image" content="/images/maus.jpg">'
+        with serve({self.PAGE: page(head)}):
+            picture = discovery.page_picture(self.PAGE)
+        self.assertEqual(picture, "https://www.ardmediathek.de/images/maus.jpg")
+
+    def test_a_page_without_a_picture_is_not_found(self):
+        for routes, reason in (
+            ({self.PAGE: page()}, "not_found"),
+            ({self.PAGE: httpx2.Response(404)}, "not_found"),
+            ({self.PAGE: httpx2.Response(503)}, "unavailable"),
+        ):
+            with (
+                self.subTest(reason=reason),
+                serve(routes),
+                self.assertRaises(DiscoveryError) as raised,
+            ):
+                discovery.page_picture(self.PAGE)
+            self.assertEqual(raised.exception.reason, reason)
+
+    def test_a_site_names_its_largest_touch_icon(self):
+        head = (
+            '<link rel="apple-touch-icon" sizes="120x120" href="/i/120.png">'
+            '<link rel="apple-touch-icon" sizes="180x180" href="/i/180.png">'
+            '<link rel="icon" type="image/png" sizes="512x512" href="/i/512.png">'
+        )
+        with serve({f"{self.SITE}/": page(head)}):
+            self.assertEqual(discovery.site_icon(self.SITE), f"{self.SITE}/i/180.png")
+
+    def test_without_a_touch_icon_the_largest_png_icon_stands_in(self):
+        head = (
+            '<link rel="icon" href="/favicon.svg" type="image/svg+xml">'
+            '<link rel="shortcut icon" href="/favicon.ico">'
+            '<link rel="icon" sizes="32x32" href="/i/32.png">'
+            '<link rel="icon" type="image/png" sizes="96x96" href="/i/96">'
+        )
+        with serve({f"{self.SITE}/": page(head)}):
+            self.assertEqual(discovery.site_icon(self.SITE), f"{self.SITE}/i/96")
+
+    def test_a_size_that_is_no_plain_number_counts_least(self):
+        head = (
+            '<link rel="apple-touch-icon" sizes="²x²" href="/i/odd.png">'
+            f'<link rel="apple-touch-icon" sizes="{"9" * 5000}x1" href="/i/long.png">'
+            '<link rel="apple-touch-icon" sizes="57x57" href="/i/57.png">'
+        )
+        with serve({f"{self.SITE}/": page(head)}):
+            self.assertEqual(discovery.site_icon(self.SITE), f"{self.SITE}/i/57.png")
+
+    def test_without_any_raster_icon_the_usual_path_stands_in(self):
+        with serve({f"{self.SITE}/": page('<link rel="icon" href="/favicon.svg">')}):
+            self.assertEqual(discovery.site_icon(self.SITE), f"{self.SITE}/apple-touch-icon.png")
+
+
 class MediathekSearchTest(TestCase):
     def search(self, reply, requested: list | None = None):
         def handler(request):

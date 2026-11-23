@@ -216,9 +216,14 @@ def _mediathek(channel: Element, items: list[Element], url: str) -> ParsedFeed:
     )
 
 
+def search_words(url: str) -> list[str]:
+    """The words of a Mediathek feed's search, such as `!ard` and `#Die,Sendung`."""
+    return " ".join(parse_qs(urlsplit(url).query).get("query", [])).split()
+
+
 def _searched(url: str) -> str:
     """The topic and channel of a search such as `!ard #Die,Sendung`."""
-    words = " ".join(parse_qs(urlsplit(url).query).get("query", [])).split()
+    words = search_words(url)
     channels = " ".join(word[1:] for word in words if word.startswith("!"))
     topics = " ".join(
         word.removeprefix("#").replace(",", " ") for word in words if not word.startswith("!")

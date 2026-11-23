@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import os
 import tempfile
+import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
@@ -13,7 +15,10 @@ from model_bakery import baker
 from test_plus.test import TestCase
 
 from sikio import pictures, tasks
-from sikio.models import Entry, Feed
+from sikio.feeds import http
+from sikio.models import Entry, Feed, FeedKind
+from tests.feed_fixtures import MAUS_SERIES
+from tests.test_feeds_discovery import page, serve
 from tests.utils import feed_server
 
 JPEG = b"\xff\xd8\xff\xe0" + b"\0" * 20
@@ -60,6 +65,23 @@ class CandidatesTest(SimpleTestCase):
             pictures.candidates(entry),
             ["https://example.com/episode.jpg", "https://example.com/icon.png"],
         )
+
+    def test_a_mediathek_programme_tries_its_page_then_its_broadcaster(self):
+        feed = Feed(kind=FeedKind.MEDIATHEK, url=MAUS_SERIES)
+        entry = Entry(feed=feed, page_url="https://www.ardmediathek.de/video/maus-1")
+        self.assertEqual(
+            pictures.candidates(entry),
+            [
+                "page https://www.ardmediathek.de/video/maus-1",
+                "icon https://www.daserste.de",
+            ],
+        )
+
+    def test_a_series_with_an_icon_or_an_unknown_broadcaster_keeps_its_own(self):
+        own = Feed(kind=FeedKind.MEDIATHEK, url=MAUS_SERIES, icon_url="https://example.com/i.png")
+        self.assertEqual(pictures.source_icons(own), ["https://example.com/i.png"])
+        arte = "https://mediathekviewweb.de/feed?query=%21arte+%23x"
+        self.assertEqual(pictures.source_icons(Feed(kind=FeedKind.MEDIATHEK, url=arte)), [])
 
     def test_empty_urls_are_left_out(self):
         self.assertEqual(pictures.candidates(Entry(feed=Feed())), [])
@@ -214,6 +236,81 @@ class FetchTest(SimpleTestCase):
             picture, _ = self.fetch("https://example.com/a.jpg")
         self.assertIsNone(picture)
         self.assertEqual(list(self.dir.iterdir()), [blocked])
+
+
+class PageFetchTest(SimpleTestCase):
+    PAGE = "https://www.ardmediathek.de/video/maus-1"
+
+    def setUp(self):
+        self.dir = cache_dir(self)
+
+    def fetch(self, candidate: str, routes: dict):
+        requested: list[str] = []
+        with serve(routes, requested):
+            picture = pictures.fetch([candidate])
+        return picture, requested
+
+    def test_a_page_picture_is_cached_under_its_page(self):
+        routes = {
+            self.PAGE: page('<meta property="og:image" content="https://img.example.org/m.jpg">'),
+            "https://img.example.org/m.jpg": image(),
+        }
+        picture, requested = self.fetch(f"page {self.PAGE}", routes)
+        assert picture
+        self.assertEqual(picture.body, JPEG)
+        self.assertEqual(requested, [self.PAGE, "https://img.example.org/m.jpg"])
+        self.assertTrue(cached(self.dir, f"page {self.PAGE}").exists())
+        _again, requested = self.fetch(f"page {self.PAGE}", routes)
+        self.assertEqual(requested, [])
+
+    def test_a_site_icon_without_a_type_passes_on_its_bytes(self):
+        # ZDF serves its icon without a content type.
+        routes = {
+            "https://www.zdf.de/": page('<link rel="apple-touch-icon" href="/t.png">'),
+            "https://www.zdf.de/t.png": image(PNG, None),
+        }
+        picture, _ = self.fetch("icon https://www.zdf.de", routes)
+        assert picture
+        self.assertEqual(picture.type, "image/png")
+
+    def test_a_page_without_a_picture_waits_a_day_and_a_busy_one_ten_minutes(self):
+        for answer, wait in ((page(), pictures.RETRY_AFTER), (image(status=503), 600)):
+            with self.subTest(wait=wait):
+                for marker in self.dir.glob("*.failed"):
+                    marker.unlink()
+                picture, _ = self.fetch(f"page {self.PAGE}", {self.PAGE: answer})
+                self.assertIsNone(picture)
+                marker = next(self.dir.glob("*.failed"))
+                self.assertAlmostEqual(marker.stat().st_mtime, time.time() + wait, delta=60)
+
+    def test_a_page_without_a_free_slot_is_skipped_without_a_marker(self):
+        # The picture view answers with the fallback; the next view tries again.
+        full = threading.BoundedSemaphore(1)
+        full.acquire()
+        with (
+            mock.patch.object(pictures, "_page_slots", full),
+            mock.patch.object(pictures, "PAGE_WAIT", 0.01),
+        ):
+            picture, requested = self.fetch(f"page {self.PAGE}", {})
+        self.assertEqual((picture, requested), (None, []))
+        self.assertEqual(list(self.dir.glob("*.failed")), [])
+
+    def test_at_most_four_pages_are_read_at_once(self):
+        lock, active, most = threading.Lock(), [0], [0]
+
+        def handler(request):
+            with lock:
+                active[0] += 1
+                most[0] = max(most[0], active[0])
+            time.sleep(0.05)
+            with lock:
+                active[0] -= 1
+            return httpx2.Response(200, text=page())
+
+        with feed_server(handler), ThreadPoolExecutor(8) as pool:
+            fetch = http.in_context(pictures.fetch)
+            list(pool.map(lambda n: fetch([f"page https://example.org/{n}"]), range(8)))
+        self.assertEqual(most[0], pictures.PAGE_SLOTS)
 
 
 class PruneTest(TestCase):

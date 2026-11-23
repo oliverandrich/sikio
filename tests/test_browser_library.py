@@ -1,18 +1,23 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The member layout in Chromium. Run with `mise run test-browser`."""
 
+import base64
+import tempfile
 import time
 from datetime import UTC, datetime
 
 from django.db import transaction
+from django.test import override_settings
 from model_bakery import baker
 import httpx2
 from playwright.sync_api import Locator, ViewportSize, expect
 
 from sikio import playback, rows
 from sikio.feeds import store
-from sikio.models import Entry, Feed, PlaybackState, Subscription, Tag, User
+from sikio.models import Entry, Feed, FeedKind, PlaybackState, Subscription, Tag, User
 from tests.browser import BrowserTestCase
+from tests.feed_fixtures import MAUS_SERIES
+from tests.test_feeds_discovery import page, serve
 from tests.test_library import daily
 from tests.utils import feed_server, give_states
 
@@ -684,3 +689,32 @@ class KeyboardBrowserTest(LibraryBrowserTestCase):
         self.page.locator("#share-status", has_text="Link copied.").wait_for()
         copied = self.page.evaluate("navigator.clipboard.readText()")
         self.assertEqual(copied, "https://example.org/e0")
+
+
+class MediathekPictureBrowserTest(BrowserTestCase):
+    """MediathekViewWeb names no picture; the broadcaster's page does."""
+
+    def test_a_programme_shows_the_picture_of_its_page(self):
+        pixel = base64.b64decode(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="
+        )
+        user = baker.make(User, username="alice")
+        feed = baker.make(Feed, title="Maus", url=MAUS_SERIES, kind=FeedKind.MEDIATHEK)
+        baker.make(Subscription, user=user, feed=feed)
+        programme = "https://www.ardmediathek.de/video/maus-1"
+        entry = baker.make(Entry, feed=feed, page_url=programme, image_url="")
+        give_states()
+        self.sign_in(user)
+        routes = {
+            programme: page('<meta property="og:image" content="https://img.example.org/m.png">'),
+            "https://img.example.org/m.png": httpx2.Response(200, content=pixel),
+        }
+        self.page.set_viewport_size(WIDE)
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        with override_settings(PICTURE_CACHE_DIR=directory), serve(routes):
+            self.page.goto(self.url("/all/"))
+            picture = self.page.locator(f"#play-{entry.pk} img")
+            expect(picture).to_be_visible()
+            self.page.wait_for_function(
+                "img => img.complete && img.naturalWidth === 1", arg=picture.element_handle()
+            )

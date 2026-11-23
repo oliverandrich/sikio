@@ -523,3 +523,15 @@ class MediathekAddTest(SearchTestCase):
             self.client.post(ADD, data, headers={"HX-Request": "true"})
         self.assertTrue(Entry.objects.filter(title="Alt").exists())
         self.assertEqual(PlaybackState.objects.filter(user=bob).count(), before)
+
+    def test_rows_show_the_programmes_page_picture_and_the_broadcasters_icon(self):
+        from sikio import pictures
+
+        body = self.mediathek_search().content.decode()
+        icon = "icon https://www.daserste.de"
+        page = f"page {programme()['url_website']}"
+        self.assertIn(f'src="{pictures.url([page, icon])}"', body)
+        self.assertIn(f'src="{pictures.url([icon])}"', body)
+        # The token names no candidate as the feed's own icon.
+        tokens = re.findall(r'data-token="([^"]+)"', body)
+        self.assertEqual(signing.loads(tokens[0], salt=sources.SALT)["icon"], "")
