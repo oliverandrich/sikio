@@ -166,7 +166,7 @@ The operator's settings are in [Operations](operations.md#background-work).
 ## Administration
 
 The account that claimed the instance is its administrator.
-**Settings** leads administrators to the admin site, which asks for a passkey confirmation.
+**Settings** and the account menu lead administrators to the admin site, which asks for a passkey confirmation.
 There they manage accounts and the administrator role.
 They cannot delete their own account.
 They remove a feed or an item for everyone; a refresh does not bring a removed item back.

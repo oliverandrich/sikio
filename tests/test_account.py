@@ -103,5 +103,14 @@ class SettingsTest(TestCase):
         self.assertNotContains(page, 'id="settings-admin"')
 
     def test_administrators_see_the_link_to_the_admin(self):
+        self.assertNotContains(self.client.get("/inbox/"), 'id="menu-admin"')
+        # Staff alone is no administrator.
+        User.objects.filter(pk=self.alice.pk).update(is_staff=True)
+        self.assertNotContains(self.client.get("/inbox/"), 'id="menu-admin"')
         User.objects.filter(pk=self.alice.pk).update(is_staff=True, is_superuser=True)
         self.assertContains(self.client.get(SETTINGS), 'id="settings-admin"')
+        # The account menu leads there too, outside the boosted swap.
+        self.assertRegex(
+            self.client.get("/inbox/").content.decode(),
+            r'id="menu-admin"\s+href="/admin/"\s+hx-boost="false"',
+        )

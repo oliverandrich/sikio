@@ -397,6 +397,12 @@ class MenuBrowserTest(LibraryBrowserTestCase):
                 expect(details).not_to_have_attribute("open", "")
                 expect(self.page.locator(f"{menu} summary")).to_be_focused()
 
+    def test_an_administrator_finds_the_admin_in_the_account_menu(self):
+        User.objects.filter(pk=self.user.pk).update(is_staff=True, is_superuser=True)
+        self.page.goto(self.url("/inbox/"))
+        self.page.click("#user-menu summary")
+        expect(self.page.locator("#menu-admin")).to_be_visible()
+
 
 class QueueBrowserTest(LibraryBrowserTestCase):
     def setUp(self):
