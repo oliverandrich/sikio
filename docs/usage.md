@@ -131,7 +131,8 @@ Sikio stores no audio or video.
 **Subscriptions** lists your sources with their checks.
 There you can:
 
-- Order the list and filter it.
+- Order the list by name or by date added.
+- Search it by name, address, website, kind or tag; every word must match.
 - Check one source now, or every source.
 - Pause or resume a source's checks.
 - Open a source's website.

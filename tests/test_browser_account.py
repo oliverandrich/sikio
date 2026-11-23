@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import json
+import re
 
 import httpx2
 from django.urls import reverse
@@ -8,7 +9,7 @@ from playwright.sync_api import expect
 from model_bakery import baker
 
 from sikio import library, playback
-from sikio.models import Entry, Feed, Subscription, User
+from sikio.models import Entry, Feed, FeedKind, Subscription, User
 from tests.feed_fixtures import podcast
 from tests.test_feeds_discovery import serve
 from tests.utils import feed_server, give_states
@@ -222,6 +223,44 @@ class SubscriptionsBrowserTest(LibraryBrowserTestCase):
             self.row.get_by_role("button", name="Check now").click()
             expect(self.row).not_to_contain_text("no longer exists")
         self.assertEqual(Feed.objects.get(pk=self.feed.pk).last_error, "")
+
+    def haken(self) -> Subscription:
+        feed = baker.make(
+            Feed,
+            title="Haken dran – das Social-Media-Update der c't",
+            kind=FeedKind.PEERTUBE,
+            url="https://video.example.org/feeds/videos.xml?videoChannelId=1135",
+        )
+        return baker.make(Subscription, user=self.user, feed=feed)
+
+    def test_the_list_is_wide_and_shows_a_long_name_whole(self):
+        haken = self.haken()
+        self.page.goto(self.url("/subscriptions/"))
+        width = self.page.locator("#subscriptions").evaluate("e => e.getBoundingClientRect().width")
+        self.assertGreater(width, 900)
+        # The address truncates first.
+        name = self.page.locator(f"#subscription-{haken.pk} .subscription-name")
+        self.assertLessEqual(*name.evaluate("e => [e.scrollWidth, e.clientWidth]"))
+
+    def test_the_search_filters_the_rows_through_an_order_and_a_reload(self):
+        self.haken()
+        self.page.goto(self.url("/subscriptions/"))
+        self.wait_for_stream(self.user.pk)
+        self.page.fill("#subscriptions-q", "peertube")
+        expect(self.row).to_be_hidden()
+        expect(self.page).to_have_url(re.compile(r"\?q=peertube$"))
+        # The order form loaded before the search and still keeps it.
+        self.page.get_by_role("button", name="By date added").click()
+        expect(self.page.locator("#subscriptions-order [aria-pressed=true]")).to_have_text(
+            "By date added"
+        )
+        expect(self.row).to_be_hidden()
+        expect(self.page).to_have_url(re.compile(r"\?q=peertube$"))
+        # A focused field holds a live reload back.
+        self.page.locator("#subscriptions-q").blur()
+        library.pause(self.user, self.subscription.pk, paused=True)
+        expect(self.page.locator("#subscriptions li")).to_have_count(1)
+        expect(self.page.locator("#subscriptions-q")).to_have_value("peertube")
 
     def test_pausing_elsewhere_shows_on_the_page(self):
         self.page.goto(self.url("/subscriptions/"))

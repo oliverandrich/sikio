@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import re
 from unittest import mock
 
 from django.test import TestCase
@@ -8,7 +9,7 @@ from model_bakery import baker
 
 from sikio import library, tasks
 from sikio.feeds import refresh
-from sikio.models import Feed, Subscription, User
+from sikio.models import Feed, FeedKind, Subscription, Tag, User
 
 PAGE = "/subscriptions/"
 
@@ -16,8 +17,12 @@ PAGE = "/subscriptions/"
 class SubscriptionsTestCase(TestCase):
     def setUp(self):
         self.alice = baker.make(User, username="alice")
-        self.small = baker.make(Feed, title="Small Hours", url="https://example.org/small.xml")
-        self.late = baker.make(Feed, title="Late Hours", url="https://example.org/late.xml")
+        self.small = baker.make(
+            Feed, title="Small Hours", url="https://example.org/small.xml", kind=FeedKind.PODCAST
+        )
+        self.late = baker.make(
+            Feed, title="Late Hours", url="https://example.org/late.xml", kind=FeedKind.PODCAST
+        )
         self.first = baker.make(Subscription, user=self.alice, feed=self.late)
         self.second = baker.make(Subscription, user=self.alice, feed=self.small)
         self.client.force_login(self.alice)
@@ -128,6 +133,68 @@ class PageTest(SubscriptionsTestCase):
 
     def test_the_page_loads_again_after_a_change_elsewhere(self):
         self.assertContains(self.client.get(PAGE), "data-live-reload")
+
+
+class SearchTest(SubscriptionsTestCase):
+    def found(self, q: str) -> str:
+        """The names of the listed subscriptions, in their order."""
+        page = self.client.get(PAGE, {"q": q}).content.decode()
+        return " | ".join(re.findall(r'class="subscription-name[^"]*">([^<]+)</a>', page))
+
+    def test_words_find_name_title_address_website_kind_and_tag(self):
+        Subscription.objects.filter(pk=self.first.pk).update(name="Night Talk")
+        Feed.objects.filter(pk=self.small.pk).update(
+            kind=FeedKind.PEERTUBE, page_url="https://small.example.net/"
+        )
+        self.second.tags.add(baker.make(Tag, user=self.alice, name="Science"))
+        for q, names in (
+            ("night", "Night Talk"),
+            ("LATE hours", "Night Talk"),
+            ("late.xml", "Night Talk"),
+            ("example.net", "Small Hours"),
+            ("peertube", "Small Hours"),
+            ("science", "Small Hours"),
+            # Every word must match, in any order.
+            ("hours small", "Small Hours"),
+            ("hours", "Night Talk | Small Hours"),
+            ("  ", "Night Talk | Small Hours"),
+        ):
+            with self.subTest(q=q):
+                self.assertEqual(self.found(q), names)
+
+    def test_a_search_counts_its_hits_or_says_none_match(self):
+        page = self.client.get(PAGE, {"q": "small"})
+        self.assertContains(page, "1 of 2 sources")
+        self.assertContains(page, 'value="small"')
+        page = self.client.get(PAGE, {"q": "nothing"})
+        self.assertContains(page, "No subscription matches “nothing”.")
+        self.assertNotContains(page, 'id="subscriptions-empty"')
+
+    def test_htmx_replaces_the_rows_alone(self):
+        page = self.client.get(
+            PAGE,
+            {"q": "small"},
+            headers={"HX-Request": "true", "HX-Target": "div#subscription-rows"},
+        )
+        content = page.content.decode()
+        self.assertTrue(content.lstrip().startswith('<div id="subscription-rows"'))
+        self.assertNotIn("<h1", content)
+        self.assertIn("Small Hours", content)
+        # The same address answers the whole page without htmx, so a cache must keep both apart.
+        self.assertIn("HX-Target", page["Vary"])
+
+    def test_an_action_keeps_the_search_the_field_holds_now(self):
+        # Each form sends the field's value, which may differ from the address it loaded with.
+        page = self.client.get(PAGE, {"q": "hours"}).content.decode()
+        # Check all, the order and each row's form.
+        self.assertEqual(page.count('hx-include="#subscriptions-q"'), 4)
+        self.assertNotIn('action="/subscriptions/?q=hours"', page)
+        data = {"action": "pause", "subscription": self.second.pk, "q": "small"}
+        page = self.client.post(PAGE, data, headers={"HX-Request": "true"})
+        self.assertContains(page, "1 of 2 sources")
+        self.assertEqual(page["HX-Replace-Url"], "/subscriptions/?q=small")
+        page = self.client.post(PAGE, data | {"q": ""}, headers={"HX-Request": "true"})
+        self.assertEqual(page["HX-Replace-Url"], "/subscriptions/")
 
 
 class ExplainTest(TestCase):

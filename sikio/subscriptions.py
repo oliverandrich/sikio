@@ -7,6 +7,7 @@ to load again, through `sikio.live`.
 """
 
 import json
+from urllib.parse import urlencode
 from dataclasses import dataclass
 from functools import cached_property
 from typing import cast
@@ -16,11 +17,13 @@ from django.conf import settings
 from django.core import signing
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import render
+from django.urls import reverse
 from django.utils import timezone
 from django.tasks import TaskResultStatus
 from django.utils import translation
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_http_methods
+from django.views.decorators.vary import vary_on_headers
 
 from sikio import library, opml, paths, pictures, tasks, transfer
 from sikio.feeds import hub, refresh, store
@@ -28,6 +31,8 @@ from sikio.forms import DELIVERIES
 from sikio.models import FeedKind, Subscription, SubscriptionOrder, User
 from sikio.views import HtmxHttpRequest
 
+
+ROWS_TARGET = "#subscription-rows"
 
 # Each delivery's label, by its value.
 DELIVERED = {str(value): label for value, label in DELIVERIES}
@@ -75,6 +80,14 @@ class Row:
     def problem(self) -> str:
         return refresh.explain(self.feed.last_error)
 
+    def matches(self, words: list[str]) -> bool:
+        """Whether every word occurs in the name, title, addresses, kind or tags, in any case."""
+        feed = self.feed
+        tags = [tag.name for tag in self.subscription.tags.all()]
+        text = " ".join([self.name, feed.title, feed.url, feed.page_url, self.kind, *tags])
+        text = text.casefold()
+        return all(word in text for word in words)
+
     @cached_property
     def checking(self) -> bool:
         """Whether a check is pending."""
@@ -83,6 +96,7 @@ class Row:
 
 @require_http_methods(["GET", "POST"])
 @login_required
+@vary_on_headers("HX-Target")
 def subscriptions_page(request: HtmxHttpRequest) -> HttpResponse:
     """Lists the account's subscriptions; a POST runs `action` and shows the page again."""
     user = cast(User, request.user)
@@ -94,20 +108,37 @@ def subscriptions_page(request: HtmxHttpRequest) -> HttpResponse:
             raise Http404 from None
         except ValueError:
             return HttpResponseBadRequest()
-    subscriptions = list(Subscription.objects.filter(user=user).select_related("feed"))
+    subscriptions = list(
+        Subscription.objects.filter(user=user).select_related("feed").prefetch_related("tags")
+    )
     if user.subscriptions_order == SubscriptionOrder.ADDED:
         subscriptions.sort(key=lambda each: each.created_at, reverse=True)
     else:
         subscriptions.sort(key=lambda each: str(each).casefold())
+    # A POST carries the search field's value, which may differ from the loaded address.
+    q = (request.POST if request.method == "POST" else request.GET).get("q", "").strip()
+    q = q[: library.MAX_SEARCH]
+    words = q.casefold().split()
     announced = hub.live([each.feed_id for each in subscriptions])
+    rows = [Row(each, each.feed_id in announced) for each in subscriptions]
     context = {
-        "rows": [Row(each, each.feed_id in announced) for each in subscriptions],
+        "total": len(rows),
+        "rows": [row for row in rows if row.matches(words)],
+        "q": q,
         "active": any(not each.paused for each in subscriptions),
         "orders": SubscriptionOrder.choices,
         "order": user.subscriptions_order,
         "notice": notice,
     }
-    return render(request, "subscriptions.html", context)
+    # htmx 4 names the target as tag#id.
+    if (request.htmx.target or "").endswith(ROWS_TARGET):
+        return render(request, "subscriptions.html#rows", context)
+    response = render(request, "subscriptions.html", context)
+    if request.method == "POST":
+        # The address keeps the search, so a live reload shows the same rows.
+        query = f"?{urlencode({'q': q})}" if q else ""
+        response["HX-Replace-Url"] = reverse("subscriptions") + query
+    return response
 
 
 def _act(user: User, action: str, data) -> str:

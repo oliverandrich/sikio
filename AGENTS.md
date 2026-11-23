@@ -239,6 +239,8 @@ Subscribing fetches the feed again through it; the signature keeps a client from
 Every row opens the one dialog through an invoker command, `command="show-modal"`.
 `assets/js/subscribe.mjs` gives the dialog the row's token and title from the `command` event's source.
 `/subscriptions/` lists the account's subscriptions; see `sikio.subscriptions`.
+Its search field sends `q` as one types and replaces `#subscription-rows` alone, through `subscriptions.html#rows`.
+Its forms send the field's value through `hx-include`; the answer sets the address by `HX-Replace-Url`.
 Editing and unsubscribing open the dialogs of the source's page, through `?dialog=`.
 `library.refresh()` and `refresh_all()` claim feeds not checked within a minute and queue `refresh_feed`.
 The task names the account that asked, whose pages load again when the check ends.

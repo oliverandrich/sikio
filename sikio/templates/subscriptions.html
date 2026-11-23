@@ -9,47 +9,52 @@
 
 {% block content %}
     <div data-live-reload
-         class="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-6 sm:px-10 lg:py-10">
-        <header class="flex flex-wrap items-end justify-between gap-3">
+         class="mx-auto flex max-w-5xl flex-col gap-6 px-4 py-6 sm:px-10 lg:py-10">
+        <header class="flex flex-col gap-3">
             <div>
                 <h1 class="text-title font-semibold">{% translate "Your subscriptions" %}</h1>
                 <p class="text-label text-muted">
-                    {% blocktranslate count count=rows|length %}{{ count }} source{% plural %}{{ count }} sources{% endblocktranslate %}
+                    {% blocktranslate count count=total %}{{ count }} source{% plural %}{{ count }} sources{% endblocktranslate %}
                 </p>
             </div>
-            <div class="flex flex-wrap items-center gap-3 text-label">
-                <a id="opml-import-link"
-                   href="{% url 'import-opml' %}"
-                   class="inline-flex min-h-11 items-center text-link">{% translate "Import OPML" %}</a>
-                <a id="transfer-link"
-                   href="{% url 'transfer' %}"
-                   class="inline-flex min-h-11 items-center text-link">{% translate "Move your library" %}</a>
-                {% if rows %}
-                    {# A download, which a boosted swap would put into the page. #}
-                    <a id="opml-export-link"
-                       href="{% url 'export-opml' %}"
-                       hx-boost="false"
-                       class="inline-flex min-h-11 items-center gap-1 text-link">
-                        {% translate "Export OPML" %}
-                        {% lucide "download" size=16 aria_hidden="true" %}
-                    </a>
-                {% endif %}
-                {% if active %}
-                    <form method="post" action="{% url 'subscriptions' %}">
-                        {% csrf_token %}
-                        <button name="action"
-                                value="refresh_all"
-                                id="refresh-all"
-                                class="inline-flex min-h-11 items-center gap-1 text-link">
-                            {% translate "Check all" %}
-                            {% lucide "rotate-cw" size=16 aria_hidden="true" %}
-                        </button>
-                    </form>
-                {% endif %}
-                {% if rows|length > 1 %}
+            <div class="flex flex-wrap items-center justify-between gap-3 text-label">
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <a id="opml-import-link"
+                       href="{% url 'import-opml' %}"
+                       class="inline-flex min-h-11 items-center text-link">{% translate "Import OPML" %}</a>
+                    <a id="transfer-link"
+                       href="{% url 'transfer' %}"
+                       class="inline-flex min-h-11 items-center text-link">{% translate "Move your library" %}</a>
+                    {% if total %}
+                        {# A download, which a boosted swap would put into the page. #}
+                        <a id="opml-export-link"
+                           href="{% url 'export-opml' %}"
+                           hx-boost="false"
+                           class="inline-flex min-h-11 items-center gap-1 text-link">
+                            {% translate "Export OPML" %}
+                            {% lucide "download" size=16 aria_hidden="true" %}
+                        </a>
+                    {% endif %}
+                    {% if active %}
+                        <form method="post"
+                              action="{% url 'subscriptions' %}"
+                              hx-include="#subscriptions-q">
+                            {% csrf_token %}
+                            <button name="action"
+                                    value="refresh_all"
+                                    id="refresh-all"
+                                    class="inline-flex min-h-11 items-center gap-1 text-link">
+                                {% translate "Check all" %}
+                                {% lucide "rotate-cw" size=16 aria_hidden="true" %}
+                            </button>
+                        </form>
+                    {% endif %}
+                </div>
+                {% if total > 1 %}
                     <form id="subscriptions-order"
                           method="post"
                           action="{% url 'subscriptions' %}"
+                          hx-include="#subscriptions-q"
                           role="group"
                           aria-label="{% translate 'Order' %}"
                           class="flex items-center rounded-full bg-line/60 p-0.5 text-meta font-medium">
@@ -70,109 +75,149 @@
         {% if notice %}
             <p id="subscriptions-notice" role="status" class="rounded-control border border-line bg-surface p-4 text-label text-muted">{{ notice }}</p>
         {% endif %}
-        {% if rows %}
-            <ul id="subscriptions" class="settings-group">
-                {% for row in rows %}
-                    {% with subscription=row.subscription %}
-                        <li id="subscription-{{ subscription.pk }}"
-                            class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:flex-nowrap">
-                            {% if row.picture %}
-                                <img src="{{ row.picture }}" alt="" loading="lazy" class="size-9 shrink-0 rounded-full bg-line object-cover">
-                            {% else %}
-                                <span aria-hidden="true" class="flex size-9 shrink-0 items-center justify-center rounded-full bg-line text-meta font-semibold">{{ row.name|first|upper }}</span>
-                            {% endif %}
-                            <div class="min-w-0 flex-1">
-                                <p class="flex flex-wrap items-baseline gap-x-2 sm:flex-nowrap">
-                                    <a href="{{ row.link }}" class="truncate font-semibold text-ink hover:underline">{{ row.name }}</a>
-                                    <span title="{{ row.feed.url }}" class="min-w-0 truncate font-mono text-meta text-muted">{{ row.address }}</span>
-                                </p>
-                                <p class="text-meta text-muted">
-                                    {{ row.kind }} ·
-                                    {% if subscription.paused %}
-                                        {% translate "Polling paused" %}
-                                    {% elif row.checking %}
-                                        <span data-checking>{% translate "Checking…" %}</span>
-                                    {% else %}
-                                        {% translate "Active" %}
-                                    {% endif %}
-                                    · {{ row.delivery }}
-                                    {% if row.feed.channel_id and row.announced %}
-                                        · <span data-hub="live"
-      title="{% translate 'Google’s hub announces new videos as they appear. Sikio also checks once a day.' %}"
-      class="text-ink">{% translate "Live" %}</span>
-                                    {% elif row.feed.channel_id %}
-                                        · <span data-hub="polling"
-      title="{% translate 'Sikio asks for new videos at intervals.' %}">{% translate "Polling" %}</span>
-                                    {% endif %}
-                                </p>
-                                {% if row.problem %}
-                                    <p class="mt-1 text-label text-warning">
-                                        {{ row.problem }} {% translate "Items already imported stay." %}
-                                    </p>
-                                {% endif %}
-                            </div>
-                            <div class="-ml-2.5 flex w-full shrink-0 items-center gap-1 pl-12 sm:ml-0 sm:w-auto sm:pl-0">
-                                <form method="post" action="{% url 'subscriptions' %}" class="contents">
-                                    {% csrf_token %}
-                                    <input type="hidden" name="subscription" value="{{ subscription.pk }}">
-                                    {% if not subscription.paused %}
-                                        <button name="action"
-                                                value="refresh"
-                                                aria-label="{% translate 'Check now' %}"
-                                                title="{% translate 'Check now' %}"
-                                                class="row-action">
-                                            {% lucide "rotate-cw" size=16 aria_hidden="true" %}
-                                        </button>
-                                        <button name="action"
-                                                value="pause"
-                                                aria-label="{% translate 'Pause polling' %}"
-                                                title="{% translate 'Pause polling' %}"
-                                                class="row-action">
-                                            {% lucide "pause" size=16 aria_hidden="true" %}
-                                        </button>
-                                    {% else %}
-                                        <button name="action"
-                                                value="resume"
-                                                aria-label="{% translate 'Resume polling' %}"
-                                                title="{% translate 'Resume polling' %}"
-                                                class="row-action">
-                                            {% lucide "play" size=16 aria_hidden="true" %}
-                                        </button>
-                                    {% endif %}
-                                </form>
-                                <a href="{{ row.link }}?dialog=subscription"
-                                   aria-label="{% translate 'Edit subscription' %}"
-                                   title="{% translate 'Edit subscription' %}"
-                                   class="row-action">
-                                    {% lucide "pencil" size=16 aria_hidden="true" %}
-                                </a>
-                                {% if row.feed.page_url %}
-                                    <a href="{{ row.feed.page_url }}"
-                                       target="_blank"
-                                       rel="noopener noreferrer"
-                                       aria-label="{% translate 'Open website' %}"
-                                       title="{% translate 'Open website' %}"
-                                       class="row-action">
-                                        {% lucide "external-link" size=16 aria_hidden="true" %}
-                                    </a>
-                                {% endif %}
-                                <a href="{{ row.link }}?dialog=unsubscribe"
-                                   aria-label="{% translate 'Unsubscribe' %}"
-                                   title="{% translate 'Unsubscribe' %}"
-                                   class="row-action hover:text-danger">
-                                    {% lucide "x" size=16 aria_hidden="true" %}
-                                </a>
-                            </div>
-                        </li>
-                    {% endwith %}
-                {% endfor %}
-            </ul>
-        {% else %}
-            <p id="subscriptions-empty"
-               class="rounded-control border border-dashed border-line p-8 text-muted">
-                {% translate "Your collection starts with one good source." %}
-                <a href="{% url 'add' %}" class="font-semibold text-link">{% translate "Add a source" %}</a>
-            </p>
+        {% if total %}
+            {% comment %}
+                The field filters as one types and replaces the rows alone, so it keeps its focus.
+                The address keeps the search, so a live reload shows the same rows.
+            {% endcomment %}
+            <form id="subscriptions-search"
+                  role="search"
+                  action="{% url 'subscriptions' %}"
+                  hx-get="{% url 'subscriptions' %}"
+                  hx-trigger="input changed delay:300ms from:#subscriptions-q, search from:#subscriptions-q, submit"
+                  hx-target="#subscription-rows"
+                  hx-swap="outerHTML"
+                  hx-replace-url="true">
+                <input id="subscriptions-q"
+                       type="search"
+                       name="q"
+                       value="{{ q }}"
+                       placeholder="{% translate 'Search subscriptions' %}"
+                       aria-label="{% translate 'Search subscriptions' %}"
+                       autocomplete="off"
+                       class="w-full rounded-full border border-control bg-surface px-4 py-2 text-label text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-accent">
+            </form>
         {% endif %}
+        {% partialdef rows inline %}
+        <div id="subscription-rows" class="flex flex-col gap-3">
+            {% if q and total %}
+                <p id="subscriptions-found" role="status" class="text-label text-muted">
+                    {% if rows %}
+                        {% blocktranslate count count=total with shown=rows|length %}{{ shown }} of {{ count }} source{% plural %}{{ shown }} of {{ count }} sources{% endblocktranslate %}
+                    {% else %}
+                        {% blocktranslate %}No subscription matches “{{ q }}”.{% endblocktranslate %}
+                    {% endif %}
+                </p>
+            {% endif %}
+            {% if rows %}
+                <ul id="subscriptions" class="settings-group">
+                    {% for row in rows %}
+                        {% with subscription=row.subscription %}
+                            <li id="subscription-{{ subscription.pk }}"
+                                class="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3.5 sm:flex-nowrap">
+                                {% if row.picture %}
+                                    <img src="{{ row.picture }}" alt="" loading="lazy" class="size-10 shrink-0 rounded-full bg-line object-cover">
+                                {% else %}
+                                    <span aria-hidden="true" class="flex size-10 shrink-0 items-center justify-center rounded-full bg-line text-meta font-semibold">{{ row.name|first|upper }}</span>
+                                {% endif %}
+                                <div class="min-w-0 flex-1">
+                                    <p class="flex flex-wrap items-baseline gap-x-2 sm:flex-nowrap">
+                                        {# The address truncates before the name. #}
+                                        <a href="{{ row.link }}" class="subscription-name max-w-full shrink-0 truncate text-body font-semibold text-ink hover:underline">{{ row.name }}</a>
+                                        <span title="{{ row.feed.url }}" class="min-w-0 truncate font-mono text-meta text-muted">{{ row.address }}</span>
+                                    </p>
+                                    <p class="text-meta text-muted">
+                                        {{ row.kind }} ·
+                                        {% if subscription.paused %}
+                                            {% translate "Polling paused" %}
+                                        {% elif row.checking %}
+                                            <span data-checking>{% translate "Checking…" %}</span>
+                                        {% else %}
+                                            {% translate "Active" %}
+                                        {% endif %}
+                                        · {{ row.delivery }}
+                                        {% if row.feed.channel_id and row.announced %}
+                                            · <span data-hub="live"
+          title="{% translate 'Google’s hub announces new videos as they appear. Sikio also checks once a day.' %}"
+          class="text-ink">{% translate "Live" %}</span>
+                                        {% elif row.feed.channel_id %}
+                                            · <span data-hub="polling"
+          title="{% translate 'Sikio asks for new videos at intervals.' %}">{% translate "Polling" %}</span>
+                                        {% endif %}
+                                    </p>
+                                    {% if row.problem %}
+                                        <p class="mt-1 text-label text-warning">
+                                            {{ row.problem }} {% translate "Items already imported stay." %}
+                                        </p>
+                                    {% endif %}
+                                </div>
+                                <div class="-ml-2.5 flex w-full shrink-0 items-center gap-1 pl-12 sm:ml-0 sm:w-auto sm:pl-0">
+                                    <form method="post"
+                                          action="{% url 'subscriptions' %}"
+                                          hx-include="#subscriptions-q"
+                                          class="contents">
+                                        {% csrf_token %}
+                                        <input type="hidden" name="subscription" value="{{ subscription.pk }}">
+                                        {% if not subscription.paused %}
+                                            <button name="action"
+                                                    value="refresh"
+                                                    aria-label="{% translate 'Check now' %}"
+                                                    title="{% translate 'Check now' %}"
+                                                    class="row-action">
+                                                {% lucide "rotate-cw" size=16 aria_hidden="true" %}
+                                            </button>
+                                            <button name="action"
+                                                    value="pause"
+                                                    aria-label="{% translate 'Pause polling' %}"
+                                                    title="{% translate 'Pause polling' %}"
+                                                    class="row-action">
+                                                {% lucide "pause" size=16 aria_hidden="true" %}
+                                            </button>
+                                        {% else %}
+                                            <button name="action"
+                                                    value="resume"
+                                                    aria-label="{% translate 'Resume polling' %}"
+                                                    title="{% translate 'Resume polling' %}"
+                                                    class="row-action">
+                                                {% lucide "play" size=16 aria_hidden="true" %}
+                                            </button>
+                                        {% endif %}
+                                    </form>
+                                    <a href="{{ row.link }}?dialog=subscription"
+                                       aria-label="{% translate 'Edit subscription' %}"
+                                       title="{% translate 'Edit subscription' %}"
+                                       class="row-action">
+                                        {% lucide "pencil" size=16 aria_hidden="true" %}
+                                    </a>
+                                    {% if row.feed.page_url %}
+                                        <a href="{{ row.feed.page_url }}"
+                                           target="_blank"
+                                           rel="noopener noreferrer"
+                                           aria-label="{% translate 'Open website' %}"
+                                           title="{% translate 'Open website' %}"
+                                           class="row-action">
+                                            {% lucide "external-link" size=16 aria_hidden="true" %}
+                                        </a>
+                                    {% endif %}
+                                    <a href="{{ row.link }}?dialog=unsubscribe"
+                                       aria-label="{% translate 'Unsubscribe' %}"
+                                       title="{% translate 'Unsubscribe' %}"
+                                       class="row-action hover:text-danger">
+                                        {% lucide "x" size=16 aria_hidden="true" %}
+                                    </a>
+                                </div>
+                            </li>
+                        {% endwith %}
+                    {% endfor %}
+                </ul>
+            {% elif not total %}
+                <p id="subscriptions-empty"
+                   class="rounded-control border border-dashed border-line p-8 text-muted">
+                    {% translate "Your collection starts with one good source." %}
+                    <a href="{% url 'add' %}" class="font-semibold text-link">{% translate "Add a source" %}</a>
+                </p>
+            {% endif %}
+        </div>
+        {% endpartialdef rows %}
     </div>
 {% endblock content %}
