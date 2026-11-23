@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-23 18:54+0000\n"
+"POT-Creation-Date: 2026-11-23 19:15+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -118,14 +118,14 @@ msgstr "Tag umbenennen"
 msgid "Delete tag"
 msgstr "Tag löschen"
 
-#: dialogs.py:120 templates/subscriptions.html:183
-#: templates/subscriptions.html:184
+#: dialogs.py:120 templates/subscriptions.html:188
+#: templates/subscriptions.html:189
 msgid "Edit subscription"
 msgstr "Abo bearbeiten"
 
 #: dialogs.py:148 templates/dialogs/subscription.html:63
-#: templates/dialogs/unsubscribe.html:12 templates/subscriptions.html:199
-#: templates/subscriptions.html:200
+#: templates/dialogs/unsubscribe.html:12 templates/subscriptions.html:204
+#: templates/subscriptions.html:205
 msgid "Unsubscribe"
 msgstr "Abo entfernen"
 
@@ -623,20 +623,20 @@ msgstr "%(title)s steht in der Queue."
 msgid "Added %(title)s to the inbox."
 msgstr "%(title)s liegt in der Inbox."
 
-#: subscriptions.py:149
+#: subscriptions.py:160
 msgid "Every active source was checked less than a minute ago."
 msgstr "Alle aktiven Quellen wurden vor weniger als einer Minute abgefragt."
 
-#: subscriptions.py:157
+#: subscriptions.py:168
 msgid "This source was checked less than a minute ago."
 msgstr "Diese Quelle wurde vor weniger als einer Minute abgefragt."
 
-#: subscriptions.py:174
+#: subscriptions.py:185
 #, python-format
 msgid "Choose an OPML file smaller than %(megabytes)d MB."
 msgstr "Wähle eine OPML-Datei kleiner als %(megabytes)d MB."
 
-#: subscriptions.py:179
+#: subscriptions.py:190
 #, python-format
 msgid ""
 "Import up to %(count)d unique sources at a time. Split larger lists into "
@@ -645,28 +645,28 @@ msgstr ""
 "Importiere bis zu %(count)d eindeutige Quellen auf einmal. Teile größere "
 "Listen in kleinere OPML-Dateien."
 
-#: subscriptions.py:183
+#: subscriptions.py:194
 msgid "This OPML file contains no feed URLs."
 msgstr "Diese OPML-Datei enthält keine Feed-URLs."
 
-#: subscriptions.py:185
+#: subscriptions.py:196
 msgid "This is not a valid OPML subscription list."
 msgstr "Das ist keine gültige OPML-Aboliste."
 
-#: subscriptions.py:215
+#: subscriptions.py:226
 msgid "This preview has expired. Choose the file again."
 msgstr "Diese Vorschau ist abgelaufen. Wähle die Datei noch einmal."
 
-#: subscriptions.py:255
+#: subscriptions.py:266
 #, python-format
 msgid "Choose a file smaller than %(megabytes)d MB."
 msgstr "Wähle eine Datei kleiner als %(megabytes)d MB."
 
-#: subscriptions.py:259
+#: subscriptions.py:270
 msgid "This file comes from a newer version of Sikio."
 msgstr "Diese Datei stammt aus einer neueren Version von Sikio."
 
-#: subscriptions.py:262
+#: subscriptions.py:273
 #, python-format
 msgid ""
 "This library is larger than one import takes: at most %(subscriptions)d "
@@ -675,11 +675,11 @@ msgstr ""
 "Diese Bibliothek ist größer, als ein Import fasst: höchstens "
 "%(subscriptions)d Abos und %(entries)d Einträge."
 
-#: subscriptions.py:266
+#: subscriptions.py:277
 msgid "This is not a Sikio library export."
 msgstr "Das ist kein Export einer Sikio-Bibliothek."
 
-#: subscriptions.py:288
+#: subscriptions.py:299
 msgid "An import of your library is already running."
 msgstr "Ein Import deiner Bibliothek läuft bereits."
 
@@ -941,8 +941,7 @@ msgstr "Hinzufügen"
 msgid "Lists"
 msgstr "Listen"
 
-#: templates/_sidebar.html:37 templates/member.html:45
-#: templates/subscriptions.html:8
+#: templates/_sidebar.html:37 templates/subscriptions.html:8
 msgid "Subscriptions"
 msgstr "Abos"
 
@@ -950,7 +949,12 @@ msgstr "Abos"
 msgid "Subscriptions shown"
 msgstr "Angezeigte Abos"
 
-#: templates/_sidebar.html:62
+#: templates/_sidebar.html:58 templates/_sidebar.html:59
+#: templates/member.html:45
+msgid "Manage subscriptions"
+msgstr "Abos verwalten"
+
+#: templates/_sidebar.html:69
 msgid "No subscription has new items."
 msgstr "Kein Abo hat neue Einträge."
 
@@ -960,7 +964,7 @@ msgstr "Quelltext"
 
 #: templates/add_source.html:8 templates/add_source.html:52
 #: templates/member.html:26 templates/member.html:27
-#: templates/subscriptions.html:213
+#: templates/subscriptions.html:218
 msgid "Add a source"
 msgstr "Quelle hinzufügen"
 
@@ -1207,7 +1211,7 @@ msgstr[0] "%(total)s Eintrag"
 msgstr[1] "%(total)s Einträge"
 
 #: templates/library.html:47 templates/library.html:48
-#: templates/subscriptions.html:192 templates/subscriptions.html:193
+#: templates/subscriptions.html:197 templates/subscriptions.html:198
 msgid "Open website"
 msgstr "Website öffnen"
 
@@ -1439,43 +1443,43 @@ msgstr[1] "%(count)s Quellen"
 msgid "Export OPML"
 msgstr "OPML exportieren"
 
-#: templates/subscriptions.html:45
+#: templates/subscriptions.html:47
 msgid "Check all"
 msgstr "Alle abfragen"
 
-#: templates/subscriptions.html:56
+#: templates/subscriptions.html:59
 msgid "Order"
 msgstr "Sortierung"
 
-#: templates/subscriptions.html:94 templates/subscriptions.html:95
+#: templates/subscriptions.html:96 templates/subscriptions.html:97
 msgid "Search subscriptions"
 msgstr "Abos durchsuchen"
 
-#: templates/subscriptions.html:105
+#: templates/subscriptions.html:107
 #, python-format
 msgid "%(shown)s of %(count)s source"
 msgid_plural "%(shown)s of %(count)s sources"
 msgstr[0] "%(shown)s von %(count)s Quelle"
 msgstr[1] "%(shown)s von %(count)s Quellen"
 
-#: templates/subscriptions.html:107
+#: templates/subscriptions.html:109
 #, python-format
 msgid "No subscription matches “%(q)s”."
 msgstr "Kein Abo passt zu „%(q)s“."
 
-#: templates/subscriptions.html:131
+#: templates/subscriptions.html:133
 msgid "Polling paused"
 msgstr "Abfrage pausiert"
 
-#: templates/subscriptions.html:133
+#: templates/subscriptions.html:135
 msgid "Checking…"
 msgstr "Wird abgefragt …"
 
-#: templates/subscriptions.html:135
+#: templates/subscriptions.html:137
 msgid "Active"
 msgstr "Aktiv"
 
-#: templates/subscriptions.html:140
+#: templates/subscriptions.html:142
 msgid ""
 "Google’s hub announces new videos as they appear. Sikio also checks once a "
 "day."
@@ -1483,34 +1487,34 @@ msgstr ""
 "Googles Hub kündigt neue Videos an, sobald sie erscheinen. Sikio prüft "
 "außerdem einmal am Tag."
 
-#: templates/subscriptions.html:141
+#: templates/subscriptions.html:143
 msgid "Live"
 msgstr "Live"
 
-#: templates/subscriptions.html:144
+#: templates/subscriptions.html:146
 msgid "Sikio asks for new videos at intervals."
 msgstr "Sikio fragt in Abständen nach neuen Videos."
 
-#: templates/subscriptions.html:144
+#: templates/subscriptions.html:146
 msgid "Polling"
 msgstr "Abfrage"
 
-#: templates/subscriptions.html:149
+#: templates/subscriptions.html:151
 msgid "Items already imported stay."
 msgstr "Bereits geladene Einträge bleiben erhalten."
 
-#: templates/subscriptions.html:160 templates/subscriptions.html:161
+#: templates/subscriptions.html:165 templates/subscriptions.html:166
 msgid "Check now"
 msgstr "Jetzt abfragen"
 
-#: templates/subscriptions.html:167 templates/subscriptions.html:168
+#: templates/subscriptions.html:172 templates/subscriptions.html:173
 msgid "Pause polling"
 msgstr "Abfrage pausieren"
 
-#: templates/subscriptions.html:175 templates/subscriptions.html:176
+#: templates/subscriptions.html:180 templates/subscriptions.html:181
 msgid "Resume polling"
 msgstr "Abfrage fortsetzen"
 
-#: templates/subscriptions.html:212
+#: templates/subscriptions.html:217
 msgid "Your collection starts with one good source."
 msgstr "Deine Sammlung beginnt mit einer guten Quelle."

@@ -129,7 +129,14 @@ class PageTest(SubscriptionsTestCase):
     def test_the_sidebar_and_the_menu_lead_here(self):
         content = self.client.get("/inbox/").content.decode()
         self.assertRegex(content, r'id="subscriptions-heading"[^>]*>\s*<a href="/subscriptions/"')
-        self.assertRegex(content, r'id="menu-subscriptions"\s+href="/subscriptions/"')
+        self.assertRegex(content, r'id="sidebar-subscriptions-edit"\s+href="/subscriptions/"')
+        self.assertRegex(content, r'aria-label="Manage subscriptions"')
+        # The menu offers it at every width.
+        self.assertRegex(
+            content,
+            r'id="menu-subscriptions"\s+href="/subscriptions/"\s+class="(?![^"]*lg:hidden)[^"]*">'
+            r"Manage subscriptions<",
+        )
 
     def test_the_page_loads_again_after_a_change_elsewhere(self):
         self.assertContains(self.client.get(PAGE), "data-live-reload")

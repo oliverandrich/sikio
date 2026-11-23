@@ -31,7 +31,7 @@
         </nav>
     {% endif %}
     <nav aria-labelledby="subscriptions-heading" class="flex flex-col gap-0.5">
-        <div class="flex items-center justify-between pb-1">
+        <div class="flex items-center pb-1">
             <h2 id="subscriptions-heading"
                 class="flex min-h-7 items-center px-2.5 text-meta font-semibold tracking-wider text-muted uppercase">
                 <a href="{% url 'subscriptions' %}" class="hover:text-ink">{% translate "Subscriptions" %}</a>
@@ -41,7 +41,7 @@
                   action="{% url 'library:subscriptions-shown' %}"
                   role="group"
                   aria-label="{% translate 'Subscriptions shown' %}"
-                  class="flex items-center rounded-full bg-line/60 p-0.5 text-meta font-medium">
+                  class="ml-auto flex items-center rounded-full bg-line/60 p-0.5 text-meta font-medium">
                 {% csrf_token %}
                 <input type="hidden" name="next" value="{{ list_url|default:request.get_full_path }}">
                 {% for value, label in sidebar.choices %}
@@ -53,6 +53,13 @@
                     </button>
                 {% endfor %}
             </form>
+            <a id="sidebar-subscriptions-edit"
+               href="{% url 'subscriptions' %}"
+               aria-label="{% translate 'Manage subscriptions' %}"
+               title="{% translate 'Manage subscriptions' %}"
+               class="ml-1 flex size-7 items-center justify-center rounded-control text-muted hover:bg-surface hover:text-ink">
+                {% lucide "pencil" size=16 aria_hidden="true" %}
+            </a>
         </div>
         {% for row in sidebar.subscriptions %}
             {% include "_sidebar_link.html" with link=row %}

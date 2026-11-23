@@ -262,6 +262,23 @@ class SubscriptionsBrowserTest(LibraryBrowserTestCase):
         expect(self.page.locator("#subscriptions li")).to_have_count(1)
         expect(self.page.locator("#subscriptions-q")).to_have_value("peertube")
 
+    def test_the_pencil_and_the_menu_lead_here_from_lg(self):
+        self.page.goto(self.url("/inbox/"))
+        pencil = self.page.locator("#sidebar-subscriptions-edit")
+        heading = self.page.locator("#subscriptions-heading").bounding_box()
+        box = pencil.bounding_box()
+        assert box and heading
+        # On the heading's line, inside the sidebar.
+        self.assertAlmostEqual(
+            box["y"] + box["height"] / 2, heading["y"] + heading["height"] / 2, delta=2
+        )
+        self.assertLessEqual(box["x"] + box["width"], 256)
+        self.page.click("#user-menu summary")
+        expect(self.page.locator("#menu-subscriptions")).to_be_visible()
+        self.page.keyboard.press("Escape")
+        pencil.click()
+        expect(self.page.locator("#page-content h1")).to_have_text("Your subscriptions")
+
     def test_pausing_elsewhere_shows_on_the_page(self):
         self.page.goto(self.url("/subscriptions/"))
         self.wait_for_stream(self.user.pk)
