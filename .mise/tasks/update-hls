@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#MISE description="Vendor an hls.js release from npm: mise run update-hls 1.7.4"
+set -euo pipefail
+
+cd "${MISE_PROJECT_ROOT:-$PWD}"
+
+version="${1:-}"
+# A concrete 1.x release: a dist-tag such as "latest" is unknown in VERSION.
+if ! [[ "$version" =~ ^1\.[0-9]+\.[0-9]+$ ]]; then
+    echo "Usage: mise run update-hls <version>, with a 1.x release such as 1.7.4." >&2
+    exit 64
+fi
+target=assets/vendor/hls.js
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+# The registry metadata names the tarball and the sha512 the download must match.
+curl -fsSL "https://registry.npmjs.org/hls.js/$version" -o "$tmp/meta.json"
+# A command substitution, not a process substitution, so set -e stops on a parse failure.
+dist="$(python3 -I -c 'import json, sys; d = json.load(open(sys.argv[1]))["dist"]; print(d["tarball"], d["integrity"])' "$tmp/meta.json")"
+read -r tarball integrity <<<"$dist"
+curl -fsSL "$tarball" -o "$tmp/hls.tgz"
+actual="sha512-$(openssl dgst -sha512 -binary "$tmp/hls.tgz" | base64 | tr -d '\n')"
+if [ "$actual" != "$integrity" ]; then
+    echo "Checksum mismatch for hls.js@$version: expected $integrity, got $actual" >&2
+    exit 1
+fi
+
+tar -xzf "$tmp/hls.tgz" -C "$tmp" package/dist/hls.min.mjs package/LICENSE
+mkdir -p "$target"
+# The source map is not vendored, so its reference would only cause a 404.
+grep -v '^//# sourceMappingURL=' "$tmp/package/dist/hls.min.mjs" >"$target/hls.min.mjs"
+cp "$tmp/package/LICENSE" "$target/LICENSE"
+printf '%s\n' "$version" >"$target/VERSION"
+
+echo "Vendored hls.js $version into $target."
