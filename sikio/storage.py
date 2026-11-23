@@ -16,6 +16,13 @@ class HashedStaticFilesStorage(ManifestStaticFilesStorage):
 
     support_js_module_import_aggregation = True
 
+    def __init__(self, *args, **kwargs):
+        # Django rewrites imports in *.js files only, and the modules are *.mjs.
+        # The stubs omit Django's private attribute.
+        _extension, module_imports = self._js_module_import_aggregation_patterns  # pyright: ignore[reportAttributeAccessIssue]
+        self.patterns = (*self.patterns, ("*.mjs", module_imports))
+        super().__init__(*args, **kwargs)
+
     def post_process(self, paths, *args, **options):
         yield from super().post_process(paths, *args, **options)
         # collectstatic passes dry_run as a keyword.
