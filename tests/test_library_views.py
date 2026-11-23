@@ -19,6 +19,7 @@ from sikio.models import (
     Tag,
     User,
 )
+from tests.feed_fixtures import described
 from tests.test_library import daily
 from tests.utils import feed_server, give_states
 
@@ -484,3 +485,15 @@ class ReadingTest(LibraryViewTestCase):
         self.assertTrue(content.lstrip().startswith('<section id="item-reading"'))
         self.assertIn('id="item-chapters"', content)
         self.assertNotIn('hx-trigger="load"', content)
+
+
+class VideoReadingTest(LibraryViewTestCase):
+    def test_a_video_without_a_description_loads_it_after_the_detail(self):
+        Feed.objects.filter(pk=self.feed.pk).update(kind=FeedKind.YOUTUBE)
+        Entry.objects.filter(pk=self.new.pk).update(video_id="abcdefghijk", description="")
+        content = self.get(f"/inbox/{self.new.pk}/").content.decode()
+        self.assertRegex(content, r'id="item-reading"\s+hx-get="[^"]+"[^>]*hx-trigger="load"')
+        with feed_server(lambda request: httpx2.Response(200, text=described("About the video."))):
+            part = self.get(f"/inbox/{self.new.pk}/?part=reading")
+        self.assertContains(part, "About the video.")
+        self.assertNotContains(part, 'hx-trigger="load"')

@@ -254,29 +254,46 @@ def _video_item(found: Found, video_id: str, *, short: bool) -> Item:
     if not any(entry.external_id == held for entry in found.feed.entries):
         oembed = _oembed(video_id)
         watch = _watch_url(video_id)
+        try:
+            seen = video_page(video_id)
+        except DiscoveryError:
+            seen = VideoPage()
         found.feed.entries.insert(
             0,
             ParsedEntry(
                 external_id=held,
                 title=str(oembed.get("title") or video_id)[:512],
                 description_format=DescriptionFormat.TEXT,
+                description=seen.description,
+                excerpt=excerpt(seen.description, DescriptionFormat.TEXT),
                 video_id=video_id,
                 page_url=watch,
                 image_url=http.resolve(str(oembed.get("thumbnail_url") or ""), watch) or "",
-                published_at=_published(watch),
+                published_at=seen.published_at,
                 short=short,
             ),
         )
     return Item(found, held)
 
 
-def _published(watch: str) -> datetime | None:
-    """The watch page's publishing time, at best; an undated entry beats an invented date."""
+@dataclass(frozen=True)
+class VideoPage:
+    """What a video's watch page states beyond oEmbed."""
+
+    # None without a stated date: an undated video beats an invented date.
+    published_at: datetime | None = None
+    # Plain text, as the video's description reads on YouTube.
+    description: str = ""
+
+
+def video_page(video_id: str) -> VideoPage:
+    """The watch page's publishing time and description. Raises DiscoveryError."""
+    found = _youtube_page(_watch_url(video_id))
     try:
-        stated = _youtube_page(watch).published
-        return datetime.fromisoformat(stated).astimezone(UTC) if stated else None
-    except DiscoveryError, ValueError:
-        return None
+        published = datetime.fromisoformat(found.published).astimezone(UTC)
+    except ValueError:
+        published = None
+    return VideoPage(published, found.description()[:MAX_NOTES])
 
 
 def _apple_item(found: Found, parts) -> Item:
@@ -1232,6 +1249,19 @@ class _Page(HTMLParser):
         except KeyError, TypeError:
             return ""
         return channel_id if isinstance(channel_id, str) else ""
+
+    def description(self) -> str:
+        """A watch page's video description from `ytInitialData`, or ""."""
+        try:
+            parts = self.data()["contents"]["twoColumnWatchNextResults"]["results"]["results"]
+            text = next(
+                part["videoSecondaryInfoRenderer"]["attributedDescription"]["content"]
+                for part in parts["contents"]
+                if "videoSecondaryInfoRenderer" in part
+            )
+        except KeyError, TypeError, StopIteration:
+            return ""
+        return text if isinstance(text, str) else ""
 
     def data(self) -> dict:
         """YouTube's `ytInitialData`, or {} when the page holds none or it does not parse."""

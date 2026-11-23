@@ -185,7 +185,7 @@ def library(
             raise Http404
         item, left = None, True
     if selected and request.GET.get("part") == "reading":
-        # The detail came without a chapters file; this request waits for its fetch.
+        # The detail came without a chapters file or description; this request waits for it.
         reading = {"detail": detail.read(selected, filters, fetch=True)}
         return render(request, "_detail.html#reading", context | reading)
     target = request.htmx.target or ""

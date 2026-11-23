@@ -11,7 +11,7 @@ from django.utils.translation import gettext_lazy as _
 
 from sikio import notes, pictures, playback, rows
 from sikio.face import Face, current
-from sikio.feeds import chapters
+from sikio.feeds import chapters, descriptions
 from sikio.library import Filters
 from sikio.models import NATIVE_VIDEO_KINDS, Entry, FeedKind, PlaybackStatus
 
@@ -36,7 +36,7 @@ class Detail(rows.Shown):
     current: int | None
     # The picture view's URL of the feed icon; empty when the source shows its initial.
     icon: str
-    # Its chapters file waits for its first fetch.
+    # Its chapters file or its video's description waits for its first fetch.
     pending: bool
 
     @cached_property
@@ -100,12 +100,13 @@ class Detail(rows.Shown):
 
 
 def read(entry: Entry, filters: Filters, *, fetch: bool = False) -> Detail:
-    """The detail of `entry`; with `fetch`, a chapters file that was never fetched loads first.
+    """The detail of `entry`; with `fetch`, a chapters file or a video's description loads first.
 
     Without it the detail is `pending` and loads its chapters and notes in a request of its own.
     """
     if fetch:
         chapters.load(entry)
+        descriptions.load(entry)
     found, text = chapters.of(entry, rows.length(entry))
     icons = pictures.source_icons(entry.feed)
     published = entry.published_at
@@ -116,7 +117,7 @@ def read(entry: Entry, filters: Filters, *, fetch: bool = False) -> Detail:
         current=_current(entry, found),
         notes=notes.render(text, entry.description_format),
         icon=pictures.url(icons) if icons else "",
-        pending=chapters.pending(entry),
+        pending=chapters.pending(entry) or descriptions.pending(entry),
     )
 
 

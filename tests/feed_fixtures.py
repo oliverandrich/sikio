@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Feed documents as publishers send them."""
 
+import json
 import re
 
 from sikio.feeds.parser import MEDIATHEK_PUBLIC
@@ -83,6 +84,17 @@ def youtube() -> str:
   </entry>
 </feed>
 """  # noqa: E501
+
+
+def described(text: str) -> str:
+    """A watch page whose `ytInitialData` holds the video's description, as YouTube writes it."""
+    secondary = {"videoSecondaryInfoRenderer": {"attributedDescription": {"content": text}}}
+    contents = [{"videoPrimaryInfoRenderer": {}}, secondary]
+    data = {
+        "contents": {"twoColumnWatchNextResults": {"results": {"results": {"contents": contents}}}}
+    }
+    script = f"<script>var ytInitialData = {json.dumps(data)};</script>"
+    return f"<!doctype html><html><body>{script}</body></html>"
 
 
 PEERTUBE_ORIGIN = "https://video.example.org"

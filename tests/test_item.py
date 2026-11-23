@@ -3,7 +3,8 @@ from django.test import SimpleTestCase, TestCase
 
 from sikio.feeds import discovery
 from sikio.feeds.discovery import DiscoveryError
-from tests.feed_fixtures import PODCAST_PAGE, PODCAST_SITE, podcast, youtube
+from sikio.models import DescriptionFormat
+from tests.feed_fixtures import PODCAST_PAGE, PODCAST_SITE, described, podcast, youtube
 from tests.test_feeds_discovery import (
     CHANNEL_FEED,
     CHANNEL_PAGE,
@@ -48,6 +49,14 @@ class YouTubeItemTest(TestCase):
         self.assertEqual(entry.image_url, "https://i.ytimg.example/older.jpg")
         assert entry.published_at
         self.assertEqual(entry.published_at.isoformat(), "2025-03-04T18:00:00+00:00")
+
+    def test_an_older_video_takes_its_description_from_its_page(self):
+        watch = described("What the older video is about.\n\n00:00 Start")
+        with serve(youtube_routes(**{WATCH: watch})):
+            entry = discovery.item(f"https://www.youtube.com/watch?v={OTHER_VIDEO}").entry
+        self.assertEqual(entry.description, "What the older video is about.\n\n00:00 Start")
+        self.assertEqual(entry.description_format, DescriptionFormat.TEXT)
+        self.assertEqual(entry.excerpt, "What the older video is about. 00:00 Start")
 
     def test_an_older_video_without_a_date_stays_undated(self):
         with serve(youtube_routes(**{WATCH: page("<title>Before you continue</title>")})):
