@@ -1107,3 +1107,10 @@ class DeadlineTest(TestCase):
         page_ = discovery._Page.read(page(alternate("https://example.org/feed.xml")).encode())
         with feed_server(handler), http.deadline(0.05), self.assertRaises(DiscoveryError):
             discovery._linked_feeds(page_, "https://example.org/show")
+
+
+class ExplainTest(SimpleTestCase):
+    def test_a_missing_or_unreadable_feed_names_every_kind(self):
+        for reason in ("not_found", "gone", "InvalidFeedError"):
+            with self.subTest(reason=reason):
+                self.assertIn("podcast, YouTube, PeerTube or Mediathek", discovery.explain(reason))

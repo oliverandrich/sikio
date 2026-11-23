@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-23 06:49+0000\n"
+"POT-Creation-Date: 2026-11-23 11:22+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -139,13 +139,13 @@ msgstr ""
 
 #: feeds/discovery.py:335
 msgid ""
-"No podcast or YouTube feed found. Try the show's RSS URL or the channel's "
-"URL."
+"No podcast, YouTube, PeerTube or Mediathek feed found. Try the show's RSS "
+"URL or the channel's URL."
 msgstr ""
-"Kein Podcast- oder YouTube-Feed gefunden. Versuche die RSS-URL der Sendung "
-"oder die URL des Kanals."
+"Kein Podcast-, YouTube-, PeerTube- oder Mediathek-Feed gefunden. Versuche "
+"die RSS-URL der Sendung oder die URL des Kanals."
 
-#: feeds/discovery.py:339
+#: feeds/discovery.py:340
 msgid ""
 "YouTube did not reveal this channel. Try its channel URL; private or "
 "unavailable videos cannot be resolved."
@@ -153,17 +153,20 @@ msgstr ""
 "YouTube hat diesen Kanal nicht preisgegeben. Versuche die Kanal-URL; private "
 "oder nicht verfügbare Videos lassen sich nicht auflösen."
 
-#: feeds/discovery.py:343
-msgid "This source is not a supported podcast or YouTube feed."
-msgstr "Diese Quelle ist kein unterstützter Podcast- oder YouTube-Feed."
+#: feeds/discovery.py:344
+msgid ""
+"This source is not a supported podcast, YouTube, PeerTube or Mediathek feed."
+msgstr ""
+"Diese Quelle ist kein unterstützter Podcast-, YouTube-, PeerTube- oder "
+"Mediathek-Feed."
 
-#: feeds/discovery.py:345
+#: feeds/discovery.py:346
 msgid "This page or feed is too large to import. Try a direct feed URL."
 msgstr ""
 "Diese Seite oder dieser Feed ist zu groß für den Import. Versuche eine "
 "direkte Feed-URL."
 
-#: feeds/discovery.py:347
+#: feeds/discovery.py:348
 msgid "Could not read this source. Please check the link or try again later."
 msgstr ""
 "Diese Quelle konnte nicht gelesen werden. Prüfe den Link oder versuche es "

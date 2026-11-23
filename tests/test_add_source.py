@@ -91,7 +91,7 @@ class LookupTest(AddSourceTestCase):
 
     def test_a_link_without_a_feed_names_why(self):
         page = self.look_up(SITE, {SITE: page_without_feeds()})
-        self.assertContains(page, "No podcast or YouTube feed found")
+        self.assertContains(page, "No podcast, YouTube, PeerTube or Mediathek feed found")
 
     def test_an_unsafe_address_is_refused(self):
         # The connection refuses private addresses; normalize() refuses other ports at once.

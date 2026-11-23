@@ -332,7 +332,8 @@ def explain(reason: str) -> str:
             )
         case "not_found" | "gone":
             return _(
-                "No podcast or YouTube feed found. Try the show's RSS URL or the channel's URL."
+                "No podcast, YouTube, PeerTube or Mediathek feed found. Try the show's RSS URL or "
+                "the channel's URL."
             )
         case "youtube_unavailable":
             return _(
@@ -340,7 +341,7 @@ def explain(reason: str) -> str:
                 "videos cannot be resolved."
             )
         case "InvalidFeedError":
-            return _("This source is not a supported podcast or YouTube feed.")
+            return _("This source is not a supported podcast, YouTube, PeerTube or Mediathek feed.")
         case "TooLargeError":
             return _("This page or feed is too large to import. Try a direct feed URL.")
         case _:

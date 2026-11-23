@@ -1,6 +1,7 @@
 # Using Sikio
 
-Sikio is a media library for podcasts and YouTube on one instance shared by a small group.
+Sikio is a media library for podcasts, YouTube, PeerTube and the Mediathek.
+One instance serves a small group.
 Members sign in with passkeys and join by invitation; see [Authentication](authentication.md).
 Browsers can install it as an app.
 
@@ -168,6 +169,6 @@ The account that claimed the instance is its administrator.
 There they manage accounts and the administrator role.
 They cannot delete their own account.
 They remove a feed or an item for everyone; a refresh does not bring a removed item back.
-They switch podcasts and YouTube on or off.
+They switch podcasts, YouTube, PeerTube and the Mediathek on or off.
 A platform that is off is not searched and takes no new subscriptions or saved items.
 Existing subscriptions keep receiving new items.

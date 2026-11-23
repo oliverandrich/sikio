@@ -3,17 +3,18 @@
 **Your time. Your queue.**
 
 *Sikio* is Swahili for "ear" ([word origin](https://en.wiktionary.org/wiki/sikio)).
-Sikio is a self-hosted media library for podcasts and YouTube.
+Sikio is a self-hosted media library for podcasts, YouTube, PeerTube and the Mediathek.
 You choose what enters your lists and mark what you have heard or watched.
 
 ## What it does
 
-- Subscribes to podcasts and YouTube channels.
+- Subscribes to podcasts, YouTube and PeerTube channels and Mediathek series.
   One field takes a feed, a website, a channel or video link, or a search term.
-- Searches Apple Podcasts and YouTube, without an API key.
+- Searches Apple Podcasts, YouTube, PeerTube and the Mediathek, without an API key.
 - Saves a single episode or video to the queue or the inbox without a subscription.
 - Keeps an inbox of new items, a queue in your own order, a history and favourites.
-- Plays podcasts in its own player and YouTube videos in their privacy-enhanced embed.
+- Plays podcasts, PeerTube videos and Mediathek programmes in its own player.
+  YouTube videos play in their privacy-enhanced embed.
   Playback continues while you browse, and each item keeps its position.
 - Follows every source through its public feed and downloads no audio or video.
   Google's hub announces new YouTube videos as they appear.
