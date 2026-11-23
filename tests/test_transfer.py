@@ -142,11 +142,18 @@ class ParseTest(TestCase):
             # The database refuses a duration of 0, which would fail the whole import later.
             (document(entries=[entry_record(duration=0)]), "invalid"),
             (document(subscriptions=[subscription_record(delivery="anywhere")]), "invalid"),
+            (document(locale=False), "invalid"),
         ):
             with self.subTest(reason=reason, start=content[:40]):
                 with self.assertRaises(transfer.TransferError) as raised:
                     transfer.parse(content)
                 self.assertEqual(raised.exception.reason, reason)
+
+    def test_null_locale_and_position_of_the_elixir_export_pass(self):
+        # Sikio's Elixir version writes null for no locale and for an entry never played.
+        parsed = transfer.parse(document(entries=[entry_record(position=None)], locale=None))
+        self.assertEqual(parsed.preferences.locale, "")
+        self.assertEqual(parsed.entries[0].position, 0.0)
 
     def test_too_many_subscriptions_or_entries_are_refused(self):
         with mock.patch.object(transfer, "MAX_ENTRIES", 1):

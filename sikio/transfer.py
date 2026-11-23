@@ -222,7 +222,8 @@ def _preferences(values: Any) -> Preferences:
         play_on=_flag(values["play_on"]),
         start_view=_choice(values["start_view"], StartView.values),
         start_tag=_text(values["start_tag"], MAX_LABEL, optional=True),
-        locale=_choice(values["locale"], LOCALES),
+        # Sikio's Elixir version writes null for no locale.
+        locale=_choice("" if values["locale"] is None else values["locale"], LOCALES),
     )
 
 
@@ -263,7 +264,8 @@ def _entry(values: Any) -> EntryRecord:
         page_url=_text(values["page_url"], URL_LENGTH, optional=True),
         title=_text(values["title"], MAX_LABEL, empty=True, optional=True),
         status=_choice(values["status"], PlaybackStatus.values),
-        position=_number(values["position"]),
+        # Sikio's Elixir version writes null for an entry never played.
+        position=_number(values["position"], optional=True) or 0.0,
         duration=_number(values["duration"], optional=True, positive=True),
         completed_at=datetime.fromisoformat(completed) if completed else None,
         queue=queue,
