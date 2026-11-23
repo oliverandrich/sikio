@@ -197,7 +197,7 @@
 .audio-face {
   display: grid; align-items: center; gap: 1rem .875rem;
   grid-template-columns: minmax(0, 1fr) auto auto auto minmax(0, 1fr);
-  grid-template-areas: "track track track track track" "speed back play forward fullscreen";
+  grid-template-areas: "track track track track track" "speed back play forward extras";
 }
 .audio-face :is(.audio-speed, .audio-seek):focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
 .audio-play {
@@ -221,11 +221,12 @@
   text-align: center; font-family: var(--font-sans);
 }
 .audio-back { grid-area: back; }
-.audio-fullscreen {
-  @apply round-button; grid-area: fullscreen; justify-self: end; width: 3rem; height: 3rem;
-  color: var(--color-ink);
-}
-.audio-fullscreen:hover { background: var(--color-ground); }
+/* A video's switch to sound only and its full-screen button. */
+.audio-extras { grid-area: extras; justify-self: end; display: flex; gap: .25rem; }
+.audio-extra { @apply round-button; width: 3rem; height: 3rem; color: var(--color-ink); }
+.audio-extra:not([aria-pressed="true"]):hover { background: var(--color-ground); }
+.audio-extra:disabled { opacity: .4; cursor: default; }
+.audio-extra[aria-pressed="true"] { background: var(--color-accent); color: var(--color-on-accent); }
 .audio-forward { grid-area: forward; }
 .audio-skip { @apply round-button; flex-direction: column; width: 3rem; height: 3rem; color: var(--color-ink); }
 .audio-skip:hover { background: var(--color-ground); }
@@ -281,7 +282,7 @@
   .audio-face {
     padding: .875rem 1rem; background: var(--color-ground); border-block: 1px solid var(--color-line);
   }
-  :is(.audio-skip, .audio-fullscreen):hover { background: var(--color-surface); }
+  :is(.audio-skip, .audio-extra:not([aria-pressed="true"])):hover { background: var(--color-surface); }
   .audio-speed { background: var(--color-surface); box-shadow: 0 0 0 1px var(--color-line); }
   @container (width >= 34rem) {
     .audio-face {
@@ -289,13 +290,13 @@
       grid-template-areas: "play track back forward speed";
       gap: .25rem 1.125rem;
     }
-    .audio-face:has(.audio-fullscreen) {
+    .audio-face:has(.audio-extras) {
       grid-template-columns: auto minmax(0, 1fr) auto auto auto auto;
-      grid-template-areas: "play track back forward speed fullscreen";
+      grid-template-areas: "play track back forward speed extras";
     }
     .audio-play { width: 3.5rem; height: 3.5rem; }
     .audio-play svg { width: 1.375rem; height: 1.375rem; }
-    :is(.audio-skip, .audio-fullscreen) { width: 2.75rem; height: 2.75rem; }
+    :is(.audio-skip, .audio-extra) { width: 2.75rem; height: 2.75rem; }
     .audio-speed { margin-left: .25rem; }
   }
 }
@@ -305,7 +306,7 @@
 :is(#player:not([data-place="compact"]), #player-slot) {
   @container (20rem <= width < 24rem) {
     .audio-face { column-gap: .25rem; }
-    :is(.audio-skip, .audio-fullscreen) { width: 2.75rem; height: 2.75rem; }
+    :is(.audio-skip, .audio-extra) { width: 2.75rem; height: 2.75rem; }
     .audio-speed { min-width: 3.25rem; padding: 0 .5rem; }
   }
   @container (width < 20rem) {
@@ -313,12 +314,12 @@
       grid-template-columns: auto auto auto auto; grid-template-areas: "track track track track" "speed back play forward";
       justify-content: space-between; gap: .75rem .25rem;
     }
-    .audio-face:has(.audio-fullscreen) {
+    .audio-face:has(.audio-extras) {
       grid-template-columns: repeat(5, auto);
-      grid-template-areas: "track track track track track" "speed back play forward fullscreen";
+      grid-template-areas: "track track track track track" "speed back play forward extras";
     }
     .audio-play { width: 3.25rem; height: 3.25rem; }
-    :is(.audio-skip, .audio-fullscreen) { width: 2.5rem; height: 2.5rem; }
+    :is(.audio-skip, .audio-extra) { width: 2.5rem; height: 2.5rem; }
     .audio-speed { min-width: 0; padding: 0 .5rem; }
   }
 }
@@ -349,14 +350,14 @@ body:has(#player[data-place="compact"]) :is(#app-header, #list-pane) {
 #player[data-place="compact"] .audio-face {
   grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "play track"; gap: .625rem;
 }
-#player[data-place="compact"] .audio-face:has(.audio-fullscreen) {
-  grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "play track fullscreen";
+#player[data-place="compact"] .audio-face:has(.audio-extras) {
+  grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: "play track extras";
 }
 #player[data-place="compact"] .player-video + .audio-face { margin-top: .5rem; }
 #player[data-place="compact"] .audio-play { width: 2.25rem; height: 2.25rem; box-shadow: none; }
 #player[data-place="compact"] .audio-play svg { width: .875rem; height: .875rem; }
 #player[data-place="compact"] :is(.audio-skip, .audio-speed) { display: none; }
-#player[data-place="compact"] .audio-fullscreen { width: 2.25rem; height: 2.25rem; }
+#player[data-place="compact"] .audio-extra { width: 2.25rem; height: 2.25rem; }
 #player[data-place="compact"] .audio-track { gap: .25rem; }
 #player[data-place="compact"] .audio-times { font-size: 10px; }
 

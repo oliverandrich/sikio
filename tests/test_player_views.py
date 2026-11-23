@@ -187,9 +187,13 @@ class NativeVideoTestCase(PlayerViewTestCase):
         Feed.objects.filter(pk=self.feed.pk).update(kind=kind)
         Entry.objects.filter(pk=self.one.pk).update(**{"media_url": "", **fields})
 
+    INSTANCE_AUDIO = "https://video.example.org/static/web-videos/abc-0.mp4"
+
     def instance(self, answer: httpx2.Response | None = None):
         playlists = [{"playlistUrl": self.PLAYLIST}]
-        found = answer or httpx2.Response(200, json={"streamingPlaylists": playlists})
+        files = [{"resolution": {"id": 0}, "fileUrl": self.INSTANCE_AUDIO}]
+        body = {"streamingPlaylists": playlists, "files": files}
+        found = answer or httpx2.Response(200, json=body)
         return feed_server(
             lambda request: found if str(request.url) == self.API else httpx2.Response(404)
         )
@@ -209,6 +213,12 @@ class MediathekVideoTest(NativeVideoTestCase):
         self.assertContains(page, "data-audio-fullscreen")
         self.assertNotContains(page, "<audio")
         self.assertNotContains(page, "<iframe")
+
+    def test_a_film_without_an_audio_file_offers_no_sound_only_and_no_views(self):
+        page = self.start()
+        self.assertNotContains(page, "data-audio-only")
+        self.assertNotContains(page, "data-audio-src")
+        self.assertNotContains(page, "data-views")
 
     def test_the_dock_names_hls_js_and_the_failure_text(self):
         page = self.start()
@@ -238,6 +248,26 @@ class PeerTubeVideoTest(NativeVideoTestCase):
             page = self.start()
         self.assertContains(page, f'data-src="{self.PLAYLIST}"')
         self.assertNotContains(page, "<audio")
+
+    def test_sound_only_plays_the_instances_audio_file_and_views_are_reported(self):
+        with self.instance():
+            page = self.start()
+        self.assertContains(page, f'data-audio-src="{self.INSTANCE_AUDIO}"')
+        self.assertContains(page, "data-audio-only")
+        self.assertContains(page, 'aria-pressed="false"')
+        self.assertContains(page, f'data-views="{self.API}/views"')
+
+    def test_without_an_audio_file_at_the_instance_the_feeds_one_plays(self):
+        answer = httpx2.Response(200, json={"streamingPlaylists": [{"playlistUrl": self.PLAYLIST}]})
+        with self.instance(answer):
+            page = self.start()
+        self.assertContains(page, f'data-audio-src="{self.AUDIO}"')
+
+    def test_the_cue_offers_sound_only_disabled(self):
+        page = self.client.get(f"/queue/{self.one.pk}/").content.decode()
+        button = re.search(r"<button[^>]*data-audio-only[^>]*>", page)
+        assert button is not None, "the cue has no sound-only button"
+        self.assertIn("disabled", button[0])
 
     def test_a_rejoined_dock_asks_the_instance_again(self):
         state = playback.start(self.alice, self.one.pk)

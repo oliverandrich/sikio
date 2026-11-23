@@ -4,7 +4,9 @@
     replaces the cue without a shift. `face` is a sikio.face.Face. In the dock
     assets/js/audio_face.mjs binds them to the audio element. `cue` is the detail when the face
     is its cue, before any audio loads; assets/js/audio_cue.mjs then starts the player at the
-    chosen place. A cue cannot seek without a length. `video` adds the full-screen button.
+    chosen place. A cue cannot seek without a length. `video` adds the full-screen button, and
+    `sound`, an audio-only file, the switch to sound only. The cue knows only the feed's file, so
+    the dock may show the switch when the instance names one the feed lacks.
 {% endcomment %}
 {% load l10n %}
 <div data-audio-face
@@ -74,13 +76,26 @@
             {% if cue %}disabled{% endif %}
             class="audio-speed">1×</button>
     {% if video %}
-        <button type="button"
-                data-audio-fullscreen
-                aria-label="{% translate 'Full screen' %}"
-                title="{% translate 'Full screen' %}"
-                {% if cue %}disabled{% endif %}
-                class="audio-fullscreen">
-            {% lucide "maximize" size=20 aria_hidden="true" %}
-        </button>
+        <div class="audio-extras">
+            {% if sound %}
+                <button type="button"
+                        data-audio-only
+                        aria-pressed="false"
+                        aria-label="{% translate 'Sound only' %}"
+                        title="{% translate 'Sound only' %}"
+                        {% if cue %}disabled{% endif %}
+                        class="audio-extra">
+                    {% lucide "headphones" size=20 aria_hidden="true" %}
+                </button>
+            {% endif %}
+            <button type="button"
+                    data-audio-fullscreen
+                    aria-label="{% translate 'Full screen' %}"
+                    title="{% translate 'Full screen' %}"
+                    {% if cue %}disabled{% endif %}
+                    class="audio-extra">
+                {% lucide "maximize" size=20 aria_hidden="true" %}
+            </button>
+        </div>
     {% endif %}
 </div>

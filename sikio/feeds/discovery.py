@@ -509,8 +509,7 @@ def _peertube_item(found: Found, video_id: str) -> Item:
 
 def _peertube_api_entry(origin: str, watch: str, video: dict) -> ParsedEntry:
     """An entry from the API's answer, with what the feed would state of it."""
-    # The audio-only file has resolution 0, as in the feed's renditions.
-    audio = next((url for height, url in _peertube_files(video) if height == 0), "")
+    audio = _audio_file(video)
     seconds = video.get("duration")
     return ParsedEntry(
         external_id=external_id(watch),
@@ -539,19 +538,49 @@ def _peertube_files(video: dict) -> list[tuple[int, str]]:
     )
 
 
-def peertube_stream(embed_url: str) -> str:
-    """The HLS playlist or video file the PeerTube API lists for an entry's embed.
+@dataclass(frozen=True)
+class Stream:
+    """A video file or HLS playlist for the <video>, an audio-only file and a views endpoint.
+
+    The last two are "" when there is none.
+    """
+
+    video: str
+    audio: str = ""
+    views: str = ""
+
+
+def _video_api(embed_url: str) -> tuple[str, str]:
+    """The origin and the API address of an embed's video.
+
+    Both are empty for an embed that is not HTTPS or names no video.
+    """
+    parts = urlsplit(embed_url)
+    video_id = parts.path.rstrip("/").rpartition("/")[2]
+    if parts.scheme != "https" or not parts.hostname or not video_id:
+        return "", ""
+    origin = f"{parts.scheme}://{parts.netloc}"
+    return origin, f"{origin}/api/v1/videos/{quote(video_id, safe='')}"
+
+
+def _audio_file(video: dict) -> str:
+    """The audio-only file, which has resolution 0 as in the feed's renditions; else ""."""
+    return next((url for height, url in _peertube_files(video) if height == 0), "")
+
+
+def peertube_stream(embed_url: str, audio: str = "") -> Stream:
+    """The HLS playlist or video file and the audio-only file the PeerTube API lists.
+
+    Without an audio-only file there, `audio`, the feed's one, serves for sound only.
 
     A feed lists HLS fragments only, which a browser cannot play as files. Nothing is stored,
     since the instance may move or transcode a video again. Raises DiscoveryError; its reason
     is "unavailable" for a failed request, a status other than 200 or an invalid body.
     """
-    parts = urlsplit(embed_url)
-    video_id = parts.path.rstrip("/").rpartition("/")[2]
-    if parts.scheme != "https" or not parts.hostname or not video_id:
+    origin, api = _video_api(embed_url)
+    if not api:
         raise DiscoveryError("not_found")
-    origin = f"{parts.scheme}://{parts.netloc}"
-    video = _json(f"{origin}/api/v1/videos/{quote(video_id, safe='')}")
+    video = _json(api)
     playlists = video.get("streamingPlaylists")
     urls = [
         each["playlistUrl"]
@@ -559,11 +588,16 @@ def peertube_stream(embed_url: str) -> str:
         if isinstance(each, dict) and isinstance(each.get("playlistUrl"), str)
     ]
     playlist = http.resolve(urls[0], origin) if urls else None
-    stream = playlist or _web_video(origin, video)
-    # The content security policy admits media from HTTPS only.
-    if not stream or urlsplit(stream).scheme != "https":
+    stream = playlist or _web_video(origin, video) or ""
+    if not _https(stream):
         raise DiscoveryError("not_found")
-    return stream
+    audio = http.resolve(_audio_file(video), origin) or audio
+    return Stream(stream, audio if _https(audio) else "", f"{api}/views")
+
+
+def _https(url: str) -> bool:
+    """Whether a media URL is HTTPS, the only scheme the content security policy admits."""
+    return urlsplit(url).scheme == "https"
 
 
 def _web_video(origin: str, video: dict) -> str | None:

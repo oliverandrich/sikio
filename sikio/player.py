@@ -26,7 +26,7 @@ from sikio.models import Entry, FeedKind, PlaybackState, PlaybackStatus, User
 from sikio.playback import EndedSessionError, StaleSessionError
 from sikio.face import Face
 from sikio.feeds import chapters, discovery, http
-from sikio.feeds.discovery import DiscoveryError
+from sikio.feeds.discovery import DiscoveryError, Stream
 from sikio.rows import known_length
 
 
@@ -53,8 +53,8 @@ class Dock:
     state: PlaybackState
     # A rejoined dock comes back paused, so its embed must not play by itself.
     paused: bool = False
-    # The video file or HLS playlist a <video> plays; see video().
-    video: str = ""
+    # What a <video> plays; see stream().
+    stream: Stream = Stream("")
 
     @property
     def entry(self) -> Entry:
@@ -113,18 +113,18 @@ class Dock:
         return Face(int(self.state.position), self.length, found)
 
 
-def video(entry: Entry) -> str:
-    """The video file or HLS playlist a <video> plays; empty for other entries.
+def stream(entry: Entry) -> Stream:
+    """What a <video> plays; an empty stream for entries without one.
 
     A PeerTube entry's stream comes from its instance's API on every call. Raises
     DiscoveryError.
     """
     if entry.feed.kind != FeedKind.PEERTUBE:
-        return entry.media_url if entry.native_video else ""
+        return Stream(entry.media_url if entry.native_video else "")
     if not entry.embed_url:
-        return ""
+        return Stream("")
     with http.deadline(STREAM_SECONDS):
-        return discovery.peertube_stream(entry.embed_url)
+        return discovery.peertube_stream(entry.embed_url, entry.audio_url)
 
 
 def _dock(
@@ -133,13 +133,13 @@ def _dock(
     *,
     notice: str = "",
     paused: bool = False,
-    stream: str | None = None,
+    found: Stream | None = None,
 ) -> HttpResponse:
-    """The dock of `state`; without `stream`, video() looks the entry's video up first."""
+    """The dock of `state`; without `found`, stream() looks the entry's video up first."""
     dock = None
     if state is not None:
         try:
-            dock = Dock(state, paused, video(state.entry) if stream is None else stream)
+            dock = Dock(state, paused, stream(state.entry) if found is None else found)
         except DiscoveryError:
             notice = _unreachable()
     context = {"dock": dock, "notice": notice, "stale": _interrupted()}
@@ -154,10 +154,10 @@ def _start(
     A start ends any other player's session of the entry. Raises Entry.DoesNotExist.
     """
     try:
-        stream = video(playback.reachable_entry(user, entry_id))
+        found = stream(playback.reachable_entry(user, entry_id))
     except DiscoveryError:
         return _dock(request, notice=_unreachable())
-    return _dock(request, playback.start(user, entry_id, position), stream=stream)
+    return _dock(request, playback.start(user, entry_id, position), found=found)
 
 
 @require_GET

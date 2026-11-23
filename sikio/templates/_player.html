@@ -33,7 +33,9 @@
                    data-youtube-unplayable="{% translate 'YouTube cannot play this video.' %}"
                    data-youtube-unavailable="{% translate 'The YouTube player did not load. Try again later.' %}"
                {% endif %}
-               {% if dock.video %}
+               {% if dock.stream.video %}
+                   {% if dock.stream.audio %}data-audio-src="{{ dock.stream.audio }}"{% endif %}
+                   {% if dock.stream.views %}data-views="{{ dock.stream.views }}"{% endif %}
                    data-hls="{% static 'vendor/hls.js/hls.min.mjs' %}"
                    data-video-failed="{% translate 'This video could not be loaded. The source may be unavailable. Try again later.' %}"
                {% endif %}
@@ -75,20 +77,20 @@
                             allowfullscreen
                             referrerpolicy="strict-origin-when-cross-origin"></iframe>
                 </div>
-            {% elif dock.video %}
+            {% elif dock.stream.video %}
                 {% comment %}
                     assets/js/video.mjs sets the source: a file or Safari's HLS directly, other
                     HLS through hls.js. Native controls show in full screen only; playsinline
                     keeps the video in the dock on iOS.
                 {% endcomment %}
                 <div data-player-video class="player-video">
-                    <video data-src="{{ dock.video }}"
+                    <video data-src="{{ dock.stream.video }}"
                            preload="metadata"
                            playsinline
                            poster="{{ dock.artwork }}"
                            aria-label="{{ entry.title }}"></video>
                 </div>
-                {% include "_audio_face.html" with face=dock.face video=True %}
+                {% include "_audio_face.html" with face=dock.face video=True sound=dock.stream.audio %}
             {% else %}
                 {% include "_audio_face.html" with face=dock.face %}
                 {% if entry.audio_file %}<audio src="{{ entry.audio_file }}" preload="metadata"></audio>{% endif %}

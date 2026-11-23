@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { cappedLevel, isPlaylist, playsHls, stream, toggleFullscreen } from "./video.mjs";
+import { SoundSwitch, cappedLevel, isPlaylist, playsHls, stream, toggleFullscreen } from "./video.mjs";
 
 const PLAYLIST = "https://video.example.org/static/streaming-playlists/hls/x/master.m3u8";
 const FILM = "https://media.example.org/film.mp4";
@@ -141,4 +141,110 @@ test("full screen enters, leaves, and falls back to iOS's own call", () => {
   // Before metadata iOS throws; the press does nothing.
   toggleFullscreen({ webkitEnterFullscreen: () => { throw new Error("InvalidStateError"); } }, {});
   assert.deepEqual(calls, ["enter", "exit", "ios"]);
+});
+
+// A media element stand-in with the properties the switch carries over.
+class FakeMedia extends EventTarget {
+  constructor({ readyState = 1, time = 0, paused = true } = {}) {
+    super();
+    Object.assign(this, { readyState, currentTime: time, paused, playbackRate: 1, defaultPlaybackRate: 1 });
+    Object.assign(this, { muted: false, duration: 60, src: "", calls: [], removed: false });
+  }
+  play() {
+    this.paused = false;
+    this.calls.push("play");
+    this.dispatchEvent(new Event("play"));
+    return Promise.resolve();
+  }
+  pause() {
+    this.paused = true;
+    this.calls.push("pause");
+    this.dispatchEvent(new Event("pause"));
+  }
+  after(element) {
+    this.calls.push(["after", element]);
+  }
+  removeAttribute(name) {
+    if (name === "src") this.src = "";
+  }
+  load() {
+    this.calls.push("load");
+  }
+  remove() {
+    this.removed = true;
+  }
+}
+
+const switchSetup = ({ video = new FakeMedia({ time: 42, paused: false }) } = {}) => {
+  const done = new AbortController();
+  const audio = new FakeMedia({ readyState: 0 });
+  const media = new SoundSwitch(video, "https://video.example.org/audio-0.mp4", done.signal, () => audio);
+  const events = [];
+  for (const name of ["play", "pause", "timeupdate"]) media.addEventListener(name, () => events.push(name));
+  return { video, audio, media, events, done };
+};
+
+test("the switch passes the video's state and events through", () => {
+  const { video, media, events } = switchSetup();
+  assert.equal(media.currentTime, 42);
+  media.currentTime = 10;
+  assert.equal(video.currentTime, 10);
+  video.dispatchEvent(new Event("timeupdate"));
+  assert.deepEqual(events, ["timeupdate"]);
+  assert.equal(media.sound, false);
+});
+
+test("sound only plays the audio file at the video's place, rate and state", () => {
+  const { video, audio, media, events } = switchSetup();
+  video.playbackRate = 1.5;
+  video.muted = true;
+  assert.equal(media.toggle(), true);
+  // The switch pauses the video without a pause of playback.
+  assert.deepEqual(events, ["play"]);
+  assert.equal(audio.src, "https://video.example.org/audio-0.mp4");
+  assert.deepEqual(video.calls.at(-1), ["after", audio]);
+  assert.deepEqual([audio.playbackRate, audio.defaultPlaybackRate, audio.muted], [1.5, 1.5, true]);
+  // Within the click, which iOS needs to play a new element; the place applies before metadata.
+  assert.equal(audio.currentTime, 42);
+  assert.equal(audio.paused, false);
+  audio.dispatchEvent(new Event("timeupdate"));
+  video.dispatchEvent(new Event("timeupdate"));
+  assert.deepEqual(events, ["play", "timeupdate"]);
+});
+
+test("a second switch before the audio loaded keeps the place and playback", () => {
+  const { video, media } = switchSetup();
+  media.toggle();
+  media.toggle();
+  assert.equal(video.currentTime, 42);
+  assert.equal(video.paused, false);
+});
+
+test("switching back drops the audio and resumes the loaded video at once", () => {
+  const { video, audio, media } = switchSetup();
+  media.toggle();
+  audio.dispatchEvent(new Event("loadedmetadata"));
+  audio.currentTime = 50;
+  assert.equal(media.toggle(), false);
+  assert.equal(audio.removed, true);
+  assert.equal(audio.src, "");
+  assert.equal(video.currentTime, 50);
+  assert.equal(video.paused, false);
+});
+
+test("a paused video switches to paused sound", () => {
+  const { audio, media } = switchSetup({ video: new FakeMedia({ time: 5 }) });
+  media.toggle();
+  assert.equal(audio.currentTime, 5);
+  assert.equal(audio.paused, true);
+});
+
+test("the end of the player drops the audio", () => {
+  const { audio, media, done, events } = switchSetup();
+  media.toggle();
+  events.length = 0;
+  done.abort();
+  assert.equal(audio.removed, true);
+  audio.dispatchEvent(new Event("timeupdate"));
+  assert.deepEqual(events, []);
 });

@@ -774,8 +774,11 @@ class PeerTubeStreamTest(SimpleTestCase):
     API = f"{PEERTUBE_ORIGIN}/api/v1/videos/{LONG_ID}"
 
     def stream(self, answer: object) -> str:
+        return self.both(answer).video
+
+    def both(self, answer: object, audio: str = "") -> discovery.Stream:
         with serve({self.API: answer}):
-            return discovery.peertube_stream(PEERTUBE_EMBED)
+            return discovery.peertube_stream(PEERTUBE_EMBED, audio)
 
     def files(self, *heights: int) -> list[dict]:
         return [
@@ -798,6 +801,26 @@ class PeerTubeStreamTest(SimpleTestCase):
     def test_without_a_file_up_to_1080p_names_the_smallest_taller_one(self):
         answer = video(files=self.files(0, 4320, 2160))
         self.assertEqual(self.stream(answer), f"{PEERTUBE_ORIGIN}/static/web-videos/2160.mp4")
+
+    def test_names_the_audio_only_file_for_sound_only(self):
+        answer = video(files=self.files(720, 0))
+        self.assertEqual(
+            self.both(answer),
+            discovery.Stream(
+                f"{PEERTUBE_ORIGIN}/static/web-videos/720.mp4",
+                f"{PEERTUBE_ORIGIN}/static/web-videos/0.mp4",
+                f"{self.API}/views",
+            ),
+        )
+
+    def test_without_an_audio_file_names_the_feeds_one_if_it_is_https(self):
+        answer = video(files=self.files(720))
+        feeds = f"{PEERTUBE_ORIGIN}/feed-0.m4a"
+        self.assertEqual(self.both(answer, feeds).audio, feeds)
+        # The content security policy admits media from HTTPS only.
+        self.assertEqual(self.both(answer, "http://video.example.org/0.m4a").audio, "")
+        plain = [{"resolution": {"id": 0}, "fileUrl": "http://video.example.org/0.mp4"}]
+        self.assertEqual(self.both(video(files=self.files(720) + plain)).audio, "")
 
     def test_an_unplayable_answer_raises(self):
         unsafe = [{"playlistUrl": "javascript:alert(1)"}]

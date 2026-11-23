@@ -336,13 +336,20 @@ After each `library-changed`, its own tab's too, the dock asks `GET /player/chec
 The answer is 204, or the dock with the notice that replaces the player; `playback.reachable()` decides.
 It covers every way an entry leaves: an unsubscribe, a removal, a deletion in the admin.
 A PeerTube or Mediathek entry plays in a `<video>` above the audio face; `Entry.native_video` names them.
-A Mediathek entry plays its `media_url`; for PeerTube, `player.video()` requests the instance's API on every dock render.
+A Mediathek entry plays its `media_url`; for PeerTube, `player.stream()` requests the instance's API on every dock render.
 `discovery.peertube_stream()` returns the HLS playlist, else the tallest file up to 1080p or the smallest taller one.
 It stores nothing. A start requests it before `playback.start()`, so an unreachable instance starts no session.
 The dock then shows a notice instead of the player.
 `assets/js/video.mjs` sets the source: a film or Safari's HLS directly, other HLS through hls.js.
 hls.js loads on first use by `import()`, without a worker, and caps its levels at 1080p.
 Native controls show in full screen only; `player_keys.mjs` then leaves the keys to them.
+`SoundSwitch` in `video.mjs` acts as the dock's media element and switches to the audio-only file and back.
+It carries position, rate, mute and play state.
+iOS keeps audio, not video, playing in the background.
+`discovery.peertube_stream()` takes that file from the API, else the entry's `audio_url` that `player.stream()` passes.
+The detail's cue shows the button by `audio_url` alone, so the dock may add it when only the API names a file.
+`assets/js/peertube_views.mjs` reports views at most every 10 seconds while playing.
+The reports carry no credentials and no referrer.
 Browser tests play VP9 files from `tests/fixtures/video`, since Playwright's Chromium has no H.264.
 A YouTube entry plays in the youtube-nocookie embed, with `origin` from `SITE_URL`.
 `assets/js/youtube.mjs` wraps the IFrame API in `YouTubeMedia`, which acts like a media element.

@@ -84,3 +84,135 @@ export function toggleFullscreen(video, doc = globalThis.document) {
     }
   }
 }
+
+// The media events the dock's code listens to.
+const EVENTS = [
+  "play",
+  "pause",
+  "ended",
+  "timeupdate",
+  "seeked",
+  "loadedmetadata",
+  "durationchange",
+  "ratechange",
+  "volumechange",
+  "error",
+];
+
+// The dock's video and, for sound only, an <audio> of its audio-only file, as one media element.
+// iOS keeps an audio element playing in the background, but not a video element. The video
+// keeps its stream while the audio plays, so switching back loads nothing new.
+export class SoundSwitch extends EventTarget {
+  #video;
+  #src;
+  #create;
+  #audio = null;
+  #forwarding = null;
+
+  constructor(video, src, signal, create = () => globalThis.document.createElement("audio")) {
+    super();
+    this.#video = video;
+    this.#src = src;
+    this.#create = create;
+    this.#forward(video);
+    signal.addEventListener("abort", () => {
+      this.#forwarding.abort();
+      this.#dropAudio();
+    });
+  }
+
+  get #current() {
+    return this.#audio ?? this.#video;
+  }
+
+  // Whether sound only is on.
+  get sound() {
+    return this.#audio !== null;
+  }
+
+  get currentTime() {
+    return this.#current.currentTime;
+  }
+  set currentTime(seconds) {
+    this.#current.currentTime = seconds;
+  }
+  get duration() {
+    return this.#current.duration;
+  }
+  get paused() {
+    return this.#current.paused;
+  }
+  get playbackRate() {
+    return this.#current.playbackRate;
+  }
+  set playbackRate(rate) {
+    this.#current.playbackRate = rate;
+  }
+  get defaultPlaybackRate() {
+    return this.#current.defaultPlaybackRate;
+  }
+  set defaultPlaybackRate(rate) {
+    this.#current.defaultPlaybackRate = rate;
+  }
+  get muted() {
+    return this.#current.muted;
+  }
+  set muted(value) {
+    this.#current.muted = value;
+  }
+  play() {
+    return this.#current.play();
+  }
+  pause() {
+    this.#current.pause();
+  }
+
+  // Switches between video and sound at the same place, rate, mute and play state. Returns
+  // whether sound only is on now.
+  toggle() {
+    const from = this.#current;
+    const { currentTime, playbackRate, muted } = from;
+    const playing = !from.paused;
+    // The pause of the switch is no pause of playback.
+    this.#forwarding.abort();
+    from.pause();
+    if (this.#audio) {
+      this.#dropAudio();
+    } else {
+      this.#audio = this.#create();
+      this.#audio.preload = "metadata";
+      this.#audio.src = this.#src;
+      // In the document, so tests and the browser's media tools find it.
+      this.#video.after(this.#audio);
+    }
+    const to = this.#current;
+    this.#forward(to);
+    // A new source resets the rate to the default one.
+    to.defaultPlaybackRate = playbackRate;
+    to.playbackRate = playbackRate;
+    to.muted = muted;
+    // Before metadata the place becomes the start position, which the element reports at once.
+    to.currentTime = currentTime;
+    // Within the click: iOS plays a new element only in a user gesture.
+    if (playing) to.play().catch(() => {});
+    return this.sound;
+  }
+
+  #forward(element) {
+    this.#forwarding = new AbortController();
+    const { signal } = this.#forwarding;
+    for (const name of EVENTS) {
+      element.addEventListener(name, () => this.dispatchEvent(new Event(name)), { signal });
+    }
+  }
+
+  // A detached audio element keeps loading and playing until it has no source.
+  #dropAudio() {
+    if (!this.#audio) return;
+    this.#audio.pause();
+    this.#audio.removeAttribute("src");
+    this.#audio.load();
+    this.#audio.remove();
+    this.#audio = null;
+  }
+}

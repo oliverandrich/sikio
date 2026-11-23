@@ -113,6 +113,9 @@ The player sits beside the item it plays, or in a corner, or as a capsule on a p
 - PeerTube videos and Mediathek programmes play as video above Sikio's own controls.
   Safari plays their streams itself; other browsers play them through hls.js, up to 1080p.
   **Full screen** or `x` shows the video full screen with the browser's controls.
+- **Sound only** plays a PeerTube video's audio-only file from the same place.
+  On iOS it keeps playing in the background.
+  The player reports views to the PeerTube instance, as PeerTube's own player does, without cookies.
 - An item counts as finished in its last minute, or at 90 % when it is under ten minutes long.
 - The position is saved every five seconds, after seeking, on pause and when the tab is hidden.
 - **Play on with the queue**, on by default, plays the next queued item when one ends.
@@ -168,7 +171,3 @@ They remove a feed or an item for everyone; a refresh does not bring a removed i
 They switch podcasts and YouTube on or off.
 A platform that is off is not searched and takes no new subscriptions or saved items.
 Existing subscriptions keep receiving new items.
-
-## What Sikio does not do yet
-
-PeerTube videos and Mediathek programmes have no sound-only mode yet.

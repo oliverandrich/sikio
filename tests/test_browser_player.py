@@ -42,6 +42,19 @@ def write_silence(path: Path) -> None:
 write_silence(Path(MEDIA) / "silence.wav")
 
 
+def byte_range(content: bytes, asked: str) -> tuple[int, dict[str, str], bytes]:
+    """The status, headers and body of an answer to a Range header, or to none."""
+    start, end = 0, len(content) - 1
+    partial = asked.startswith("bytes=")
+    if partial:
+        first, _, last = asked.removeprefix("bytes=").partition("-")
+        start, end = int(first or 0), min(int(last or end), end)
+    headers = {"Accept-Ranges": "bytes"}
+    if partial:
+        headers["Content-Range"] = f"bytes {start}-{end}/{len(content)}"
+    return (206 if partial else 200), headers, content[start : end + 1]
+
+
 class RangeHandler(ASGIStaticFilesHandler):
     """Answers byte ranges for media files, which Chromium needs to seek.
 
@@ -53,18 +66,10 @@ class RangeHandler(ASGIStaticFilesHandler):
         if not request.path.endswith(".wav") or not isinstance(response, StreamingHttpResponse):
             return response
         content = b"".join(cast(Iterable[bytes], response.streaming_content))
-        start, end = 0, len(content) - 1
-        asked = request.headers.get("Range", "")
-        partial = asked.startswith("bytes=")
-        if partial:
-            first, _, last = asked.removeprefix("bytes=").partition("-")
-            start, end = int(first or 0), min(int(last or end), end)
-        ranged = HttpResponse(
-            content[start : end + 1], status=206 if partial else 200, content_type="audio/wav"
-        )
-        ranged["Accept-Ranges"] = "bytes"
-        if partial:
-            ranged["Content-Range"] = f"bytes {start}-{end}/{len(content)}"
+        status, headers, body = byte_range(content, request.headers.get("Range", ""))
+        ranged = HttpResponse(body, status=status, content_type="audio/wav")
+        for name, value in headers.items():
+            ranged[name] = value
         return ranged
 
 
@@ -526,11 +531,28 @@ class NativeVideoBrowserTest(PlayerBrowserTestCase):
     API = "https://video.example.org/api/v1/videos/abc"
     PLAYLIST = "https://video.example.org/hls/media.m3u8"
     FILM = "https://media.example.org/film.mp4"
+    SOUND = "https://video.example.org/static/web-videos/abc-0.wav"
 
     def setUp(self):
         super().setUp()
         self.page.route("https://video.example.org/hls/**", self.fixture)
         self.page.route(self.FILM, self.fixture)
+        self.page.route(self.SOUND, self.sound)
+        self.views: list[dict] = []
+        self.page.route(f"{self.API}/views", self.count_view)
+
+    def sound(self, route) -> None:
+        """The silent WAV file in byte ranges, which Chromium needs to seek."""
+        content = (Path(MEDIA) / "silence.wav").read_bytes()
+        status, headers, body = byte_range(content, route.request.headers.get("range", ""))
+        route.fulfill(status=status, headers={**headers, "Content-Type": "audio/wav"}, body=body)
+
+    def count_view(self, route) -> None:
+        request = route.request
+        self.views.append(
+            {"body": request.post_data_json, "credentials": "cookie" in request.headers}
+        )
+        route.fulfill(status=204)
 
     def fixture(self, route) -> None:
         name = route.request.url.split(".org/", 1)[1]
@@ -542,7 +564,8 @@ class NativeVideoBrowserTest(PlayerBrowserTestCase):
 
     def instance(self):
         playlists = [{"playlistUrl": self.PLAYLIST}]
-        answer = httpx2.Response(200, json={"streamingPlaylists": playlists})
+        files = [{"resolution": {"id": 0}, "fileUrl": self.SOUND}]
+        answer = httpx2.Response(200, json={"streamingPlaylists": playlists, "files": files})
         return feed_server(
             lambda request: answer if str(request.url) == self.API else httpx2.Response(404)
         )
@@ -569,6 +592,61 @@ class NativeVideoBrowserTest(PlayerBrowserTestCase):
         # From the start it would take 2.4 s of playback to get there.
         self.eventually(lambda: self.video("video => video.currentTime") > 2.4, seconds=1.5)
 
+    def test_sound_only_plays_on_at_the_same_place_and_speed_and_back(self):
+        self.as_kind(FeedKind.PEERTUBE, embed_url=self.EMBED)
+        with self.instance():
+            self.play(self.one)
+        self.eventually(lambda: self.video("video => video.currentTime") > 2)
+        self.page.locator("#player [data-audio-speed]").click()
+        rate = self.video("video => video.playbackRate")
+        self.assertNotEqual(rate, 1)
+        sound_only = self.page.locator("#player [data-audio-only]")
+        at = self.video("video => video.currentTime")
+        sound_only.click()
+        expect(sound_only).to_have_attribute("aria-pressed", "true")
+        expect(self.page.locator("#player [data-audio-fullscreen]")).to_be_disabled()
+        audio = self.page.locator("#player audio")
+        self.eventually(lambda: audio.evaluate("audio => audio.currentSrc") == self.SOUND)
+        self.eventually(lambda: audio.evaluate("audio => !audio.paused"))
+        # The audio starts where the video was, not at its own start.
+        self.assertGreater(audio.evaluate("audio => audio.currentTime"), at - 0.2)
+        self.assertEqual(audio.evaluate("audio => audio.playbackRate"), rate)
+        self.assertTrue(self.video("video => video.paused"))
+        expect(self.page.locator("#player[data-playing]")).to_be_attached()
+        sound_only.click()
+        expect(audio).not_to_be_attached()
+        expect(sound_only).to_have_attribute("aria-pressed", "false")
+        self.eventually(lambda: self.video("video => !video.paused"))
+
+    def test_another_start_saves_the_place_of_the_sound(self):
+        self.as_kind(FeedKind.PEERTUBE, embed_url=self.EMBED)
+        with self.instance():
+            self.play(self.one)
+        self.eventually(lambda: self.video("video => video.currentTime") > 0.5)
+        self.page.locator("#player [data-audio-only]").click()
+        audio = self.page.locator("#player audio")
+        self.eventually(lambda: audio.evaluate("audio => !audio.paused"))
+        audio.evaluate("audio => { audio.currentTime = 2.5 }")
+        self.pause()
+        self.eventually(lambda: self.stored(self.one).position >= 2.4)
+        Entry.objects.filter(pk=self.two.pk).update(embed_url=self.EMBED)
+        self.page.locator(f"#play-{self.two.pk}").click()
+        with self.instance():
+            self.page.locator("#start-playback").click()
+            expect(self.page.locator("#player")).to_contain_text("Episode two")
+        # The close sample of the replaced dock must not carry the video's place of the switch.
+        self.eventually(lambda: self.stored(self.one).session_id is None)
+        self.assertGreaterEqual(self.stored(self.one).position, 2.4)
+
+    def test_a_playing_peertube_video_reports_views_without_credentials(self):
+        self.as_kind(FeedKind.PEERTUBE, embed_url=self.EMBED)
+        with self.instance():
+            self.play(self.one)
+        self.eventually(lambda: bool(self.views))
+        view = self.views[0]
+        self.assertFalse(view["credentials"])
+        self.assertEqual(set(view["body"]), {"currentTime", "sessionId"})
+
     def test_the_dock_shows_the_video_above_sikios_controls(self):
         self.as_kind(FeedKind.MEDIATHEK, media_url=self.FILM)
         self.page.goto(self.url(f"/queue/{self.one.pk}/"))
@@ -590,7 +668,7 @@ class NativeVideoBrowserTest(PlayerBrowserTestCase):
         self.assertAlmostEqual(video["width"] / video["height"], 16 / 9, delta=0.05)
         play, button = (
             self.box("#player .audio-play"),
-            self.box("#player .audio-fullscreen"),
+            self.box("#player [data-audio-fullscreen]"),
         )
         self.assertGreater(play["y"], video["y"] + video["height"])
         self.assertAlmostEqual(

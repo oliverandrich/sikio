@@ -146,7 +146,7 @@
                                 <img src="{{ detail.artwork }}" alt="">
                             </button>
                         {% endif %}
-                        {% include "_audio_face.html" with face=detail.cue cue=detail video=detail.entry.native_video %}
+                        {% include "_audio_face.html" with face=detail.cue cue=detail video=detail.entry.native_video sound=detail.entry.audio_url %}
                     {% else %}
                         <button id="start-playback"
                                 type="button"

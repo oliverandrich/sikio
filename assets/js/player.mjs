@@ -8,7 +8,8 @@ import { markChapter } from "./chapters.mjs";
 import { chapterTarget, playerKey } from "./player_keys.mjs";
 import { csrfToken } from "./csrf.mjs";
 import { announce } from "./media_session.mjs";
-import { stream, toggleFullscreen } from "./video.mjs";
+import { createViews, postView } from "./peertube_views.mjs";
+import { SoundSwitch, stream, toggleFullscreen } from "./video.mjs";
 import { YouTubeMedia, connect } from "./youtube.mjs";
 import { createReporter } from "./reporter.mjs";
 
@@ -73,8 +74,8 @@ const dockAjax = (method, url, values = {}) =>
 let current = null;
 
 export function mountPlayer(player) {
-  // A podcast plays in an <audio>, a PeerTube or Mediathek video in a <video>, a YouTube video
-  // in an embed that YouTubeMedia wraps.
+  // A podcast plays in an <audio>, a PeerTube or Mediathek video in a <video> that SoundSwitch
+  // wraps, a YouTube video in an embed that YouTubeMedia wraps.
   const audio = player.querySelector("audio");
   const video = player.querySelector("video");
   const embed = player.querySelector("iframe");
@@ -84,8 +85,9 @@ export function mountPlayer(player) {
   const done = new AbortController();
   const { signal } = done;
   const youtube = embed ? new YouTubeMedia(position, signal) : null;
-  const element = audio ?? video;
-  const media = element ?? youtube;
+  const sounds = video ? new SoundSwitch(video, player.dataset.audioSrc, signal) : null;
+  const native = audio ?? sounds;
+  const media = native ?? youtube;
   const ids = { entry: player.dataset.entry, session: player.dataset.session };
   const notice = player.querySelector("[data-player-notice]");
   const say = (text) => {
@@ -180,12 +182,12 @@ export function mountPlayer(player) {
   const face = player.querySelector("[data-audio-face]");
   if (face) bindFace(media, face, length, signal);
   // An embed has a Media Session of its own, which this page cannot reach.
-  if (element) announce(element, player.dataset, length, signal);
+  if (native) announce(native, player.dataset, length, signal);
   if (youtube) connect(embed, youtube, player.dataset, say, signal);
   let stopStream = () => {};
   if (video) {
     const failed = () => say(player.dataset.videoFailed);
-    on(video, "error", failed);
+    on(media, "error", failed);
     stopStream = stream(video, video.dataset.src, {
       Hls: async () => (await import(player.dataset.hls)).default,
       failed,
@@ -196,7 +198,21 @@ export function mountPlayer(player) {
     on(document, "fullscreenchange", () => {
       video.controls = document.fullscreenElement === video;
     });
-    on(player.querySelector("[data-audio-fullscreen]"), "click", () => toggleFullscreen(video));
+    const fullscreen = player.querySelector("[data-audio-fullscreen]");
+    on(fullscreen, "click", () => toggleFullscreen(video));
+    const soundOnly = player.querySelector("[data-audio-only]");
+    if (soundOnly) {
+      on(soundOnly, "click", () => {
+        const sound = sounds.toggle();
+        soundOnly.setAttribute("aria-pressed", String(sound));
+        fullscreen.disabled = sound;
+      });
+    }
+  }
+  if (player.dataset.views) {
+    const views = createViews({ send: postView(player.dataset.views) });
+    on(media, "timeupdate", () => media.paused || views.playing(media.currentTime));
+    on(media, "seeked", () => views.sought());
   }
 
   const play = () => media.play().catch(() => {});
@@ -207,7 +223,7 @@ export function mountPlayer(player) {
   // The embed plays by its own URL, which starts at the rendered position; a newer beacon's
   // position waits as a seek until the player is ready.
   media.currentTime = position;
-  if (element && !("paused" in player.dataset)) play();
+  if (native && !("paused" in player.dataset)) play();
 
   current = {
     entry: ids.entry,
@@ -230,8 +246,9 @@ export function mountPlayer(player) {
       } else if (name === "mute") {
         media.muted = !media.muted;
       } else if (name === "fullscreen") {
-        if (video) toggleFullscreen(video);
-        else embed?.requestFullscreen?.().catch(() => {});
+        if (!video) embed?.requestFullscreen?.().catch(() => {});
+        // Sound only shows no picture to fill the screen with.
+        else if (!sounds.sound) toggleFullscreen(video);
       }
     },
     // After a change of the library: the answer replaces the player when its entry left it.
@@ -247,10 +264,12 @@ export function mountPlayer(player) {
     },
     // A new start replaced the dock: the old session ends with its last sample.
     unmount() {
+      // Read before the abort, which drops the audio of sound only and leaves the video's place.
+      const last = finished ? null : reporter.last();
       done.abort();
       media.pause();
       stopStream();
-      if (!finished) post(player.dataset.close, reporter.last()).catch(() => {});
+      if (!finished) post(player.dataset.close, last).catch(() => {});
     },
   };
 }
