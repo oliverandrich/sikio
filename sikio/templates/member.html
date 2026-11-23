@@ -18,40 +18,47 @@
                     <span class="text-2xl leading-none font-bold tracking-tight lg:text-[30px]">sikio<span aria-hidden="true"
       class="ml-[0.12em] inline-block size-[0.28em] rounded-full bg-signal align-baseline ring-[0.1em] ring-signal/25"></span></span>
                 </a>
-                <details id="user-menu" class="relative shrink-0">
-                    <summary aria-label="{{ user.username }}"
-                             title="{{ user.username }}"
-                             class="flex size-11 cursor-pointer list-none items-center justify-center rounded-control text-muted hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-accent lg:size-7">
-                        {% lucide "settings" size=18 aria_hidden="true" %}
-                    </summary>
-                    <nav aria-label="{% translate 'Your account' %}"
-                         class="absolute top-full right-0 z-40 mt-2 w-56 rounded-control border border-line bg-surface p-1 shadow-lg">
-                        <p class="mb-1 truncate border-b border-line px-3 pt-2 pb-2.5 text-label font-semibold">{{ user.username }}</p>
-                        <a id="menu-settings"
-                           href="{% url 'settings' %}"
-                           class="block rounded-control px-3 py-2 hover:bg-ground">{% translate "Settings" %}</a>
-                        <a id="menu-subscriptions"
-                           href="{% url 'subscriptions' %}"
-                           class="block rounded-control px-3 py-2 hover:bg-ground lg:hidden">{% translate "Subscriptions" %}</a>
-                        <a id="menu-add"
-                           href="{% url 'add' %}"
-                           class="block rounded-control px-3 py-2 hover:bg-ground lg:hidden">{% translate "Add a source" %}</a>
-                        <button id="show-shortcuts"
-                                type="button"
-                                command="show-modal"
-                                commandfor="shortcuts"
-                                class="block w-full rounded-control px-3 py-2 text-left hover:bg-ground">
-                            {% translate "Keyboard shortcuts" %}
-                        </button>
-                        {% include "_source_link.html" with id="menu-source" class="block rounded-control px-3 py-2 hover:bg-ground lg:hidden" %}
-                        <form method="post" action="{% url 'ithibati:logout' %}" hx-boost="false">
-                            {% csrf_token %}
-                            <button class="block w-full rounded-control px-3 py-2 text-left text-danger hover:bg-danger-surface">
-                                {% translate "Sign out" %}
+                <div class="flex items-center gap-1">
+                    {# From lg the sidebar's button leads there. #}
+                    <a id="masthead-add"
+                       href="{% url 'add' %}"
+                       aria-label="{% translate 'Add a source' %}"
+                       title="{% translate 'Add a source' %}"
+                       class="flex size-11 items-center justify-center rounded-control text-muted hover:text-ink lg:hidden">
+                        {% lucide "plus" size=20 aria_hidden="true" %}
+                    </a>
+                    <details id="user-menu" class="relative shrink-0">
+                        <summary aria-label="{{ user.username }}"
+                                 title="{{ user.username }}"
+                                 class="flex size-11 cursor-pointer list-none items-center justify-center rounded-control text-muted hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-accent lg:size-7">
+                            {% lucide "settings" size=18 aria_hidden="true" %}
+                        </summary>
+                        <nav aria-label="{% translate 'Your account' %}"
+                             class="absolute top-full right-0 z-40 mt-2 w-56 rounded-control border border-line bg-surface p-1 shadow-lg">
+                            <p class="mb-1 truncate border-b border-line px-3 pt-2 pb-2.5 text-label font-semibold">{{ user.username }}</p>
+                            <a id="menu-settings"
+                               href="{% url 'settings' %}"
+                               class="block rounded-control px-3 py-2 hover:bg-ground">{% translate "Settings" %}</a>
+                            <a id="menu-subscriptions"
+                               href="{% url 'subscriptions' %}"
+                               class="block rounded-control px-3 py-2 hover:bg-ground lg:hidden">{% translate "Subscriptions" %}</a>
+                            <button id="show-shortcuts"
+                                    type="button"
+                                    command="show-modal"
+                                    commandfor="shortcuts"
+                                    class="block w-full rounded-control px-3 py-2 text-left hover:bg-ground">
+                                {% translate "Keyboard shortcuts" %}
                             </button>
-                        </form>
-                    </nav>
-                </details>
+                            {% include "_source_link.html" with id="menu-source" class="block rounded-control px-3 py-2 hover:bg-ground lg:hidden" %}
+                            <form method="post" action="{% url 'ithibati:logout' %}" hx-boost="false">
+                                {% csrf_token %}
+                                <button class="block w-full rounded-control px-3 py-2 text-left text-danger hover:bg-danger-surface">
+                                    {% translate "Sign out" %}
+                                </button>
+                            </form>
+                        </nav>
+                    </details>
+                </div>
             </div>
             {# The places page shows the sidebar in its content, so its ids stay unique. #}
             {% if not places %}

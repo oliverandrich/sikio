@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-23 11:22+0000\n"
+"POT-Creation-Date: 2026-11-23 18:42+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -228,7 +228,7 @@ msgstr "am Ende der Queue"
 msgid "The archive, unheard"
 msgstr "ungehört im Archiv"
 
-#: forms.py:92 templates/_sidebar.html:18
+#: forms.py:92 templates/_sidebar.html:26
 msgid "Tags"
 msgstr "Tags"
 
@@ -875,7 +875,7 @@ msgstr ""
 msgid "Close player"
 msgstr "Player schließen"
 
-#: templates/_shortcuts.html:7 templates/member.html:45
+#: templates/_shortcuts.html:7 templates/member.html:51
 msgid "Keyboard shortcuts"
 msgstr "Tastenkürzel"
 
@@ -883,7 +883,7 @@ msgstr "Tastenkürzel"
 msgid "Close"
 msgstr "Schließen"
 
-#: templates/_shortcuts.html:16 templates/member.html:87
+#: templates/_shortcuts.html:16 templates/member.html:94
 #: templates/places.html:8 templates/places.html:14
 msgid "Library"
 msgstr "Bibliothek"
@@ -933,32 +933,36 @@ msgstr "Vollbild, bei einem Video"
 msgid "Esc closes the search or this overview."
 msgstr "Esc schließt die Suche oder diese Übersicht."
 
-#: templates/_sidebar.html:9
+#: templates/_sidebar.html:15
+msgid "Add"
+msgstr "Hinzufügen"
+
+#: templates/_sidebar.html:17
 msgid "Lists"
 msgstr "Listen"
 
-#: templates/_sidebar.html:29 templates/member.html:36
+#: templates/_sidebar.html:37 templates/member.html:45
 #: templates/subscriptions.html:8
 msgid "Subscriptions"
 msgstr "Abos"
 
-#: templates/_sidebar.html:33 templates/_sidebar.html:34
-#: templates/add_source.html:8 templates/add_source.html:52
-#: templates/member.html:39 templates/subscriptions.html:174
-msgid "Add a source"
-msgstr "Quelle hinzufügen"
-
-#: templates/_sidebar.html:42
+#: templates/_sidebar.html:43
 msgid "Subscriptions shown"
 msgstr "Angezeigte Abos"
 
-#: templates/_sidebar.html:61
+#: templates/_sidebar.html:62
 msgid "No subscription has new items."
 msgstr "Kein Abo hat neue Einträge."
 
 #: templates/_source_link.html:7
 msgid "Source code"
 msgstr "Quelltext"
+
+#: templates/add_source.html:8 templates/add_source.html:52
+#: templates/member.html:26 templates/member.html:27
+#: templates/subscriptions.html:174
+msgid "Add a source"
+msgstr "Quelle hinzufügen"
 
 #: templates/add_source.html:28
 msgid "To the inbox"
@@ -1307,24 +1311,24 @@ msgstr "Wird importiert … Das Ergebnis erscheint hier."
 msgid "Sikio home"
 msgstr "Sikio Startseite"
 
-#: templates/member.html:28
+#: templates/member.html:37
 msgid "Your account"
 msgstr "Dein Konto"
 
-#: templates/member.html:33 templates/settings.html:8
+#: templates/member.html:42 templates/settings.html:8
 #: templates/settings.html:12
 msgid "Settings"
 msgstr "Einstellungen"
 
-#: templates/member.html:51
+#: templates/member.html:57
 msgid "Sign out"
 msgstr "Abmelden"
 
-#: templates/member.html:64
+#: templates/member.html:71
 msgid "Sikio is free and open source software under the AGPL-3.0."
 msgstr "Sikio ist freie Open-Source-Software unter der AGPL-3.0."
 
-#: templates/member.html:70
+#: templates/member.html:77
 msgid "Main navigation"
 msgstr "Hauptnavigation"
 

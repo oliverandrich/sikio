@@ -6,6 +6,14 @@
 <div id="sidebar"
      {% if oob %}hx-swap-oob="true"{% endif %}
      class="{% if places %}flex{% else %}hidden lg:-mx-3 lg:flex lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-3 lg:py-1{% endif %} flex-col gap-5">
+    {# Below lg the masthead's icon leads there. #}
+    <a id="sidebar-add"
+       href="{% url 'add' %}"
+       {% if request.resolver_match.url_name == "add" %}aria-current="page"{% endif %}
+       class="hidden min-h-9 items-center justify-center gap-2 rounded-control border border-edge bg-surface text-label font-semibold text-ink hover:bg-ground aria-[current=page]:bg-selection lg:flex">
+        {% lucide "plus" size=16 aria_hidden="true" %}
+        {% translate "Add" %}
+    </a>
     <nav aria-label="{% translate 'Lists' %}" class="flex flex-col gap-0.5">
         {% for view in sidebar.views %}
             {% include "_sidebar_link.html" with link=view %}
@@ -28,13 +36,6 @@
                 class="flex min-h-7 items-center px-2.5 text-meta font-semibold tracking-wider text-muted uppercase">
                 <a href="{% url 'subscriptions' %}" class="hover:text-ink">{% translate "Subscriptions" %}</a>
             </h2>
-            <a id="sidebar-add"
-               href="{% url 'add' %}"
-               aria-label="{% translate 'Add a source' %}"
-               title="{% translate 'Add a source' %}"
-               class="ml-auto flex size-7 items-center justify-center rounded-control text-muted hover:bg-surface hover:text-ink">
-                {% lucide "plus" size=16 aria_hidden="true" %}
-            </a>
             <form id="subscriptions-shown"
                   method="post"
                   action="{% url 'library:subscriptions-shown' %}"

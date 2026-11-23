@@ -112,10 +112,15 @@ class LookupTest(AddSourceTestCase):
         self.assertContains(page, f'value="{FEED}"')
         self.assertContains(page, "Small Hours")
 
-    def test_the_sidebar_and_the_menu_lead_here(self):
+    def test_the_sidebar_and_the_masthead_lead_here(self):
         content = self.client.get("/inbox/").content.decode()
-        for link in ("sidebar-add", "menu-add"):
+        for link in ("sidebar-add", "masthead-add"):
             self.assertRegex(content, rf'id="{link}"\s+href="{ADD}"')
+        self.assertNotIn('id="menu-add"', content)
+        self.assertNotRegex(content, r'id="sidebar-add"[^>]*aria-current')
+        self.assertRegex(
+            self.client.get(ADD).content.decode(), r'id="sidebar-add"[^>]*aria-current="page"'
+        )
 
     def test_signing_in_is_required(self):
         self.client.logout()

@@ -52,6 +52,26 @@ class SettingsBrowserTest(LibraryBrowserTestCase):
 
 
 class AddSourceBrowserTest(LibraryBrowserTestCase):
+    def test_the_add_button_heads_the_sidebar_and_the_phone_masthead(self):
+        self.page.set_viewport_size(WIDE)
+        self.page.goto(self.url("/inbox/"))
+        button = self.page.locator("#sidebar-add")
+        expect(button).to_be_visible()
+        expect(self.page.locator("#masthead-add")).to_be_hidden()
+        lists = self.page.locator("#sidebar nav").first.bounding_box()
+        box = button.bounding_box()
+        assert box and lists
+        self.assertLess(box["y"], lists["y"])
+        # The full width of the sidebar, with a frame.
+        self.assertGreater(box["width"], 200)
+        self.assertNotEqual(button.evaluate("e => getComputedStyle(e).borderTopWidth"), "0px")
+        self.page.set_viewport_size(PHONE)
+        expect(button).to_be_hidden()
+        masthead = self.page.locator("#masthead-add")
+        expect(masthead).to_be_visible()
+        masthead.click()
+        expect(self.page.locator("#add-q")).to_be_visible()
+
     def test_a_link_previews_its_feed_and_subscribes_with_the_choices(self):
         self.page.set_viewport_size(WIDE)
         feed = "https://example.org/late.xml"
