@@ -34,7 +34,7 @@ class HashedStaticFilesStorageTest(SimpleTestCase):
         self.assertRegex(app, r'from "\./behaviors\.[0-9a-f]{12}\.mjs"')
 
         # Modules import each other too, and the unhashed copies are gone.
-        player = next((static_root / "js").glob("player.*.mjs")).read_text()
+        player = next((static_root / "js").glob("player.????????????.mjs")).read_text()
         self.assertRegex(player, r'from "\./audio_cue\.[0-9a-f]{12}\.mjs"')
         for module in static_root.rglob("*.mjs"):
             for name in re.findall(r'from "(\.{1,2}/[^"]+)"', module.read_text()):
