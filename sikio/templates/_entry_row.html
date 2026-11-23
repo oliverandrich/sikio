@@ -4,10 +4,11 @@
     The link loads the detail beside the list; assets/js/list.mjs moves the selection. A newer
     detail request replaces one still running, as when j is held.
 {% endcomment %}
+{# The row carries the selection's shade, so the queue's handle shares it. #}
 <article id="{{ row.id }}"
          {% if oob %}hx-swap-oob="true"{% endif %}
          data-status="{{ row.status }}"
-         class="border-b border-line {% if sortable %}flex items-stretch{% endif %}">
+         class="border-b border-line hover:bg-ground/50 has-[>a[aria-current=true]]:bg-selection {% if sortable %}flex items-stretch{% endif %}">
     <a id="play-{{ row.entry.pk }}"
        href="{{ row.url }}"
        hx-get="{{ row.url }}"
@@ -16,7 +17,7 @@
        hx-push-url="true"
        hx-sync="#item-detail:replace"
        {% if row.selected %}aria-current="true"{% endif %}
-       class="flex min-w-0 grow gap-3 px-6 py-3 hover:bg-ground/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent aria-[current=true]:bg-selection sm:px-12 lg:px-4">
+       class="flex min-w-0 grow gap-3 px-6 py-3 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent sm:px-12 lg:px-4 {% if sortable %}pr-0 sm:pr-0 lg:pr-0{% endif %}">
         <span class="relative h-21 w-28 shrink-0 overflow-hidden rounded-lg bg-line">
             <img src="{{ row.picture }}"
                  alt=""

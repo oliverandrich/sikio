@@ -424,6 +424,22 @@ class QueueBrowserTest(LibraryBrowserTestCase):
     def stored(self) -> list[str]:
         return [rows.row_id(pk) for pk in playback.queue(self.user)]
 
+    def test_the_selected_row_shades_its_handle_too(self):
+        first = self.items[0]
+        self.page.goto(self.url(f"/queue/{first.pk}/"))
+        link = self.page.locator(f"#play-{first.pk}")
+        expect(link).to_have_attribute("aria-current", "true")
+        background = "e => getComputedStyle(e).backgroundColor"
+        # The handle has no background of its own, so the row's shows through.
+        row = self.page.locator(f"#{rows.row_id(first.pk)}").evaluate(background)
+        self.assertNotIn(row, ("rgba(0, 0, 0, 0)", "transparent"))
+        self.assertEqual(link.evaluate(background), "rgba(0, 0, 0, 0)")
+        # A hover keeps the selection's shade.
+        link.hover()
+        self.assertEqual(self.page.locator(f"#{rows.row_id(first.pk)}").evaluate(background), row)
+        # The handle sits close to the text, as in Sikio's Elixir version.
+        self.assertEqual(link.evaluate("e => getComputedStyle(e).paddingRight"), "0px")
+
     def test_the_arrow_keys_move_a_row(self):
         handle = self.page.locator(f"#move-{self.items[0].pk}")
         handle.focus()
