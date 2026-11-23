@@ -277,6 +277,8 @@ LANGUAGES = [
 ]
 TIME_ZONE = env.str("TIME_ZONE", default="UTC")
 USE_I18N = True
+# The project's catalogue precedes every app's: the admin's would turn "History" into "Geschichte".
+LOCALE_PATHS = [BASE_DIR / "sikio" / "locale"]
 USE_TZ = True
 
 # Static files (SCSS, CSS, JavaScript, Images)

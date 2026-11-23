@@ -2,6 +2,7 @@
 """The German catalogues hold every text of the code, each translated and none fuzzy."""
 
 import contextlib
+import gettext
 import shutil
 import subprocess
 import tempfile
@@ -10,6 +11,7 @@ from pathlib import Path
 from django.conf import settings
 from django.core.management import call_command
 from django.test import SimpleTestCase
+from django.utils import translation
 
 CATALOGUE = Path("locale/de/LC_MESSAGES/django.po")
 
@@ -35,3 +37,23 @@ class CatalogueTest(SimpleTestCase):
                     check=False,
                 )
                 self.assertEqual(result.returncode, 0, f"run `mise run messages`:\n{result.stderr}")
+
+
+class PrecedenceTest(SimpleTestCase):
+    def test_sikios_texts_win_over_djangos_own(self):
+        # Django's admin translates "History" as "Geschichte"; the app's terms say "Verlauf".
+        compiled = Path(settings.BASE_DIR) / "sikio" / CATALOGUE.with_suffix(".mo")
+        with compiled.open("rb") as file:
+            catalogue = gettext.GNUTranslations(file)._catalog  # pyright: ignore[reportAttributeAccessIssue]
+        texts = {
+            key: text
+            for key, text in catalogue.items()
+            if isinstance(key, str) and key and "\x04" not in key
+        }
+        with translation.override("de"):
+            wrong = {
+                key: translation.gettext(key)
+                for key, text in texts.items()
+                if translation.gettext(key) != text
+            }
+        self.assertEqual(wrong, {})
