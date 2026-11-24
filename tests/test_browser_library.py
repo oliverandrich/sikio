@@ -141,6 +141,8 @@ class MemberLayoutBrowserTest(LibraryBrowserTestCase):
         self.page.set_viewport_size(WIDE)
         self.page.goto(self.url("/inbox/"))
         self.assertTrue(self.page.locator("#colophon").is_visible())
+        # It scrolls with the sidebar, so the compact player never covers it for good.
+        self.assertEqual(self.page.locator("#sidebar #colophon").count(), 1)
         self.page.set_viewport_size(PHONE)
         self.assertTrue(self.page.locator("#colophon").is_hidden())
         self.page.click("#user-menu summary")

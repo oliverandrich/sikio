@@ -749,9 +749,13 @@ class PlacementBrowserTest(PlayerBrowserTestCase):
         self.assertAlmostEqual(player["x"], 12, delta=1)
         self.assertAlmostEqual(player["y"] + player["height"], WIDE["height"] - 16, delta=1)
         self.assertAlmostEqual(player["width"], 480, delta=1)
-        for pane in ("#list-pane", "#app-header"):
-            padding = self.page.locator(pane).evaluate("p => getComputedStyle(p).paddingBottom")
-            self.assertAlmostEqual(float(padding[:-2]), player["height"] + 32, delta=1, msg=pane)
+        # The window floats over sidebar and list; their scroll areas make room at their end.
+        # The header's padding is 16px.
+        for scroll, end in (("#list-scroll", 0), ("#sidebar", 16)):
+            box = self.box(scroll)
+            self.assertAlmostEqual(box["y"] + box["height"], WIDE["height"] - end, delta=1)
+            padding = self.page.locator(scroll).evaluate("p => getComputedStyle(p).paddingBottom")
+            self.assertAlmostEqual(float(padding[:-2]), player["height"] + 32, delta=1, msg=scroll)
         expect(self.page.locator("#player-slot[data-pinned]")).not_to_be_attached()
 
     def test_the_playing_entry_pins_the_player_again(self):
@@ -760,7 +764,9 @@ class PlacementBrowserTest(PlayerBrowserTestCase):
         expect(self.page.locator("#player[data-place=compact]")).to_be_attached()
         self.page.locator(f"#play-{self.one.pk}").click()
         expect(self.page.locator("#player[data-place=pinned]")).to_be_attached()
-        padding = self.page.locator("#list-pane").evaluate("p => getComputedStyle(p).paddingBottom")
+        padding = self.page.locator("#list-scroll").evaluate(
+            "p => getComputedStyle(p).paddingBottom"
+        )
         self.assertEqual(padding, "0px")
 
     def test_the_pinned_player_sticks_to_the_column_while_the_notes_scroll(self):
@@ -782,7 +788,9 @@ class PlacementBrowserTest(PlayerBrowserTestCase):
         expect(self.page.locator("#player[data-place=compact]")).to_be_attached()
         expect(self.page.locator("#player[data-stuck]")).not_to_be_attached()
         player = self.box("#player")
-        padding = self.page.locator("#list-pane").evaluate("p => getComputedStyle(p).paddingBottom")
+        padding = self.page.locator("#list-scroll").evaluate(
+            "p => getComputedStyle(p).paddingBottom"
+        )
         self.assertAlmostEqual(float(padding[:-2]), player["height"] + 32, delta=1)
 
     def test_on_a_phone_the_detail_pins_the_player_below_the_top_bar(self):

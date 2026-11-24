@@ -337,12 +337,13 @@
 #player[data-place="pinned"] .player-video { border-radius: 0; }
 #player[data-place="pinned"] .player-notice { margin: .5rem 1rem; }
 
-/* Compact, from lg: a 480px window at the bottom left, so a video stays watchable. Sidebar and
-   list scroll clear of it; dock_place.mjs sets --player-height. */
+/* Compact, from lg: a 480px window at the bottom left, so a video stays watchable. It lies over
+   sidebar and list; their scroll areas end with room to scroll clear of it.
+   dock_place.mjs sets --player-height. */
 #player[data-place="compact"] {
   position: fixed; left: .75rem; bottom: 1rem; width: 480px; max-height: none; padding: .625rem .75rem;
 }
-body:has(#player[data-place="compact"]) :is(#app-header, #list-pane) {
+body:has(#player[data-place="compact"]) :is(#sidebar, #list-scroll) {
   padding-bottom: calc(var(--player-height) + 2rem);
 }
 #player[data-place="compact"] .player-heading { margin-bottom: .5rem; align-items: center; }
