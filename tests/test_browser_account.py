@@ -73,6 +73,12 @@ class AddSourceBrowserTest(LibraryBrowserTestCase):
         masthead.click()
         expect(self.page.locator("#add-q")).to_be_visible()
 
+    def test_the_page_is_as_wide_as_the_subscriptions(self):
+        self.page.set_viewport_size(WIDE)
+        self.page.goto(self.url("/add/"))
+        width = self.page.locator("#add-form").evaluate("e => e.getBoundingClientRect().width")
+        self.assertGreater(width, 900)
+
     def test_a_link_previews_its_feed_and_subscribes_with_the_choices(self):
         self.page.set_viewport_size(WIDE)
         feed = "https://example.org/late.xml"
