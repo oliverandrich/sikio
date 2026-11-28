@@ -339,7 +339,8 @@ def add_source(request: HtmxHttpRequest) -> HttpResponse:
         return _save(request, user)
     text = request.POST.get("q", "") if request.method == "POST" else request.GET.get("url", "")
     context = {"q": text, "form": SubscribeForm(auto_id="subscribe-%s")} | _look_up(user, text)
-    if request.htmx:
+    # A boosted GET swaps #page-content and needs the whole page.
+    if request.htmx and request.method == "POST":
         return render(request, "add_source.html#result", context)
     return render(request, "add_source.html", context)
 

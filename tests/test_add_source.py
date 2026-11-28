@@ -122,6 +122,11 @@ class LookupTest(AddSourceTestCase):
             self.client.get(ADD).content.decode(), r'id="sidebar-add"[^>]*aria-current="page"'
         )
 
+    def test_a_boosted_visit_gets_the_whole_page(self):
+        # A partial lacks #page-content; a full load would stop the player.
+        page = self.client.get(ADD, headers={"HX-Request": "true"})
+        self.assertContains(page, 'id="page-content"')
+
     def test_signing_in_is_required(self):
         self.client.logout()
         self.assertEqual(self.client.get(ADD).status_code, 302)

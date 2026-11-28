@@ -127,14 +127,20 @@ class PlayerBrowserTest(PlayerBrowserTestCase):
         self.eventually(lambda: self.stored(self.one).position > 0.3)
         self.assertIsNotNone(self.stored(self.one).session_id)
 
-    def test_navigation_keeps_the_audio_playing(self):
+    def assert_link_keeps_the_audio_playing(self, link: str, path: str) -> None:
         self.play(self.one)
         self.page.evaluate("document.querySelector('#player audio').dataset.mark = 'kept'")
-        self.page.locator("#page-content a[href='/inbox/']").first.click()
-        expect(self.page).to_have_url(self.url("/inbox/"))
+        self.page.locator(link).first.click()
+        expect(self.page).to_have_url(self.url(path))
         audio = self.page.locator("#player audio[data-mark=kept]")
         expect(audio).to_be_attached()
         self.assertFalse(audio.evaluate("audio => audio.paused"))
+
+    def test_navigation_keeps_the_audio_playing(self):
+        self.assert_link_keeps_the_audio_playing("#page-content a[href='/inbox/']", "/inbox/")
+
+    def test_the_add_button_keeps_the_audio_playing(self):
+        self.assert_link_keeps_the_audio_playing("#sidebar-add", "/add/")
 
     def test_a_reload_brings_the_dock_back_paused_at_its_position(self):
         self.play(self.one)
