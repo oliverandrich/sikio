@@ -6,7 +6,16 @@ To install it, follow [Run Sikio with Docker](install/docker.md).
 ## Processes
 
 Sikio needs PostgreSQL 15 or later and is tested with 18.
-It runs three processes from one image:
+Every role that can connect to Sikio's database can send `NOTIFY` there.
+A forged `NOTIFY` delivers no live update, but it costs each web worker a query.
+On a shared server, grant `CONNECT` to Sikio's role alone:
+
+```sql
+REVOKE CONNECT ON DATABASE sikio FROM PUBLIC;
+GRANT CONNECT ON DATABASE sikio TO sikio;
+```
+
+Sikio runs three processes from one image:
 
 | Process | Command | Role |
 | --- | --- | --- |
