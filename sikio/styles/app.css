@@ -333,6 +333,9 @@
   top: anchor(top); left: anchor(left);
   border: 0; border-radius: 0; box-shadow: none; background: transparent; padding: 0;
 }
+/* The dock's z-40 keeps the floating and compact player above the page. A pinned player belongs
+   to the detail, so the detail's menus open over it and the bars below lg cover it. */
+#player-dock:has(> #player[data-place="pinned"]) { z-index: 10; }
 #player[data-place="pinned"] :is([data-player-heading], .player-notice:empty) { display: none; }
 #player[data-place="pinned"] .player-video { border-radius: 0; }
 #player[data-place="pinned"] .player-notice { margin: .5rem 1rem; }

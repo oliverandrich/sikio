@@ -736,6 +736,20 @@ class PlacementBrowserTest(PlayerBrowserTestCase):
         expect(self.page.locator("#start-playback")).to_be_hidden()
         expect(self.page.locator("[data-player-heading]")).to_be_hidden()
 
+    def test_the_detail_menu_opens_over_the_pinned_player(self):
+        self.play(self.one)
+        expect(self.page.locator("#player[data-place=pinned]")).to_be_attached()
+        self.page.locator("#item-more summary").click()
+        menu = self.page.locator("#item-more > div")
+        expect(menu).to_be_visible()
+        box, player = self.box("#item-more > div"), self.box("#player")
+        # A point of the menu over the player.
+        x = box["x"] + box["width"] / 2
+        y = max(box["y"], player["y"]) + 4
+        self.assertLess(y, box["y"] + box["height"], "the menu does not reach the player")
+        on_top = menu.evaluate("(m, [x, y]) => m.contains(document.elementFromPoint(x, y))", [x, y])
+        self.assertTrue(on_top)
+
     def test_the_capsule_controls_stay_in_the_capsule(self):
         self.play(self.one)
         self.page.locator(f"#play-{self.two.pk}").click()
