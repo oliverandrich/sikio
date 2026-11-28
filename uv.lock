@@ -509,15 +509,15 @@ wheels = [
 
 [[package]]
 name = "django-pg-sse"
-version = "0.4.0"
+version = "0.5.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "django" },
     { name = "psycopg", extra = ["pool"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/79/ae/56f4ad4227694b6a88b9dbaca80c570214941ac1c72f1d4c78efe0fdfb53/django_pg_sse-0.4.0.tar.gz", hash = "sha256:cd35a32a1e0c9889612addc0d36cfc75f011b4e4950096f56fc048db9b49029c", size = 94504, upload-time = "2026-11-18T08:27:35.258Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/88/4e/9f5bbc5eb2564974069d00f1a012916746b14cf4d196bf2f7052554c1504/django_pg_sse-0.5.0.tar.gz", hash = "sha256:b7c1e2fce721c79581b04993b5679d9c5cf501a9b5f3d4c23889b8af2a70193c", size = 96879, upload-time = "2026-11-28T16:19:42.497Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/9e/de/2ce12154d010be9c73f5178926216d07bf07219c5bb2e36f5380995885c8/django_pg_sse-0.4.0-py3-none-any.whl", hash = "sha256:9b7ca5569baf661cb47c1399609f880f35a701fb235bca69d3cca4b00693fd03", size = 41989, upload-time = "2026-11-18T08:27:33.754Z" },
+    { url = "https://files.pythonhosted.org/packages/c9/7c/c49fc85154956a42eaf4b8772719e9b4906c74c60a862babcb26bd7644d2/django_pg_sse-0.5.0-py3-none-any.whl", hash = "sha256:a53ac7004aa4c55c5799db17d72b6190f43a1b9c9ed31982e153a9fc62fd4664", size = 42953, upload-time = "2026-11-28T16:19:41.094Z" },
 ]
 
 [[package]]
@@ -1437,7 +1437,7 @@ requires-dist = [
     { name = "django-click", specifier = ">=2.5.0" },
     { name = "django-crontask", specifier = ">=2.2.0" },
     { name = "django-htmx", specifier = ">=1.29.0" },
-    { name = "django-pg-sse", specifier = ">=0.4.0" },
+    { name = "django-pg-sse", specifier = ">=0.5.0" },
     { name = "django-structlog", specifier = ">=11.0.0" },
     { name = "django-tailwind-cli", extras = ["django-extensions"], specifier = ">=4.9.0" },
     { name = "django-tasks-db", specifier = ">=0.13.0" },
