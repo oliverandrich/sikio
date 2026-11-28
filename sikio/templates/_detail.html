@@ -75,20 +75,28 @@
                     {% translate "Favourite" as favourite %}
                     {% include "_item_action.html" with id="favourite" action="star" field="starred" value=detail.entry.favourite|yesno:"false,true" icon="star" label=favourite pressed=detail.entry.favourite|yesno:"true,false" icon_class=detail.entry.favourite|yesno:"fill-current,shrink-0" %}
                     {% if detail.original %}
-                        {# Shares the public original, since Sikio's own pages need a sign-in. #}
+                        {% comment %}
+                            Shares the public original, since Sikio's own pages need a sign-in.
+                            assets/js/share.mjs sets data-mode and data-outcome, which pick the icon.
+                            The copy icon's outcome rule needs `!`: its `block` rule comes later in the CSS.
+                        {% endcomment %}
                         <button id="share"
                                 type="button"
                                 data-share-url="{{ detail.original.0 }}"
                                 data-share-title="{{ detail.entry.title }}"
+                                data-copy-label="{% translate 'Copy link' %}"
                                 data-copied="{% translate 'Link copied.' %}"
                                 data-failed="{% translate 'The link could not be copied.' %}"
                                 aria-controls="share-status"
                                 aria-label="{% translate 'Share' %}"
                                 title="{% translate 'Share' %}"
-                                class="inline-flex size-9 items-center justify-center rounded-full text-muted hover:bg-ground hover:text-ink">
-                            {% lucide "share" size=18 aria_hidden="true" %}
+                                class="group inline-flex size-9 items-center justify-center rounded-full text-muted hover:bg-ground hover:text-ink">
+                            {% lucide "share" size=18 aria_hidden="true" class="share-icon-share group-data-outcome:hidden group-data-[mode=copy]:hidden" %}
+                            {% lucide "copy" size=18 aria_hidden="true" class="share-icon-copy hidden group-data-[mode=copy]:block group-data-outcome:hidden!" %}
+                            {% lucide "check" size=18 aria_hidden="true" class="share-icon-copied hidden group-data-[outcome=copied]:block" %}
+                            {% lucide "circle-alert" size=18 aria_hidden="true" class="share-icon-failed hidden text-warning group-data-[outcome=failed]:block" %}
                         </button>
-                        <span id="share-status" role="status" class="text-meta text-muted empty:hidden"></span>
+                        <span id="share-status" role="status" class="sr-only"></span>
                     {% endif %}
                     <details id="item-more" data-menu class="relative">
                         <summary aria-label="{% translate 'More actions' %}"

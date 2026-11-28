@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-23 19:15+0000\n"
+"POT-Creation-Date: 2026-11-28 09:27+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -129,7 +129,7 @@ msgstr "Abo bearbeiten"
 msgid "Unsubscribe"
 msgstr "Abo entfernen"
 
-#: feeds/discovery.py:330
+#: feeds/discovery.py:347
 msgid ""
 "Please use a public http or https URL. Local and private addresses cannot be "
 "imported."
@@ -137,7 +137,7 @@ msgstr ""
 "Verwende eine öffentliche http- oder https-URL. Lokale und private Adressen "
 "können nicht importiert werden."
 
-#: feeds/discovery.py:335
+#: feeds/discovery.py:352
 msgid ""
 "No podcast, YouTube, PeerTube or Mediathek feed found. Try the show's RSS "
 "URL or the channel's URL."
@@ -145,7 +145,7 @@ msgstr ""
 "Kein Podcast-, YouTube-, PeerTube- oder Mediathek-Feed gefunden. Versuche "
 "die RSS-URL der Sendung oder die URL des Kanals."
 
-#: feeds/discovery.py:340
+#: feeds/discovery.py:357
 msgid ""
 "YouTube did not reveal this channel. Try its channel URL; private or "
 "unavailable videos cannot be resolved."
@@ -153,20 +153,20 @@ msgstr ""
 "YouTube hat diesen Kanal nicht preisgegeben. Versuche die Kanal-URL; private "
 "oder nicht verfügbare Videos lassen sich nicht auflösen."
 
-#: feeds/discovery.py:344
+#: feeds/discovery.py:361
 msgid ""
 "This source is not a supported podcast, YouTube, PeerTube or Mediathek feed."
 msgstr ""
 "Diese Quelle ist kein unterstützter Podcast-, YouTube-, PeerTube- oder "
 "Mediathek-Feed."
 
-#: feeds/discovery.py:346
+#: feeds/discovery.py:363
 msgid "This page or feed is too large to import. Try a direct feed URL."
 msgstr ""
 "Diese Seite oder dieser Feed ist zu groß für den Import. Versuche eine "
 "direkte Feed-URL."
 
-#: feeds/discovery.py:348
+#: feeds/discovery.py:365
 msgid "Could not read this source. Please check the link or try again later."
 msgstr ""
 "Diese Quelle konnte nicht gelesen werden. Prüfe den Link oder versuche es "
@@ -442,7 +442,7 @@ msgstr ""
 "%(imported)d importiert · %(existing)d bereits abonniert · %(failed)d "
 "fehlgeschlagen"
 
-#: player.py:34 templates/_detail.html:212
+#: player.py:34 templates/_detail.html:220
 msgid "This item is no longer in your library."
 msgstr "Dieser Eintrag ist nicht mehr in deiner Bibliothek."
 
@@ -609,16 +609,16 @@ msgstr ""
 msgid "PeerTube search is unavailable right now."
 msgstr "Die PeerTube-Suche ist gerade nicht verfügbar."
 
-#: sources.py:355
+#: sources.py:356
 msgid "This preview has expired. Look the link up again."
 msgstr "Diese Vorschau ist abgelaufen. Schlag den Link noch einmal nach."
 
-#: sources.py:418
+#: sources.py:419
 #, python-format
 msgid "Added %(title)s to the queue."
 msgstr "%(title)s steht in der Queue."
 
-#: sources.py:418
+#: sources.py:419
 #, python-format
 msgid "Added %(title)s to the inbox."
 msgstr "%(title)s liegt in der Inbox."
@@ -775,62 +775,66 @@ msgstr "Ausgewählter Eintrag"
 msgid "In the queue"
 msgstr "In der Queue"
 
-#: templates/_detail.html:73 templates/_detail.html:108
+#: templates/_detail.html:73 templates/_detail.html:116
 #: templates/dialogs/archive-all.html:35
 msgid "Archive"
 msgstr "Archivieren"
 
-#: templates/_detail.html:76 templates/_entry_row.html:54
-#: templates/_entry_row.html:56
+#: templates/_detail.html:76 templates/_entry_row.html:55
+#: templates/_entry_row.html:57
 msgid "Favourite"
 msgstr "Favorit"
 
-#: templates/_detail.html:84
+#: templates/_detail.html:88
+msgid "Copy link"
+msgstr "Link kopieren"
+
+#: templates/_detail.html:89
 msgid "Link copied."
 msgstr "Link kopiert."
 
-#: templates/_detail.html:85
+#: templates/_detail.html:90
 msgid "The link could not be copied."
 msgstr "Der Link konnte nicht kopiert werden."
 
-#: templates/_detail.html:87 templates/_detail.html:88
+#: templates/_detail.html:92 templates/_detail.html:93
 msgid "Share"
 msgstr "Teilen"
 
-#: templates/_detail.html:95 templates/_detail.html:96
+#: templates/_detail.html:103 templates/_detail.html:104
 msgid "More actions"
 msgstr "Weitere Aktionen"
 
-#: templates/_detail.html:102
+#: templates/_detail.html:110
 msgid "Remove from the queue"
 msgstr "Aus der Queue nehmen"
 
-#: templates/_detail.html:125
+#: templates/_detail.html:133
 msgid "Remove from library"
 msgstr "Aus der Bibliothek entfernen"
 
-#: templates/_detail.html:183
+#: templates/_detail.html:191
 msgid "Chapters"
 msgstr "Kapitel"
 
-#: templates/_detail.html:204
+#: templates/_detail.html:212
 msgid "The publisher sent no notes for this item."
 msgstr "Zu diesem Eintrag hat der Herausgeber keine Notizen geschickt."
 
-#: templates/_detail.html:215
+#: templates/_detail.html:223
 msgid "Choose an item to read its notes."
 msgstr "Wähle einen Eintrag, um seine Notizen zu lesen."
 
-#: templates/_entry_row.html:39
+#: templates/_entry_row.html:40
 msgid "Progress"
 msgstr "Fortschritt"
 
-#: templates/_entry_row.html:98
+#: templates/_entry_row.html:99
 #, python-format
 msgid "Move %(title)s in the queue"
 msgstr "%(title)s in der Queue verschieben"
 
-#: templates/_entry_row.html:99
+#: templates/_entry_row.html:100
 msgid "Drag, or use the arrow keys"
 msgstr "Ziehen oder mit den Pfeiltasten verschieben"
 
@@ -875,7 +879,7 @@ msgstr ""
 msgid "Close player"
 msgstr "Player schließen"
 
-#: templates/_shortcuts.html:7 templates/member.html:51
+#: templates/_shortcuts.html:7 templates/member.html:58
 msgid "Keyboard shortcuts"
 msgstr "Tastenkürzel"
 
@@ -957,6 +961,10 @@ msgstr "Abos verwalten"
 #: templates/_sidebar.html:69
 msgid "No subscription has new items."
 msgstr "Kein Abo hat neue Einträge."
+
+#: templates/_sidebar.html:81
+msgid "Sikio is free and open source software under the AGPL-3.0."
+msgstr "Sikio ist freie Open-Source-Software unter der AGPL-3.0."
 
 #: templates/_source_link.html:7
 msgid "Source code"
@@ -1324,13 +1332,13 @@ msgstr "Dein Konto"
 msgid "Settings"
 msgstr "Einstellungen"
 
-#: templates/member.html:57
+#: templates/member.html:51 templates/settings.html:80
+msgid "Administration"
+msgstr "Verwaltung"
+
+#: templates/member.html:64
 msgid "Sign out"
 msgstr "Abmelden"
-
-#: templates/member.html:71
-msgid "Sikio is free and open source software under the AGPL-3.0."
-msgstr "Sikio ist freie Open-Source-Software unter der AGPL-3.0."
 
 #: templates/member.html:77
 msgid "Main navigation"
@@ -1411,10 +1419,6 @@ msgstr[1] "%(count)s übrig"
 #: templates/settings.html:70
 msgid "Invitations"
 msgstr "Einladungen"
-
-#: templates/settings.html:80
-msgid "Administration"
-msgstr "Verwaltung"
 
 #: templates/settings.html:82
 msgid "Accounts, feeds and platforms"

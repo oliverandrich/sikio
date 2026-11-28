@@ -25,13 +25,28 @@ export async function share(link, navigator = globalThis.navigator) {
   }
 }
 
-// A [data-share-url] button; its status line, named in aria-controls, takes the message the
-// button holds in data-copied or data-failed.
-export function mountShare(button) {
+// How long the button shows a copy's outcome.
+export const CONFIRM_MS = 2000;
+
+const timers = new WeakMap();
+
+// A [data-share-url] button. Without a share sheet it names copying through data-mode and
+// data-copy-label. A copy's outcome shows in data-outcome; its status line, named in
+// aria-controls, takes the message from data-copied or data-failed for screen readers.
+export function mountShare(button, navigator = globalThis.navigator) {
+  if (!navigator?.share) {
+    button.dataset.mode = "copy";
+    button.setAttribute("aria-label", button.dataset.copyLabel);
+    button.setAttribute("title", button.dataset.copyLabel);
+  }
   button.addEventListener("click", async () => {
-    const { shareUrl: url, shareTitle: title, copied, failed } = button.dataset;
-    const outcome = await share({ title, url });
+    const { shareUrl: url, shareTitle: title } = button.dataset;
+    const outcome = await share({ title, url }, navigator);
+    if (outcome === "shared") return;
     const status = document.getElementById(button.getAttribute("aria-controls"));
-    if (status) status.textContent = { copied, failed }[outcome] ?? "";
+    if (status) status.textContent = button.dataset[outcome];
+    button.dataset.outcome = outcome;
+    clearTimeout(timers.get(button));
+    timers.set(button, setTimeout(() => delete button.dataset.outcome, CONFIRM_MS));
   });
 }

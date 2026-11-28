@@ -733,10 +733,28 @@ class KeyboardBrowserTest(LibraryBrowserTestCase):
         self.context.grant_permissions(["clipboard-read", "clipboard-write"])
         self.page.add_init_script("delete Navigator.prototype.share")
         self.page.goto(self.url(f"/all/{self.items[0].pk}/"))
-        self.page.click("#share")
-        self.page.locator("#share-status", has_text="Link copied.").wait_for()
+        share = self.page.locator("#share")
+        expect(share).to_have_attribute("aria-label", "Copy link")
+        expect(share.locator(".share-icon-copy")).to_be_visible()
+        expect(share.locator(".share-icon-share")).to_be_hidden()
+        share.click()
+        expect(share.locator(".share-icon-copied")).to_be_visible()
+        expect(share.locator(".share-icon-copy")).to_be_hidden()
+        # Screen readers hear the outcome; the bar shows no text.
+        status = self.page.locator("#share-status")
+        expect(status).to_have_text("Link copied.")
+        self.assertEqual(status.evaluate("e => e.getBoundingClientRect().width"), 1)
         copied = self.page.evaluate("navigator.clipboard.readText()")
         self.assertEqual(copied, "https://example.org/e0")
+        expect(share.locator(".share-icon-copy")).to_be_visible(timeout=4000)
+
+    def test_share_names_sharing_with_a_share_sheet(self):
+        self.page.add_init_script("Navigator.prototype.share = async () => {}")
+        self.page.goto(self.url(f"/all/{self.items[0].pk}/"))
+        share = self.page.locator("#share")
+        expect(share).to_have_attribute("aria-label", "Share")
+        expect(share.locator(".share-icon-share")).to_be_visible()
+        expect(share.locator(".share-icon-copy")).to_be_hidden()
 
 
 class MediathekPictureBrowserTest(BrowserTestCase):
