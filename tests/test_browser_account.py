@@ -37,6 +37,16 @@ class SettingsBrowserTest(LibraryBrowserTestCase):
             self.page.click("#settings-play_on")
         self.assertFalse(self.stored().play_on)
 
+    def test_a_checkbox_takes_the_accent_colour(self):
+        self.page.goto(self.url("/account/settings/"))
+        accent, expected = self.page.locator("#settings-play_on").evaluate(
+            "e => { const p = document.createElement('i');"
+            " p.style.color = 'var(--color-accent)'; e.after(p);"
+            " const v = getComputedStyle(p).color; p.remove();"
+            " return [getComputedStyle(e).accentColor, v] }"
+        )
+        self.assertEqual(accent, expected)
+
     def test_a_new_language_shows_the_page_in_it(self):
         self.page.goto(self.url("/account/settings/"))
         self.page.select_option("#settings-locale", "de")

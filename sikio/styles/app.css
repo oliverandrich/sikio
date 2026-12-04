@@ -482,6 +482,8 @@ body:has(#player[data-place="compact"]) :is(#sidebar, #list-scroll) {
 html { background-color: var(--color-ground); color-scheme: light dark; }
 /* Tailwind 4 preflight gives buttons the default cursor. Pressable elements get the pointer. */
 @layer base {
+  /* Checkboxes and radios take the accent instead of the browser's blue. */
+  :root { accent-color: var(--color-accent); }
   button:not(:disabled), [role="button"]:not([aria-disabled="true"]), summary { cursor: pointer; }
 }
 
