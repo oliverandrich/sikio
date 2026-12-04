@@ -40,7 +40,7 @@ mise run shell           # shell_plus
 mise run worker          # run queued tasks (database task backend only)
 mise run scheduler       # enqueue @cron tasks on their schedule
 mise run manage <args>   # any other manage.py command
-mise run lint            # pre-commit: ruff, basedpyright, django-upgrade, djade, license markers
+mise run lint            # pre-commit: ruff, ty, django-upgrade, djade, license markers
 mise run license --fix   # add the SPDX marker to files that lack it
 mise run test            # test suite with coverage, without the browser tests
 mise run test-browser    # build the CSS, then the browser tests in Chromium, tagged browser

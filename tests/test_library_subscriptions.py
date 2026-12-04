@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from django.core.exceptions import ValidationError
 from django.test import TestCase
@@ -258,8 +259,13 @@ class ManageTest(SubscriptionTestCase):
         self.subscription.refresh_from_db()
         self.assertFalse(self.subscription.paused)
 
-    def configure(self, **settings) -> tuple[bool, bool]:
-        values = {"name": "", "delivery": Delivery.INBOX, "shorts": False, "tags": []}
+    def configure(self, **settings: Any) -> tuple[bool, bool]:
+        values: dict[str, Any] = {
+            "name": "",
+            "delivery": Delivery.INBOX,
+            "shorts": False,
+            "tags": [],
+        }
         return library.configure(self.alice, self.subscription.pk, **(values | settings))
 
     def test_configure_saves_the_settings_and_reports_a_change(self):

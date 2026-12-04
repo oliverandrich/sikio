@@ -94,7 +94,7 @@ def export(user: User) -> dict:
     entries are left out unless starred or saved, since a new subscription archives what its
     feed already holds. `queue` numbers the queue from 1.
     """
-    start_tag = Tag.objects.filter(pk=user.start_tag_id).values_list("name", flat=True).first()  # pyright: ignore[reportAttributeAccessIssue]
+    start_tag = Tag.objects.filter(pk=user.start_tag_id).values_list("name", flat=True).first()
     subscriptions = Subscription.objects.filter(user=user).select_related("feed")
     saved = Exists(User.saved.through.objects.filter(user=user, entry=OuterRef("pk")))
     entries = list(
@@ -144,7 +144,7 @@ def export(user: User) -> dict:
                 "completed_at": entry.state_completed_at and entry.state_completed_at.isoformat(),
                 "queue": places.get(entry.pk),
                 "favourite": entry.favourite,
-                "saved": entry.saved,  # pyright: ignore[reportAttributeAccessIssue]
+                "saved": entry.saved,  # ty: ignore[missing-attribute]
             }
             for entry in entries
             if len(entry.external_id) <= MAX_STRING
@@ -434,7 +434,7 @@ def _apply(user: User, preferences: Preferences) -> None:
         for name in ("play_on", "start_view", "locale")
     }
     current = {name: getattr(user, name) for name in defaults}
-    if current != defaults or user.start_tag_id is not None:  # pyright: ignore[reportAttributeAccessIssue]
+    if current != defaults or user.start_tag_id is not None:
         return
     user.play_on, user.start_view, user.locale = (
         preferences.play_on,

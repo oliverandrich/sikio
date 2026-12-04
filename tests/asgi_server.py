@@ -71,7 +71,7 @@ class AsgiLiveServerThread(LiveServerThread):
             self.loop.run_until_complete(self._stop_hub())
         except Exception as error:
             # Django's own run() stores any exception; the stubs name only ImproperlyConfigured.
-            self.error = error  # pyright: ignore[reportAttributeAccessIssue]
+            self.error = error  # ty: ignore[invalid-assignment]
             self.is_ready.set()
         finally:
             connections.close_all()

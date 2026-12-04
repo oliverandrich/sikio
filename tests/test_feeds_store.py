@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from django.db import connection
 from django.test import TestCase, override_settings
@@ -28,8 +29,8 @@ URL = "https://example.org/feed.xml"
 PUBLISHED = datetime(2026, 9, 18, 9, tzinfo=UTC)
 
 
-def entry(external_id: str = "episode-1", **fields) -> ParsedEntry:
-    values = {
+def entry(external_id: str = "episode-1", **fields: Any) -> ParsedEntry:
+    values: dict[str, Any] = {
         "title": "One",
         "description_format": DescriptionFormat.HTML,
         "media_url": "https://audio.example.org/1.mp3",
@@ -44,8 +45,8 @@ def entry(external_id: str = "episode-1", **fields) -> ParsedEntry:
     return ParsedEntry(external_id=external_id, **(values | fields))
 
 
-def feed(*entries: ParsedEntry, **fields) -> ParsedFeed:
-    values = {
+def feed(*entries: ParsedEntry, **fields: Any) -> ParsedFeed:
+    values: dict[str, Any] = {
         "title": "Small Hours",
         "kind": FeedKind.PODCAST,
         "page_url": "https://example.org/show",
@@ -202,7 +203,7 @@ class EntryTest(TestCase):
         self.assertIsNone(stored_entry().published_at)
 
     def test_keeps_each_value_a_poll_omits(self):
-        omitted = {
+        omitted: dict[str, Any] = {
             "page_url": "",
             "image_url": "",
             "chapters_url": "",
@@ -218,7 +219,7 @@ class EntryTest(TestCase):
                 self.assertEqual(getattr(stored_entry(), name), before)
 
     def test_takes_each_new_value(self):
-        changed = {
+        changed: dict[str, Any] = {
             "page_url": "https://example.org/episodes/one",
             "image_url": "https://img.example.org/one.jpg",
             "chapters_url": "https://example.org/one.json",

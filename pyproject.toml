@@ -39,9 +39,9 @@ dev = [
   "coverage[toml]>=7.16.2",
   "django-test-plus>=2.6.2",
   "django-rich>=2.2.0",
-  "basedpyright>=1.40.2",
   # The browser tests; `uv run python -m playwright install chromium` fetches the browser.
   "playwright>=1.65.2",
+  "ty>=1.1.0",
 ]
 
 # django-types 0.24.0 has no stubs for django.tasks. They are merged on main (#393) but unreleased.
@@ -49,10 +49,12 @@ dev = [
 [tool.uv.sources]
 django-types = { git = "https://github.com/sbdchd/django-types", rev = "25e39e15dd429a53ecaa79df9829bf1fa06a31dc" }
 
-[tool.basedpyright]
-include = ["sikio", "ithibati", "tests"]
+[tool.ty.src]
 exclude = ["**/migrations"]
-typeCheckingMode = "standard"
+
+[tool.ty.terminal]
+# deprecated and unused-ignore-comment are warnings, and a warning alone exits 0.
+error-on-warning = true
 
 [tool.coverage.run]
 source = ["sikio", "ithibati"]

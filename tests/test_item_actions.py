@@ -49,7 +49,7 @@ class ActionTestCase(TestCase):
 
     def status(self, entry: Entry) -> str | None:
         state = self.state(entry)
-        return state and state.status
+        return state.status if state else None
 
 
 class ActionTest(ActionTestCase):

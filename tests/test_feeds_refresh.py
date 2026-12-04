@@ -162,18 +162,19 @@ class PollTest(TestCase):
 
     def test_a_busy_server_names_its_wait(self):
         later = format_datetime(timezone.now() + timedelta(hours=2), usegmt=True)
-        for status, retry_after, low, high in [
-            (429, "120", 120, 120),
-            (503, later, 7100, 7200),
-            (503, "soon", None, None),
-            (429, "-5", None, None),
+        for status, retry_after, bounds in [
+            (429, "120", (120, 120)),
+            (503, later, (7100, 7200)),
+            (503, "soon", None),
+            (429, "-5", None),
         ]:
             with self.subTest(retry_after), answering(status, **{"retry-after": retry_after}):
                 polled = refresh.poll(URL)
                 self.assertEqual(polled.error, "unavailable")
-                if low is None:
+                if bounds is None:
                     self.assertIsNone(polled.wait)
                 else:
+                    low, high = bounds
                     assert polled.wait is not None
                     self.assertTrue(low <= polled.wait <= high, polled.wait)
 

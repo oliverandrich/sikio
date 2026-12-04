@@ -19,7 +19,7 @@ def main(logger):
     # Django's own test database creation uses this connection: it reaches the server without the
     # target database and falls back to another database when "postgres" is unavailable.
     # Private API, so the stubs leave it out.
-    with connection._nodb_cursor() as cursor:  # pyright: ignore[reportAttributeAccessIssue]
+    with connection._nodb_cursor() as cursor:  # ty: ignore[missing-attribute]
         creation: Any = connection.creation
         if creation._database_exists(cursor, name):
             logger.info("Database %s exists.", name)

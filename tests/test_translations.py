@@ -44,7 +44,7 @@ class PrecedenceTest(SimpleTestCase):
         # Django's admin translates "History" as "Geschichte"; the app's terms say "Verlauf".
         compiled = Path(settings.BASE_DIR) / "sikio" / CATALOGUE.with_suffix(".mo")
         with compiled.open("rb") as file:
-            catalogue = gettext.GNUTranslations(file)._catalog  # pyright: ignore[reportAttributeAccessIssue]
+            catalogue = gettext.GNUTranslations(file)._catalog  # ty: ignore[missing-attribute]
         texts = {
             key: text
             for key, text in catalogue.items()

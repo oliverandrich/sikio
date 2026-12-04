@@ -137,7 +137,7 @@ def _pending() -> _Pending:
     if pending is None or pending.block is not block:
         # A new transaction; a rolled-back one may have left its accounts behind.
         pending = _Pending(block)
-        connection._live_changed = pending  # pyright: ignore[reportAttributeAccessIssue]
+        connection._live_changed = pending
     return pending
 
 

@@ -59,8 +59,12 @@ async def serve_static(request: HttpRequest, path: str) -> HttpResponseBase:
 
 async def _read(chunks: Iterator[bytes]) -> AsyncIterator[bytes]:
     # Each read runs in a thread; the file object stays on the response, which closes it.
-    while (chunk := await sync_to_async(next)(chunks, None)) is not None:
+    while (chunk := await sync_to_async(_next)(chunks)) is not None:
         yield chunk
+
+
+def _next(chunks: Iterator[bytes]) -> bytes | None:
+    return next(chunks, None)
 
 
 @login_required
@@ -147,7 +151,11 @@ def library(
     zone = request.COOKIES.get("tz", "")
     filters, place = _place(user, request.GET, zone, status=status, feed=feed, tag=tag)
     title = place.title
-    context = {"filters": filters, "title": title, "sortable": rows.sortable(filters)}
+    context: dict[str, Any] = {
+        "filters": filters,
+        "title": title,
+        "sortable": rows.sortable(filters),
+    }
     code = 200
     shown, bound = None, {}
     if request.method == "POST":
@@ -308,7 +316,7 @@ def _act(
     if action not in ACTIONS or (action == "mark" and request.POST.get("status") not in MARKS):
         return HttpResponseBadRequest()
     list_url = paths.library_path(filters, name=title)
-    context = {
+    context: dict[str, Any] = {
         "filters": filters,
         "title": title,
         "list_url": list_url,

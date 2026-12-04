@@ -6,8 +6,9 @@ ALLOWED_HOSTS. The paths are fixed and carry no data, so skipping the host check
 """
 
 from collections.abc import Awaitable, Callable
+from inspect import iscoroutinefunction, markcoroutinefunction
 
-from asgiref.sync import iscoroutinefunction, markcoroutinefunction, sync_to_async
+from asgiref.sync import sync_to_async
 from django.core.cache import cache
 from django.db import connection
 from django.http import HttpRequest, HttpResponse, JsonResponse
@@ -86,6 +87,6 @@ class HealthMiddleware:
         endpoint = _endpoint(request)
         if endpoint is None:
             # Other requests reach the rest of the chain without a hop into a thread.
-            return await self.get_response(request)  # pyright: ignore[reportGeneralTypeIssues]
+            return await self.get_response(request)  # ty: ignore[invalid-await]
         # The readiness probes query the database, which needs sync code.
         return await sync_to_async(endpoint)()

@@ -153,10 +153,10 @@ def authentication_options(request: HttpRequest) -> HttpResponse:
 def authentication(request: HttpRequest) -> JsonResponse:
     body = json_body(request)
     challenge = _take_challenge(request, "authentication")
-    user = challenge and authenticate(
-        request, credential=body.get("credential"), challenge=challenge
-    )
-    if not user:
+    user = None
+    if challenge:
+        user = authenticate(request, credential=body.get("credential"), challenge=challenge)
+    if user is None:
         return _refused("passkey_refused")
     login(request, user)
     return JsonResponse({"redirect": _next_url(request, body.get("next"))})
@@ -342,10 +342,10 @@ def confirm_page(request: HttpRequest) -> HttpResponse:
 def confirmation(request: HttpRequest) -> JsonResponse:
     body = json_body(request)
     challenge = _take_challenge(request, "authentication")
-    user = challenge and authenticate(
-        request, credential=body.get("credential"), challenge=challenge
-    )
-    if not user:
+    user = None
+    if challenge:
+        user = authenticate(request, credential=body.get("credential"), challenge=challenge)
+    if user is None:
         return _refused("passkey_refused")
     if user.pk != request.user.pk:
         return _refused("account_mismatch")

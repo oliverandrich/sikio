@@ -12,7 +12,7 @@ from django.test import SimpleTestCase, override_settings
 
 def database_exists(name: str) -> bool:
     # Private API, the same createdb uses, so the stubs leave it out.
-    with connection._nodb_cursor() as cursor:  # pyright: ignore[reportAttributeAccessIssue]
+    with connection._nodb_cursor() as cursor:  # ty: ignore[missing-attribute]
         creation: Any = connection.creation
         return creation._database_exists(cursor, name)
 
@@ -33,7 +33,7 @@ class CreateDatabaseTest(SimpleTestCase):
         self.assertTrue(database_exists(name))
 
     def drop_database(self, name: str):
-        with connection._nodb_cursor() as cursor:  # pyright: ignore[reportAttributeAccessIssue]
+        with connection._nodb_cursor() as cursor:  # ty: ignore[missing-attribute]
             cursor.execute(f"DROP DATABASE IF EXISTS {connection.ops.quote_name(name)}")
 
     def test_leaves_an_existing_database_alone(self):

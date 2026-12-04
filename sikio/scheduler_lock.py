@@ -74,5 +74,5 @@ def install() -> None:
     if options.REDIS_URL:
         return
     # The stub declares None, the return type of the base class's abstract method.
-    params: dict[str, Any] = connection.get_connection_params()  # pyright: ignore[reportAssignmentType]
+    params: dict[str, Any] = connection.get_connection_params()  # ty: ignore[invalid-assignment]
     utils.lock = PostgresLock(params, timeout=options.LOCK_BLOCKING_TIMEOUT)

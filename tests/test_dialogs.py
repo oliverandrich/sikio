@@ -32,7 +32,7 @@ class DialogTestCase(TestCase):
         self.assertEqual(page.status_code, 200)
         return page.content.decode()
 
-    def post(self, path: str, htmx: bool = True, **data):  # noqa: FBT001, FBT002
+    def submit(self, path: str, htmx: bool = True, **data):  # noqa: FBT001, FBT002
         return self.client.post(path, data, headers=HTMX if htmx else {})
 
     def location(self, response) -> str:
@@ -66,7 +66,7 @@ class ArchiveAllTest(DialogTestCase):
         self.assertRegex(content, r'name="in_progress"[^>]*checked')
 
     def test_archiving_takes_the_lists_unfinished_items(self):
-        response = self.post(self.place, action="archive-all", in_progress="on")
+        response = self.submit(self.place, action="archive-all", in_progress="on")
         self.assertEqual(self.location(response), f"/feeds/{self.feed.pk}-small-hours/")
         self.assertEqual(
             self.statuses(),
@@ -74,7 +74,7 @@ class ArchiveAllTest(DialogTestCase):
         )
 
     def test_items_in_progress_can_stay(self):
-        self.post(self.place, action="archive-all")
+        self.submit(self.place, action="archive-all")
         self.assertEqual(self.statuses()["Started one"], PlaybackStatus.IN_PROGRESS)
 
     def playing(self, entry: Entry) -> dict[str, str]:
@@ -115,7 +115,7 @@ class ArchiveAllTest(DialogTestCase):
                 self.assertNotContains(page, 'name="with_playing"')
 
     def test_without_htmx_the_answer_returns_to_the_list(self):
-        response = self.post("/inbox/?q=x", htmx=False, action="archive-all")
+        response = self.submit("/inbox/?q=x", htmx=False, action="archive-all")
         self.assertRedirects(
             response, "/inbox/?q=x", status_code=303, fetch_redirect_response=False
         )
@@ -139,21 +139,23 @@ class TagDialogTest(DialogTestCase):
     def test_renaming_moves_to_the_tags_new_address(self):
         content = self.dialog(f"/tags/{self.tag.pk}/?dialog=rename-tag")
         self.assertRegex(content, r'name="name"[^>]*value="Talk"')
-        response = self.post(f"/tags/{self.tag.pk}/", action="rename-tag", name="Talks")
+        response = self.submit(f"/tags/{self.tag.pk}/", action="rename-tag", name="Talks")
         self.assertEqual(self.location(response), f"/tags/{self.tag.pk}-talks/")
         self.tag.refresh_from_db()
         self.assertEqual(self.tag.name, "Talks")
 
     def test_a_taken_name_keeps_the_dialog_with_the_error(self):
         baker.make(Tag, user=self.alice, name="News")
-        response = self.post(f"/tags/{self.tag.pk}/", action="rename-tag", name="news")
+        response = self.submit(f"/tags/{self.tag.pk}/", action="rename-tag", name="news")
         self.assertEqual(response.status_code, 422)
         self.assertContains(response, "Another tag is called that already.", status_code=422)
         self.assertContains(response, '<dialog id="rename-tag-dialog"', status_code=422)
 
     def test_without_htmx_an_error_shows_the_page_with_the_dialog_open(self):
         baker.make(Tag, user=self.alice, name="News")
-        response = self.post(f"/tags/{self.tag.pk}/", htmx=False, action="rename-tag", name="news")
+        response = self.submit(
+            f"/tags/{self.tag.pk}/", htmx=False, action="rename-tag", name="news"
+        )
         self.assertEqual(response.status_code, 422)
         content = response.content.decode()
         self.assertIn('id="list-head"', content)
@@ -162,7 +164,7 @@ class TagDialogTest(DialogTestCase):
 
     def test_deleting_keeps_the_subscriptions(self):
         self.assertIn("Delete Talk?", self.dialog(f"/tags/{self.tag.pk}/?dialog=delete-tag"))
-        response = self.post(f"/tags/{self.tag.pk}/", action="delete-tag")
+        response = self.submit(f"/tags/{self.tag.pk}/", action="delete-tag")
         self.assertEqual(self.location(response), "/")
         self.assertFalse(Tag.objects.filter(pk=self.tag.pk).exists())
         self.assertTrue(Subscription.objects.filter(pk=self.subscription.pk).exists())
@@ -174,11 +176,11 @@ class TagDialogTest(DialogTestCase):
         self.assertNotIn('id="rename-tag"', self.get("/inbox/").content.decode())
         response = self.client.get("/inbox/?dialog=rename-tag", headers=HTMX)
         self.assertEqual(response.status_code, 404)
-        self.assertEqual(self.post("/inbox/", action="delete-tag").status_code, 400)
+        self.assertEqual(self.submit("/inbox/", action="delete-tag").status_code, 400)
 
     def test_another_accounts_tag_is_out_of_reach(self):
         theirs = baker.make(Tag, user=baker.make(User, username="bob"), name="Secret")
-        response = self.post(f"/tags/{theirs.pk}/", action="delete-tag")
+        response = self.submit(f"/tags/{theirs.pk}/", action="delete-tag")
         self.assertEqual(response.status_code, 404)
         self.assertTrue(Tag.objects.filter(pk=theirs.pk).exists())
 
@@ -187,7 +189,7 @@ class DialogMarkupTest(DialogTestCase):
     def test_unknown_dialogs_and_actions_are_refused(self):
         response = self.client.get("/inbox/?dialog=explode", headers=HTMX)
         self.assertEqual(response.status_code, 404)
-        self.assertEqual(self.post("/inbox/", action="explode").status_code, 400)
+        self.assertEqual(self.submit("/inbox/", action="explode").status_code, 400)
 
     def test_a_dialog_posts_to_its_list_and_cancels_in_place(self):
         content = self.dialog("/inbox/?q=x&dialog=archive-all")
@@ -227,7 +229,7 @@ class SubscriptionDialogTest(DialogTestCase):
         self.assertIn('hx-get="?dialog=unsubscribe"', content)
 
     def test_saving_moves_to_the_feeds_new_name(self):
-        response = self.post(self.place, action="subscription", name="Hours", delivery="queue")
+        response = self.submit(self.place, action="subscription", name="Hours", delivery="queue")
         self.assertEqual(self.location(response), f"/feeds/{self.feed.pk}-hours/")
         self.subscription.refresh_from_db()
         self.assertEqual((self.subscription.name, self.subscription.delivery), ("Hours", "queue"))
@@ -235,7 +237,7 @@ class SubscriptionDialogTest(DialogTestCase):
 
     def test_saving_replaces_the_tags_by_name(self):
         baker.make(Tag, user=self.alice, name="news")
-        self.post(
+        self.submit(
             self.place, action="subscription", delivery="inbox", tags=["news"], new="talk, Late"
         )
         names = sorted(self.subscription.tags.values_list("name", flat=True))
@@ -244,7 +246,7 @@ class SubscriptionDialogTest(DialogTestCase):
         self.assertEqual(Tag.objects.filter(user=self.alice).count(), 3)
 
     def test_invalid_settings_keep_the_dialog_with_the_error(self):
-        response = self.post(
+        response = self.submit(
             self.place, action="subscription", name="", delivery="inbox", new="x" * 41
         )
         self.assertContains(response, "A tag name has at most 40 characters.", status_code=422)
@@ -253,6 +255,6 @@ class SubscriptionDialogTest(DialogTestCase):
         self.assertIn(
             "Unsubscribe from Small Hours?", self.dialog(f"{self.place}?dialog=unsubscribe")
         )
-        response = self.post(self.place, action="unsubscribe")
+        response = self.submit(self.place, action="unsubscribe")
         self.assertEqual(self.location(response), "/")
         self.assertFalse(Subscription.objects.filter(pk=self.subscription.pk).exists())

@@ -544,7 +544,8 @@ def import_sources(
     # Decided before any import, which adds to `known`, so the fetches stay in step.
     followed = [source.url in known for source in sources]
     fetching = fetched(
-        [source.url for source, held in zip(sources, followed, strict=True) if not held]
+        [source.url for source, held in zip(sources, followed, strict=True) if not held],
+        discovery.fetch,
     )
     results = []
     for source, held in zip(sources, followed, strict=True):
@@ -554,9 +555,10 @@ def import_sources(
 
 
 def fetched[T](
-    urls: list[str], get: Callable[[str], T] = discovery.fetch
+    urls: list[str],
+    get: Callable[[str], T],
 ) -> Iterator[tuple[str, T | DiscoveryError]]:
-    """Each URL with what `get` makes of it, or its failure, in order; by default its feed.
+    """Each URL with what `get` makes of it, or its failure, in order.
 
     A window of FETCHES fetches runs at once: each result taken lets the next URL start, so a
     slow host holds up one slot and at most FETCHES fetched feeds wait at a time.
@@ -593,7 +595,9 @@ def _import(
 ) -> Imported:
     if isinstance(fetched, DiscoveryError):
         return Imported(source, "failed", fetched.reason)
-    subscription = known.get(source.url) or (fetched and known.get(fetched.feed.url))
+    subscription = known.get(source.url)
+    if subscription is None and fetched is not None:
+        subscription = known.get(fetched.feed.url)
     status: Literal["imported", "existing"] = "existing"
     if subscription is None:
         assert fetched is not None

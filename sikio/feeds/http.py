@@ -13,7 +13,7 @@ import math
 import re
 import socket
 import time
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from ipaddress import IPv4Address, IPv6Address, ip_address, ip_network
@@ -182,7 +182,7 @@ class PublicTransport(httpx2.HTTPTransport):
     __init__. The limits are those of httpx2.Limits(): idle connections close after 5 seconds.
     """
 
-    def __init__(self) -> None:  # pyright: ignore[reportMissingSuperCall]
+    def __init__(self) -> None:
         limits = httpx2.Limits()
         self._pool = httpcore2.ConnectionPool(
             ssl_context=httpx2.create_ssl_context(trust_env=False),
@@ -204,7 +204,7 @@ _DEADLINE: contextvars.ContextVar[float] = contextvars.ContextVar("deadline", de
 
 
 @contextmanager
-def deadline(seconds: float) -> Iterator[None]:
+def deadline(seconds: float) -> Generator[None]:
     """Bounds every fetch inside the block, together, to `seconds` from now.
 
     A thread started inside inherits it only through in_context().

@@ -19,7 +19,7 @@ class HashedStaticFilesStorage(ManifestStaticFilesStorage):
     def __init__(self, *args, **kwargs):
         # Django rewrites imports in *.js files only, and the modules are *.mjs.
         # The stubs omit Django's private attribute.
-        _extension, module_imports = self._js_module_import_aggregation_patterns  # pyright: ignore[reportAttributeAccessIssue]
+        _extension, module_imports = self._js_module_import_aggregation_patterns  # ty: ignore[missing-attribute]
         self.patterns = (*self.patterns, ("*.mjs", module_imports))
         super().__init__(*args, **kwargs)
 

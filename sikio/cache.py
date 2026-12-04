@@ -16,7 +16,7 @@ def create_cache_tables(using: str, **kwargs: object) -> None:
     connection = connections[using]
     # The same selection createcachetable makes, including subclasses of DatabaseCache.
     tables = [
-        cache._table  # pyright: ignore[reportAttributeAccessIssue]
+        cache._table  # ty: ignore[missing-attribute]
         for cache in caches.all()
         if isinstance(cache, BaseDatabaseCache)
     ]
