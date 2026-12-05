@@ -15,7 +15,7 @@ dependencies = [
   "environs[django]>=15.2.0",
   # email_url.py imports it directly; environs[django] only pulls it in.
   "dj-email-url>=1.0.6",
-  "django-tailwind-cli[django-extensions]>=4.9.0",
+  "django-tailwind-cli[django-extensions]>=4.10.0",
   "psycopg[binary,pool]>=3.3.9",
   "granian[pname]>=2.8.8",
   "django-tasks-db>=0.13.0",
