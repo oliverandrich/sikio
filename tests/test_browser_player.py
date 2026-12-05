@@ -526,6 +526,22 @@ class YouTubeBrowserTest(PlayerBrowserTestCase):
         self.page.locator("#start-playback").click()
         expect(self.page.locator("[data-player-notice]")).to_contain_text("did not load")
 
+    def test_an_embed_that_never_gets_ready_shows_a_notice(self):
+        # As with an `origin` that does not match the page: the embed plays, the API stays silent.
+        silent = FAKE_API.replace("setTimeout(() => events.onReady({ target: this }), 0);", "")
+        self.page.unroute("https://www.youtube.com/iframe_api")
+        self.page.route(
+            "https://www.youtube.com/iframe_api",
+            lambda route: route.fulfill(content_type="text/javascript", body=silent),
+        )
+        self.page.clock.install()
+        self.page.goto(self.url(f"/queue/{self.one.pk}/"))
+        self.page.locator("#start-playback").click()
+        self.page.wait_for_function("() => window.__yt")
+        expect(self.page.locator("[data-player-notice]")).to_be_empty()
+        self.page.clock.fast_forward(16_000)
+        expect(self.page.locator("[data-player-notice]")).to_contain_text("SITE_URL")
+
 
 class NativeVideoBrowserTest(PlayerBrowserTestCase):
     """PeerTube and Mediathek video in the dock's <video>, from VP9 files in tests/fixtures/video.

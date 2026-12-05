@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 
-import { STATES, YouTubeMedia, errorText, jumped } from "./youtube.mjs";
+import { READY_TIMEOUT, STATES, YouTubeMedia, connect, errorText, jumped } from "./youtube.mjs";
 
 // A YT.Player stand-in and a media adapter around it; mock timers stand in for the clock.
 const setup = ({ start = 0 } = {}) => {
@@ -148,4 +148,56 @@ test("each YouTube error code names its notice", () => {
   assert.equal(errorText(150, strings), "B");
   assert.equal(errorText(153, strings), "O");
   assert.equal(errorText(5, strings), "U");
+});
+
+// connect() with an IFrame API stand-in whose player reports nothing until the test says so.
+const connecting = async () => {
+  mock.timers.enable({ apis: ["setTimeout"] });
+  const said = [];
+  const player = {};
+  globalThis.YT = {
+    Player: class {
+      constructor(iframe, { events }) {
+        player.events = events;
+      }
+    },
+  };
+  const done = new AbortController();
+  const media = { ready: () => {} };
+  connect({}, media, { youtubeOrigin: "O", youtubeBlocked: "B" }, (text) => said.push(text), done.signal);
+  // The API counts as loaded; its player exists after the promise settles.
+  await Promise.resolve();
+  await Promise.resolve();
+  return { said, player, done };
+};
+
+afterEach(() => delete globalThis.YT);
+
+test("an embed that never gets ready shows the origin notice", async () => {
+  const { said } = await connecting();
+  mock.timers.tick(READY_TIMEOUT - 1);
+  assert.deepEqual(said, []);
+  mock.timers.tick(1);
+  assert.deepEqual(said, ["O"]);
+});
+
+test("a ready embed or a gone dock shows no notice", async () => {
+  const ready = await connecting();
+  ready.player.events.onReady({ target: {} });
+  mock.timers.tick(READY_TIMEOUT);
+  assert.deepEqual(ready.said, []);
+  mock.timers.reset();
+  delete globalThis.YT;
+
+  const gone = await connecting();
+  gone.done.abort();
+  mock.timers.tick(READY_TIMEOUT);
+  assert.deepEqual(gone.said, []);
+});
+
+test("an error before ready keeps its own notice", async () => {
+  const { said, player } = await connecting();
+  player.events.onError({ data: 150 });
+  mock.timers.tick(READY_TIMEOUT);
+  assert.deepEqual(said, ["B"]);
 });

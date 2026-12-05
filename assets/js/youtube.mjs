@@ -7,6 +7,8 @@
 export const STATES = { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 };
 const API = "https://www.youtube.com/iframe_api";
 const API_TIMEOUT = 15000;
+// An embed whose `origin` does not match the page never calls onReady, yet plays.
+export const READY_TIMEOUT = 15000;
 
 // Between two readings a second apart, more than three seconds is a seek: from the embed's own
 // controls, a key or a chapter. At 2× a second of playback moves two.
@@ -140,22 +142,29 @@ export function loadYouTube() {
 }
 
 // Connects an embed to a YouTubeMedia until `signal` aborts. `say` shows a notice from the
-// dock's data attributes.
+// dock's data attributes. Without onReady within READY_TIMEOUT no progress could be saved.
 export function connect(iframe, media, dataset, say, signal) {
   loadYouTube().then(
-    (YT) =>
-      signal.aborted ||
+    (YT) => {
+      if (signal.aborted) return;
+      const silent = setTimeout(() => say(dataset.youtubeOrigin), READY_TIMEOUT);
+      signal.addEventListener("abort", () => clearTimeout(silent));
       new YT.Player(iframe, {
         events: {
           onReady: (event) => {
+            clearTimeout(silent);
             // Some videos show captions despite cc_load_policy=0; the CC button brings them back.
             event.target.unloadModule?.("captions");
             media.ready(event.target);
           },
           onStateChange: (event) => media.changed(event.data),
-          onError: (event) => say(errorText(event.data, dataset)),
+          onError: (event) => {
+            clearTimeout(silent);
+            say(errorText(event.data, dataset));
+          },
         },
-      }),
+      });
+    },
     () => say(dataset.youtubeUnavailable),
   );
 }

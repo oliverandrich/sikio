@@ -362,6 +362,8 @@ The reports carry no credentials and no referrer.
 Browser tests play VP9 files from `tests/fixtures/video`, since Playwright's Chromium has no H.264.
 A YouTube entry plays in the youtube-nocookie embed, with `origin` from `SITE_URL`.
 `assets/js/youtube.mjs` wraps the IFrame API in `YouTubeMedia`, which acts like a media element.
+An embed whose `origin` differs from the page plays but never calls `onReady`, so no progress is saved.
+`connect()` then shows the `SITE_URL` notice after `READY_TIMEOUT`.
 The embed keeps YouTube's controls and Media Session.
 Browser tests answer the IFrame API with a stub through `page.route`, so no request reaches YouTube.
 Browser tests play a silent WAV file written at run time.
