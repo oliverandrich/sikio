@@ -6,6 +6,8 @@
 Sikio is a self-hosted media library for podcasts, YouTube, PeerTube and the Mediathek.
 You choose what enters your lists and mark what you have heard or watched.
 
+![The queue with a YouTube video's chapters beside it and a podcast playing in the corner](docs/images/library.webp)
+
 ## What it does
 
 - Subscribes to podcasts, YouTube and PeerTube channels and Mediathek series.
