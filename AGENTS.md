@@ -592,7 +592,7 @@ A feed whose hub announces videos is checked once a day; while an announced vide
 `sikio.feeds.chapters.load()` fetches a chapters file on first use and keeps the result on the entry.
 The detail renders without a pending file; `#item-reading` then loads it with `?part=reading`.
 A failed fetch is not kept; the cache holds the next attempt back for an hour.
-`sikio.feeds.descriptions.load()` reads a YouTube entry's empty description from its watch page the same way.
+`sikio.feeds.descriptions.load()` reads a YouTube entry's missing description and date from its watch page the same way.
 `chapters.of()` returns an entry's chapters and its notes; without two explicit chapters it reads timestamps from the notes.
 `sikio.pictures` fetches publisher pictures and caches them in `PICTURE_CACHE_DIR`; pages never load them directly.
 A page links a picture through `pictures.url(candidates)`, a signed reference served by `/pictures/<reference>`.

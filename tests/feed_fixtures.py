@@ -86,15 +86,19 @@ def youtube() -> str:
 """  # noqa: E501
 
 
-def described(text: str) -> str:
-    """A watch page whose `ytInitialData` holds the video's description, as YouTube writes it."""
+def described(text: str, published: str = "") -> str:
+    """A watch page whose `ytInitialData` holds the video's description, as YouTube writes it.
+
+    `published` adds the page's `datePublished` microdata.
+    """
     secondary = {"videoSecondaryInfoRenderer": {"attributedDescription": {"content": text}}}
     contents = [{"videoPrimaryInfoRenderer": {}}, secondary]
     data = {
         "contents": {"twoColumnWatchNextResults": {"results": {"results": {"contents": contents}}}}
     }
     script = f"<script>var ytInitialData = {json.dumps(data)};</script>"
-    return f"<!doctype html><html><body>{script}</body></html>"
+    meta = f'<meta itemprop="datePublished" content="{published}">' if published else ""
+    return f"<!doctype html><html><head>{meta}</head><body>{script}</body></html>"
 
 
 PEERTUBE_ORIGIN = "https://video.example.org"

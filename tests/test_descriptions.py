@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+from datetime import UTC, datetime
 from unittest import mock
 
 import httpx2
@@ -11,6 +12,9 @@ from sikio.models import DescriptionFormat, Entry, Feed, FeedKind
 from tests.feed_fixtures import described
 from tests.test_feeds_discovery import serve
 from tests.test_item import WATCH
+
+
+MARCH = datetime(2025, 3, 4, 18, tzinfo=UTC)
 
 
 class DescriptionTest(TestCase):
@@ -26,9 +30,13 @@ class DescriptionTest(TestCase):
             Entry, feed=self.feed, title="An older video", video_id="abcdefghijk", description=""
         )
 
-    def test_only_a_video_without_a_description_waits_for_one(self):
+    def test_only_a_video_without_a_description_or_a_date_waits_for_its_page(self):
         self.assertTrue(descriptions.pending(self.video))
-        described_video = baker.make(Entry, feed=self.feed, video_id="bcdefghijkl", description="x")
+        undated = baker.make(Entry, feed=self.feed, video_id="cdefghijklm", description="x")
+        self.assertTrue(descriptions.pending(undated))
+        described_video = baker.make(
+            Entry, feed=self.feed, video_id="bcdefghijkl", description="x", published_at=MARCH
+        )
         podcast = baker.make(Entry, feed=baker.make(Feed, kind=FeedKind.PODCAST), description="")
         for entry in (described_video, podcast):
             with self.subTest(entry=entry.title):
@@ -70,3 +78,34 @@ class DescriptionTest(TestCase):
         self.assertEqual(Entry.objects.get(pk=self.video.pk).description, "From the feed.")
         # The detail shows what the entry holds.
         self.assertEqual(self.video.description, "From the feed.")
+
+    def test_the_watch_page_fills_a_missing_date(self):
+        Entry.objects.filter(pk=self.video.pk).update(description="From the feed.")
+        self.video.refresh_from_db()
+        with serve({WATCH: described("From the page.", "2025-03-04T10:00:00-08:00")}):
+            descriptions.load(self.video)
+        stored = Entry.objects.get(pk=self.video.pk)
+        self.assertEqual(stored.published_at, MARCH)
+        self.assertEqual(stored.description, "From the feed.")
+        self.assertEqual(self.video.published_at, MARCH)
+        self.assertFalse(descriptions.pending(self.video))
+
+    def test_a_date_a_refresh_wrote_meanwhile_stays(self):
+        earlier = datetime(2024, 1, 1, tzinfo=UTC)
+        Entry.objects.filter(pk=self.video.pk).update(published_at=earlier)
+        with serve({WATCH: described("From the page.", "2025-03-04T10:00:00-08:00")}):
+            descriptions.load(self.video)
+        stored = Entry.objects.get(pk=self.video.pk)
+        self.assertEqual(stored.published_at, earlier)
+        self.assertEqual(stored.description, "From the page.")
+        self.assertEqual(self.video.published_at, earlier)
+
+    def test_a_page_without_a_date_is_not_asked_again_soon(self):
+        with (
+            serve({WATCH: described("From the page.")}),
+            mock.patch.object(cache, "add", wraps=cache.add) as add,
+        ):
+            descriptions.load(self.video)
+        self.assertEqual(add.call_args.args[2], descriptions.EMPTY_AFTER)
+        self.assertIsNone(Entry.objects.get(pk=self.video.pk).published_at)
+        self.assertFalse(descriptions.pending(self.video))
