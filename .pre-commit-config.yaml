@@ -54,6 +54,7 @@ repos:
         always_run: true
 
   - repo: https://github.com/adamchainz/djade-pre-commit
+    # 1.10.0 or newer: earlier releases do not know --target-version 6.1.
     rev: "1.10.0"
     hooks:
       - id: djade
