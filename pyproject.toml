@@ -33,7 +33,7 @@ dev = [
   # manage.py serve --reload, used by mise run debugserver.
   "granian[reload]>=2.8.8",
   "django-types>=0.24.0",
-  "faker>=40.40.0",
+  "faker>=40.63.0",
   "ipdb>=0.13.13",
   "model-bakery>=1.24.1",
   "coverage[toml]>=7.16.2",
