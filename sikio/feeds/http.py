@@ -22,7 +22,7 @@ from urllib.parse import urljoin, urlsplit, urlunsplit
 import httpcore2
 import httpx2
 
-USER_AGENT = "Sikio/0.1 (feed reader)"
+USER_AGENT = "Sikio/0.10 (feed reader)"
 PORTS = (80, 443)
 # The feed URL has a unique index, and an index entry must fit in an index page.
 MAX_URL_LENGTH = 2048
