@@ -36,7 +36,7 @@ dev = [
   "faker>=40.40.0",
   "ipdb>=0.13.13",
   "model-bakery>=1.24.1",
-  "coverage[toml]>=7.16.2",
+  "coverage[toml]>=7.18.0",
   "django-test-plus>=2.6.2",
   "django-rich>=2.2.0",
   # The browser tests; `uv run python -m playwright install chromium` fetches the browser.
