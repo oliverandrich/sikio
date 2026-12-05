@@ -92,7 +92,8 @@ run = [
 
 [tasks.css]
 description = "Build assets/css/tailwind.css once"
-run = "uv run python manage.py tailwind build"
+# Building CSS needs no runtime settings; outside DEBUG, sikio.E001 and E003 would refuse to start.
+run = "uv run python manage.py tailwind build --skip-checks"
 
 [tasks.test-browser]
 description = "Run the browser tests in Chromium; `uv run python -m playwright install chromium` first"
