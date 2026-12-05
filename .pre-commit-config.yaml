@@ -16,15 +16,6 @@ repos:
       - id: check-symlinks
       - id: check-json
 
-  - repo: https://github.com/astral-sh/ruff-pre-commit
-    # v0.12.0 or newer: the `ruff-check` hook id below does not exist in v0.9.x, where it was
-    # still called `ruff`, so the pinned pair here never ran.
-    rev: v0.16.10
-    hooks:
-      - id: ruff-check
-        args: [--fix]
-      - id: ruff-format
-
   - repo: https://github.com/adamchainz/django-upgrade
     # 1.31.0 or newer: earlier releases do not know --target-version 6.1. The pinned revision is
     # what pre-commit runs, so checking `uvx django-upgrade --help` says nothing about this.
@@ -41,7 +32,19 @@ repos:
         language: script
         pass_filenames: false
         always_run: true
-      # Runs from the project venv, so it sees the installed packages and the version uv.lock pins.
+      # ruff and ty run from the project venv, the versions uv.lock pins and an editor uses.
+      - id: ruff-check
+        name: ruff check
+        entry: uv run ruff check --fix
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
+      - id: ruff-format
+        name: ruff format
+        entry: uv run ruff format
+        language: system
+        types_or: [python, pyi]
+        require_serial: true
       # ty checks the whole project, so filenames are not passed.
       - id: ty
         name: ty

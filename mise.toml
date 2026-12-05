@@ -104,6 +104,15 @@ run = "uv run python manage.py test --tag browser"
 description = "Run pre-commit rules on all files"
 run = "uvx --with pre-commit-uv pre-commit run --all-files"
 
+[tasks.check]
+description = "Run ruff and ty from uv.lock on the whole project"
+# Unlike `lint`, this also covers files git does not track yet.
+run = [
+  "uv run ruff check .",
+  "uv run ruff format --check .",
+  "uv run ty check",
+]
+
 [tasks.push]
 description = "Push commits and tags to remote"
 run = "git push && git push --tags"

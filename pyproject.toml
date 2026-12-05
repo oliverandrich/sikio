@@ -42,6 +42,7 @@ dev = [
   # The browser tests; `uv run python -m playwright install chromium` fetches the browser.
   "playwright>=1.65.2",
   "ty>=1.1.0",
+  "ruff>=0.17.6",
 ]
 
 # django-types 0.24.0 has no stubs for django.tasks. They are merged on main (#393) but unreleased.

@@ -42,11 +42,16 @@ mise run scheduler       # enqueue @cron tasks on their schedule
 mise run manage <args>   # any other manage.py command
 mise run lint            # pre-commit: ruff, ty, django-upgrade, djade, license markers
 mise run license --fix   # add the SPDX marker to files that lack it
+mise run check           # ruff and ty alone, on tracked and untracked files
 mise run test            # test suite with coverage, without the browser tests
 mise run test-browser    # build the CSS, then the browser tests in Chromium, tagged browser
 mise run css             # build assets/css/tailwind.css once
 mise run messages        # update and compile the German catalogues
 ```
+
+Run ruff and ty through `uv run` or `mise run check`, never bare.
+A bare `ruff` or `ty` resolves through `PATH` and can be another version than `uv.lock` pins.
+pre-commit and CI run the locked one, and editor extensions find it in `.venv`.
 
 ## License markers
 
