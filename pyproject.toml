@@ -15,9 +15,9 @@ dependencies = [
   "environs[django]>=15.2.0",
   # email_url.py imports it directly; environs[django] only pulls it in.
   "dj-email-url>=1.0.6",
-  "django-tailwind-cli[django-extensions]>=4.9.0",
+  "django-tailwind-cli[django-extensions]>=4.10.1",
   "psycopg[binary,pool]>=3.3.9",
-  "granian[pname]>=2.8.8",
+  "granian[pname]>=2.8.10",
   "django-tasks-db>=0.13.0",
   "django-crontask>=2.2.0",
   "django-pg-sse>=0.5.0",
@@ -33,14 +33,14 @@ dev = [
   # manage.py serve --reload, used by mise run debugserver.
   "granian[reload]>=2.8.8",
   "django-types>=0.24.0",
-  "faker>=40.40.0",
+  "faker>=40.69.0",
   "ipdb>=0.13.13",
   "model-bakery>=1.24.1",
-  "coverage[toml]>=7.16.2",
+  "coverage[toml]>=7.18.0",
   "django-test-plus>=2.6.2",
   "django-rich>=2.2.0",
   # The browser tests; `uv run python -m playwright install chromium` fetches the browser.
-  "playwright>=1.65.2",
+  "playwright>=1.65.3",
   "ty>=1.1.0",
   "ruff>=0.17.6",
 ]
