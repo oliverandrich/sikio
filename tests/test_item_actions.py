@@ -145,11 +145,27 @@ class OnwardTest(ActionTestCase):
 
 
 class HeaderTest(ActionTestCase):
-    def ids(self, entry: Entry, listed: str = "/inbox/") -> list[str]:
+    def all_ids(self, entry: Entry, listed: str = "/inbox/") -> list[str]:
         content = self.get(f"{listed}{entry.pk}/").content.decode()
         start = content.index('id="item-actions"')
         actions = content[start : content.index("</details>", start)]
         return sorted(re.findall(r'<(?:button|a) id="([a-z-]+)"', actions))
+
+    def ids(self, entry: Entry, listed: str = "/inbox/") -> list[str]:
+        # The menu's copies of the header's actions are for phones; a test of their own checks them.
+        return [i for i in self.all_ids(entry, listed) if not i.startswith("menu-")]
+
+    def test_phones_find_the_headers_actions_in_the_menu(self):
+        self.assertEqual(
+            [i for i in self.all_ids(self.a) if i.startswith("menu-")],
+            ["menu-archive", "menu-favourite", "menu-queue"],
+        )
+
+    def test_the_status_line_leaves_the_queue_to_the_actions(self):
+        PlaybackState.objects.update_or_create(
+            user=self.alice, entry=self.a, defaults={"queue_rank": 1}
+        )
+        self.assertNotContains(self.get(f"/inbox/{self.a.pk}/"), "In the queue")
 
     def test_a_new_item_offers_the_queue_and_archive(self):
         self.assertEqual(self.ids(self.a), ["archive", "favourite", "mark-completed", "queue"])

@@ -8,7 +8,11 @@
     {% if detail %}
         {% include "_back.html" with id="item-back" href=list_url label=title %}
         <article class="@container flex flex-col gap-4 lg:rounded-xl lg:bg-surface lg:p-6 lg:ring-1 lg:ring-line">
-            <div class="flex items-start gap-3">
+            {# Below lg the title and the source's icon move into the top row once the head scrolled under it. #}
+            <div id="item-head"
+                 data-top-title="{{ detail.entry.title }}"
+                 {% if detail.icon %}data-top-icon="{{ detail.icon }}"{% endif %}
+                 class="flex items-start gap-3">
                 <span id="item-source-mark"
                       aria-hidden="true"
                       class="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent/15 text-meta font-semibold text-accent">
@@ -33,7 +37,8 @@
                         {% endif %}
                         {% if detail.date %}
                             <span aria-hidden="true">·</span>
-                            <span class="font-mono tracking-tighter">{{ detail.date }}</span>
+                            <span class="font-mono tracking-tighter max-lg:hidden">{{ detail.date }}</span>
+                            <span class="font-mono tracking-tighter lg:hidden">{{ detail.short_date }}</span>
                         {% endif %}
                         {% if detail.runtime %}
                             <span aria-hidden="true">·</span>
@@ -41,65 +46,70 @@
                         {% endif %}
                         <span aria-hidden="true">·</span>
                         <span>{% if detail.status == "in_progress" %}{{ detail.time_left }}{% else %}{{ detail.status_label }}{% endif %}</span>
-                        {% if detail.queued %}
-                            <span aria-hidden="true">·</span>
-                            <span title="{% translate 'In the queue' %}">
-                                {% lucide "list-ordered" size=14 aria_hidden="true" %}
-                                <span class="sr-only">{% translate "In the queue" %}</span>
-                            </span>
-                        {% endif %}
                     </p>
                 </div>
                 {% comment %}
-                    The header shows the next step for the item; the menu holds the other actions.
-                    The forms answer with the next detail, which replaces this one.
+                    From lg the header shows the next step for the item and the menu the other
+                    actions; below lg the menu holds them all. The forms answer with the next
+                    detail, which replaces this one.
                 {% endcomment %}
                 <div id="item-actions"
                      hx-target:inherited="#item-detail"
                      hx-swap:inherited="outerHTML"
                      class="-mt-1 -mr-2 flex shrink-0 items-center gap-1">
-                    {% if not detail.queued %}
-                        {% include "_item_action.html" with id="queue" action="queue" icon="list-plus" label=detail.queue_label %}
-                    {% elif detail.status != "heard" %}
-                        {% include "_item_action.html" with id="mark-completed" action="mark" field="status" value="heard" icon="check" label=detail.done_label %}
-                    {% endif %}
-                    {% if detail.archivable %}
-                        {% translate "Archive" as archive %}
-                        {% include "_item_action.html" with id="archive" action="mark" field="status" value="archived" icon="archive" label=archive %}
-                    {% endif %}
-                    {% translate "Favourite" as favourite %}
-                    {% include "_item_action.html" with id="favourite" action="star" field="starred" value=detail.entry.favourite|yesno:"false,true" icon="star" label=favourite pressed=detail.entry.favourite|yesno:"true,false" icon_class=detail.entry.favourite|yesno:"fill-current,shrink-0" %}
-                    {% if detail.original %}
-                        {% comment %}
-                            Shares the public original, since Sikio's own pages need a sign-in.
-                            assets/js/share.mjs sets data-mode and data-outcome, which pick the icon.
-                            The copy icon's outcome rule needs `!`: its `block` rule comes later in the CSS.
-                        {% endcomment %}
-                        <button id="share"
-                                type="button"
-                                data-share-url="{{ detail.original.0 }}"
-                                data-share-title="{{ detail.entry.title }}"
-                                data-copy-label="{% translate 'Copy link' %}"
-                                data-copied="{% translate 'Link copied.' %}"
-                                data-failed="{% translate 'The link could not be copied.' %}"
-                                aria-controls="share-status"
-                                aria-label="{% translate 'Share' %}"
-                                title="{% translate 'Share' %}"
-                                class="group inline-flex size-9 items-center justify-center rounded-full text-muted hover:bg-ground hover:text-ink">
-                            {% lucide "share" size=18 aria_hidden="true" class="share-icon-share group-data-outcome:hidden group-data-[mode=copy]:hidden" %}
-                            {% lucide "copy" size=18 aria_hidden="true" class="share-icon-copy hidden group-data-[mode=copy]:block group-data-outcome:hidden!" %}
-                            {% lucide "check" size=18 aria_hidden="true" class="share-icon-copied hidden group-data-[outcome=copied]:block" %}
-                            {% lucide "circle-alert" size=18 aria_hidden="true" class="share-icon-failed hidden text-warning group-data-[outcome=failed]:block" %}
-                        </button>
-                        <span id="share-status" role="status" class="sr-only"></span>
-                    {% endif %}
+                    {% with prefix="" form_class="max-lg:hidden" %}
+                    {% partialdef head-actions inline %}
+                        {% if not detail.queued %}
+                            {% include "_item_action.html" with id=prefix|add:"queue" action="queue" icon="list-plus" label=detail.queue_label %}
+                        {% elif detail.status != "heard" %}
+                            {% include "_item_action.html" with id=prefix|add:"mark-completed" action="mark" field="status" value="heard" icon="check" label=detail.done_label %}
+                        {% endif %}
+                        {% if detail.archivable %}
+                            {% translate "Archive" as archive %}
+                            {% include "_item_action.html" with id=prefix|add:"archive" action="mark" field="status" value="archived" icon="archive" label=archive %}
+                        {% endif %}
+                        {% translate "Favourite" as favourite %}
+                        {% include "_item_action.html" with id=prefix|add:"favourite" action="star" field="starred" value=detail.entry.favourite|yesno:"false,true" icon="star" label=favourite pressed=detail.entry.favourite|yesno:"true,false" icon_class=detail.entry.favourite|yesno:"fill-current,shrink-0" %}
+                        {% if detail.original %}
+                            {% comment %}
+                                Shares the public original, since Sikio's own pages need a sign-in.
+                                assets/js/share.mjs sets data-mode and data-outcome, which pick the icon and the label.
+                                The menu stays open through data-menu-stay, so its row shows the outcome.
+                                The copy icon's outcome rule needs `!`: its `block` rule comes later in the CSS.
+                            {% endcomment %}
+                            <button id="{{ prefix }}share"
+                                    type="button"
+                                    data-share-url="{{ detail.original.0 }}"
+                                    data-share-title="{{ detail.entry.title }}"
+                                    data-copy-label="{% translate 'Copy link' %}"
+                                    data-copied="{% translate 'Link copied.' %}"
+                                    data-failed="{% translate 'The link could not be copied.' %}"
+                                    aria-controls="share-status"
+                                    {% if menu %}data-menu-stay{% else %}aria-label="{% translate 'Share' %}" title="{% translate 'Share' %}"{% endif %}
+                                    class="group {{ form_class }} {% if menu %}flex min-h-11 w-full items-center gap-2.5 rounded-control px-3 text-left text-body hover:bg-ground{% else %}inline-flex size-9 items-center justify-center rounded-full text-muted hover:bg-ground hover:text-ink{% endif %}">
+                                {% lucide "share" size=18 aria_hidden="true" class="share-icon-share group-data-outcome:hidden group-data-[mode=copy]:hidden" %}
+                                {% lucide "copy" size=18 aria_hidden="true" class="share-icon-copy hidden group-data-[mode=copy]:block group-data-outcome:hidden!" %}
+                                {% lucide "check" size=18 aria_hidden="true" class="share-icon-copied hidden group-data-[outcome=copied]:block" %}
+                                {% lucide "circle-alert" size=18 aria_hidden="true" class="share-icon-failed hidden text-warning group-data-[outcome=failed]:block" %}
+                                {% if menu %}
+                                    <span class="group-data-[mode=copy]:hidden">{% translate "Share" %}</span>
+                                    <span class="hidden group-data-[mode=copy]:inline">{% translate "Copy link" %}</span>
+                                {% endif %}
+                            </button>
+                        {% endif %}
+                    {% endpartialdef head-actions %}
+                    {% endwith %}
+                    {% if detail.original %}<span id="share-status" role="status" class="sr-only"></span>{% endif %}
+                    {# Below lg the menu is the round button at the top right, as in the list's head. #}
                     <details id="item-more" data-menu class="relative">
                         <summary aria-label="{% translate 'More actions' %}"
                                  title="{% translate 'More actions' %}"
-                                 class="flex size-9 cursor-pointer list-none items-center justify-center rounded-full text-muted hover:bg-ground hover:text-ink">
+                                 class="flex size-9 cursor-pointer list-none items-center justify-center rounded-full text-muted hover:bg-ground hover:text-ink max-lg:phone-button max-lg:right-[calc(var(--safe-right)+1rem)]">
                             {% lucide "ellipsis" size=18 aria_hidden="true" %}
                         </summary>
-                        <div class="absolute top-full right-0 z-20 mt-1 w-64 rounded-control border border-line bg-surface p-1 shadow-lg">
+                        <div class="absolute top-full right-0 z-20 mt-1 w-64 rounded-control border border-line bg-surface p-1 shadow-lg max-lg:fixed max-lg:top-[calc(var(--top-bar)+var(--safe-top))] max-lg:right-[calc(var(--safe-right)+1rem)] max-lg:z-40 max-lg:mt-0">
+                            {# Below lg the header's actions as rows. #}
+                            {% with prefix="menu-" menu=True form_class="lg:hidden" %}{% partial head-actions %}{% endwith %}
                             {% if detail.queued %}
                                 {% translate "Remove from the queue" as dequeue %}
                                 {% include "_item_action.html" with id="dequeue" action="dequeue" icon="list-x" label=dequeue menu=True %}
@@ -118,7 +128,7 @@
                                    href="{{ detail.original.0 }}"
                                    target="_blank"
                                    rel="noopener noreferrer"
-                                   class="flex items-center gap-2.5 rounded-control px-3 py-2 text-label hover:bg-ground">
+                                   class="flex items-center gap-2.5 rounded-control px-3 py-2 text-label hover:bg-ground max-lg:min-h-11 max-lg:text-body">
                                     {% lucide "external-link" size=16 aria_hidden="true" class="shrink-0 text-muted" %}
                                     {{ detail.original.1 }}
                                 </a>

@@ -2,12 +2,14 @@
 // Below lg the row of round buttons gets a backing once the page scrolls, and the page's heading
 // moves into it once it scrolled under them, as on iOS. app.css hides #top-title at the top.
 
-// A list's heading has no box while its row's detail replaces the list. A page whose heading
-// the row should never show marks it data-top-title="off", such as the home's hidden one.
+// The row shows a page's h1, or an element marked data-top-title, such as an item's head.
+// A value of data-top-title replaces the element's text; "off" marks one the row never shows.
+// data-top-icon names an image to show in front of the text.
+// A list's heading has no box while its row's detail replaces the list.
+const HEADINGS = '#member-content :is(h1, [data-top-title]):not([data-top-title="off"])';
+
 function heading() {
-  return [...document.querySelectorAll('#member-content h1:not([data-top-title="off"])')].find(
-    (h) => h.offsetParent !== null,
-  );
+  return [...document.querySelectorAll(HEADINGS)].find((h) => h.offsetParent !== null);
 }
 
 export function placeTopTitle() {
@@ -19,9 +21,15 @@ export function placeTopTitle() {
   title.toggleAttribute("data-shown", scrollY > 0);
   // The heading counts as gone once its bottom passed the row's bottom edge.
   const shown = heading();
-  const text = shown && shown.getBoundingClientRect().bottom <= edge ? shown.textContent.trim() : "";
-  // A new text node on every frame would lay the row out again while scrolling.
-  if (title.textContent !== text) title.textContent = text;
+  const gone = Boolean(shown) && shown.getBoundingClientRect().bottom <= edge;
+  const text = gone ? (shown.dataset.topTitle || shown.textContent).trim() : "";
+  const icon = gone ? (shown.dataset.topIcon ?? "") : "";
+  // New nodes on every frame would lay the row out again while scrolling.
+  const key = `${icon}\n${text}`;
+  if (title.dataset.key === key) return;
+  title.dataset.key = key;
+  const image = icon ? Object.assign(document.createElement("img"), { src: icon, alt: "" }) : "";
+  title.replaceChildren(image, text);
 }
 
 let frame = 0;

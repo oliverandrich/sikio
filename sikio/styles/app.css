@@ -489,6 +489,12 @@ body:has(#player[data-place="compact"]) :is(#sidebar, #list-scroll) {
 #top-title { transition: opacity .15s, visibility .15s; }
 #top-title:not([data-shown]) { visibility: hidden; opacity: 0; }
 
+/* Below lg #top-title shows the source's icon in front of an item's title. */
+#top-title img {
+  display: inline-block; width: 1.5rem; height: 1.5rem; margin-right: .5rem;
+  border-radius: 9999px; object-fit: cover; vertical-align: middle;
+}
+
 /* Below lg the round buttons at the top: back, and a list's menu. They stay while the page
    scrolls under them; markup sets the side. */
 @utility phone-button {

@@ -38,6 +38,8 @@ class Detail(rows.Shown):
     icon: str
     # Its chapters file or its video's description waits for its first fetch.
     pending: bool
+    # The publication day in SHORT_DATE_FORMAT, which phones show in place of `date`.
+    short_date: str
 
     @cached_property
     def cue(self) -> Face | None:
@@ -109,10 +111,11 @@ def read(entry: Entry, filters: Filters, *, fetch: bool = False) -> Detail:
         descriptions.load(entry)
     found, text = chapters.of(entry, rows.length(entry))
     icons = pictures.source_icons(entry.feed)
-    published = entry.published_at
+    day = timezone.localdate(entry.published_at, filters.zone) if entry.published_at else None
     return Detail(
         entry=entry,
-        date=date_format(timezone.localdate(published, filters.zone)) if published else "",
+        date=date_format(day) if day else "",
+        short_date=date_format(day, "SHORT_DATE_FORMAT") if day else "",
         chapters=[chapter | {"time": rows.clock(chapter["at"])} for chapter in found],
         current=_current(entry, found),
         notes=notes.render(text, entry.description_format),

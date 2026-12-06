@@ -23,7 +23,8 @@ class FakeMenu extends EventTarget {
   }
 }
 
-const node = (choice = false) => ({ closest: (selector) => (choice && selector === "a, button" ? {} : null) });
+const CHOICE = "a:not([data-menu-stay]), button:not([data-menu-stay])";
+const node = (choice = false) => ({ closest: (selector) => (choice && selector === CHOICE ? {} : null) });
 
 const click = (target, on) => {
   const event = new Event("click", { bubbles: true });
@@ -52,6 +53,13 @@ test("a choice inside closes the menu", () => {
   const { menu, link } = setup();
   click(link, menu);
   assert.equal(menu.open, false);
+});
+
+test("a choice marked data-menu-stay keeps the menu open", () => {
+  const { menu } = setup();
+  const share = { closest: (selector) => (selector === CHOICE ? null : {}) };
+  click(share, menu);
+  assert.equal(menu.open, true);
 });
 
 test("Escape closes the menu and gives the focus back to its summary", () => {

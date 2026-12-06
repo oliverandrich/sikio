@@ -211,13 +211,16 @@ Member pages extend `member.html` and fill its block `content`: a sidebar from `
 Library views pass `sidebar.sidebar(user, filters, counts)` as `sidebar`; it holds the links and their counts.
 Elsewhere the context processor `sikio.context_processors.sidebar` supplies it lazily, with no link marked.
 Below lg `/library/` is the home in place of the sidebar, with a search of every item and the account links.
+The home renders `_sidebar.html` in its content, and `member.html` leaves the header's copy out, so the ids stay unique.
 Every other page has a fixed round button back to its parent, through `member.html`'s block `back`.
 It leads to `/library/`; a page below another overrides the block with `_back.html` and that page's URL.
 A list leads to `/library/` and the detail to its list; both have their own button, since a row swaps the detail alone.
 A list's dialogs and website move into its `…` menu; a floating button leads to `/add/`.
 `#top-bar` reserves the row of round buttons; `--top-bar` is its height.
 `assets/js/top_title.mjs` backs the row with `#top-title` once the page scrolls, and shows the `h1` once it passed under the row.
-It renders `_sidebar.html` in its content, and `member.html` leaves the header's copy out, so the ids stay unique.
+An item's head counts through `data-top-title`, whose value is the item's title, since the cue sticks below the head.
+`data-top-icon` adds the source's icon in front of the title.
+Below lg the detail's `…` menu is a round button and holds every action of its header.
 ithibati's pages extend `account.html` through `ITHIBATI["BASE_TEMPLATE"]`.
 It extends `member.html` for a signed-in account and `base.html` otherwise, such as for signing in.
 `/account/settings/` saves the start page, the language and `play_on`; see `sikio.account`.

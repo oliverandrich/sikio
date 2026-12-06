@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-06 10:32+0000\n"
+"POT-Creation-Date: 2026-12-06 15:23+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -66,43 +66,43 @@ msgstr "Auf PeerTube öffnen"
 msgid "Open in the Mediathek"
 msgstr "In der TV-Mediathek öffnen"
 
-#: detail.py:58
+#: detail.py:60
 msgid "Play again"
 msgstr "Erneut abspielen"
 
-#: detail.py:59
+#: detail.py:61
 msgid "Resume"
 msgstr "Fortsetzen"
 
-#: detail.py:59
+#: detail.py:61
 msgid "Play"
 msgstr "Abspielen"
 
-#: detail.py:73
+#: detail.py:75
 msgid "Queue again"
 msgstr "Nochmal in die Queue"
 
-#: detail.py:73
+#: detail.py:75
 msgid "Add to queue"
 msgstr "In die Queue"
 
-#: detail.py:81
+#: detail.py:83
 msgid "Mark as watched"
 msgstr "Als gesehen markieren"
 
-#: detail.py:81
+#: detail.py:83
 msgid "Mark as listened"
 msgstr "Als gehört markieren"
 
-#: detail.py:87
+#: detail.py:89
 msgid "Back to the inbox"
 msgstr "Zurück in die Inbox"
 
-#: detail.py:88
+#: detail.py:90
 msgid "Mark as unwatched"
 msgstr "Als ungesehen markieren"
 
-#: detail.py:88
+#: detail.py:90
 msgid "Mark as unlistened"
 msgstr "Als ungehört markieren"
 
@@ -442,7 +442,7 @@ msgstr ""
 "%(imported)d importiert · %(existing)d bereits abonniert · %(failed)d "
 "fehlgeschlagen"
 
-#: player.py:34 templates/_detail.html:216
+#: player.py:34 templates/_detail.html:224
 msgid "This item is no longer in your library."
 msgstr "Dieser Eintrag ist nicht mehr in deiner Bibliothek."
 
@@ -767,61 +767,57 @@ msgstr "Nächster Monat"
 msgid "Show all days"
 msgstr "Alle Tage zeigen"
 
-#: templates/_detail.html:5
+#: templates/_detail.html:14 templates/_detail.html:26
+msgid "Copy link"
+msgstr "Link kopieren"
+
+#: templates/_detail.html:15
+msgid "Link copied."
+msgstr "Link kopiert."
+
+#: templates/_detail.html:16
+msgid "The link could not be copied."
+msgstr "Der Link konnte nicht kopiert werden."
+
+#: templates/_detail.html:18 templates/_detail.html:25
+msgid "Share"
+msgstr "Teilen"
+
+#: templates/_detail.html:32
 msgid "Selected item"
 msgstr "Ausgewählter Eintrag"
 
-#: templates/_detail.html:46 templates/_detail.html:48
-msgid "In the queue"
-msgstr "In der Queue"
-
-#: templates/_detail.html:68 templates/_detail.html:112
+#: templates/_detail.html:92 templates/_detail.html:119
 #: templates/dialogs/archive-all.html:35
 msgid "Archive"
 msgstr "Archivieren"
 
-#: templates/_detail.html:71 templates/_entry_row.html:55
+#: templates/_detail.html:95 templates/_entry_row.html:55
 #: templates/_entry_row.html:57
 msgid "Favourite"
 msgstr "Favorit"
 
-#: templates/_detail.html:84
-msgid "Copy link"
-msgstr "Link kopieren"
-
-#: templates/_detail.html:85
-msgid "Link copied."
-msgstr "Link kopiert."
-
-#: templates/_detail.html:86
-msgid "The link could not be copied."
-msgstr "Der Link konnte nicht kopiert werden."
-
-#: templates/_detail.html:88 templates/_detail.html:89
-msgid "Share"
-msgstr "Teilen"
-
-#: templates/_detail.html:99 templates/_detail.html:100
+#: templates/_detail.html:104 templates/_detail.html:105
 msgid "More actions"
 msgstr "Weitere Aktionen"
 
-#: templates/_detail.html:106
+#: templates/_detail.html:113
 msgid "Remove from the queue"
 msgstr "Aus der Queue nehmen"
 
-#: templates/_detail.html:129
+#: templates/_detail.html:136
 msgid "Remove from library"
 msgstr "Aus der Bibliothek entfernen"
 
-#: templates/_detail.html:187
+#: templates/_detail.html:195
 msgid "Chapters"
 msgstr "Kapitel"
 
-#: templates/_detail.html:208
+#: templates/_detail.html:216
 msgid "The publisher sent no notes for this item."
 msgstr "Zu diesem Eintrag hat der Herausgeber keine Notizen geschickt."
 
-#: templates/_detail.html:219
+#: templates/_detail.html:227
 msgid "Choose an item to read its notes."
 msgstr "Wähle einen Eintrag, um seine Notizen zu lesen."
 

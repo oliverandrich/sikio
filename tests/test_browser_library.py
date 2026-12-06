@@ -274,14 +274,83 @@ class PhoneNavigationBrowserTest(LibraryBrowserTestCase):
         self.page.mouse.wheel(0, -2000)
         expect(title).to_be_hidden()
 
-    def test_a_scrolled_detail_gets_the_rows_backing_without_a_title(self):
+    def test_a_slightly_scrolled_detail_gets_the_rows_backing_without_a_title(self):
         Entry.objects.filter(pk=self.entries[0].pk).update(description="<p>Notes.</p>" * 200)
         self.page.goto(self.url(f"/inbox/{self.entries[0].pk}/"))
         title = self.page.locator("#top-title")
         expect(title).to_be_hidden()
-        self.page.mouse.wheel(0, 600)
+        # A little, so the item's title still shows below the row.
+        self.page.mouse.wheel(0, 40)
         expect(title).to_be_visible()
         expect(title).to_have_text("")
+
+    def test_an_items_title_moves_into_the_row_once_its_head_passed_under_it(self):
+        # Below lg the audio cue sticks under the row, and the title still shows below it.
+        Entry.objects.filter(pk=self.entries[0].pk).update(
+            title="Below the cue",
+            media_url="https://cdn.example.org/a.mp3",
+            description="<p>Notes.</p>" * 200,
+        )
+        self.page.goto(self.url(f"/inbox/{self.entries[0].pk}/"))
+        expect(self.page.locator("#audio-cue")).to_be_visible()
+        row = self.page.locator("#top-title").evaluate("e => e.offsetHeight")
+        # Scrolls until the head with the source just passed under the row.
+        title_bottom = self.page.evaluate(f"""() => {{
+            const bottom = (s) => document.querySelector(s).getBoundingClientRect().bottom;
+            while (bottom("#item-head") > {row}) scrollBy(0, 4);
+            return bottom("#item-reading h2");
+        }}""")
+        cue_bottom = self.page.locator("#audio-cue").evaluate(
+            "e => e.getBoundingClientRect().bottom"
+        )
+        self.assertGreater(title_bottom, cue_bottom)
+        expect(self.page.locator("#top-title")).to_have_text("Below the cue")
+
+    def test_an_items_actions_sit_in_its_menu(self):
+        first, second = self.entries
+        self.page.goto(self.url(f"/inbox/{first.pk}/"))
+        for selector in ("#queue", "#archive", "#favourite"):
+            with self.subTest(selector=selector):
+                expect(self.page.locator(selector)).to_be_hidden()
+        self.assert_round_button_at("#item-more summary", "right")
+        self.page.click("#item-more summary")
+        for selector in ("#menu-queue", "#menu-favourite"):
+            with self.subTest(selector=selector):
+                expect(self.page.locator(selector).first).to_be_visible()
+        self.page.click("#menu-archive")
+        expect(self.page.locator(f"#item-detail[data-entry-id='{second.pk}']")).to_be_attached()
+
+    def test_an_items_menu_stays_at_the_top_while_the_page_scrolls(self):
+        Entry.objects.filter(pk=self.entries[0].pk).update(description="<p>Notes.</p>" * 200)
+        self.page.goto(self.url(f"/inbox/{self.entries[0].pk}/"))
+        summary = self.page.locator("#item-more summary")
+        expect(summary).to_be_visible()
+        before = summary.evaluate("e => e.getBoundingClientRect().top")
+        self.page.mouse.wheel(0, 1500)
+        self.page.wait_for_function("() => scrollY > 1000")
+        self.assertEqual(summary.evaluate("e => e.getBoundingClientRect().top"), before)
+
+    def test_wide_screens_keep_an_items_actions_in_its_head(self):
+        self.page.set_viewport_size(WIDE)
+        self.page.goto(self.url(f"/inbox/{self.entries[0].pk}/"))
+        expect(self.page.locator("#archive")).to_be_visible()
+        summary = self.page.locator("#item-more summary")
+        self.assertNotEqual(summary.evaluate("e => getComputedStyle(e).position"), "fixed")
+        summary.click()
+        expect(self.page.locator("#menu-archive")).to_be_hidden()
+
+    def test_an_items_title_and_icon_move_into_the_row(self):
+        Feed.objects.filter(pk=self.feed.pk).update(icon_url="https://img.example.org/1.jpg")
+        Entry.objects.filter(pk=self.entries[0].pk).update(
+            title="A title to keep", description="<p>Notes.</p>" * 200
+        )
+        # The picture view asks for the icon; a 404 shows the fallback.
+        with feed_server(lambda request: httpx2.Response(404)):
+            self.page.goto(self.url(f"/inbox/{self.entries[0].pk}/"))
+            title = self.page.locator("#top-title")
+            self.page.mouse.wheel(0, 1500)
+            expect(title).to_have_text("A title to keep")
+            expect(title.locator("img")).to_have_count(1)
 
     def test_the_title_follows_the_page(self):
         baker.make(Entry, feed=self.feed, _quantity=20)

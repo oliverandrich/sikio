@@ -108,7 +108,10 @@ class HeadTest(DetailTestCase):
         )
         tokyo = Filters.read({}, "Asia/Tokyo")
         self.assertEqual(self.read(entry, tokyo).date, "Sept. 2, 2026")
+        # Phones show the short form.
+        self.assertEqual(self.read(entry, tokyo).short_date, "09/02/2026")
         self.assertEqual(self.read(self.episode("b", days=None)).date, "")
+        self.assertEqual(self.read(self.episode("c", days=None)).short_date, "")
 
     def test_a_queued_item_says_so(self):
         entry = self.episode("a")

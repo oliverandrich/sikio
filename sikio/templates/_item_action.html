@@ -1,14 +1,17 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
-{# One action on the shown item, posted to its URL; the answer replaces the detail. #}
-<form method="post" action="{{ item_url }}" hx-post="{{ item_url }}">
+{% comment %}
+    One action on the shown item, posted to its URL; the answer replaces the detail.
+    `menu` makes it a row of a menu, and `form_class` hides it at a breakpoint.
+{% endcomment %}
+<form method="post" action="{{ item_url }}" hx-post="{{ item_url }}" {% if form_class %}class="{{ form_class }}"{% endif %}>
     {% csrf_token %}
     <input type="hidden" name="action" value="{{ action }}">
     {% if field %}<input type="hidden" name="{{ field }}" value="{{ value }}">{% endif %}
-    {# A toggle shows its icon alone and names itself to assistive technology. #}
+    {# A toggle shows its icon alone and names itself to assistive technology; a menu row shows its label. #}
     <button id="{{ id }}"
             {% if pressed %}aria-pressed="{{ pressed }}" aria-label="{{ label }}" title="{{ label }}"{% endif %}
-            class="{% if menu %}flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-left text-label hover:bg-ground{% elif pressed %}inline-flex size-9 items-center justify-center rounded-full text-muted hover:bg-ground hover:text-ink aria-pressed:text-signal{% else %}inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-label font-medium text-ink hover:bg-ground{% endif %}">
+            class="{% if menu %}flex w-full items-center gap-2.5 rounded-control px-3 py-2 text-left text-label hover:bg-ground aria-pressed:text-signal max-lg:min-h-11 max-lg:text-body{% elif pressed %}inline-flex size-9 items-center justify-center rounded-full text-muted hover:bg-ground hover:text-ink aria-pressed:text-signal{% else %}inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-label font-medium text-ink hover:bg-ground{% endif %}">
         {% lucide icon size=18 aria_hidden="true" class=icon_class|default:"shrink-0" %}
-        {% if not pressed %}{{ label }}{% endif %}
+        {% if menu or not pressed %}{{ label }}{% endif %}
     </button>
 </form>
