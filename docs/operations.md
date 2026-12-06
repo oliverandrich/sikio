@@ -46,6 +46,7 @@ A value of the wrong type, such as a word for a number, stops every process as t
 | `DATABASE_POOL` | `true` | `false` for PgBouncer in transaction mode |
 | `DATABASE_POOL_MIN_SIZE`, `DATABASE_POOL_MAX_SIZE` | `1`, `10` | Database connections per process; the maximum caps concurrent requests |
 | `PICTURE_CACHE_DIR` | `/data/pictures` in the image | Absolute path for cached pictures; mount a volume there |
+| `MEDIA_ROOT` | `/data/media` in the image, else `media` | Directory for uploads, relative to the project unless absolute |
 | `ACCOUNT_IDENTITY` | `username` | `username` or `email`; see [Naming or addressing accounts](#naming-or-addressing-accounts) |
 | `EMAIL_URL` | `console:` | The mail server, such as `smtp://USER:PASSWORD@mail.example.org:587/?tls=True` |
 | `DEFAULT_FROM_EMAIL` | the URL's `?_default_from_email=`, else `webmaster@localhost` | The sender of invitations and address confirmations |

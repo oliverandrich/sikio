@@ -22,6 +22,20 @@ class StoragesTest(SimpleTestCase):
         self.assertIsInstance(default_storage, FileSystemStorage)
 
 
+class MediaRootSettingTest(SimpleTestCase):
+    def test_media_in_the_project_by_default(self):
+        media_root = evaluate_settings()["MEDIA_ROOT"]
+        self.assertEqual(Path(media_root), Path(settings.BASE_DIR) / "media")
+
+    def test_media_root_selects_the_directory(self):
+        media_root = evaluate_settings(MEDIA_ROOT="/data/media")["MEDIA_ROOT"]
+        self.assertEqual(Path(media_root), Path("/data/media"))
+
+    def test_a_relative_media_root_starts_at_the_project(self):
+        media_root = evaluate_settings(MEDIA_ROOT="uploads")["MEDIA_ROOT"]
+        self.assertEqual(Path(media_root), Path(settings.BASE_DIR) / "uploads")
+
+
 class DatabaseSettingTest(SimpleTestCase):
     def test_local_postgresql_by_default(self):
         database = evaluate_settings()["DATABASES"]["default"]

@@ -670,6 +670,7 @@ Media skips Django's middleware, so `file_serving.py` adds `nosniff` and a sandb
 Media responses carry no `Access-Control-Allow-Origin`, so other origins cannot read them through `fetch`.
 servestatic serves nothing outside `MEDIA_ROOT`.
 A `STATIC_URL` or `MEDIA_URL` with a host, such as an S3 bucket, turns that part off.
+The image keeps uploads in the volume `/data`, at `/data/media` through `MEDIA_ROOT`.
 Reference static files only through `{% static %}`; a hard-coded `/static/...` path gets a 404.
 In `DEBUG`, Django serves static files from the app directories without `collectstatic`.
 `GRANIAN_*` environment variables configure granian, such as `GRANIAN_WORKERS`.

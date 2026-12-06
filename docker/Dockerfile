@@ -62,10 +62,11 @@ FROM linux-base AS webapp
 # Create a non-root user
 RUN useradd -m appuser
 
-# The picture cache lives outside the image, so a new release keeps it. A named volume mounted
-# here takes the directory's owner on first use, so the non-root user can write to it.
+# Uploads and the picture cache live outside the image, so a new release keeps them. A named
+# volume mounted here takes the directory's owner on first use, so the non-root user can write.
+ENV MEDIA_ROOT=/data/media
 ENV PICTURE_CACHE_DIR=/data/pictures
-RUN mkdir -p /data/pictures && chown -R appuser:appuser /data
+RUN mkdir -p /data/media /data/pictures && chown -R appuser:appuser /data
 VOLUME /data
 
 # Copy python, virtual env and static assets
