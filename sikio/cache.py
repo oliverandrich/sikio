@@ -1,24 +1,22 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Database cache tables, created on migrate and made UNLOGGED."""
+"""Database cache tables, created before migrations run and made UNLOGGED."""
 
 from django.core.cache import caches
 from django.core.cache.backends.db import BaseDatabaseCache
 from django.core.management import call_command
-from django.db import connections
+from django.db import connections, router
 
 
 def create_cache_tables(using: str, **kwargs: object) -> None:
-    """A post_migrate receiver, so every `migrate` leaves the cache usable."""
-    # flush sends post_migrate too, but without a plan. It leaves the cache table alone.
-    if "plan" not in kwargs:
-        return
+    """A pre_migrate receiver: data migrations may read or write the cache."""
     call_command("createcachetable", database=using, verbosity=0)
     connection = connections[using]
-    # The same selection createcachetable makes, including subclasses of DatabaseCache.
+    # The same selection createcachetable makes: subclasses of DatabaseCache, router included.
     tables = [
         cache._table  # ty: ignore[missing-attribute]
         for cache in caches.all()
         if isinstance(cache, BaseDatabaseCache)
+        and router.allow_migrate_model(using, cache.cache_model_class)
     ]
     with connection.cursor() as cursor:
         for table in tables:

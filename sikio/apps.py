@@ -3,7 +3,7 @@ from importlib import import_module
 
 from django.apps import AppConfig
 from django.core import checks
-from django.db.models.signals import post_migrate
+from django.db.models.signals import pre_migrate
 
 
 class ProjectConfig(AppConfig):
@@ -29,4 +29,4 @@ class ProjectConfig(AppConfig):
         log_config.connect()
         import_module(f"{self.name}.receivers").connect()
         cache = import_module(f"{self.name}.cache")
-        post_migrate.connect(cache.create_cache_tables, sender=self)
+        pre_migrate.connect(cache.create_cache_tables, sender=self)

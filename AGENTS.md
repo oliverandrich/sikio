@@ -137,7 +137,8 @@ settings.py silences Django's deploy check `mail.E001`, which refuses `console:`
 Only addressed accounts send mail, and `ithibati.E001` refuses a development backend for them.
 
 The default cache is Django's `DatabaseCache` in the table `django_cache`.
-`migrate` creates it through a post_migrate receiver in `<package>/cache.py`.
+`migrate` creates it through a pre_migrate receiver in `<package>/cache.py`.
+The table exists before the first migration runs, so data migrations may use the cache.
 The table is UNLOGGED: writes skip the WAL, and a crash empties it.
 Standbys do not replicate UNLOGGED tables, so read replicas cannot serve the cache.
 It holds up to 10000 entries; `CACHE_URL=db://django_cache?max_entries=N` changes that.
