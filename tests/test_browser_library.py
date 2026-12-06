@@ -291,6 +291,15 @@ class PhoneNavigationBrowserTest(LibraryBrowserTestCase):
                 size = self.page.locator(selector).evaluate("e => getComputedStyle(e).fontSize")
                 self.assertEqual(size, "17px")
 
+    def test_the_rows_backing_lets_the_page_show_through(self):
+        # As on iOS, text under the row stays recognisable as a shadow.
+        self.page.goto(self.url("/library/"))
+        style = self.page.locator("#top-title").evaluate(
+            "e => [getComputedStyle(e).backgroundColor, getComputedStyle(e).backdropFilter]"
+        )
+        self.assertTrue(style[0].endswith("/ 0.6)"), style[0])
+        self.assertEqual(style[1], "blur(12px)")
+
     def test_the_title_moves_into_the_top_row_once_it_scrolled_away(self):
         baker.make(Entry, feed=self.feed, _quantity=20)
         give_states()

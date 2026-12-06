@@ -64,7 +64,7 @@
             {# The row's backing and, once it scrolled away, the page's heading; see assets/js/top_title.mjs. #}
             <div id="top-title"
                  aria-hidden="true"
-                 class="fixed inset-x-0 top-0 z-20 h-[calc(var(--top-bar)+var(--safe-top))] truncate border-b border-line bg-ground/70 px-20 pt-[var(--safe-top)] text-center text-body leading-[var(--top-bar)] font-semibold backdrop-blur-xl lg:hidden"></div>
+                 class="fixed inset-x-0 top-0 z-20 h-[calc(var(--top-bar)+var(--safe-top))] truncate border-b border-line bg-ground/60 px-20 pt-[var(--safe-top)] text-center text-body leading-[var(--top-bar)] font-semibold backdrop-blur-md lg:hidden"></div>
             {% block back %}
                 {% url "places" as href %}
                 {% include "_back.html" with label=_("Library") %}
