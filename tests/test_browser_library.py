@@ -206,6 +206,35 @@ class PhoneNavigationBrowserTest(LibraryBrowserTestCase):
         self.page.press("#home-search-input", "Enter")
         expect(self.page).to_have_url(self.url("/all/?q=hours"))
 
+    def test_the_home_shows_the_wordmark_in_the_row(self):
+        self.page.goto(self.url("/library/"))
+        wordmark = self.page.locator("#home-wordmark")
+        expect(wordmark).to_be_visible()
+        box = wordmark.bounding_box()
+        assert box
+        # Where other pages have their back button: left, centred in the row.
+        self.assertLess(box["x"], 24)
+        row = self.page.locator("#top-bar").evaluate("e => e.offsetHeight")
+        self.assertAlmostEqual(box["y"] + box["height"] / 2, row / 2, delta=2)
+        size = wordmark.locator("span").first.evaluate("e => getComputedStyle(e).fontSize")
+        self.assertEqual(size, "30px")
+
+    def test_the_wordmark_moves_into_the_row_once_it_scrolled_away(self):
+        feeds = baker.make(Feed, kind=FeedKind.PODCAST, _quantity=20)
+        for feed in feeds:
+            baker.make(Subscription, user=self.user, feed=feed)
+        self.page.goto(self.url("/library/"))
+        title = self.page.locator("#top-title")
+        self.page.mouse.wheel(0, 600)
+        expect(title).to_be_visible()
+        expect(title).to_have_text("sikio")
+
+    def test_wide_screens_show_the_wordmark_once(self):
+        self.page.set_viewport_size(WIDE)
+        self.page.goto(self.url("/library/"))
+        expect(self.page.locator("#home-wordmark")).to_be_hidden()
+        expect(self.page.locator("#masthead")).to_contain_text("sikio")
+
     def test_the_home_offers_the_account_pages(self):
         self.page.goto(self.url("/library/"))
         self.page.click("#home-settings")

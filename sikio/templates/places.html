@@ -6,8 +6,17 @@
     elsewhere; the page loads again for a subscription that appears or goes.
 {% endcomment %}
 {% block title %}{% translate "Library" %}{% endblock %}
-{# The home has no page above it. #}
-{% block back %}{% endblock %}
+{% comment %}
+    The home has no page above it. Below lg the row of round buttons shows the wordmark instead,
+    which moves into #top-title once it scrolled away.
+{% endcomment %}
+{% block back %}
+    <div id="home-wordmark"
+         data-top-title
+         class="-mt-[var(--top-bar)] flex h-[var(--top-bar)] items-center px-[calc(var(--safe-left)+1rem)] lg:hidden">
+        {% include "_wordmark.html" %}
+    </div>
+{% endblock back %}
 
 {% block content %}
     <div id="places"

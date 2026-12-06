@@ -213,6 +213,7 @@ Library views pass `sidebar.sidebar(user, filters, counts)` as `sidebar`; it hol
 Elsewhere the context processor `sikio.context_processors.sidebar` supplies it lazily, with no link marked.
 Below lg `/library/` is the home in place of the sidebar, with a search of every item and the account links.
 The home renders `_sidebar.html` in its content, and `member.html` leaves the header's copy out, so the ids stay unique.
+Its row of round buttons shows the wordmark of `_wordmark.html`, which the masthead shows from lg.
 Every other page has a fixed round button back to its parent, through `member.html`'s block `back`.
 It leads to `/library/`; a page below another overrides the block with `_back.html` and that page's URL.
 A list leads to `/library/` and the detail to its list; both have their own button, since a row swaps the detail alone.
