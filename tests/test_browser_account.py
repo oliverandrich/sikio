@@ -63,12 +63,12 @@ class SettingsBrowserTest(LibraryBrowserTestCase):
 
 
 class AddSourceBrowserTest(LibraryBrowserTestCase):
-    def test_the_add_button_heads_the_sidebar_and_the_phone_masthead(self):
+    def test_the_add_button_heads_the_sidebar_and_floats_on_a_phone(self):
         self.page.set_viewport_size(WIDE)
         self.page.goto(self.url("/inbox/"))
         button = self.page.locator("#sidebar-add")
         expect(button).to_be_visible()
-        expect(self.page.locator("#masthead-add")).to_be_hidden()
+        expect(self.page.locator("#add-button")).to_be_hidden()
         lists = self.page.locator("#sidebar nav").first.bounding_box()
         box = button.bounding_box()
         assert box and lists
@@ -78,9 +78,9 @@ class AddSourceBrowserTest(LibraryBrowserTestCase):
         self.assertNotEqual(button.evaluate("e => getComputedStyle(e).borderTopWidth"), "0px")
         self.page.set_viewport_size(PHONE)
         expect(button).to_be_hidden()
-        masthead = self.page.locator("#masthead-add")
-        expect(masthead).to_be_visible()
-        masthead.click()
+        floating = self.page.locator("#add-button")
+        expect(floating).to_be_visible()
+        floating.click()
         expect(self.page.locator("#add-q")).to_be_visible()
 
     def test_the_page_is_as_wide_as_the_subscriptions(self):
@@ -309,11 +309,10 @@ class PlacesBrowserTest(LibraryBrowserTestCase):
         self.entries = baker.make(Entry, feed=self.feed, _quantity=2)
         give_states()
 
-    def test_the_tab_leads_to_the_places_and_a_subscription_to_its_list(self):
+    def test_a_list_leads_to_the_places_and_a_subscription_to_its_list(self):
         self.page.goto(self.url("/inbox/"))
-        self.page.click("#tab-places")
+        self.page.click("#list-back")
         expect(self.page).to_have_url(self.url("/library/"))
-        expect(self.page.locator("#tab-places")).to_have_attribute("aria-current", "page")
         # A finger needs 44 pixels; the sidebar's rows are lower elsewhere.
         link = self.page.locator(f"#source-{self.feed.pk}")
         self.assertGreaterEqual(link.evaluate("e => e.getBoundingClientRect().height"), 44)

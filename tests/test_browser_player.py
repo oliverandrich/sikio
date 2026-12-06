@@ -349,21 +349,25 @@ class PhoneDockBrowserTest(PlayerBrowserTestCase):
         self.page.locator("#item-back").click()
         expect(self.page.locator("#player[data-place=floating]")).to_be_attached()
 
-    def test_the_capsule_sits_above_the_tab_bar_with_its_controls_hidden(self):
+    def test_the_capsule_spans_the_bottom_with_its_controls_hidden(self):
         self.play(self.one)
-        dock, tabs = self.box("#player"), self.box("#main-navigation")
-        self.assertLessEqual(dock["y"] + dock["height"], tabs["y"])
+        dock, add = self.box("#player"), self.box("#add-button")
+        self.assertAlmostEqual(dock["y"] + dock["height"], PHONE["height"] - 8, delta=1)
+        # The add button floats above the capsule.
+        self.assertLessEqual(add["y"] + add["height"], dock["y"])
         self.assertAlmostEqual(dock["x"], 8, delta=1)
         self.assertAlmostEqual(dock["width"], 390 - 16, delta=1)
         expect(self.page.locator("#player .audio-face")).to_be_hidden()
         expect(self.page.locator("#capsule-play")).to_be_visible()
 
-    def test_the_page_makes_room_for_the_capsule(self):
+    def test_the_page_makes_room_for_the_capsule_and_the_add_button(self):
         self.play(self.one)
+        add = self.box("#add-button")
         padding = self.page.locator("#page-content").evaluate(
-            "page => getComputedStyle(page).paddingBottom"
+            "page => parseFloat(getComputedStyle(page).paddingBottom)"
         )
-        self.assertEqual(padding, "96px")
+        # The page's end scrolls above the capsule and the add button.
+        self.assertGreaterEqual(padding, PHONE["height"] - add["y"])
 
 
 # A stand-in for the IFrame API: window.__yt is the player, which a test moves by hand.
@@ -829,7 +833,7 @@ class PlacementBrowserTest(PlayerBrowserTestCase):
         )
         self.assertAlmostEqual(float(padding[:-2]), player["height"] + 32, delta=1)
 
-    def test_on_a_phone_the_detail_pins_the_player_below_the_top_bar(self):
+    def test_on_a_phone_the_detail_pins_the_player_below_the_round_buttons(self):
         Entry.objects.filter(pk=self.one.pk).update(description="<p>Notes.</p>" * 400)
         self.page.set_viewport_size(PHONE)
         self.play(self.one)
@@ -837,8 +841,8 @@ class PlacementBrowserTest(PlayerBrowserTestCase):
         expect(self.page.locator("#player [data-audio-seek]")).to_be_visible()
         self.page.evaluate("() => window.scrollTo(0, 3000)")
         expect(self.page.locator("#player[data-stuck]")).to_be_attached()
-        bar = self.box("#masthead")
-        self.assertAlmostEqual(self.box("#player")["y"], bar["y"] + bar["height"], delta=1)
+        # The row of round buttons stays at the top; its placeholder scrolled away.
+        self.assertAlmostEqual(self.box("#player")["y"], self.box("#top-bar")["height"], delta=1)
 
 
 class CueBrowserTest(PlayerBrowserTestCase):

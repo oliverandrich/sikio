@@ -1,5 +1,10 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
 {% extends "member.html" %}
+{# Below lg the subscriptions page lists this one. #}
+{% block back %}
+    {% url "subscriptions" as href %}
+    {% include "_back.html" with label=_("Subscriptions") %}
+{% endblock back %}
 {% comment %}
     Moves a library between Sikio instances; see sikio.subscriptions.transfer_page and
     sikio.transfer. The import runs as a task, whose result replaces #transfer-result out of

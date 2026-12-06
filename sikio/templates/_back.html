@@ -1,0 +1,9 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{# Below lg the round button to the parent page `href`, called `label`. #}
+<a id="{{ id|default:'page-back' }}"
+   href="{{ href }}"
+   aria-label="{{ label }}"
+   title="{{ label }}"
+   class="phone-button left-[calc(var(--safe-left)+1rem)] lg:hidden">
+    {% lucide "chevron-left" size=22 aria_hidden="true" %}
+</a>

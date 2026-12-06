@@ -52,6 +52,12 @@ class ShellTest(TestCase):
         self.assertContains(page, "images/apple-touch-icon.png")
         self.assertContains(page, "fonts/ibm-plex-sans/ibm-plex-sans-latin-wght-normal.woff2")
 
+    def test_an_installed_app_draws_under_the_status_bar(self):
+        self.assertContains(
+            self.client.get("/login/"),
+            '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
+        )
+
     def test_scripts_load_as_module(self):
         self.assertContains(
             self.client.get("/login/"), '<script type="module" src="/static/js/app.js">'

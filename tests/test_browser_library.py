@@ -128,16 +128,15 @@ class MemberLayoutBrowserTest(LibraryBrowserTestCase):
     def display(self, selector: str) -> str:
         return self.page.locator(selector).evaluate("element => getComputedStyle(element).display")
 
-    def test_wide_screens_show_the_sidebar_and_no_tab_bar(self):
+    def test_wide_screens_show_the_sidebar(self):
         self.page.set_viewport_size(WIDE)
         self.page.goto(self.url("/inbox/"))
         self.assertEqual(self.display("#sidebar"), "flex")
-        self.assertEqual(self.display("#main-navigation"), "none")
         self.assertEqual(self.page.locator("#view-inbox-count").inner_text(), "3")
         width = self.page.locator("#app-header").evaluate("element => element.offsetWidth")
         self.assertEqual(width, 256)
 
-    def test_the_source_offer_sits_in_the_sidebar_or_the_menu(self):
+    def test_the_source_offer_sits_in_the_sidebar_or_at_the_pages_end(self):
         self.page.set_viewport_size(WIDE)
         self.page.goto(self.url("/inbox/"))
         self.assertTrue(self.page.locator("#colophon").is_visible())
@@ -145,26 +144,13 @@ class MemberLayoutBrowserTest(LibraryBrowserTestCase):
         self.assertEqual(self.page.locator("#sidebar #colophon").count(), 1)
         self.page.set_viewport_size(PHONE)
         self.assertTrue(self.page.locator("#colophon").is_hidden())
-        self.page.click("#user-menu summary")
-        self.assertTrue(self.page.locator("#menu-source").is_visible())
+        self.assertTrue(self.page.locator("#page-source").is_visible())
 
-    def test_phones_show_the_tab_bar_and_no_sidebar(self):
+    def test_phones_show_neither_bars_nor_the_sidebar(self):
         self.page.set_viewport_size(PHONE)
         self.page.goto(self.url("/inbox/"))
         self.assertEqual(self.display("#sidebar"), "none")
-        self.assertEqual(self.display("#main-navigation"), "flex")
-        bar = self.page.locator("#main-navigation").bounding_box()
-        assert bar
-        self.assertEqual(bar["y"] + bar["height"], PHONE["height"])
-        current = self.page.locator("#tab-inbox")
-        self.assertEqual(current.get_attribute("aria-current"), "page")
-        accent = self.page.locator("#tab-inbox").evaluate(
-            "element => getComputedStyle(element).color"
-        )
-        muted = self.page.locator("#tab-queue").evaluate(
-            "element => getComputedStyle(element).color"
-        )
-        self.assertNotEqual(accent, muted)
+        self.assertEqual(self.display("#app-header"), "none")
 
     def test_the_page_stores_the_readers_time_zone(self):
         self.page.goto(self.url("/inbox/"))
@@ -181,6 +167,131 @@ class MemberLayoutBrowserTest(LibraryBrowserTestCase):
         self.assertEqual(self.page.url, self.url("/queue/"))
         pressed = self.page.locator("#subscriptions-shown button[value=new]")
         self.assertEqual(pressed.get_attribute("aria-pressed"), "true")
+
+
+class PhoneNavigationBrowserTest(LibraryBrowserTestCase):
+    """Below lg the library's page is the home; every other page leads back to its parent."""
+
+    def setUp(self):
+        super().setUp()
+        self.page.set_viewport_size(PHONE)
+        self.entries = baker.make(Entry, feed=self.feed, _quantity=2)
+        give_states()
+
+    def assert_round_button_at(self, selector: str, edge: str) -> None:
+        button = self.page.locator(selector)
+        expect(button).to_be_visible()
+        box = button.bounding_box()
+        assert box
+        self.assertEqual(button.evaluate("e => getComputedStyle(e).position"), "fixed")
+        self.assertGreaterEqual(box["width"], 44)
+        self.assertLess(box["y"], 20)
+        if edge == "left":
+            self.assertLess(box["x"], 24)
+        else:
+            self.assertGreater(box["x"] + box["width"], PHONE["width"] - 24)
+
+    def test_a_list_leads_back_to_the_library_and_stays_there_while_scrolling(self):
+        self.page.goto(self.url("/inbox/"))
+        self.assert_round_button_at("#list-back", "left")
+        self.page.mouse.wheel(0, 400)
+        self.assert_round_button_at("#list-back", "left")
+        self.page.click("#list-back")
+        expect(self.page).to_have_url(self.url("/library/"))
+
+    def test_the_home_has_no_back_button_and_searches_every_item(self):
+        self.page.goto(self.url("/library/"))
+        expect(self.page.locator("#list-back, #page-back")).to_have_count(0)
+        self.page.fill("#home-search-input", "hours")
+        self.page.press("#home-search-input", "Enter")
+        expect(self.page).to_have_url(self.url("/all/?q=hours"))
+
+    def test_the_home_offers_the_account_pages(self):
+        self.page.goto(self.url("/library/"))
+        self.page.click("#home-settings")
+        expect(self.page).to_have_url(self.url("/account/settings/"))
+
+    def test_an_item_leads_back_to_its_list(self):
+        self.page.goto(self.url(f"/inbox/{self.entries[0].pk}/"))
+        self.assert_round_button_at("#item-back", "left")
+        self.page.click("#item-back")
+        expect(self.page).to_have_url(self.url("/inbox/"))
+        expect(self.page.locator("#list-back")).to_be_visible()
+
+    def test_another_page_leads_back_to_the_library(self):
+        self.page.goto(self.url("/account/settings/"))
+        self.assert_round_button_at("#page-back", "left")
+        self.page.click("#page-back")
+        expect(self.page).to_have_url(self.url("/library/"))
+
+    def test_the_list_actions_sit_in_a_menu(self):
+        self.page.goto(self.url("/inbox/"))
+        expect(self.page.locator("#archive-all")).to_be_hidden()
+        self.assert_round_button_at("#list-menu summary", "right")
+        self.page.click("#list-menu summary")
+        self.page.click("#menu-archive-all")
+        expect(self.page.locator("dialog[open]")).to_be_visible()
+
+    def test_a_list_without_actions_has_no_menu(self):
+        self.page.goto(self.url("/queue/"))
+        expect(self.page.locator("#list-menu")).not_to_be_attached()
+
+    def test_the_add_button_floats_at_the_bottom_right(self):
+        self.page.goto(self.url("/inbox/"))
+        button = self.page.locator("#add-button")
+        box = button.bounding_box()
+        assert box
+        self.assertEqual(button.evaluate("e => getComputedStyle(e).position"), "fixed")
+        self.assertGreater(box["x"] + box["width"], PHONE["width"] - 24)
+        self.assertGreater(box["y"] + box["height"], PHONE["height"] - 32)
+        button.click()
+        expect(self.page).to_have_url(self.url("/add/"))
+
+    def test_wide_screens_keep_the_sidebar_without_the_phones_buttons(self):
+        self.page.set_viewport_size(WIDE)
+        self.page.goto(self.url("/inbox/"))
+        for selector in ("#list-back", "#list-menu", "#add-button"):
+            with self.subTest(selector=selector):
+                expect(self.page.locator(selector)).to_be_hidden()
+        expect(self.page.locator("#archive-all")).to_be_visible()
+
+    def test_the_home_uses_the_phones_body_size(self):
+        self.page.goto(self.url("/library/"))
+        for selector in ("#view-inbox", f"#source-{self.feed.pk}"):
+            with self.subTest(selector=selector):
+                size = self.page.locator(selector).evaluate("e => getComputedStyle(e).fontSize")
+                self.assertEqual(size, "17px")
+
+    def test_the_title_moves_into_the_top_row_once_it_scrolled_away(self):
+        baker.make(Entry, feed=self.feed, _quantity=20)
+        give_states()
+        self.page.goto(self.url("/inbox/"))
+        title = self.page.locator("#top-title")
+        expect(title).to_be_hidden()
+        self.page.mouse.wheel(0, 600)
+        expect(title).to_be_visible()
+        expect(title).to_have_text("Inbox")
+        self.page.mouse.wheel(0, -2000)
+        expect(title).to_be_hidden()
+
+    def test_a_scrolled_detail_gets_the_rows_backing_without_a_title(self):
+        Entry.objects.filter(pk=self.entries[0].pk).update(description="<p>Notes.</p>" * 200)
+        self.page.goto(self.url(f"/inbox/{self.entries[0].pk}/"))
+        title = self.page.locator("#top-title")
+        expect(title).to_be_hidden()
+        self.page.mouse.wheel(0, 600)
+        expect(title).to_be_visible()
+        expect(title).to_have_text("")
+
+    def test_the_title_follows_the_page(self):
+        baker.make(Entry, feed=self.feed, _quantity=20)
+        give_states()
+        self.page.goto(self.url("/inbox/"))
+        self.page.mouse.wheel(0, 600)
+        expect(self.page.locator("#top-title")).to_have_text("Inbox")
+        self.page.click("#list-back")
+        expect(self.page).to_have_url(self.url("/library/"))
+        expect(self.page.locator("#top-title")).to_be_hidden()
 
 
 class ListBrowserTest(LibraryBrowserTestCase):

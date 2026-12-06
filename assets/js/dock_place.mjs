@@ -3,10 +3,10 @@
 // load again. This module sets `data-place` for app.css and reserves room for the player.
 //
 // - pinned: over #player-slot, when the detail shows the playing entry. It sticks to the detail
-//   column's top from lg, and below the top bar on a phone.
+//   column's top from lg, and below the row of round buttons on a phone.
 // - compact: from lg in every other case, a window at the bottom left over sidebar and list.
 //   Playback is global and the selection is not, so the detail column stays free.
-// - floating: below lg in every other case, the capsule above the tab bar.
+// - floating: below lg in every other case, the capsule at the bottom.
 
 const WIDE = "(width >= 64rem)";
 
@@ -17,7 +17,7 @@ export function placement({ wide, shown, playing }) {
 
 // The bottom root margin that moves the root's bottom edge up to the sticking edge. From lg the
 // root is the detail column, and the edge its top; on a phone the root is the viewport, and the
-// edge the top bar's bottom.
+// edge lies the height of #top-bar, the row of round buttons, below its top.
 export function stickMargin({ wide, bar, viewport, column }) {
   return wide ? -column : bar - viewport;
 }
@@ -70,7 +70,7 @@ function place() {
   // descendants of the dock, so the property sits on the root.
   document.documentElement.style.setProperty("--player-height", `${room}px`);
   if (pinned) {
-    const bar = document.getElementById("masthead")?.offsetHeight ?? 0;
+    const bar = document.getElementById("top-bar")?.offsetHeight ?? 0;
     const below = stickMargin({ wide, bar, viewport: innerHeight, column: detail.clientHeight });
     stick(player, slot, wide ? detail : null, below);
   } else {

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-28 09:27+0000\n"
+"POT-Creation-Date: 2026-12-06 10:32+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -442,7 +442,7 @@ msgstr ""
 "%(imported)d importiert · %(existing)d bereits abonniert · %(failed)d "
 "fehlgeschlagen"
 
-#: player.py:34 templates/_detail.html:220
+#: player.py:34 templates/_detail.html:216
 msgid "This item is no longer in your library."
 msgstr "Dieser Eintrag ist nicht mehr in deiner Bibliothek."
 
@@ -771,57 +771,57 @@ msgstr "Alle Tage zeigen"
 msgid "Selected item"
 msgstr "Ausgewählter Eintrag"
 
-#: templates/_detail.html:51 templates/_detail.html:53
+#: templates/_detail.html:46 templates/_detail.html:48
 msgid "In the queue"
 msgstr "In der Queue"
 
-#: templates/_detail.html:73 templates/_detail.html:116
+#: templates/_detail.html:68 templates/_detail.html:112
 #: templates/dialogs/archive-all.html:35
 msgid "Archive"
 msgstr "Archivieren"
 
-#: templates/_detail.html:76 templates/_entry_row.html:55
+#: templates/_detail.html:71 templates/_entry_row.html:55
 #: templates/_entry_row.html:57
 msgid "Favourite"
 msgstr "Favorit"
 
-#: templates/_detail.html:88
+#: templates/_detail.html:84
 msgid "Copy link"
 msgstr "Link kopieren"
 
-#: templates/_detail.html:89
+#: templates/_detail.html:85
 msgid "Link copied."
 msgstr "Link kopiert."
 
-#: templates/_detail.html:90
+#: templates/_detail.html:86
 msgid "The link could not be copied."
 msgstr "Der Link konnte nicht kopiert werden."
 
-#: templates/_detail.html:92 templates/_detail.html:93
+#: templates/_detail.html:88 templates/_detail.html:89
 msgid "Share"
 msgstr "Teilen"
 
-#: templates/_detail.html:103 templates/_detail.html:104
+#: templates/_detail.html:99 templates/_detail.html:100
 msgid "More actions"
 msgstr "Weitere Aktionen"
 
-#: templates/_detail.html:110
+#: templates/_detail.html:106
 msgid "Remove from the queue"
 msgstr "Aus der Queue nehmen"
 
-#: templates/_detail.html:133
+#: templates/_detail.html:129
 msgid "Remove from library"
 msgstr "Aus der Bibliothek entfernen"
 
-#: templates/_detail.html:191
+#: templates/_detail.html:187
 msgid "Chapters"
 msgstr "Kapitel"
 
-#: templates/_detail.html:212
+#: templates/_detail.html:208
 msgid "The publisher sent no notes for this item."
 msgstr "Zu diesem Eintrag hat der Herausgeber keine Notizen geschickt."
 
-#: templates/_detail.html:223
+#: templates/_detail.html:219
 msgid "Choose an item to read its notes."
 msgstr "Wähle einen Eintrag, um seine Notizen zu lesen."
 
@@ -879,7 +879,7 @@ msgstr ""
 msgid "Close player"
 msgstr "Player schließen"
 
-#: templates/_shortcuts.html:7 templates/member.html:58
+#: templates/_shortcuts.html:7 templates/member.html:47
 msgid "Keyboard shortcuts"
 msgstr "Tastenkürzel"
 
@@ -887,8 +887,8 @@ msgstr "Tastenkürzel"
 msgid "Close"
 msgstr "Schließen"
 
-#: templates/_shortcuts.html:16 templates/member.html:94
-#: templates/places.html:8 templates/places.html:14
+#: templates/_shortcuts.html:16 templates/library.html:53
+#: templates/member.html:72 templates/places.html:8 templates/places.html:16
 msgid "Library"
 msgstr "Bibliothek"
 
@@ -904,8 +904,8 @@ msgstr "Als fertig markieren oder wieder als neu"
 msgid "Add to or remove from the favourites"
 msgstr "Zu den Favoriten hinzufügen oder daraus entfernen"
 
-#: templates/_shortcuts.html:27 templates/library.html:95
-#: templates/library.html:96
+#: templates/_shortcuts.html:27 templates/library.html:105
+#: templates/library.html:106
 msgid "Search"
 msgstr "Suchen"
 
@@ -945,7 +945,8 @@ msgstr "Hinzufügen"
 msgid "Lists"
 msgstr "Listen"
 
-#: templates/_sidebar.html:37 templates/subscriptions.html:8
+#: templates/_sidebar.html:37 templates/library_transfer.html:6
+#: templates/opml_import.html:6 templates/subscriptions.html:8
 msgid "Subscriptions"
 msgstr "Abos"
 
@@ -954,7 +955,7 @@ msgid "Subscriptions shown"
 msgstr "Angezeigte Abos"
 
 #: templates/_sidebar.html:58 templates/_sidebar.html:59
-#: templates/member.html:45
+#: templates/member.html:34
 msgid "Manage subscriptions"
 msgstr "Abos verwalten"
 
@@ -966,12 +967,18 @@ msgstr "Kein Abo hat neue Einträge."
 msgid "Sikio is free and open source software under the AGPL-3.0."
 msgstr "Sikio ist freie Open-Source-Software unter der AGPL-3.0."
 
-#: templates/_source_link.html:7
+#: templates/_source_link.html:6
 msgid "Source code"
 msgstr "Quelltext"
 
+#: templates/account.html:6 templates/extensions.html:6
+#: templates/member.html:31 templates/places.html:34 templates/settings.html:8
+#: templates/settings.html:12
+msgid "Settings"
+msgstr "Einstellungen"
+
 #: templates/add_source.html:8 templates/add_source.html:52
-#: templates/member.html:26 templates/member.html:27
+#: templates/member.html:79 templates/member.html:80
 #: templates/subscriptions.html:218
 msgid "Add a source"
 msgstr "Quelle hinzufügen"
@@ -1060,7 +1067,7 @@ msgstr ""
 "Die Einträge verschwinden für alle und werden in ihren Feeds gesperrt. Eine "
 "Aktualisierung holt sie nicht zurück."
 
-#: templates/base.html:14
+#: templates/base.html:20
 msgid "Your time. Your queue."
 msgstr "Deine Zeit. Deine Liste."
 
@@ -1175,32 +1182,32 @@ msgstr "Nicht verbinden"
 msgid "Back to the extension"
 msgstr "Zurück zur Erweiterung"
 
-#: templates/extensions.html:4 templates/extensions.html:9
+#: templates/extensions.html:9 templates/extensions.html:14
 #: templates/settings.html:73
 msgid "Browser extensions"
 msgstr "Browser-Erweiterungen"
 
-#: templates/extensions.html:10
+#: templates/extensions.html:15
 msgid "Extensions connected here add sources and items to your library."
 msgstr ""
 "Hier verbundene Erweiterungen fügen Quellen und Einträge zu deiner "
 "Bibliothek hinzu."
 
-#: templates/extensions.html:19
+#: templates/extensions.html:24
 #, python-format
 msgid "Connected %(date)s"
 msgstr "Verbunden am %(date)s"
 
-#: templates/extensions.html:21
+#: templates/extensions.html:26
 #, python-format
 msgid "last used %(date)s"
 msgstr "zuletzt genutzt am %(date)s"
 
-#: templates/extensions.html:28
+#: templates/extensions.html:33
 msgid "Disconnect"
 msgstr "Trennen"
 
-#: templates/extensions.html:35
+#: templates/extensions.html:40
 msgid "No browser extension is connected."
 msgstr "Keine Browser-Erweiterung ist verbunden."
 
@@ -1211,38 +1218,44 @@ msgstr ""
 "Jemand hat dir einen Platz freigehalten. Erstelle deinen Passkey und komm "
 "dazu:"
 
-#: templates/library.html:38
+#: templates/library.html:60
 #, python-format
 msgid "%(total)s item"
 msgid_plural "%(total)s items"
 msgstr[0] "%(total)s Eintrag"
 msgstr[1] "%(total)s Einträge"
 
-#: templates/library.html:47 templates/library.html:48
-#: templates/subscriptions.html:197 templates/subscriptions.html:198
+#: templates/library.html:69 templates/library.html:70
+#: templates/library.html:161 templates/subscriptions.html:197
+#: templates/subscriptions.html:198
 msgid "Open website"
 msgstr "Website öffnen"
 
-#: templates/library.html:73 templates/library.html:74
-#: templates/library.html:84 templates/library.html:85
+#: templates/library.html:83 templates/library.html:84
+#: templates/library.html:94 templates/library.html:95
 msgid "Calendar"
 msgstr "Kalender"
 
-#: templates/library.html:118
+#: templates/library.html:128
 #, python-format
 msgid "Search in %(title)s"
 msgstr "In %(title)s suchen"
 
-#: templates/library.html:133
+#: templates/library.html:144 templates/library.html:145
+#: templates/library.html:149
+msgid "Actions"
+msgstr "Aktionen"
+
+#: templates/library.html:169
 msgid "Status"
 msgstr "Status"
 
-#: templates/library_transfer.html:8 templates/library_transfer.html:13
+#: templates/library_transfer.html:13 templates/library_transfer.html:18
 #: templates/subscriptions.html:27
 msgid "Move your library"
 msgstr "Bibliothek umziehen"
 
-#: templates/library_transfer.html:15
+#: templates/library_transfer.html:20
 msgid ""
 "Your subscriptions, tags, progress, queue, favourites and settings travel in "
 "one file to another Sikio. Passkeys and sessions stay here."
@@ -1250,105 +1263,96 @@ msgstr ""
 "Deine Abos, Tags, Fortschritte, Queue, Favoriten und Einstellungen ziehen in "
 "einer Datei zu einem anderen Sikio um. Passkeys und Sitzungen bleiben hier."
 
-#: templates/library_transfer.html:19
+#: templates/library_transfer.html:24
 msgid "Export"
 msgstr "Export"
 
-#: templates/library_transfer.html:24
+#: templates/library_transfer.html:29
 msgid "Download your library"
 msgstr "Deine Bibliothek herunterladen"
 
-#: templates/library_transfer.html:29 templates/library_transfer.html:44
-#: templates/opml_import.html:59
+#: templates/library_transfer.html:34 templates/library_transfer.html:49
+#: templates/opml_import.html:64
 msgid "Import"
 msgstr "Importieren"
 
-#: templates/library_transfer.html:41
+#: templates/library_transfer.html:46
 msgid "Library file"
 msgstr "Bibliotheksdatei"
 
-#: templates/library_transfer.html:59
+#: templates/library_transfer.html:64
 #, python-format
 msgid "%(count)s subscription imported"
 msgid_plural "%(count)s subscriptions imported"
 msgstr[0] "%(count)s Abo importiert"
 msgstr[1] "%(count)s Abos importiert"
 
-#: templates/library_transfer.html:60
+#: templates/library_transfer.html:65
 #, python-format
 msgid "%(count)s already subscribed"
 msgid_plural "%(count)s already subscribed"
 msgstr[0] "%(count)s bereits abonniert"
 msgstr[1] "%(count)s bereits abonniert"
 
-#: templates/library_transfer.html:61
+#: templates/library_transfer.html:66
 #, python-format
 msgid "%(count)s failed"
 msgid_plural "%(count)s failed"
 msgstr[0] "%(count)s fehlgeschlagen"
 msgstr[1] "%(count)s fehlgeschlagen"
 
-#: templates/library_transfer.html:64
+#: templates/library_transfer.html:69
 #, python-format
 msgid "%(count)s item restored"
 msgid_plural "%(count)s items restored"
 msgstr[0] "%(count)s Eintrag wiederhergestellt"
 msgstr[1] "%(count)s Einträge wiederhergestellt"
 
-#: templates/library_transfer.html:65
+#: templates/library_transfer.html:70
 #, python-format
 msgid "%(count)s kept as it was"
 msgid_plural "%(count)s kept as they were"
 msgstr[0] "%(count)s blieb unverändert"
 msgstr[1] "%(count)s blieben unverändert"
 
-#: templates/library_transfer.html:66
+#: templates/library_transfer.html:71
 #, python-format
 msgid "%(count)s missing"
 msgid_plural "%(count)s missing"
 msgstr[0] "%(count)s fehlt"
 msgstr[1] "%(count)s fehlen"
 
-#: templates/library_transfer.html:76
+#: templates/library_transfer.html:81
 msgid "Import stopped. What it added is safe; you can import the file again."
 msgstr ""
 "Import abgebrochen. Was er hinzugefügt hat, bleibt erhalten; du kannst die "
 "Datei erneut importieren."
 
-#: templates/library_transfer.html:79 templates/opml_import.html:85
+#: templates/library_transfer.html:84 templates/opml_import.html:90
 msgid "Importing… The result appears here."
 msgstr "Wird importiert … Das Ergebnis erscheint hier."
 
-#: templates/member.html:17
+#: templates/member.html:15
 msgid "Sikio home"
 msgstr "Sikio Startseite"
 
-#: templates/member.html:37
+#: templates/member.html:26 templates/places.html:30
 msgid "Your account"
 msgstr "Dein Konto"
 
-#: templates/member.html:42 templates/settings.html:8
-#: templates/settings.html:12
-msgid "Settings"
-msgstr "Einstellungen"
-
-#: templates/member.html:51 templates/settings.html:80
+#: templates/member.html:40 templates/places.html:40 templates/settings.html:80
 msgid "Administration"
 msgstr "Verwaltung"
 
-#: templates/member.html:64
+#: templates/member.html:52 templates/places.html:45
 msgid "Sign out"
 msgstr "Abmelden"
 
-#: templates/member.html:77
-msgid "Main navigation"
-msgstr "Hauptnavigation"
-
-#: templates/opml_import.html:8 templates/opml_import.html:13
+#: templates/opml_import.html:13 templates/opml_import.html:18
 msgid "Import subscriptions"
 msgstr "Abos importieren"
 
-#: templates/opml_import.html:15
+#: templates/opml_import.html:20
 msgid ""
 "Choose an OPML file from another app. Sikio shows its sources before it "
 "subscribes to any."
@@ -1356,30 +1360,34 @@ msgstr ""
 "Wähle eine OPML-Datei aus einer anderen App. Sikio zeigt ihre Quellen, bevor "
 "es eine davon abonniert."
 
-#: templates/opml_import.html:30
+#: templates/opml_import.html:35
 msgid "OPML file"
 msgstr "OPML-Datei"
 
-#: templates/opml_import.html:33
+#: templates/opml_import.html:38
 msgid "Show sources"
 msgstr "Quellen zeigen"
 
-#: templates/opml_import.html:42
+#: templates/opml_import.html:47
 #, python-format
 msgid "%(count)s source in this file"
 msgid_plural "%(count)s sources in this file"
 msgstr[0] "%(count)s Quelle in dieser Datei"
 msgstr[1] "%(count)s Quellen in dieser Datei"
 
-#: templates/opml_import.html:82
+#: templates/opml_import.html:87
 msgid "Import stopped. Sources already added are safe; you can retry the list."
 msgstr ""
 "Import abgebrochen. Bereits hinzugefügte Quellen bleiben erhalten; du kannst "
 "die Liste erneut importieren."
 
-#: templates/opml_import.html:91
+#: templates/opml_import.html:96
 msgid "Export your subscriptions as OPML"
 msgstr "Deine Abos als OPML exportieren"
+
+#: templates/places.html:22 templates/places.html:23
+msgid "Search every item"
+msgstr "Alle Einträge durchsuchen"
 
 #: templates/settings.html:21
 msgid "General"

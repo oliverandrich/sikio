@@ -380,9 +380,9 @@ body:has(#player[data-place="compact"]) :is(#sidebar, #list-scroll) {
   #player[data-place="pinned"][data-stuck] .player-video { max-height: 40dvh; margin-inline: auto; }
 }
 
-/* Below lg the page scrolls. The cue and a pinned player stick below the top bar and pass
-   under the bars, which sit at z-index 30. A ground-coloured box-shadow fills the sides, so no
-   text shows beside a stuck audio face. */
+/* Below lg the page scrolls. The cue and a pinned player stick below the row of round buttons
+   and pass under #top-title and the buttons, at z-index 20 and 30. A ground-coloured box-shadow
+   fills the sides, so no text shows beside a stuck audio face. */
 @media (width < 64rem) {
   #player-slot:not([data-pinned]):has(#audio-cue):not(:has(.video-cue)) {
     position: sticky; top: calc(var(--top-bar) + var(--safe-top)); z-index: 10;
@@ -390,16 +390,23 @@ body:has(#player[data-place="compact"]) :is(#sidebar, #list-scroll) {
     box-shadow: 0 0 0 100vmax var(--color-ground); clip-path: inset(0 -100vmax);
   }
   #player[data-place="pinned"] { position-visibility: always; }
-  #player[data-place="pinned"] .player-video { max-height: var(--between-bars); margin-inline: auto; }
+  #player[data-place="pinned"] .player-video { max-height: var(--below-top-bar); margin-inline: auto; }
   #player[data-place="pinned"][data-stuck] { top: calc(var(--top-bar) + var(--safe-top)); }
   #player[data-place="pinned"][data-stuck]:has(.player-video) { background: black; }
   #player[data-place="pinned"][data-stuck]:has(audio) {
     background: var(--color-ground);
     box-shadow: 0 0 0 100vmax var(--color-ground); clip-path: inset(0 -100vmax);
   }
-  body:has(#player:not([data-place="pinned"])) #page-content { padding-bottom: 6rem; }
+  /* A member page's end scrolls above the add button, and above the capsule too. */
+  body:has(#add-button) #page-content { padding-bottom: calc(var(--safe-bottom) + 5.5rem); }
+  body:has(#player[data-place="floating"]) #page-content {
+    padding-bottom: calc(var(--safe-bottom) + var(--player-height, 4rem) + 6rem);
+  }
+  body:has(#player[data-place="floating"]) #add-button {
+    bottom: calc(var(--safe-bottom) + var(--player-height, 4rem) + 1rem);
+  }
 
-  /* Floating: one row above the tab bar with the artwork or the video, the title, play and
+  /* Floating: one row at the bottom with the artwork or the video, the title, play and
      close; a 2px line along the bottom shows the progress. display: contents flattens the
      heading into the row without moving a node. */
   #player[data-place="floating"] {
@@ -468,13 +475,30 @@ body:has(#player[data-place="compact"]) :is(#sidebar, #list-scroll) {
   & img { margin-block: 0.75rem; max-width: 100%; border-radius: var(--radius-control); }
 }
 
-/* Below lg the main navigation is a bottom tab bar of Apple's 49pt; --top-bar is the top bar.
-   The safe area insets are read once here. --between-bars is the height between both bars. */
+/* Below lg --top-bar is the row of round buttons at the top; there is no bar at the bottom.
+   It is taller than iOS's 44pt bar: an installed app's status bar softens the content below it.
+   The safe area insets are read once here. --below-top-bar is the height below the row. */
 :root {
-  --nav-bar: 49px; --top-bar: 3.5rem;
+  --top-bar: 4.5rem;
   --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px); --safe-right: env(safe-area-inset-right, 0px);
-  --between-bars: calc(100dvh - var(--top-bar) - var(--safe-top) - var(--nav-bar) - var(--safe-bottom));
+  --below-top-bar: calc(100dvh - var(--top-bar) - var(--safe-top) - var(--safe-bottom));
+}
+
+/* Below lg #top-title backs the round buttons once the page scrolls; see top_title.mjs. */
+#top-title { transition: opacity .15s, visibility .15s; }
+#top-title:not([data-shown]) { visibility: hidden; opacity: 0; }
+
+/* Below lg the round buttons at the top: back, and a list's menu. They stay while the page
+   scrolls under them; markup sets the side. */
+@utility phone-button {
+  position: fixed; top: calc(var(--safe-top) + (var(--top-bar) - 2.75rem) / 2); z-index: 30;
+  display: flex; align-items: center; justify-content: center;
+  width: 2.75rem; height: 2.75rem; border-radius: 9999px;
+  color: var(--color-ink);
+  background: color-mix(in oklab, var(--color-surface) 85%, transparent);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 0 0 1px var(--color-line), 0 1px 3px rgb(0 0 0 / .12);
 }
 
 /* Background colour on the root element. Safari tints the area behind the status bar with it.

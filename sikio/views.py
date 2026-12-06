@@ -223,6 +223,7 @@ def library(
         context["total"] = library_queries.count(user, filters)
         return render(request, "list_scroll.html", context)
     counts = library_queries.tally(user)
+    total = _total(user, filters, counts)
     context |= links | {
         "detail": selected and detail.read(selected, filters),
         # The field sends `q`; hidden fields keep the day and the calendar's month.
@@ -230,9 +231,10 @@ def library(
             replace(filters, q="", day=None), name=title, item=selected
         ),
         "segments": head.segments(user, filters, place),
-        "offered": dialogs.in_head(place, filters),
+        # A dialog that acts on items is left out of an empty list's head.
+        "offered": [d for d in dialogs.in_head(place, filters) if total or not d.needs_items],
         "website": place.feed and place.feed.page_url,
-        "total": _total(user, filters, counts),
+        "total": total,
         "sidebar": sidebar.sidebar(user, filters, counts),
     }
     response = render(request, "library.html", context, status=code)
@@ -366,8 +368,9 @@ def subscriptions_shown(request: HttpRequest) -> HttpResponseRedirect:
 
 @login_required
 def places(request: HttpRequest) -> HttpResponse:
-    """The library's lists, tags and subscriptions as a page, for phones, which hide the sidebar.
+    """The library's lists, tags and subscriptions as a page, the home of phones without sidebar.
 
     The sidebar context processor supplies them, so the page holds no query of its own.
     """
-    return render(request, "places.html", {"places": True})
+    search_url = paths.library_path(library_queries.Filters())
+    return render(request, "places.html", {"places": True, "search_url": search_url})

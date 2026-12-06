@@ -1,5 +1,10 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
 {% extends "member.html" %}
+{# Below lg the settings page lists this one. #}
+{% block back %}
+    {% url "settings" as href %}
+    {% include "_back.html" with label=_("Settings") %}
+{% endblock back %}
 {# The account's connected browser extensions; see sikio.extensions.extensions_page. #}
 {% block title %}{% translate "Browser extensions" %}{% endblock %}
 

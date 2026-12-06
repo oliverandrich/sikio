@@ -33,6 +33,7 @@ import { onReaderKey } from "./reader_keys.mjs";
 import { mountShare } from "./share.mjs";
 import { mountSubscribe } from "./subscribe.mjs";
 import { storeZone } from "./time_zone.mjs";
+import { scheduleTopTitle } from "./top_title.mjs";
 
 const hasTarget = (text) =>
   new DOMParser().parseFromString(text, "text/html").querySelector(TARGET) !== null;
@@ -84,6 +85,9 @@ register("#player", { mount: watchPlayer, unmount: unwatchPlayer });
 document.addEventListener("htmx:after:swap", update);
 document.addEventListener("htmx:after:swap", schedulePlacement);
 window.addEventListener("resize", schedulePlacement);
+document.addEventListener("htmx:after:swap", scheduleTopTitle);
+window.addEventListener("resize", scheduleTopTitle);
+window.addEventListener("scroll", scheduleTopTitle, { passive: true });
 document.addEventListener("keydown", onReaderKey);
 document.addEventListener("keydown", onPlayerKey);
 // A dialog's close event does not bubble; the focus has moved by the next task.
@@ -92,3 +96,4 @@ document.addEventListener("focusout", () => setTimeout(() => reloader.freed()));
 update();
 storeZone();
 schedulePlacement();
+scheduleTopTitle();

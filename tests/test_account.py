@@ -10,13 +10,21 @@ SETTINGS = "/account/settings/"
 
 
 class AccountLayoutTest(TestCase):
-    def test_account_pages_of_a_member_show_the_sidebar_and_the_tab_bar(self):
+    def test_account_pages_of_a_member_show_the_sidebar_and_lead_back_to_their_parent(self):
         self.client.force_login(baker.make(User))
-        for path in (reverse("ithibati:passkeys"), reverse("ithibati:invitations"), SETTINGS):
+        parents = {
+            reverse("ithibati:passkeys"): SETTINGS,
+            reverse("ithibati:invitations"): SETTINGS,
+            reverse("extensions"): SETTINGS,
+            reverse("import-opml"): "/subscriptions/",
+            reverse("transfer"): "/subscriptions/",
+            SETTINGS: "/library/",
+        }
+        for path, parent in parents.items():
             with self.subTest(page=path):
                 page = self.client.get(path)
                 self.assertContains(page, 'id="view-inbox"')
-                self.assertContains(page, 'id="main-navigation"')
+                self.assertRegex(page.content.decode(), rf'id="page-back"\s+href="{parent}"')
 
     def test_no_list_is_the_place_of_an_account_page(self):
         self.client.force_login(baker.make(User))

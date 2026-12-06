@@ -11,6 +11,11 @@
         <meta name="color-scheme" content="light dark">
         <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)">
         <meta name="theme-color" content="#0a0a0a" media="(prefers-color-scheme: dark)">
+        {% comment %}
+            An installed app on iOS draws the page under the status bar, which shows white text.
+            The page pads its top by the safe area, so content only scrolls under it.
+        {% endcomment %}
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
         <title>{% block title %}{% translate "Your time. Your queue." %}{% endblock %} · Sikio</title>
         <link rel="icon" href="{% static 'images/favicon.ico' %}" sizes="32x32">
         <link rel="icon" type="image/svg+xml" href="{% static 'images/favicon.svg' %}">
@@ -43,7 +48,10 @@
         <main id="page-content" hx-history-elt>
             {# member.html replaces `page` with its layout and offers `content` inside it. #}
             {% block page %}
-                {% block content %}{% endblock %}
+                {# Below the status bar of an installed app; member.html keeps its own distance. #}
+                <div class="pt-[var(--safe-top)]">
+                    {% block content %}{% endblock %}
+                </div>
             {% endblock page %}
             {# AGPL section 13: the source of the running code; member.html offers it itself. #}
             {% block source_offer %}
@@ -61,6 +69,6 @@
      hx-boost="false"
      data-rejoin="{% url 'player:rejoin' %}"
      data-start="{% url 'player:start' %}"
-     class="fixed inset-x-2 bottom-[calc(var(--nav-bar)+var(--safe-bottom)+0.5rem)] z-40 lg:inset-x-auto lg:right-4 lg:bottom-4 lg:w-[400px]"></div>{% endif %}
+     class="fixed inset-x-2 bottom-[calc(var(--safe-bottom)+0.5rem)] z-40 lg:inset-x-auto lg:right-4 lg:bottom-4 lg:w-[400px]"></div>{% endif %}
     </body>
 </html>

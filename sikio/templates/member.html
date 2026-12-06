@@ -2,103 +2,91 @@
 {% extends "base.html" %}
 
 {% block page %}
-    <div class="min-h-svh pb-[calc(var(--nav-bar)+var(--safe-bottom))] lg:grid lg:grid-cols-[256px_minmax(0,1fr)] lg:pb-0">
-        {# Below lg a sticky top bar; from lg a column with the sidebar. #}
+    <div class="min-h-svh lg:grid lg:grid-cols-[256px_minmax(0,1fr)]">
+        {% comment %}
+            From lg a column with the sidebar. Below lg there are no bars: the library's page is
+            the home, and every other page has a round button back to its parent.
+        {% endcomment %}
         <header id="app-header"
-                class="sticky top-0 z-30 flex flex-col lg:h-svh lg:gap-5 lg:overflow-y-auto lg:border-r lg:border-line lg:px-3 lg:py-4">
-            {% comment %}
-                The translucent background sits here, not on the header: a backdrop-filter there would
-                make the header the containing block of the fixed tab bar.
-            {% endcomment %}
-            <div id="masthead"
-                 class="flex w-full items-center justify-between gap-3 bg-ground/85 px-4 py-1.5 backdrop-blur-md sm:px-10 lg:bg-transparent lg:py-0 lg:pr-0 lg:pl-2.5 lg:backdrop-blur-none">
+                class="sticky top-0 z-30 flex h-svh flex-col gap-5 overflow-y-auto border-r border-line px-3 py-4 max-lg:hidden">
+            <div id="masthead" class="flex w-full items-center justify-between gap-3 pl-2.5">
                 <a href="{% url 'library:start' %}"
                    aria-label="{% translate 'Sikio home' %}"
                    class="flex items-center">
-                    <span class="text-2xl leading-none font-bold tracking-tight lg:text-[30px]">sikio<span aria-hidden="true"
+                    <span class="text-[30px] leading-none font-bold tracking-tight">sikio<span aria-hidden="true"
       class="ml-[0.12em] inline-block size-[0.28em] rounded-full bg-signal align-baseline ring-[0.1em] ring-signal/25"></span></span>
                 </a>
-                <div class="flex items-center gap-1">
-                    {# From lg the sidebar's button leads there. #}
-                    <a id="masthead-add"
-                       href="{% url 'add' %}"
-                       aria-label="{% translate 'Add a source' %}"
-                       title="{% translate 'Add a source' %}"
-                       class="flex size-11 items-center justify-center rounded-control text-muted hover:text-ink lg:hidden">
-                        {% lucide "plus" size=20 aria_hidden="true" %}
-                    </a>
-                    <details id="user-menu" data-menu class="relative shrink-0">
-                        <summary aria-label="{{ user.username }}"
-                                 title="{{ user.username }}"
-                                 class="flex size-11 cursor-pointer list-none items-center justify-center rounded-control text-muted hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-accent lg:size-7">
-                            {% lucide "settings" size=18 aria_hidden="true" %}
-                        </summary>
-                        <nav aria-label="{% translate 'Your account' %}"
-                             class="absolute top-full right-0 z-40 mt-2 w-56 rounded-control border border-line bg-surface p-1 shadow-lg">
-                            <p class="mb-1 truncate border-b border-line px-3 pt-2 pb-2.5 text-label font-semibold">{{ user.username }}</p>
-                            <a id="menu-settings"
-                               href="{% url 'settings' %}"
-                               class="block rounded-control px-3 py-2 hover:bg-ground">{% translate "Settings" %}</a>
-                            <a id="menu-subscriptions"
-                               href="{% url 'subscriptions' %}"
-                               class="block rounded-control px-3 py-2 hover:bg-ground">{% translate "Manage subscriptions" %}</a>
-                            {% if user.is_administrator %}
-                                {# The admin has no #page-content, so a boosted swap cannot show it. #}
-                                <a id="menu-admin"
-                                   href="{% url 'admin:index' %}"
-                                   hx-boost="false"
-                                   class="block rounded-control px-3 py-2 hover:bg-ground">{% translate "Administration" %}</a>
-                            {% endif %}
-                            <button id="show-shortcuts"
-                                    type="button"
-                                    command="show-modal"
-                                    commandfor="shortcuts"
-                                    class="block w-full rounded-control px-3 py-2 text-left hover:bg-ground">
-                                {% translate "Keyboard shortcuts" %}
+                <details id="user-menu" data-menu class="relative shrink-0">
+                    <summary aria-label="{{ user.username }}"
+                             title="{{ user.username }}"
+                             class="flex size-7 cursor-pointer list-none items-center justify-center rounded-control text-muted hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">
+                        {% lucide "settings" size=18 aria_hidden="true" %}
+                    </summary>
+                    <nav aria-label="{% translate 'Your account' %}"
+                         class="absolute top-full right-0 z-40 mt-2 w-56 rounded-control border border-line bg-surface p-1 shadow-lg">
+                        <p class="mb-1 truncate border-b border-line px-3 pt-2 pb-2.5 text-label font-semibold">{{ user.username }}</p>
+                        <a id="menu-settings"
+                           href="{% url 'settings' %}"
+                           class="block rounded-control px-3 py-2 hover:bg-ground">{% translate "Settings" %}</a>
+                        <a id="menu-subscriptions"
+                           href="{% url 'subscriptions' %}"
+                           class="block rounded-control px-3 py-2 hover:bg-ground">{% translate "Manage subscriptions" %}</a>
+                        {% if user.is_administrator %}
+                            {# The admin has no #page-content, so a boosted swap cannot show it. #}
+                            <a id="menu-admin"
+                               href="{% url 'admin:index' %}"
+                               hx-boost="false"
+                               class="block rounded-control px-3 py-2 hover:bg-ground">{% translate "Administration" %}</a>
+                        {% endif %}
+                        <button id="show-shortcuts"
+                                type="button"
+                                command="show-modal"
+                                commandfor="shortcuts"
+                                class="block w-full rounded-control px-3 py-2 text-left hover:bg-ground">
+                            {% translate "Keyboard shortcuts" %}
+                        </button>
+                        <form method="post" action="{% url 'ithibati:logout' %}" hx-boost="false">
+                            {% csrf_token %}
+                            <button class="block w-full rounded-control px-3 py-2 text-left text-danger hover:bg-danger-surface">
+                                {% translate "Sign out" %}
                             </button>
-                            {% include "_source_link.html" with id="menu-source" class="block rounded-control px-3 py-2 hover:bg-ground lg:hidden" %}
-                            <form method="post" action="{% url 'ithibati:logout' %}" hx-boost="false">
-                                {% csrf_token %}
-                                <button class="block w-full rounded-control px-3 py-2 text-left text-danger hover:bg-danger-surface">
-                                    {% translate "Sign out" %}
-                                </button>
-                            </form>
-                        </nav>
-                    </details>
-                </div>
+                        </form>
+                    </nav>
+                </details>
             </div>
             {# The places page shows the sidebar in its content, so its ids stay unique. #}
             {% if not places %}
                 {% include "_sidebar.html" %}
             {% endif %}
-            {# The phone's tab bar, at iOS tab bar height above the safe-area inset. #}
-            <nav id="main-navigation"
-                 aria-label="{% translate 'Main navigation' %}"
-                 class="fixed inset-x-0 bottom-0 z-30 flex h-[calc(var(--nav-bar)+var(--safe-bottom))] items-stretch justify-around border-t border-line bg-ground/85 pb-[var(--safe-bottom)] backdrop-blur-md lg:hidden">
-                {# The first two lists, the inbox and the queue, and the page of every place. #}
-                {% for tab in sidebar.views|slice:":2" %}
-                    <a id="tab-{{ tab.status }}"
-                       href="{{ tab.url }}"
-                       {% if tab.active %}aria-current="page"{% endif %}
-                       class="flex min-w-16 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-muted aria-[current=page]:text-accent">
-                        {% lucide tab.icon size=24 aria_hidden="true" %}
-                        <span>{{ tab.label }}</span>
-                    </a>
-                {% endfor %}
-                <a id="tab-places"
-                   href="{% url 'places' %}"
-                   {% if places %}aria-current="page"{% endif %}
-                   class="flex min-w-16 flex-1 flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-muted aria-[current=page]:text-accent">
-                    {% lucide "library" size=24 aria_hidden="true" %}
-                    <span>{% translate "Library" %}</span>
-                </a>
-            </nav>
         </header>
         <div id="member-content" class="min-w-0">
+            {# Below lg the row of round buttons; assets/js/dock_place.mjs reads its height. #}
+            <div id="top-bar" aria-hidden="true" class="h-[calc(var(--top-bar)+var(--safe-top))] lg:hidden"></div>
+            {# The row's backing and, once it scrolled away, the page's heading; see assets/js/top_title.mjs. #}
+            <div id="top-title"
+                 aria-hidden="true"
+                 class="fixed inset-x-0 top-0 z-20 h-[calc(var(--top-bar)+var(--safe-top))] truncate border-b border-line bg-ground/70 px-20 pt-[var(--safe-top)] text-center text-body leading-[var(--top-bar)] font-semibold backdrop-blur-xl lg:hidden"></div>
+            {% block back %}
+                {% url "places" as href %}
+                {% include "_back.html" with label=_("Library") %}
+            {% endblock back %}
             {% block content %}{% endblock %}
         </div>
+        {# Below lg the way to /add/; app.css lifts it above the player's capsule. #}
+        <a id="add-button"
+           href="{% url 'add' %}"
+           aria-label="{% translate 'Add a source' %}"
+           title="{% translate 'Add a source' %}"
+           class="fixed right-[calc(var(--safe-right)+1rem)] bottom-[calc(var(--safe-bottom)+1rem)] z-30 flex size-14 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg lg:hidden">
+            {% lucide "plus" size=26 aria_hidden="true" %}
+        </a>
     </div>
     {% include "_shortcuts.html" %}
 {% endblock page %}
 
-{% block source_offer %}{% endblock %}
+{# From lg the sidebar's colophon offers the source; below lg the end of every page does. #}
+{% block source_offer %}
+    <p id="page-source" class="py-8 text-center text-meta text-muted lg:hidden">
+        {% include "_source_link.html" with class="text-link" %}
+    </p>
+{% endblock source_offer %}

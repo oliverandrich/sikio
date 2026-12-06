@@ -1,17 +1,50 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
 {% extends "member.html" %}
 {% comment %}
-    The library's places as a page; below lg it stands in for the sidebar, which it renders
-    itself, so member.html leaves it out. Its counts follow live like the sidebar's elsewhere;
-    the page loads again for a subscription that appears or goes.
+    The library's places as a page; below lg it is the home, in place of the sidebar, which it
+    renders itself, so member.html leaves it out. Its counts follow live like the sidebar's
+    elsewhere; the page loads again for a subscription that appears or goes.
 {% endcomment %}
 {% block title %}{% translate "Library" %}{% endblock %}
+{# The home has no page above it. #}
+{% block back %}{% endblock %}
 
 {% block content %}
     <div id="places"
          data-live-reload
-         class="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-6 sm:px-10 lg:py-10">
-        <h1 class="text-title font-semibold">{% translate "Library" %}</h1>
+         class="mx-auto flex max-w-2xl flex-col gap-6 px-4 pb-6 sm:px-10 lg:py-10">
+        <h1 data-top-title="off" class="text-title font-semibold max-lg:sr-only">{% translate "Library" %}</h1>
+        {# Every list has its own search; this one asks the list of every item. #}
+        <form id="home-search" role="search" action="{{ search_url }}" class="lg:hidden">
+            <input id="home-search-input"
+                   type="search"
+                   name="q"
+                   placeholder="{% translate 'Search every item' %}"
+                   aria-label="{% translate 'Search every item' %}"
+                   autocomplete="off"
+                   class="w-full rounded-full border border-control bg-surface px-4 py-2.5 text-body text-ink placeholder:text-muted focus-visible:outline-2 focus-visible:outline-accent">
+        </form>
         {% include "_sidebar.html" %}
+        {# From lg the masthead's menu offers these. #}
+        <nav id="home-account"
+             aria-label="{% translate 'Your account' %}"
+             class="settings-group text-[17px] lg:hidden">
+            <a id="home-settings"
+               href="{% url 'settings' %}"
+               class="flex min-h-11 items-center px-4 hover:bg-ground">{% translate "Settings" %}</a>
+            {% if user.is_administrator %}
+                {# The admin has no #page-content, so a boosted swap cannot show it. #}
+                <a id="home-admin"
+                   href="{% url 'admin:index' %}"
+                   hx-boost="false"
+                   class="flex min-h-11 items-center px-4 hover:bg-ground">{% translate "Administration" %}</a>
+            {% endif %}
+            <form method="post" action="{% url 'ithibati:logout' %}" hx-boost="false">
+                {% csrf_token %}
+                <button class="flex min-h-11 w-full items-center px-4 text-left text-danger hover:bg-danger-surface">
+                    {% translate "Sign out" %}
+                </button>
+            </form>
+        </nav>
     </div>
 {% endblock content %}

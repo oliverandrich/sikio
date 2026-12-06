@@ -6,7 +6,7 @@
 <div id="sidebar"
      {% if oob %}hx-swap-oob="true"{% endif %}
      class="{% if places %}flex{% else %}hidden lg:-mx-3 lg:flex lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:px-3 lg:py-1{% endif %} flex-col gap-5">
-    {# Below lg the masthead's icon leads there. #}
+    {# Below lg the floating #add-button leads there. #}
     <a id="sidebar-add"
        href="{% url 'add' %}"
        {% if request.resolver_match.url_name == "add" %}aria-current="page"{% endif %}
@@ -72,7 +72,7 @@
         {% endfor %}
     </nav>
     {% comment %}
-        AGPL section 13: the source of the running code; below lg the account menu offers it.
+        AGPL section 13: the source of the running code; below lg member.html's #page-source offers it.
         It scrolls with the sidebar, so the compact player covers it only until one scrolls.
     {% endcomment %}
     <p id="colophon"

@@ -1,5 +1,10 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
 {% extends "member.html" %}
+{# Below lg the subscriptions page lists this one. #}
+{% block back %}
+    {% url "subscriptions" as href %}
+    {% include "_back.html" with label=_("Subscriptions") %}
+{% endblock back %}
 {% comment %}
     Imports an OPML file; see sikio.subscriptions.import_page. The preview lists the sources
     before anything is subscribed. The import runs as a task, whose result replaces

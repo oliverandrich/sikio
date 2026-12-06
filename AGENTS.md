@@ -206,11 +206,17 @@ The project runs on ASGI under granian, in development and production.
 Write views as sync functions unless they wait, such as a server-sent event stream.
 `mise run runserver` is WSGI and cannot stream an async response.
 
-Member pages extend `member.html` and fill its block `content`: a sidebar from `lg`, below it a top bar and a tab bar.
+Member pages extend `member.html` and fill its block `content`: a sidebar from `lg`, below it no bars.
 `member.html` replaces the block `page` of `base.html`, which holds `content` for plain pages.
 Library views pass `sidebar.sidebar(user, filters, counts)` as `sidebar`; it holds the links and their counts.
 Elsewhere the context processor `sikio.context_processors.sidebar` supplies it lazily, with no link marked.
-Below lg `/library/` stands in for the sidebar; the tab bar's third tab leads there.
+Below lg `/library/` is the home in place of the sidebar, with a search of every item and the account links.
+Every other page has a fixed round button back to its parent, through `member.html`'s block `back`.
+It leads to `/library/`; a page below another overrides the block with `_back.html` and that page's URL.
+A list leads to `/library/` and the detail to its list; both have their own button, since a row swaps the detail alone.
+A list's dialogs and website move into its `…` menu; a floating button leads to `/add/`.
+`#top-bar` reserves the row of round buttons; `--top-bar` is its height.
+`assets/js/top_title.mjs` backs the row with `#top-title` once the page scrolls, and shows the `h1` once it passed under the row.
 It renders `_sidebar.html` in its content, and `member.html` leaves the header's copy out, so the ids stay unique.
 ithibati's pages extend `account.html` through `ITHIBATI["BASE_TEMPLATE"]`.
 It extends `member.html` for a signed-in account and `base.html` otherwise, such as for signing in.
@@ -329,9 +335,9 @@ A video's cue is its picture; `startEntry()` in `assets/js/player.mjs` starts or
 `assets/js/media_session.mjs` announces the entry to the system's Media Session.
 `assets/js/dock_place.mjs` sets `data-place` on `#player`; app.css places it by that attribute.
 `pinned`: the detail shows the playing entry, and the player lies over its `#player-slot` by anchor positioning.
-A pinned player sticks to the detail column's top from lg, and below the top bar on a phone.
+A pinned player sticks to the detail column's top from lg, and below the round buttons on a phone.
 `compact`: from lg elsewhere, a window at the bottom left; sidebar and list pad their end for it.
-`floating`: below lg elsewhere, the capsule above the tab bar with a progress line.
+`floating`: below lg elsewhere, the capsule at the bottom with a progress line; the add button floats above it.
 The cue sticks like a pinned player, so neither moves when playback starts.
 The detail's chapters play their entry from their start; `assets/js/chapters.mjs` marks the one at the position.
 The player never moves in the DOM, since a moved iframe loads again.

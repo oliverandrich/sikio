@@ -69,7 +69,9 @@ Changes from other tabs or devices appear without a reload.
 
 On a wide screen, the sidebar holds the lists, sources and tags with their counts.
 It can show every source or only those with new items.
-On a phone, a tab bar leads to the inbox, the queue and the library page with the rest.
+On a phone, the library page is the home, with the lists, sources and tags and a search of every item.
+Every other page leads back to its parent through the button at the top left.
+The button at the bottom right adds a source.
 
 **Archive all** in a list's head sets every item of the list aside unheard.
 It spares the playing item unless you tick its box.

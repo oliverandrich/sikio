@@ -55,13 +55,19 @@ class PlacesTest(TestCase):
         Tag.objects.all().delete()
         self.assertNotIn('id="tags-heading"', self.page())
 
-    def test_the_tab_bar_leads_here_and_marks_it(self):
-        content = self.client.get(PLACES).content.decode()
-        self.assertRegex(content, r'id="tab-places"\s+href="/library/"\s+aria-current="page"')
+    def test_a_list_leads_back_here_and_the_page_itself_has_no_way_back(self):
         self.assertRegex(
-            self.client.get("/inbox/").content.decode(),
-            r'id="tab-places"\s+href="/library/"\s+class',
+            self.client.get("/inbox/").content.decode(), r'id="list-back"\s+href="/library/"'
         )
+        content = self.client.get(PLACES).content.decode()
+        self.assertNotIn('id="list-back"', content)
+        self.assertNotIn('id="page-back"', content)
+
+    def test_the_page_searches_every_item_and_offers_the_account_pages(self):
+        page = self.page()
+        self.assertRegex(page, r'id="home-search"[^>]*action="/all/"')
+        self.assertIn('href="/account/settings/"', page)
+        self.assertNotIn('id="home-admin"', page)
 
     def test_the_page_loads_again_after_a_change_elsewhere(self):
         self.assertContains(self.client.get(PLACES), "data-live-reload")

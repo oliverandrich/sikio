@@ -2,10 +2,29 @@
 {% extends "member.html" %}
 
 {% block title %}{% if detail %}{{ detail.entry.title }}{% else %}{{ title }}{% endif %}{% endblock %}
+{# The list and the detail have their own way back, since a row swaps the detail alone. #}
+{% block back %}{% endblock %}
 
 {% comment %}
     A sentinel loads the next batch when it scrolls into view and gives way to it.
 {% endcomment %}
+{% comment %}
+    A dialog of the list's head: an icon from lg, a row of the `…` menu below lg.
+{% endcomment %}
+{% partialdef dialog-link %}
+    {% querystring dialog=opens.name as url %}
+    <a id="{{ id }}"
+       href="{{ url }}"
+       hx-get="{{ url }}"
+       hx-target="#dialogs"
+       hx-swap="innerHTML"
+       {% if not menu %}aria-label="{{ opens.label }}" title="{{ opens.label }}"{% endif %}
+       class="{% if menu %}flex min-h-11 w-full items-center gap-2.5 rounded-control px-3 text-left text-body hover:bg-ground{% else %}flex size-9 items-center justify-center rounded-full text-muted hover:bg-ground hover:text-ink max-lg:hidden{% endif %}">
+        {% lucide opens.icon size=18 aria_hidden="true" %}
+        {% if menu %}{{ opens.label }}{% endif %}
+    </a>
+{% endpartialdef dialog-link %}
+
 {% partialdef sentinel %}
     <div id="{{ id }}"
          hx-get="{% querystring after=after before=before %}"
@@ -28,6 +47,9 @@
         <div id="list-pane"
              class="min-w-0 lg:flex lg:h-svh lg:flex-col lg:border-r lg:border-line lg:bg-surface max-lg:group-has-[[data-entry-id]]/library:hidden">
             <div id="list-head" class="px-6 pt-6 pb-4 sm:px-12 lg:px-4 lg:pt-5 lg:pb-3">
+                {# Below lg the library's page is the way to every other list. #}
+                {% url "places" as places_url %}
+                {% include "_back.html" with id="list-back" href=places_url label=_("Library") %}
                 <h1 class="text-title font-semibold">{{ title }}</h1>
                 <div class="mt-1 flex min-h-9 items-center justify-between gap-3">
                     {% partialdef total inline %}
@@ -45,24 +67,12 @@
                                rel="noopener noreferrer"
                                aria-label="{% translate 'Open website' %}"
                                title="{% translate 'Open website' %}"
-                               class="flex size-9 items-center justify-center rounded-full text-muted hover:bg-ground hover:text-ink">
+                               class="flex size-9 items-center justify-center rounded-full text-muted hover:bg-ground hover:text-ink max-lg:hidden">
                                 {% lucide "external-link" size=18 aria_hidden="true" %}
                             </a>
                         {% endif %}
                         {% for opens in offered %}
-                            {% if total or not opens.needs_items %}
-                                {% querystring dialog=opens.name as url %}
-                                <a id="{{ opens.name }}"
-                                   href="{{ url }}"
-                                   hx-get="{{ url }}"
-                                   hx-target="#dialogs"
-                                   hx-swap="innerHTML"
-                                   aria-label="{{ opens.label }}"
-                                   title="{{ opens.label }}"
-                                   class="flex size-9 items-center justify-center rounded-full text-muted hover:bg-ground hover:text-ink">
-                                    {% lucide opens.icon size=18 aria_hidden="true" %}
-                                </a>
-                            {% endif %}
+                            {% with id=opens.name %}{% partial dialog-link %}{% endwith %}
                         {% endfor %}
                     {% if month.clear_url %}
                         {# With a day selected, closing the calendar shows every day again. #}
@@ -125,6 +135,32 @@
                 </form>
                 {% if month %}
                     {% include "_calendar.html" %}
+                {% endif %}
+                {% if website or offered %}
+                    {# Below lg the head's actions leave the icon row for this menu. #}
+                    <details id="list-menu" data-menu class="lg:hidden">
+                        <summary aria-label="{% translate 'Actions' %}"
+                                 title="{% translate 'Actions' %}"
+                                 class="phone-button right-[calc(var(--safe-right)+1rem)] list-none">
+                            {% lucide "ellipsis" size=22 aria_hidden="true" %}
+                        </summary>
+                        <nav aria-label="{% translate 'Actions' %}"
+                             class="fixed top-[calc(var(--top-bar)+var(--safe-top))] right-[calc(var(--safe-right)+1rem)] z-40 w-64 rounded-control border border-line bg-surface p-1 shadow-lg">
+                            {% for opens in offered %}
+                                {% with id="menu-"|add:opens.name menu=True %}{% partial dialog-link %}{% endwith %}
+                            {% endfor %}
+                            {% if website %}
+                                <a id="menu-open-website"
+                                   href="{{ website }}"
+                                   target="_blank"
+                                   rel="noopener noreferrer"
+                                   class="flex min-h-11 w-full items-center gap-2.5 rounded-control px-3 text-left text-body hover:bg-ground">
+                                    {% lucide "external-link" size=18 aria_hidden="true" %}
+                                    {% translate "Open website" %}
+                                </a>
+                            {% endif %}
+                        </nav>
+                    </details>
                 {% endif %}
                 {% if segments %}
                     {# A feed or tag shows its lists here; elsewhere lists are places in the sidebar. #}

@@ -1,5 +1,10 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
 {% extends user.is_authenticated|yesno:"member.html,base.html" %}
+{# Below lg the settings page lists this one. #}
+{% block back %}
+    {% url "settings" as href %}
+    {% include "_back.html" with label=_("Settings") %}
+{% endblock back %}
 {% comment %}
     The base of ithibati's pages, ITHIBATI["BASE_TEMPLATE"]: the member layout for a signed-in
     account, such as its passkeys; the plain page for signing in, an invitation or recovery.

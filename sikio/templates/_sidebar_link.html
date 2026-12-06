@@ -3,18 +3,18 @@
 <a id="{{ link.id }}"
    href="{{ link.url }}"
    {% if link.active %}aria-current="page"{% endif %}
-   class="group flex min-h-9 items-center in-[#places]:min-h-11 justify-between gap-2 rounded-control px-2.5 text-label {% if link.active %}bg-selection font-semibold text-accent{% else %}text-muted hover:bg-surface hover:text-ink{% endif %}">
+   class="group flex min-h-9 items-center in-[#places]:min-h-11 justify-between gap-2 rounded-control px-2.5 text-label in-[#places]:max-lg:text-[17px] {% if link.active %}bg-selection font-semibold text-accent{% else %}text-muted hover:bg-surface hover:text-ink{% endif %}">
     <span class="flex min-w-0 items-center gap-2.5">
         {% if link.image %}
             <img src="{{ link.image }}"
                  alt=""
                  loading="lazy"
-                 class="size-5 shrink-0 rounded-full bg-line object-cover">
+                 class="size-5 shrink-0 rounded-full bg-line object-cover in-[#places]:max-lg:size-7">
         {% elif link.icon %}
-            {% lucide link.icon size=16 aria_hidden="true" class="shrink-0" %}
+            {% lucide link.icon size=16 aria_hidden="true" class="shrink-0 in-[#places]:max-lg:size-5" %}
         {% else %}
             <span aria-hidden="true"
-                  class="flex size-5 shrink-0 items-center justify-center rounded-full bg-line text-meta font-semibold text-ink">{{ link.label|first|upper }}</span>
+                  class="flex size-5 shrink-0 items-center justify-center rounded-full bg-line text-meta font-semibold text-ink in-[#places]:max-lg:size-7 in-[#places]:max-lg:text-label">{{ link.label|first|upper }}</span>
         {% endif %}
         <span class="min-w-0 truncate">{{ link.label }}</span>
         {% if link.problem %}
@@ -32,6 +32,6 @@
         <span id="{{ link.id }}-count"
               {% if live %}hx-swap-oob="true"{% endif %}
               {% if not link.count %}hidden{% endif %}
-              class="-mr-1.5 rounded-full px-1.5 font-mono text-meta font-normal text-muted group-aria-[current=page]:bg-accent/15 group-aria-[current=page]:text-accent">{{ link.count }}</span>
+              class="-mr-1.5 rounded-full px-1.5 font-mono text-meta font-normal text-muted in-[#places]:max-lg:text-body group-aria-[current=page]:bg-accent/15 group-aria-[current=page]:text-accent">{{ link.count }}</span>
     {% endpartialdef count %}
 </a>
