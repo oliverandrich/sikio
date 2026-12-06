@@ -650,7 +650,7 @@ A bare `playwright` may resolve to the npm package through mise's node.
 
 The Docker image runs `manage.py serve`, granian over ASGI on port 8000, and migrates on start.
 Before that it runs `check --deploy`, which stops the start on errors but not on warnings.
-Deployments run behind Caddy, which terminates TLS and compresses responses.
+Deployments run behind Caddy, which terminates TLS and compresses pages.
 Outside `DEBUG` Sikio trusts `X-Forwarded-Proto` (`SECURE_PROXY_SSL_HEADER`), so the proxy must be the only way in.
 Without it, the CSRF check refuses every POST from the browser's https origin.
 Cookies are `Secure` and plain HTTP redirects to HTTPS; `SECURE_HSTS_SECONDS` (default 0) is the operator's choice.
@@ -660,9 +660,16 @@ A version tag such as `v0.10.0` publishes the image to `ghcr.io/oliverandrich/si
 It is tagged `0.10.0`, `0.10` and `latest`; a pre-release tag such as `v0.11.0-rc.1` only as itself.
 The build skips the system checks, since they need runtime settings such as `SITE_URL`.
 The test runner sets a picture directory and no HTTPS redirect, so the suite runs without `.env` as in CI.
-Outside `DEBUG`, granian serves `STATIC_ROOT` itself with a one-year cache.
+Outside `DEBUG`, servestatic serves `STATIC_ROOT` and `MEDIA_ROOT` in front of Django, see `<package>/file_serving.py`.
 `collectstatic` keeps only files with a content hash in their name, plus the manifest.
-The storage is `<package>/storage.py`.
+It writes `.br`, `.gz` and `.zstd` copies of each, and servestatic sends the smallest one the browser accepts.
+The storage is `<package>/storage.py`; it also rewrites `import` paths in `.mjs` modules.
+Hashed static files get an immutable ten-year cache.
+Media gets an `ETag` and no `Cache-Control`, so browsers revalidate.
+Media skips Django's middleware, so `file_serving.py` adds `nosniff` and a sandboxing CSP itself.
+Media responses carry no `Access-Control-Allow-Origin`, so other origins cannot read them through `fetch`.
+servestatic serves nothing outside `MEDIA_ROOT`.
+A `STATIC_URL` or `MEDIA_URL` with a host, such as an S3 bucket, turns that part off.
 Reference static files only through `{% static %}`; a hard-coded `/static/...` path gets a 404.
 In `DEBUG`, Django serves static files from the app directories without `collectstatic`.
 `GRANIAN_*` environment variables configure granian, such as `GRANIAN_WORKERS`.

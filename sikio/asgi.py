@@ -11,6 +11,8 @@ import os
 
 from django.core.asgi import get_asgi_application
 
+from sikio.file_serving import wrap
+
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "sikio.settings")
 
-application = get_asgi_application()
+application = wrap(get_asgi_application())

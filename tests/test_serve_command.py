@@ -48,32 +48,11 @@ class ServeCommandTest(SimpleTestCase):
         # template cache, and browser-reload refreshes the page after a restart.
         self.assertEqual(self.option(argv, "--reload-ignore-dirs"), [])
 
-    def test_granian_serves_static_files_outside_debug(self):
+    def test_granian_mounts_no_static_files(self):
+        # servestatic serves them from asgi.py, with compression and ETags.
         static_root = self.enterContext(tempfile.TemporaryDirectory())
         with override_settings(DEBUG=False, STATIC_ROOT=static_root):
             call_command("serve")
-        argv = self.argv()
-        self.assertEqual(self.option(argv, "--static-path-route"), ["/static"])
-        self.assertEqual(self.option(argv, "--static-path-mount"), [static_root])
-        # Only hashed files remain after collectstatic, so a year cannot serve a stale file.
-        self.assertEqual(self.option(argv, "--static-path-expires"), ["31536000"])
-
-    @override_settings(DEBUG=False, STATIC_ROOT="/nonexistent/static")
-    def test_a_missing_static_root_is_not_mounted(self):
-        # granian refuses to start with a mount that does not exist.
-        with self.assertWarnsRegex(RuntimeWarning, "collectstatic"):
-            call_command("serve")
-        self.assertNotIn("--static-path-mount", self.argv())
-
-    @override_settings(DEBUG=False, STATIC_URL="https://cdn.example.com/static/")
-    def test_static_files_on_another_host_are_not_mounted(self):
-        call_command("serve")
-        self.assertNotIn("--static-path-mount", self.argv())
-
-    @override_settings(DEBUG=True)
-    def test_debug_leaves_static_files_to_django(self):
-        # Django serves the app directories through the finders, without collectstatic.
-        call_command("serve")
         self.assertNotIn("--static-path-mount", self.argv())
 
 

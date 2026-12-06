@@ -291,11 +291,14 @@ STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
     },
-    # Hashed copies only: granian serves them with a one-year expiry, and Caddy compresses.
+    # Writes .br, .gz and .zstd copies next to each hashed file. file_serving.py serves them.
     "staticfiles": {
         "BACKEND": "sikio.storage.HashedStaticFilesStorage",
     },
 }
+# Hashed names only: an immutable cache never serves a stale file. A reference that bypasses the
+# static template tag gets a 404, not an old copy.
+SERVESTATIC_KEEP_ONLY_HASHED_FILES = True
 
 # User uploaded static files
 # https://docs.djangoproject.com/en/6.1/ref/settings/#media-url

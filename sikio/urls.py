@@ -96,7 +96,7 @@ urlpatterns = [
 ]
 
 # Static files from the app directories in DEBUG. serve_static checks DEBUG per request and
-# returns 404 without it; granian serves STATIC_ROOT in production.
+# returns 404 without it; file_serving.py serves STATIC_ROOT in production.
 if not urlsplit(settings.STATIC_URL).netloc:
     prefix = re.escape(settings.STATIC_URL.lstrip("/"))
     urlpatterns += [re_path(rf"^{prefix}(?P<path>.*)$", views.serve_static)]
