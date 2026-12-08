@@ -480,15 +480,15 @@ wheels = [
 
 [[package]]
 name = "django-crontask"
-version = "2.2.0"
+version = "2.3.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "apscheduler" },
     { name = "django" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/16/9a/0a627154f19de340271882278b323001f5f209450dba2765981406a687d1/django_crontask-2.2.0.tar.gz", hash = "sha256:602a9c661f8382d8161758bfbc7ad6b52c7d47eda6471a15ba3ad0b469e68731", size = 10033, upload-time = "2026-10-10T22:03:35.192Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/8e/e5/764373ba80c4a4c01b332542b110f8915de95ed44f7be2294ec07ddd80de/django_crontask-2.3.0.tar.gz", hash = "sha256:4703aa9af059f8714b6483e672ce53b54a23c5a58f135ffbb23f40c91c611333", size = 13266, upload-time = "2026-12-02T21:36:35.931Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/14/09/cb2643099f4c7371999a2d4d67887e2b94eb137e285d867cb9f8c2b87e70/django_crontask-2.2.0-py3-none-any.whl", hash = "sha256:ddcba084fa9aaaf99c89e9f40bdaab74c15da3d3e02e887e84a00ce91ae7c5dd", size = 10371, upload-time = "2026-10-10T22:03:33.879Z" },
+    { url = "https://files.pythonhosted.org/packages/ac/5d/f1eaee48b6039e22ed5e02ca25ed9eba3b4e3f759d2bdba17f2e679c7137/django_crontask-2.3.0-py3-none-any.whl", hash = "sha256:3592535f2957db889a421360ed8255ddcb04bde1e736b37c458cf7cd190928ea", size = 13771, upload-time = "2026-12-02T21:36:34.698Z" },
 ]
 
 [[package]]
@@ -1485,7 +1485,7 @@ requires-dist = [
     { name = "django", extras = ["argon2"], specifier = ">=6.1.1" },
     { name = "django-browser-reload", specifier = ">=1.21.0" },
     { name = "django-click", specifier = ">=2.5.0" },
-    { name = "django-crontask", specifier = ">=2.2.0" },
+    { name = "django-crontask", specifier = ">=2.3.0" },
     { name = "django-htmx", specifier = ">=1.29.0" },
     { name = "django-pg-sse", specifier = ">=0.5.0" },
     { name = "django-structlog", specifier = ">=11.0.0" },
