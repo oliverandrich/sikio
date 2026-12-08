@@ -33,7 +33,7 @@ dependencies = [
 [dependency-groups]
 dev = [
   # manage.py serve --reload, used by mise run debugserver.
-  "granian[reload]>=2.8.8",
+  "granian[reload]>=2.8.10",
   "django-types>=0.24.0",
   "faker>=40.69.0",
   "ipdb>=0.13.13",

@@ -1508,7 +1508,7 @@ dev = [
     { name = "django-test-plus", specifier = ">=2.6.2" },
     { name = "django-types", git = "https://github.com/sbdchd/django-types?rev=25e39e15dd429a53ecaa79df9829bf1fa06a31dc" },
     { name = "faker", specifier = ">=40.69.0" },
-    { name = "granian", extras = ["reload"], specifier = ">=2.8.8" },
+    { name = "granian", extras = ["reload"], specifier = ">=2.8.10" },
     { name = "ipdb", specifier = ">=0.13.13" },
     { name = "model-bakery", specifier = ">=1.24.1" },
     { name = "playwright", specifier = ">=1.65.3" },
