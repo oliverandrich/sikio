@@ -25,7 +25,7 @@ dependencies = [
   "django-structlog>=11.0.0",
   "lucide[django]>=1.1.4",
   "webauthn>=3.0.1",
-  "httpx2>=2.16.2",
+  "httpx2>=2.18.1",
   "nh3>=0.3.8",
   "django-periodic-tasks>=0.3.0",
 ]
