@@ -2,16 +2,13 @@
 // The browser half of the passkey ceremonies. The page's markup names the endpoints and the
 // messages in data attributes; this module holds no text of its own.
 
-function csrfToken() {
-  const cookie = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
-  return cookie ? cookie[1] : document.querySelector('meta[name="csrf-token"]')?.content;
-}
-
-async function postJson(fetch, url, body) {
+// The element carries the CSRF header and token from the {% csrf_attributes %} tag, so the
+// project's CSRF settings need no counterpart here.
+async function postJson(fetch, dataset, url, body) {
   const response = await fetch(url, {
     method: "POST",
     credentials: "same-origin",
-    headers: { "Content-Type": "application/json", "X-CSRFToken": csrfToken() },
+    headers: { "Content-Type": "application/json", [dataset.csrfHeader]: dataset.csrfToken },
     body: JSON.stringify(body),
   });
   return { ok: response.ok, data: await response.json() };
@@ -28,7 +25,7 @@ const browser = () => ({
 export async function signIn(element, mediation, signal, deps = browser()) {
   const { dataset } = element;
   const message = element.querySelector("[data-passkey-message]");
-  const options = await postJson(deps.fetch, dataset.optionsUrl, {});
+  const options = await postJson(deps.fetch, dataset, dataset.optionsUrl, {});
   const publicKey = deps.PublicKeyCredential.parseRequestOptionsFromJSON(options.data);
   let credential;
   try {
@@ -38,7 +35,7 @@ export async function signIn(element, mediation, signal, deps = browser()) {
     if (error.name !== "AbortError") message.textContent = dataset.failed;
     return;
   }
-  const result = await postJson(deps.fetch, dataset.verifyUrl, {
+  const result = await postJson(deps.fetch, dataset, dataset.verifyUrl, {
     credential: credential.toJSON(),
     next: dataset.next,
   });
@@ -96,7 +93,7 @@ export async function register(element, token, username, deps = browserRegistrat
   const { dataset } = element;
   const message = element.querySelector("[data-passkey-message]");
   message.textContent = "";
-  const options = await postJson(deps.fetch, dataset.optionsUrl, { token, username });
+  const options = await postJson(deps.fetch, dataset, dataset.optionsUrl, { token, username });
   if (!options.ok) {
     message.textContent =
       options.data.error === "username_invalid" ? options.data.messages.join(" ") : dataset.invitationUnknown;
@@ -110,7 +107,7 @@ export async function register(element, token, username, deps = browserRegistrat
     message.textContent = dataset.failed;
     return;
   }
-  const result = await postJson(deps.fetch, dataset.verifyUrl, { credential: credential.toJSON() });
+  const result = await postJson(deps.fetch, dataset, dataset.verifyUrl, { credential: credential.toJSON() });
   if (!result.ok) {
     message.textContent = result.data.error === "invitation_unknown" ? dataset.invitationUnknown : dataset.refused;
     return;
@@ -124,7 +121,7 @@ export async function register(element, token, username, deps = browserRegistrat
 // An invitation bound to an address shows it; the server refuses any other.
 export async function prefill(element, token, deps = browser()) {
   if (!token) return;
-  const answer = await postJson(deps.fetch, element.dataset.invitationUrl, { token });
+  const answer = await postJson(deps.fetch, element.dataset, element.dataset.invitationUrl, { token });
   if (!answer.ok || !answer.data.identifier) return;
   const field = element.querySelector("#username");
   field.value = answer.data.identifier;
@@ -147,7 +144,7 @@ export async function addPasskey(element, deps = browser()) {
   const { dataset } = element;
   const message = element.querySelector("[data-passkey-message]");
   message.textContent = "";
-  const options = await postJson(deps.fetch, dataset.optionsUrl, {});
+  const options = await postJson(deps.fetch, dataset, dataset.optionsUrl, {});
   if (!options.ok) {
     if (options.data.redirect) deps.location.assign(options.data.redirect);
     else message.textContent = dataset.failed;
@@ -161,7 +158,7 @@ export async function addPasskey(element, deps = browser()) {
     message.textContent = dataset.failed;
     return;
   }
-  const result = await postJson(deps.fetch, dataset.verifyUrl, { credential: credential.toJSON() });
+  const result = await postJson(deps.fetch, dataset, dataset.verifyUrl, { credential: credential.toJSON() });
   // The confirmation may run out while the browser's dialog is open; its redirect leads back.
   if (result.ok || result.data.redirect) deps.location.assign(result.data.redirect);
   else message.textContent = dataset.refused;

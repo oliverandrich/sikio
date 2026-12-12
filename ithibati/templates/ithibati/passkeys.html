@@ -1,6 +1,8 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
 {% extends base_template %}
 
+{% load ithibati %}
+
 {% block title %}{% translate "Passkeys" %}{% endblock %}
 
 {% block content %}
@@ -40,6 +42,7 @@
         </ul>
         <div class="mt-6"
              data-passkey-add
+             {% csrf_attributes %}
              data-options-url="{% url 'ithibati:add_passkey_options' %}"
              data-verify-url="{% url 'ithibati:add_passkey' %}"
              data-refused="{% translate 'This passkey was not accepted.' %}"

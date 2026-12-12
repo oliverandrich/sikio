@@ -1,12 +1,15 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
 {% extends base_template %}
 
+{% load ithibati %}
+
 {% block title %}{% translate "Create your account" %}{% endblock %}
 
 {% block content %}
     {# The token is in the URL fragment, which no request carries; passkeys.mjs reads it. #}
     <div class="mx-auto max-w-sm p-6"
          data-passkey-register
+         {% csrf_attributes %}
          data-invitation-url="{% url 'ithibati:invitation_identifier' %}"
          data-options-url="{% url 'ithibati:registration_options' %}"
          data-verify-url="{% url 'ithibati:registration' %}"

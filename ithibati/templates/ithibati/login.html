@@ -1,11 +1,14 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
 {% extends base_template %}
 
+{% load ithibati %}
+
 {% block title %}{% translate "Sign in" %}{% endblock %}
 
 {% block content %}
     <div class="mx-auto max-w-sm p-6"
          data-passkey-sign-in
+         {% csrf_attributes %}
          data-options-url="{% url 'ithibati:authentication_options' %}"
          data-verify-url="{% url 'ithibati:authentication' %}"
          data-next="{{ next }}"

@@ -1,6 +1,8 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
 {% extends base_template %}
 
+{% load ithibati %}
+
 {% block title %}{% translate "Confirm it is you" %}{% endblock %}
 
 {% block content %}
@@ -11,6 +13,7 @@
             <h1 class="text-title font-semibold">{% translate "Confirm it is you" %}</h1>
             <p class="mt-2">{% translate "This action needs a fresh confirmation with your passkey." %}</p>
             <div data-passkey-sign-in
+                 {% csrf_attributes %}
                  data-options-url="{% url 'ithibati:authentication_options' %}"
                  data-verify-url="{% url 'ithibati:confirmation' %}"
                  data-next="{{ next }}"

@@ -12,13 +12,16 @@ import {
   takeToken,
 } from "./passkeys.mjs";
 
-globalThis.document = { cookie: "csrftoken=token-1", querySelector: () => null };
+// The module takes the CSRF header and token from the element, never from a cookie.
+globalThis.document = { cookie: "csrftoken=from-cookie", querySelector: () => null };
+const CSRF = { csrfHeader: "X-PROJECT-CSRF", csrfToken: "token-1" };
 
 function element(next = "") {
   const message = { textContent: "" };
   return {
     message,
     dataset: {
+      ...CSRF,
       optionsUrl: "/auth/authentication/options/",
       verifyUrl: "/auth/authentication/",
       next,
@@ -60,7 +63,9 @@ test("a passkey signs in and follows the redirect", async () => {
   assert.deepEqual(calls.get[0].publicKey, { parsed: { challenge: "c" } });
   assert.equal(calls.get[0].mediation, "optional");
   assert.deepEqual(requests[1].body, { credential: { id: "credential" }, next: "/queue" });
-  assert.equal(requests[1].init.headers["X-CSRFToken"], "token-1");
+  for (const { init } of requests) {
+    assert.deepEqual(init.headers, { "Content-Type": "application/json", "X-PROJECT-CSRF": "token-1" });
+  }
   assert.equal(calls.assigned, "/queue");
 });
 
@@ -107,6 +112,7 @@ function registerElement() {
   return {
     parts,
     dataset: {
+      ...CSRF,
       optionsUrl: "/auth/registration/options/",
       verifyUrl: "/auth/registration/",
       invitationUnknown: "unknown",
@@ -205,7 +211,7 @@ test("the token survives a second mount after the address bar lost it", () => {
 function mountable(withAutofillField) {
   const listeners = [];
   return {
-    dataset: { optionsUrl: "/o/", verifyUrl: "/v/", next: "", refused: "r", failed: "f" },
+    dataset: { ...CSRF, optionsUrl: "/o/", verifyUrl: "/v/", next: "", refused: "r", failed: "f" },
     querySelector: (selector) => {
       if (selector === "[data-passkey-button]") return { addEventListener: (type, fn) => listeners.push(fn) };
       if (selector === 'input[autocomplete~="webauthn"]') return withAutofillField ? {} : null;
@@ -296,7 +302,7 @@ function prefillElement() {
   const field = { value: "", readOnly: false };
   return {
     field,
-    dataset: { invitationUrl: "/auth/invitation/" },
+    dataset: { ...CSRF, invitationUrl: "/auth/invitation/" },
     querySelector: (selector) => (selector === "#username" ? field : undefined),
   };
 }
@@ -360,4 +366,20 @@ test("signed out, the tab keeps the token for the return; a result forgets it", 
   assert.equal(back.form.elements.token.value, "token-1");
   addressLink(addressElement({ done: true }), addressWindow("", sessionStorage));
   assert.equal(sessionStorage.getItem("ithibati.address"), null);
+});
+
+test("every ceremony sends the element's CSRF header and token", async () => {
+  const headers = [];
+  const fetch = async (url, init) => {
+    headers.push(init.headers);
+    return { ok: false, status: 400, json: async () => ({}) };
+  };
+  const deps = { fetch, location: { assign: () => {} } };
+  await register(registerElement(), "token-1", "ada", deps);
+  await addPasskey(element(), deps);
+  await prefill(prefillElement(), "token-1", deps);
+  assert.equal(headers.length, 3);
+  for (const sent of headers) {
+    assert.deepEqual(sent, { "Content-Type": "application/json", "X-PROJECT-CSRF": "token-1" });
+  }
 });
