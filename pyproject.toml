@@ -11,7 +11,7 @@ dependencies = [
   # django-click asks only for click>=7.1, and management/base.py needs 8.x for the
   # context attributes its --skip-checks option is registered on.
   "click>=8.5.0",
-  "django[argon2]>=6.1.1",
+  "django[argon2]>=6.1.4",
   "environs[django]>=15.2.0",
   # email_url.py imports it directly; environs[django] only pulls it in.
   "dj-email-url>=1.0.6",
