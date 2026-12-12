@@ -11,11 +11,21 @@ Its own section becomes the version's release notes.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-12
+
+### Added
+
+- On a phone, the library is the home page, with a search of every item and the account links.
+  Every other page has a round button back to its parent.
+- Administrators change or disable the recurring tasks in the admin under **Scheduled tasks**.
+
 ### Changed
 
+- On a phone, a list's actions and an item's actions sit in their menus, and an add button
+  floats above the list. The tab bar is gone.
 - The worker also queues the recurring tasks, such as the feed checks. The `scheduler` process
   is gone.
-- Administrators change or disable the recurring tasks in the admin under **Scheduled tasks**.
+- Sikio serves static files with an ETag and in compressed copies.
 
 ### Upgrading
 
@@ -23,6 +33,7 @@ Its own section becomes the version's release notes.
   knows the command and the container would restart without end.
   [docs/compose.yaml](docs/compose.yaml) shows the setup.
 - The `web` container's migration creates the schedules, in `TIME_ZONE`.
+- The tag `0.10` does not move to this version. Change the tag to `0.11` or `0.11.0`.
 
 ## [0.10.0] - 2026-12-05
 
@@ -49,5 +60,6 @@ Its own section becomes the version's release notes.
   again; see [Using Sikio](docs/usage.md#moving-to-another-sikio).
 - Browser extensions connect again, since their tokens do not carry over.
 
-[Unreleased]: https://github.com/oliverandrich/sikio/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/oliverandrich/sikio/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/oliverandrich/sikio/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/oliverandrich/sikio/releases/tag/v0.10.0
