@@ -3,7 +3,7 @@
 
 set -eu
 
-# One image runs three processes. The Dockerfile's CMD selects "web".
+# One image runs two processes. The Dockerfile's CMD selects "web".
 # Any other command runs as given, such as `python manage.py createsuperuser`.
 case "${1:-web}" in
 web)
@@ -17,12 +17,8 @@ web)
     exec python manage.py serve
     ;;
 worker)
-    # db_worker fails on any task backend other than django_tasks_db's, the default.
-    exec python manage.py db_worker
-    ;;
-scheduler)
-    # The heartbeat serves Sentry cron monitors and otherwise adds a task every minute.
-    exec python manage.py crontask --no-heartbeat
+    # Runs the queued tasks and enqueues the periodic ones.
+    exec python manage.py worker
     ;;
 *)
     exec "$@"

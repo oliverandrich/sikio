@@ -3,7 +3,7 @@
 # Sikio beside a shared PostgreSQL server and caddy-docker-proxy. The networks `db` and `caddy`
 # exist already. The database password goes into a URL, so use letters and digits only. Caddy
 # reads the labels of the web service and reaches it on the `caddy` network, so no port is
-# published. The worker and the scheduler need the database only.
+# published. The worker needs the database only.
 x-sikio: &sikio
   image: ghcr.io/oliverandrich/sikio:0.10
   restart: unless-stopped
@@ -32,15 +32,9 @@ services:
   worker:
     <<: *sikio
     command: worker
-    # On SIGTERM the worker finishes its current task. Docker kills it after this period.
+    # The worker runs the tasks and enqueues the schedules.
+    # On SIGTERM it finishes its current task. Docker kills it after this period.
     stop_grace_period: 60s
-    depends_on:
-      web:
-        condition: service_healthy
-
-  scheduler:
-    <<: *sikio
-    command: scheduler
     depends_on:
       web:
         condition: service_healthy

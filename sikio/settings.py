@@ -84,7 +84,7 @@ INSTALLED_APPS += [
     "django_tailwind_cli",
     "django_extensions",
     "django_tasks_db",
-    "crontask",
+    "django_periodic_tasks",
     "django_pg_sse",
     "django_structlog",
 ]
@@ -398,8 +398,8 @@ LOGGING = {
         "django": {"handlers": [], "level": "INFO"},
         # task_enqueued, task_started and task_succeeded on every task are noise; failures remain.
         "django_structlog.tasks.receivers": {"level": "WARNING"},
-        # django-crontask extends its scheduler lock every few seconds through APScheduler.
-        "apscheduler": {"level": "WARNING"},
+        # The scheduler logs every enqueue of a schedule; failures remain.
+        "django_periodic_tasks": {"level": "WARNING"},
         # httpx2 logs every request with its URL, and a private feed URL may carry a token.
         "httpx2": {"level": "WARNING"},
         # django-structlog logs every 4xx already; 5xx stay here with their traceback.

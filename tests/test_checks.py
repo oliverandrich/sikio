@@ -63,7 +63,7 @@ class RegistrationTest(SimpleTestCase):
         self.assertIn(check_secret_key, registered)
 
     def test_the_allowed_hosts_check_runs_with_check_deploy_only(self):
-        # The worker and the scheduler serve no HTTP.
+        # The worker serves no HTTP.
         registry = checks.registry.registry
         self.assertIn(check_allowed_hosts, registry.get_checks(include_deployment_checks=True))
         self.assertNotIn(check_allowed_hosts, registry.get_checks(include_deployment_checks=False))

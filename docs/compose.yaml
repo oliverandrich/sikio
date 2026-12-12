@@ -49,15 +49,9 @@ services:
   worker:
     <<: *sikio
     command: worker
-    # On SIGTERM the worker finishes its current task. Docker kills it after this period.
+    # The worker runs the tasks and enqueues the schedules.
+    # On SIGTERM it finishes its current task. Docker kills it after this period.
     stop_grace_period: 60s
-    depends_on:
-      web:
-        condition: service_healthy
-
-  scheduler:
-    <<: *sikio
-    command: scheduler
     depends_on:
       web:
         condition: service_healthy

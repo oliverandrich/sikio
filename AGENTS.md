@@ -32,13 +32,12 @@ Run everything through mise. It pins Python and uv, and loads `.env`.
 ```bash
 mise run bootstrap       # first setup: .env, dependencies, database, CSS, git, pre-commit hook
 mise run upgrade         # upgrade all dependencies
-mise run debugserver     # granian (ASGI), Tailwind, worker and scheduler; Ctrl-C stops all
+mise run debugserver     # granian (ASGI), Tailwind and worker; Ctrl-C stops all
 mise run runserver       # WSGI dev server with Tailwind; use it for breakpoint()
 mise run migrate
 mise run makemigrations
 mise run shell           # shell_plus
-mise run worker          # run queued tasks (database task backend only)
-mise run scheduler       # enqueue @cron tasks on their schedule
+mise run worker          # run queued tasks and enqueue scheduled ones
 mise run manage <args>   # any other manage.py command
 mise run lint            # pre-commit: ruff, ty, django-upgrade, djade, license markers
 mise run license --fix   # add the SPDX marker to files that lack it
@@ -86,7 +85,7 @@ In `DEBUG` it defaults to `http://localhost:8000`.
 Outside `DEBUG` the system check `sikio.E001` refuses a missing value or one without HTTPS.
 The settings module raises nothing itself, so tests can evaluate it with any environment.
 `FEED_POLL_MINUTES` (default 60) is the shortest interval between checks of a feed.
-`sikio.E002` refuses less than 5, the interval of the scheduler.
+`sikio.E002` refuses less than 5, the schedule of `claim_due_feeds`.
 `WEBSUB` (default on, off in `DEBUG`) subscribes YouTube channels at Google's hub; a hub must reach `SITE_URL`.
 `SOURCE_URL` is the address of the running code's source, which every page offers under AGPL section 13.
 It defaults to the upstream repository; a deployment of modified code sets its own.
@@ -115,7 +114,7 @@ Only the same account's press on `/account/address/confirm/` writes it; the old 
 The page names the account's pending address; the confirmation checks the link's token in one locked query.
 The link's token follows `#`; `passkeys.mjs` keeps it in `sessionStorage` through a sign-in.
 The settings page links there for addressed accounts.
-The `@cron` task `prune_account_links` deletes expired invitations and address requests hourly.
+The task `prune_account_links` deletes expired invitations and address requests hourly.
 Tests build accounts through a model_bakery generator for `IdentifierField` in `sikio/test_runner.py`.
 `PICTURE_CACHE_DIR` holds downloaded artwork; in `DEBUG` it defaults to `cache/pictures`.
 Outside `DEBUG` it has no default; `sikio.E003` refuses a missing or relative path.
@@ -408,7 +407,7 @@ The database holds digests of codes and tokens only.
 `docs/api.md` documents the endpoints: subscriptions, match, lookup and items.
 `lookup`, subscribing and adding run discovery inside `http.deadline(api.DEADLINE)`, 30 seconds for every fetch together.
 `/account/extensions/` lists the connected extensions and disconnects them.
-The `@cron` task `prune_extension_grants` deletes expired codes hourly.
+The task `prune_extension_grants` deletes expired codes hourly.
 
 ## Translations
 
@@ -451,10 +450,13 @@ Define them in `<package>/tasks.py` with `@task`.
 The default backend, `django_tasks_db.DatabaseBackend`, stores tasks for `mise run worker`.
 `TASKS_BACKEND=django.tasks.backends.immediate.ImmediateBackend` runs a task inside `enqueue()`.
 
-django-crontask schedules recurring tasks.
-Put `@cron("<crontab>")` above `@task`.
-The day-of-week field takes names such as `Mon`, not numbers.
-`mise run scheduler` enqueues each task on its schedule, in `TIME_ZONE`.
+django-periodic-tasks schedules recurring tasks with cron expressions.
+The schedules are rows of its `ScheduledTask` model, edited in the admin.
+`mise run worker` runs a scheduler thread that enqueues each schedule when it is due.
+The scheduler checks every 15 seconds; `PERIODIC_TASKS_SCHEDULER_INTERVAL` changes that.
+`<package>/schedules.py` lists the default schedules, in `TIME_ZONE`.
+`migrate` creates each one whose task has no schedule.
+A deleted default schedule returns with the next `migrate`. Disable it instead.
 `prune_task_results` deletes finished results older than 14 days at 03:00.
 
 `django.tasks` has no retries.
@@ -466,9 +468,8 @@ Keep the limit above the runtime of the longest task.
 Keep tasks short and idempotent.
 Split long work into several tasks.
 
-`<package>/scheduler_lock.py` lets one scheduler run per database through an advisory lock.
-A second scheduler exits after 15 seconds.
-A transaction-pooling PgBouncer breaks the lock.
+Every worker runs a scheduler.
+Row locks with `SKIP LOCKED` keep two workers from enqueueing one schedule twice.
 
 ## Live updates
 
@@ -532,7 +533,7 @@ Logging in as another user without logging out first closes nothing: Django drop
 
 Every event is stored, so a reconnecting browser receives the events it missed.
 `EVENTS_RETENTION_HOURS` (default 24) sets how far back that reaches.
-The `@cron` task `prune_stream_events` in `<package>/tasks.py` deletes older events hourly.
+The task `prune_stream_events` in `<package>/tasks.py` deletes older events hourly.
 A page can show an element before its stream delivers the same event, such as after the hub reconnects.
 htmx 4 appends with `beforeend` without comparing ids, so guard the target:
 `hx-swap-oob='beforeend target:"#messages:not(:has(> #message-7))"'`.
@@ -574,7 +575,7 @@ A receiver in `sikio/receivers.py` gives saved and starred entries one, whatever
 `unsubscribe()` drops untouched states. Tests that create entries with baker call `tests.utils.give_states()`.
 `sikio.feeds.refresh.refresh()` fetches a stored feed with a conditional GET.
 A failure sets `last_error` and retries after `FEED_POLL_MINUTES`, or later when the server asks.
-The `@cron` task `claim_due_feeds` runs every five minutes and claims due feeds with `SKIP LOCKED`.
+The task `claim_due_feeds` runs every five minutes and claims due feeds with `SKIP LOCKED`.
 It sets `refresh_claimed_at` and enqueues one `refresh_feed` task per feed.
 `refresh_feed` releases the claim; a claim older than an hour counts as lost.
 Tasks are never retried; the feed's `next_check_at` is the schedule.
@@ -597,7 +598,7 @@ Administrators remove shared content in the admin: deleting a feed cascades to e
 Deleting an entry goes through `store.remove_entries()`, which also blocks it in its feed.
 `store()` skips blocked entries; deleting the `BlockedEntry` lets a refresh add the entry again.
 `sikio.feeds.hub` subscribes followed YouTube channel feeds at Google's WebSub hub; other feeds keep polling.
-The `@cron` task `sync_hub` runs hourly: it asks the hub for new and due subscriptions and drops unfollowed ones.
+The task `sync_hub` runs hourly: it asks the hub for new and due subscriptions and drops unfollowed ones.
 The hub verifies at `GET /websub/<token>` and pushes signed `POST`s there; a push only brings the next check forward.
 A push during a running refresh leaves the feed due, through `HubSubscription.announced_at`.
 A feed whose hub announces videos is checked once a day; while an announced video is missing, at the base interval.
@@ -618,7 +619,7 @@ A Mediathek programme without a picture tries its broadcaster's page, then the b
 A series has no icon; `sikio.feeds.broadcasters` names the broadcaster's site by the feed URL's channel.
 At most `pictures.PAGE_SLOTS` pages are read at once per process, each within five seconds.
 A request waits up to `PAGE_WAIT` seconds for a slot, then shows the fallback without a failure marker.
-The `@cron` task `prune_pictures` deletes pictures not served for 30 days, daily at 03:17.
+The task `prune_pictures` deletes pictures not served for 30 days, daily at 03:17.
 The `httpx2` logger stays at `WARNING`: its request lines carry URLs, and private feed URLs may hold tokens.
 
 ## Tests
@@ -655,8 +656,8 @@ Deployments run behind Caddy, which terminates TLS and compresses pages.
 Outside `DEBUG` Sikio trusts `X-Forwarded-Proto` (`SECURE_PROXY_SSL_HEADER`), so the proxy must be the only way in.
 Without it, the CSRF check refuses every POST from the browser's https origin.
 Cookies are `Secure` and plain HTTP redirects to HTTPS; `SECURE_HSTS_SECONDS` (default 0) is the operator's choice.
-`docs/compose.yaml` runs web, worker, scheduler and PostgreSQL; `docs/compose.caddy-docker-proxy.yaml` joins shared networks.
-CI starts `docs/compose.yaml` with the built image and checks health, the sign-in page, `claim`, worker and scheduler.
+`docs/compose.yaml` runs web, worker and PostgreSQL; `docs/compose.caddy-docker-proxy.yaml` joins shared networks.
+CI starts `docs/compose.yaml` with the built image and checks health, the sign-in page, `claim` and the worker.
 A version tag such as `v0.10.0` publishes the image to `ghcr.io/oliverandrich/sikio` for amd64 and arm64.
 It is tagged `0.10.0`, `0.10` and `latest`; a pre-release tag such as `v0.11.0-rc.1` only as itself.
 The build skips the system checks, since they need runtime settings such as `SITE_URL`.
@@ -681,8 +682,8 @@ granian waits for open responses when it stops, and a server-sent event stream s
 Every open stream is one request, and granian handles `GRANIAN_BACKPRESSURE` requests per worker at once.
 granian's default is its backlog of 1024 divided by the workers.
 `manage.py serve` sets 8192 per worker instead; `GRANIAN_BACKPRESSURE` overrides it.
-The arguments `worker` and `scheduler` start the task worker and the scheduler from the same image.
-Only the web process migrates, so start the others after it.
+The argument `worker` starts the task worker from the same image.
+Only the web process migrates, so start the worker after it.
 On the first SIGTERM the worker finishes its current task, then exits.
 Docker sends SIGKILL after 10 seconds, which leaves a longer task `RUNNING`.
 The worker's `stop_grace_period` in the compose files is 60 seconds; a large library import can take longer.
@@ -696,6 +697,6 @@ A process started without the entrypoint skips `check --deploy` and these deploy
 `GET /health/ready` also checks the database and the cache, and answers 503 when one fails.
 `sikio/health.py` answers both before host validation, the HTTPS redirect, sessions and CSRF.
 A health check on the loopback therefore passes without an entry in `ALLOWED_HOSTS`.
-The image sets no `HEALTHCHECK`, because the worker and the scheduler serve no HTTP.
+The image sets no `HEALTHCHECK`, because the worker serves no HTTP.
 Set it on the web container only, for example:
 `python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"`.

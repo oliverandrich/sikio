@@ -80,7 +80,7 @@ RUN chown -R appuser:appuser /app $UV_PROJECT_ENVIRONMENT $UV_PYTHON_INSTALL_DIR
 # Switch to the non-root user
 USER appuser
 
-# Start the application server. `docker run <image> worker` or `scheduler` starts the others.
+# Start the application server. `docker run <image> worker` starts the task worker.
 WORKDIR /app
 EXPOSE 8000
 ENTRYPOINT ["docker/entrypoint.sh"]

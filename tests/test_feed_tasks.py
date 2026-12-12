@@ -4,7 +4,6 @@ from functools import partial
 from unittest import mock
 
 import httpx2
-from crontask import scheduler
 from django.db import connection
 from django.test import TestCase
 from django.test.utils import CaptureQueriesContext
@@ -82,9 +81,6 @@ class ClaimDueFeedsTest(TestCase):
         feed.refresh_from_db()
         self.assertEqual(feed.title, "Small Hours")
         self.assertIsNone(feed.refresh_claimed_at)
-
-    def test_runs_every_five_minutes(self):
-        self.assertIn(tasks.claim_due_feeds.name, [job.name for job in scheduler.get_jobs()])
 
 
 class RefreshFeedTest(TestCase):

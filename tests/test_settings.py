@@ -138,7 +138,7 @@ class FeedSettingsCheckTest(SimpleTestCase):
         self.assertEqual(self.errors(), [])
 
     def test_poll_minutes_below_the_scheduler_interval_are_refused(self):
-        # The scheduler runs every five minutes and cannot keep a shorter interval.
+        # claim_due_feeds runs every five minutes, so a shorter interval cannot hold.
         self.assertEqual(self.errors(minutes=4), ["sikio.E002"])
         self.assertEqual(self.errors(minutes=5), [])
 

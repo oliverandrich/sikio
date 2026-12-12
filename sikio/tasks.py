@@ -1,12 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Tasks of the project. `manage.py crontask` imports this module to register `@cron` schedules."""
+"""Tasks of the project. schedules.py holds their default schedules."""
 
 from collections.abc import Callable
 from datetime import timedelta
 from functools import partial
 
 import structlog
-from crontask import cron
 from django.conf import settings
 from django.core.management import call_command
 from django.db import transaction
@@ -35,7 +34,6 @@ def uses_database_backend() -> bool:
     return isinstance(task_backends[DEFAULT_TASK_BACKEND_ALIAS], DatabaseBackend)
 
 
-@cron("0 3 * * *")
 @task
 def prune_task_results() -> None:
     """Delete finished task results older than two weeks from every queue."""
@@ -43,7 +41,6 @@ def prune_task_results() -> None:
         call_command("prune_db_task_results", queue_name="*", min_age_days=14, verbosity=0)
 
 
-@cron("*/15 * * * *")
 @task
 def fail_stale_tasks() -> None:
     """Mark tasks FAILED that are RUNNING longer than settings.TASKS_STALE_AFTER_MINUTES.
@@ -69,21 +66,18 @@ def fail_stale_tasks() -> None:
         logger.warning("stale_task_failed", task_id=str(row.id), task_path=row.task_path)
 
 
-@cron("17 * * * *")
 @task
 def prune_stream_events() -> None:
     """Delete server-sent events older than PG_SSE["RETENTION_HOURS"], the reach of replay."""
     call_command("prune_stream_events", verbosity=0)
 
 
-@cron("29 * * * *")
 @task
 def prune_extension_grants() -> None:
     """Delete connection codes of browser extensions that expired unused."""
     extensions.delete_expired()
 
 
-@cron("41 * * * *")
 @task
 def prune_account_links() -> None:
     """Delete invitations nobody accepted in time and address requests nobody confirmed."""
@@ -91,7 +85,6 @@ def prune_account_links() -> None:
     AddressRequest.objects.all().expired().delete()
 
 
-@cron("23 * * * *")
 @task
 def sync_hub() -> None:
     """Bring the WebSub subscriptions in line with the followed YouTube channels."""
@@ -105,14 +98,12 @@ def active_feeds():
     )
 
 
-@cron("17 3 * * *")
 @task
 def prune_pictures() -> None:
     """Delete cached pictures not served for pictures.MAX_AGE."""
     pictures.prune()
 
 
-@cron("*/5 * * * *")
 @task
 def claim_due_feeds() -> None:
     """Claims every due feed with an unpaused subscription and enqueues one refresh for each.

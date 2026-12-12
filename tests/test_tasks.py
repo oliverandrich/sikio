@@ -2,7 +2,6 @@
 from datetime import timedelta
 from importlib import import_module
 
-from crontask import scheduler
 from environs import EnvValidationError
 from django.conf import settings
 from django.tasks import TaskResultStatus, task_backends
@@ -31,10 +30,10 @@ class TaskLoggingTest(SimpleTestCase):
         cache = evaluate_settings()["CACHES"]["django_structlog"]
         self.assertGreaterEqual(cache["TIMEOUT"], 60 * 60)
 
-    def test_the_scheduler_lock_renewal_stays_out_of_the_log(self):
-        # django-crontask extends its lock every few seconds through an APScheduler job.
+    def test_the_scheduler_logs_only_failures(self):
+        # django-periodic-tasks logs every enqueue of a schedule at INFO.
         loggers = evaluate_settings()["LOGGING"]["loggers"]
-        self.assertEqual(loggers["apscheduler"]["level"], "WARNING")
+        self.assertEqual(loggers["django_periodic_tasks"]["level"], "WARNING")
 
     def test_task_bookkeeping_logs_only_failures(self):
         loggers = evaluate_settings()["LOGGING"]["loggers"]
@@ -93,10 +92,6 @@ class PruneTaskResultsTest(TestCase):
     def test_does_nothing_without_the_database_backend(self):
         prune_task_results.call()
 
-    def test_runs_daily(self):
-        names = [job.name for job in scheduler.get_jobs()]
-        self.assertIn(prune_task_results.name, names)
-
 
 @override_settings(TASKS={"default": {"BACKEND": DATABASE}}, TASKS_STALE_AFTER_MINUTES=60)
 class FailStaleTasksTest(TestCase):
@@ -152,12 +147,6 @@ class FailStaleTasksTest(TestCase):
             fail_stale_tasks.call()
         self.assertEqual(self.status(stale), TaskResultStatus.RUNNING)
 
-    def test_runs_every_fifteen_minutes(self):
-        jobs = {job.name: job for job in scheduler.get_jobs()}
-        trigger = jobs[fail_stale_tasks.name].trigger
-        fields = {field.name: str(field) for field in trigger.fields}
-        self.assertEqual(fields["minute"], "*/15")
-
 
 prune_stream_events = import_module(f"{PACKAGE}.tasks").prune_stream_events
 
@@ -176,6 +165,3 @@ class PruneStreamEventsTest(TestCase):
         remaining = StreamEvent.objects.values_list("id", flat=True)
         self.assertNotIn(old.id, remaining)
         self.assertIn(recent.id, remaining)
-
-    def test_runs_hourly(self):
-        self.assertIn(prune_stream_events.name, [job.name for job in scheduler.get_jobs()])

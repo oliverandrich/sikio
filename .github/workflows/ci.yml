@@ -94,10 +94,8 @@ jobs:
           $compose exec -T web python manage.py claim | grep --quiet "/invite/#"
           # A process that exits at start shows as running between restarts, so count restarts.
           sleep 10
-          for service in worker scheduler; do
-            state="$(docker inspect --format '{{.State.Running}} {{.RestartCount}}' "$($compose ps --quiet "$service")")"
-            test "$state" = "true 0" || { echo "$service: running, restarts = $state" >&2; exit 1; }
-          done
+          state="$(docker inspect --format '{{.State.Running}} {{.RestartCount}}' "$($compose ps --quiet worker)")"
+          test "$state" = "true 0" || { echo "worker: running, restarts = $state" >&2; exit 1; }
       - name: Show the logs
         if: failure()
         working-directory: docs

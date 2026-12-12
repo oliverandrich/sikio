@@ -6,5 +6,3 @@ services:
     image: sikio:ci
   worker:
     image: sikio:ci
-  scheduler:
-    image: sikio:ci

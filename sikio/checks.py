@@ -31,7 +31,7 @@ def check_site_url(app_configs, **kwargs) -> list[Error]:
 
 def check_feed_settings(app_configs, **kwargs) -> list[Error]:
     errors = []
-    # The scheduler runs every five minutes and cannot keep a shorter interval.
+    # claim_due_feeds runs every five minutes, so a shorter interval cannot hold.
     if settings.FEED_POLL_MINUTES < 5:
         errors.append(
             Error(
