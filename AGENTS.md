@@ -660,6 +660,9 @@ Cookies are `Secure` and plain HTTP redirects to HTTPS; `SECURE_HSTS_SECONDS` (d
 CI starts `docs/compose.yaml` with the built image and checks health, the sign-in page, `claim` and the worker.
 A version tag such as `v0.10.0` publishes the image to `ghcr.io/oliverandrich/sikio` for amd64 and arm64.
 It is tagged `0.10.0`, `0.10` and `latest`; a pre-release tag such as `v0.11.0-rc.1` only as itself.
+After the image, `release.yml` creates the GitHub release with the tag's section of `CHANGELOG.md`.
+`mise run release-notes <tag>` prints those notes; relative links point at the tag's files.
+A tag without a section fails before the build; a pre-release falls back to `[Unreleased]`.
 The build skips the system checks, since they need runtime settings such as `SITE_URL`.
 The test runner sets a picture directory and no HTTPS redirect, so the suite runs without `.env` as in CI.
 Outside `DEBUG`, servestatic serves `STATIC_ROOT` and `MEDIA_ROOT` in front of Django, see `<package>/file_serving.py`.

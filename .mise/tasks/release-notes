@@ -1,0 +1,72 @@
+#!/usr/bin/env -S uv run --quiet --script
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# MISE description="Print a version's release notes from CHANGELOG.md"
+# /// script
+# requires-python = ">=3.11"
+# ///
+"""Print the CHANGELOG.md section of a version tag as the notes of its GitHub release.
+
+Relative links point at the files of the tag, since a release page resolves them elsewhere.
+A pre-release without a section of its own takes the Unreleased section.
+A release without a section exits with 1, so no release goes out without notes.
+release.yml runs it with the system Python; it needs nothing beyond the standard library.
+"""
+
+import argparse
+import os
+import re
+import sys
+from pathlib import Path
+
+HEADING = re.compile(r"^## \[(?P<version>[^\]]+)\]", re.MULTILINE)
+LINK_DEFINITION = re.compile(r"^\[[^\]]+\]: ", re.MULTILINE)
+# A link target without a scheme, such as docs/usage.md#moving; not an anchor or an absolute path.
+RELATIVE_LINK = re.compile(r"\]\((?![a-z][a-z0-9+.-]*:|#|/)([^)\s]+)\)", re.IGNORECASE)
+
+
+def section(changelog: str, version: str) -> str | None:
+    """The body below `## [version]`, up to the next heading or the link definitions."""
+    headings = list(HEADING.finditer(changelog))
+    for index, heading in enumerate(headings):
+        if heading.group("version") != version:
+            continue
+        start = changelog.index("\n", heading.end()) + 1
+        end = headings[index + 1].start() if index + 1 < len(headings) else len(changelog)
+        body = changelog[start:end]
+        definitions = LINK_DEFINITION.search(body)
+        if definitions:
+            body = body[: definitions.start()]
+        return body.strip()
+    return None
+
+
+def absolute_links(text: str, base: str) -> str:
+    return RELATIVE_LINK.sub(lambda match: f"]({base}{match.group(1)})", text)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("tag", help="the version tag, such as v0.11.0")
+    parser.add_argument(
+        "--repository",
+        default=os.environ.get("GITHUB_REPOSITORY", "oliverandrich/sikio"),
+        help="owner/name on GitHub",
+    )
+    parser.add_argument("--changelog", type=Path, default=Path("CHANGELOG.md"))
+    args = parser.parse_args(argv)
+
+    tag = args.tag if args.tag.startswith("v") else f"v{args.tag}"
+    version = tag.removeprefix("v")
+    changelog = args.changelog.read_text(encoding="utf-8")
+    body = section(changelog, version)
+    if body is None and "-" in version:
+        body = section(changelog, "Unreleased")
+    if not body:
+        print(f"CHANGELOG.md has no section for {version}.", file=sys.stderr)
+        return 1
+    print(absolute_links(body, f"https://github.com/{args.repository}/blob/{tag}/"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
