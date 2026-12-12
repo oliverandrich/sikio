@@ -11,6 +11,19 @@ Its own section becomes the version's release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- The worker also queues the recurring tasks, such as the feed checks. The `scheduler` process
+  is gone.
+- Administrators change or disable the recurring tasks in the admin under **Scheduled tasks**.
+
+### Upgrading
+
+- Remove the `scheduler` service from your compose file before you pull. The image no longer
+  knows the command and the container would restart without end.
+  [docs/compose.yaml](docs/compose.yaml) shows the setup.
+- The `web` container's migration creates the schedules, in `TIME_ZONE`.
+
 ## [0.10.0] - 2026-12-05
 
 ### Changed

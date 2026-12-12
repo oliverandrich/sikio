@@ -15,18 +15,23 @@ REVOKE CONNECT ON DATABASE sikio FROM PUBLIC;
 GRANT CONNECT ON DATABASE sikio TO sikio;
 ```
 
-Sikio runs three processes from one image:
+Sikio runs two processes from one image:
 
 | Process | Command | Role |
 | --- | --- | --- |
 | `web` | `web` | Runs `check --deploy`, migrates, then serves through granian on port 8000 |
-| `worker` | `worker` | Runs queued tasks: feed refreshes, imports, artwork lookups |
-| `scheduler` | `scheduler` | Queues recurring tasks; a second scheduler on the same database waits and exits |
+| `worker` | `worker` | Runs queued tasks, such as feed refreshes, imports and artwork lookups, and queues recurring tasks |
 
-Only `web` migrates, so start the others after it.
+Only `web` migrates, so start the worker after it.
 On `SIGTERM` the worker finishes its current task; the compose files give it 60 seconds.
 A longer task, such as a large library import, is killed and later marked failed.
 Any other command runs as given, such as `python manage.py claim`.
+
+The recurring tasks are rows under **Scheduled tasks** in the admin, with a cron expression each.
+An administrator may change or disable them there.
+`migrate` creates each default schedule whose task has none, so a deleted one returns.
+Disable a schedule instead of deleting it.
+A `claim_due_feeds` slower than every five minutes delays the checks beyond `FEED_POLL_MINUTES`.
 
 ## Settings
 
@@ -56,7 +61,7 @@ A value of the wrong type, such as a word for a number, stops every process as t
 | `MEDIATHEK_URL` | `https://mediathekviewweb.de` | The MediathekViewWeb instance asked for Mediathek feeds and searches; an https origin |
 | `SOURCE_URL` | this repository | The source of the running code, which every page offers (AGPL section 13) |
 | `LANGUAGE_CODE` | `en` | The language for visitors whose browser asks for none Sikio speaks |
-| `TIME_ZONE` | `UTC` | The zone of the scheduler and of dates without a reader's zone |
+| `TIME_ZONE` | `UTC` | The zone of new schedules and of dates without a reader's zone |
 | `SECURE_HSTS_SECONDS` | `0` | HSTS lifetime; browsers keep it for its whole term, so raise it deliberately |
 | `TASKS_STALE_AFTER_MINUTES` | `60` | When a task still running counts as lost and is marked failed |
 | `EVENTS_RETENTION_HOURS` | `24` | How far back a reconnecting browser receives missed live events |
@@ -84,7 +89,7 @@ Caddy's `reverse_proxy` sets the header and passes server-sent events through un
 `GET /health` answers `{"status": "ok"}` without touching the database.
 `GET /health/ready` also checks the database and the cache, and answers 503 when one fails.
 Both answer on the loopback without a matching host name or HTTPS.
-Set a health check on `web` only; the worker and the scheduler serve no HTTP.
+Set a health check on `web` only; the worker serves no HTTP.
 
 ## Storage
 

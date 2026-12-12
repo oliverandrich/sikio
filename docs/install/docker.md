@@ -17,11 +17,11 @@ Each version is tagged `X.Y.Z`, `X.Y` and `latest`.
 The `X.Y` tag follows patch releases, which are meant to contain no migrations.
 A new minor version may migrate; switch to it by changing the tag.
 
-One image runs three processes:
+One image runs two processes:
 
 - `web` serves the pages and migrates the database as it starts.
 - `worker` runs background tasks, such as feed refreshes and imports.
-- `scheduler` queues recurring tasks, such as the feed checks every five minutes.
+  It also queues recurring tasks, such as the feed checks every five minutes.
 
 ## 1. Lay out the directory
 
@@ -125,7 +125,7 @@ docker compose logs -f web
 ```
 
 The new `web` migrates the database before it serves.
-The worker and the scheduler start after it.
+The worker starts after it.
 For a new minor version, change the tag in `compose.yaml` before pulling.
 An older version cannot undo a newer version's migrations, so going back means restoring the backup.
 
@@ -154,7 +154,7 @@ labels:
 ```
 
 No port is published; Caddy reaches `web` on the `caddy` network.
-The worker and the scheduler join `db` only.
+The worker joins `db` only.
 Write `SIKIO_DB_PASSWORD` instead of `POSTGRES_PASSWORD` into `.env`, letters and digits only.
 Keep `sikio.env` with `SECRET_KEY` from step 2.
 Claim the instance as in step 5.
