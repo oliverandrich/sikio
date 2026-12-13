@@ -112,8 +112,14 @@ class PlayerBrowserTestCase(LibraryBrowserTestCase):
         return box
 
     def pause(self) -> None:
-        self.page.locator("#player [data-player-toggle]:visible").first.click()
-        expect(self.page.locator("#player[data-playing]")).not_to_be_attached()
+        # Waits for the paused entry's player alone. The pause can move the dock on to the next
+        # entry, which plays before a slow poll and would hold the wait until it ends.
+        player = self.page.locator("#player")
+        entry = player.get_attribute("data-entry")
+        player.locator("[data-player-toggle]:visible").first.click()
+        expect(
+            self.page.locator(f"#player[data-entry='{entry}'][data-playing]")
+        ).not_to_be_attached()
 
 
 class PlayerBrowserTest(PlayerBrowserTestCase):
