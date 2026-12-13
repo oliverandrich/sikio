@@ -16,14 +16,14 @@
                     {% include "_wordmark.html" %}
                 </a>
                 <details id="user-menu" data-menu class="relative shrink-0">
-                    <summary aria-label="{{ user.username }}"
-                             title="{{ user.username }}"
+                    <summary aria-label="{{ user.get_username }}"
+                             title="{{ user.get_username }}"
                              class="flex size-7 cursor-pointer list-none items-center justify-center rounded-control text-muted hover:bg-surface hover:text-ink focus-visible:outline-2 focus-visible:outline-accent">
                         {% lucide "settings" size=18 aria_hidden="true" %}
                     </summary>
                     <nav aria-label="{% translate 'Your account' %}"
                          class="absolute top-full right-0 z-40 mt-2 w-56 rounded-control border border-line bg-surface p-1 shadow-lg">
-                        <p class="mb-1 truncate border-b border-line px-3 pt-2 pb-2.5 text-label font-semibold">{{ user.username }}</p>
+                        <p class="mb-1 truncate border-b border-line px-3 pt-2 pb-2.5 text-label font-semibold">{{ user.get_username }}</p>
                         <a id="menu-settings"
                            href="{% url 'settings' %}"
                            class="block rounded-control px-3 py-2 hover:bg-ground">{% translate "Settings" %}</a>

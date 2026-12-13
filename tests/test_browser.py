@@ -11,7 +11,7 @@ from django.test import override_settings
 from model_bakery import baker
 
 from ithibati.models import Passkey, RecoveryCode
-from ithibati.tests.test_backend import enrol
+from ithibati.testing import enrol
 from sikio.models import User
 from tests.browser import BrowserTestCase
 
@@ -125,8 +125,8 @@ class PasskeyBrowserTest(BrowserTestCase):
     def test_add_a_passkey_after_a_confirmation(self):
         user = baker.make(User)
         self.holds_passkey_of(user)
-        self.page.goto(self.url("/login/"))
-        self.page.wait_for_url(self.url("/"))
+        # A session without a confirmation; a passkey sign-in would count as one.
+        self.sign_in(user)
         self.page.goto(self.url("/account/passkeys/"))
         self.page.click("[data-passkey-add] button")
         self.page.wait_for_url("**/account/confirm/**")
@@ -142,10 +142,17 @@ class PasskeyBrowserTest(BrowserTestCase):
         self.page.locator("input[name=label]").nth(1).wait_for()
         self.assertEqual(Passkey.objects.filter(user=user).count(), 2)
 
-    def test_the_admin_asks_for_a_confirmation(self):
+    def test_the_admin_opens_after_a_passkey_sign_in(self):
         self.holds_passkey_of(baker.make(User, is_staff=True, is_superuser=True))
         self.page.goto(self.url("/login/"))
         self.page.wait_for_url(self.url("/"))
+        self.page.goto(self.url("/admin/"))
+        self.assertIn("Site administration", self.page.title())
+
+    def test_the_admin_asks_for_a_confirmation(self):
+        admin = baker.make(User, is_staff=True, is_superuser=True)
+        self.holds_passkey_of(admin)
+        self.sign_in(admin)
         self.page.goto(self.url("/admin/"))
         self.page.wait_for_url("**/account/confirm/**")
         self.page.click("[data-passkey-sign-in] button")

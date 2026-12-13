@@ -517,6 +517,19 @@ wheels = [
 ]
 
 [[package]]
+name = "django-ithibati"
+version = "0.1.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "django" },
+    { name = "webauthn" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/73/63/ba1a52b1b062d037820cb30a680991c9648c542d967e3437e0e16cdb33d4/django_ithibati-0.1.1.tar.gz", hash = "sha256:2fffe6f416401595b271787facedfdf9ba51a1fc500b92fb60f550d408d75bcd", size = 145032, upload-time = "2026-12-13T12:35:40.694Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/fa/30/329a4f19fcf3671e6a04ae0c130ee5f7b4ba8ba3e014143543d0172af1f8/django_ithibati-0.1.1-py3-none-any.whl", hash = "sha256:66fc1e234d14aab1851b4b0f8082555e2884c7e0a1c423d85e606a03db58fe2e", size = 59383, upload-time = "2026-12-13T12:35:39.436Z" },
+]
+
+[[package]]
 name = "django-periodic-tasks"
 version = "0.3.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1460,6 +1473,7 @@ dependencies = [
     { name = "django-browser-reload" },
     { name = "django-click" },
     { name = "django-htmx" },
+    { name = "django-ithibati" },
     { name = "django-periodic-tasks" },
     { name = "django-pg-sse" },
     { name = "django-structlog" },
@@ -1472,7 +1486,6 @@ dependencies = [
     { name = "nh3" },
     { name = "psycopg", extra = ["binary", "pool"] },
     { name = "servestatic", extra = ["brotli"] },
-    { name = "webauthn" },
 ]
 
 [package.dev-dependencies]
@@ -1498,6 +1511,7 @@ requires-dist = [
     { name = "django-browser-reload", specifier = ">=1.21.0" },
     { name = "django-click", specifier = ">=2.5.0" },
     { name = "django-htmx", specifier = ">=1.29.0" },
+    { name = "django-ithibati", specifier = ">=0.1.1" },
     { name = "django-periodic-tasks", specifier = ">=0.3.0" },
     { name = "django-pg-sse", specifier = ">=0.5.0" },
     { name = "django-structlog", specifier = ">=11.0.0" },
@@ -1510,7 +1524,6 @@ requires-dist = [
     { name = "nh3", specifier = ">=0.3.8" },
     { name = "psycopg", extras = ["binary", "pool"], specifier = ">=3.3.9" },
     { name = "servestatic", extras = ["brotli"], specifier = ">=4.5.1" },
-    { name = "webauthn", specifier = ">=3.0.1" },
 ]
 
 [package.metadata.requires-dev]

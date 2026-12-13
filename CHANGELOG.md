@@ -11,6 +11,21 @@ Its own section becomes the version's release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- Accounts come from the package django-ithibati instead of an app inside Sikio.
+- A sign-in with a passkey counts as the confirmation that sensitive pages and the admin ask for.
+- Addressed accounts keep their address in `email`; `username` stays empty for them.
+
+### Upgrading
+
+- Migration 0013 moves addresses from `username` to `email` when `ACCOUNT_IDENTITY=email`.
+  It also stores existing addresses in lower case. Back up the database first.
+- Keep `ACCOUNT_IDENTITY` as it was. A changed value makes `migrate` stop with `ithibati.E002`.
+- 0013 stops before any change when an account holds the other form, an invalid address,
+  or an address another account shares.
+  Its message names them; correct them in the database, then start `web` again.
+
 ## [0.11.0] - 2026-12-12
 
 ### Added

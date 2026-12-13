@@ -1,19 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-import re
 from datetime import datetime
 from urllib.parse import parse_qs, urlsplit
 
 from django.conf import settings
 from django.contrib.auth.models import AbstractUser
 from django.core.exceptions import ValidationError
-from django.core.validators import validate_email
 from django.contrib.postgres.indexes import GinIndex
 from django.db import models
 
-from ithibati import conf as ithibati_conf
+from ithibati.validators import ADDRESS_PATTERN, AddressValidator, UsernameValidator
 from django.db.models import F, Q
 from django.db.models.functions import Lower
-from django.utils.deconstruct import deconstructible
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -70,59 +67,30 @@ class SubscriptionOrder(models.TextChoices):
     ADDED = "added", _("By date added")
 
 
-# Lower-case letters, digits and the underscore; normalize_username() lowers the input first.
-USERNAME_PATTERN = r"\A[a-z0-9_]{1,30}\Z"
-
-
-# Loose on purpose: the database takes any address form; IdentifierValidator checks it closely.
-ADDRESS_PATTERN = r"\A[^@\s]+@[^@\s]+\Z"
-
-
-@deconstructible
-class IdentifierValidator:
-    """Checks a username or an address, as ITHIBATI["IDENTIFIER"] says at the time of the check.
-
-    A migration records the class alone, so changing the mode creates no migration.
-    """
-
-    def __call__(self, value: str) -> None:
-        if ithibati_conf.identifier() == "email":
-            # validate_email takes quoted local parts and Unicode spaces, which the constraint
-            # refuses; both checks hold, so a refused address never reaches the database.
-            try:
-                validate_email(value)
-                valid = re.fullmatch(ADDRESS_PATTERN, value) is not None
-            except ValidationError:
-                valid = False
-            if not valid:
-                raise ValidationError(
-                    _("Enter an address such as grace@example.org."), code="invalid"
-                )
-        elif not re.fullmatch(USERNAME_PATTERN, value):
-            raise ValidationError(
-                _("Use up to 30 lower-case letters, digits and underscores."), code="invalid"
-            )
-
-    def __eq__(self, other: object) -> bool:
-        return isinstance(other, IdentifierValidator)
-
-    def __hash__(self) -> int:
-        return hash(IdentifierValidator)
-
-
-class IdentifierField(models.CharField):
-    """The account's username or address. A class of its own, so tests generate valid values."""
+# The database checks the forms ithibati's validators check; normalize_username() lowers both.
+USERNAME_PATTERN = UsernameValidator.regex
 
 
 class User(AbstractUser):
     """An account, with its preferences and its starred and saved entries."""
 
-    # A username or an address, as ITHIBATI["IDENTIFIER"] says; see IdentifierValidator.
-    username = IdentifierField(
+    # ACCOUNT_IDENTITY names the field that identifies an account; the other stays empty.
+    # Both are nullable, unlike AbstractUser's, so either can be absent and still unique.
+    username = models.CharField(  # ty: ignore[incompatible-attribute-override]
         _("username"),
-        max_length=254,
+        max_length=30,
         unique=True,
-        validators=[IdentifierValidator()],
+        null=True,
+        blank=True,
+        validators=[UsernameValidator()],
+        error_messages={"unique": _("This account exists already.")},
+    )
+    email = models.EmailField(  # ty: ignore[incompatible-attribute-override]
+        _("email address"),
+        unique=True,
+        null=True,
+        blank=True,
+        validators=[AddressValidator()],
         error_messages={"unique": _("This account exists already.")},
     )
 
@@ -150,9 +118,13 @@ class User(AbstractUser):
         constraints = [
             models.CheckConstraint(
                 # PostgreSQL's regular expressions know \A and \Z as well.
-                condition=Q(username__regex=USERNAME_PATTERN)
-                | Q(username__regex=ADDRESS_PATTERN, username=Lower("username")),
+                condition=Q(username__isnull=True) | Q(username__regex=USERNAME_PATTERN),
                 name="user_username_valid",
+            ),
+            models.CheckConstraint(
+                condition=Q(email__isnull=True)
+                | Q(email__regex=ADDRESS_PATTERN, email=Lower("email")),
+                name="user_email_valid",
             ),
             models.CheckConstraint(
                 condition=Q(start_view__in=StartView.values), name="user_start_view_valid"
@@ -171,9 +143,15 @@ class User(AbstractUser):
             ),
         ]
 
+    USERNAME_FIELD = "email" if settings.ACCOUNT_IDENTITY == "email" else "username"
+    EMAIL_FIELD = "email"
+    REQUIRED_FIELDS = []
+
     @classmethod
     def normalize_username(cls, username):
-        return super().normalize_username(username).strip().lower()
+        if not isinstance(username, str):
+            return username
+        return super().normalize_username(username).strip().lower() or None
 
     @property
     def is_administrator(self) -> bool:
@@ -181,6 +159,11 @@ class User(AbstractUser):
 
     def clean(self) -> None:
         super().clean()
+        # AbstractUser.clean() turns a missing address into "", which the unique field refuses.
+        self.email = self.email or None
+        if not self.get_username():
+            # An account without it cannot sign in, and ithibati.E002 stops the next migrate.
+            raise ValidationError({self.USERNAME_FIELD: _("This field is required.")})
         if self.pk is None or self.is_administrator:
             return
         administrators = User.objects.filter(is_active=True, is_staff=True, is_superuser=True)
@@ -193,6 +176,7 @@ class User(AbstractUser):
     def save(self, *args, **kwargs):
         # clean() normalises only in forms; accounts also come from the shell and commands.
         self.username = self.normalize_username(self.username)
+        self.email = self.normalize_username(self.email)
         super().save(*args, **kwargs)
 
 

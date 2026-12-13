@@ -12,9 +12,9 @@ Mails go out in the language of the request that sends them, such as the inviter
 
 ## Translations
 
-`sikio/locale` and `ithibati/locale` hold one German catalogue each.
-ithibati keeps its own, so it can leave the repository with its texts.
-After adding or changing a text, update the catalogues:
+`sikio/locale` holds the German catalogue; the package django-ithibati brings its own.
+Sikio's versions of ithibati's pages put their texts into Sikio's catalogue as well.
+After adding or changing a text, update the catalogue:
 
 ```sh
 mise run messages

@@ -21,7 +21,9 @@ class Migration(migrations.Migration):
         migrations.AlterField(
             model_name='user',
             name='username',
-            field=sikio.models.IdentifierField(error_messages={'unique': 'This account exists already.'}, max_length=254, unique=True, validators=[sikio.models.IdentifierValidator()], verbose_name='username'),
+            # Was sikio.models.IdentifierField, a CharField subclass removed in 0013; its validator
+            # never reached the database.
+            field=models.CharField(error_messages={'unique': 'This account exists already.'}, max_length=254, unique=True, verbose_name='username'),
         ),
         migrations.AddConstraint(
             model_name='user',

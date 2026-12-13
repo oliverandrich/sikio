@@ -19,7 +19,7 @@ def evaluate_settings(**environ: str) -> dict:
 
 def sign_in_as_admin(client, user) -> None:
     """Signs `user` in with the fresh passkey confirmation that the admin site requires."""
-    from ithibati.tests.utils import sign_in_confirmed
+    from ithibati.testing import sign_in_confirmed
 
     sign_in_confirmed(client, user)
 
@@ -89,3 +89,14 @@ def query(url: str) -> dict[str, str]:
     from urllib.parse import parse_qs, urlsplit
 
     return {key: values[0] for key, values in parse_qs(urlsplit(url).query).items()}
+
+
+def addressed():
+    """Names accounts by their address, as ACCOUNT_IDENTITY=email does at startup.
+
+    User.USERNAME_FIELD is set when the model loads, so a test switches it on the class.
+    The patch works as a context manager and as a decorator of a method or a class.
+    """
+    from sikio.models import User
+
+    return mock.patch.object(User, "USERNAME_FIELD", "email")

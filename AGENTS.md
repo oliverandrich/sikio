@@ -7,7 +7,8 @@ Conventions for this Django project. They apply to people and coding agents alik
 The project uses the [single folder layout](https://noumenal.es/notes/django/single-folder-layout/).
 Models, views, admin, templates and commands live in the project package next to `settings.py`.
 The project package is the directory named after the project.
-It is itself a Django app in `INSTALLED_APPS`; `ithibati` is the only other app of the project.
+It is itself a Django app in `INSTALLED_APPS`.
+Accounts come from the package django-ithibati, the app `ithibati`; [its docs](https://django-ithibati.readthedocs.io/) cover it.
 `sikio.User`, a subclass of `AbstractUser`, is `AUTH_USER_MODEL`; account fields go there.
 
 Do not create apps by default.
@@ -16,14 +17,12 @@ A reusable app or a clearly separate domain justifies one. File size alone does 
 
 - `<package>/`: settings, URLs, views, models, admin, templates, locale, management commands
 - `tests/`: the test suite
-- `ithibati/`: passkey-only accounts as a separate app, to leave the repository as django-ithibati later
 - `assets/`: static source files; `assets/css/tailwind.css` is generated
 - `docker/`: Dockerfile and entrypoint for production
 - `logs/`: log files of management commands, ignored by git
 
-`ithibati` never imports from `sikio`; `ithibati/ruff.toml` bans it.
-It takes everything project-specific from the `ITHIBATI` settings dict and from `AUTH_USER_MODEL`.
-Its tests live in `ithibati/tests/`, so they leave with it.
+`sikio/templates/ithibati/` overrides ithibati's pages with Tailwind versions of the same markup.
+Keep their data attributes and `{% csrf_attributes %}` in step with the package's templates.
 
 ## Commands
 
@@ -57,7 +56,7 @@ pre-commit and CI run the locked one, and editor extensions find it in `.venv`.
 Source files name their license in an SPDX line near the top: `SPDX-License-Identifier: AGPL-3.0-or-later`.
 A copied file keeps its license statement only through this line.
 `.mise/tasks/license` checks the package, `tests/`, `assets/js/`, `.mise/tasks/`, `docker/` and `manage.py`.
-`[tool.license]` in `pyproject.toml` adds `ithibati/` and `assets/css/` through `extra-paths`.
+`[tool.license]` in `pyproject.toml` adds `assets/css/` through `extra-paths`.
 An extra path that does not exist or lies outside the project stops the check.
 In a git repository the check leaves out ignored files, such as the built `tailwind.css`.
 The line follows a shebang or a build directive.
@@ -96,9 +95,11 @@ It defaults to the upstream repository; a deployment of modified code sets its o
 `sikio.E009` refuses it like `sikio.E008`.
 `ACCOUNT_IDENTITY` is `username` (default) or `email`; `sikio.E005` refuses anything else.
 It names accounts or addresses them; choose it before the first account exists.
-Settings pass it on as `ITHIBATI["IDENTIFIER"]`, and code reads it through `ithibati.conf.identifier()`.
-`User.username` holds either; `models.IdentifierValidator` checks the form the setting names.
-The database constraint takes both forms, so a mode needs no migration.
+`User.USERNAME_FIELD` follows it: `username` or `email`, both unique and nullable.
+ithibati reads the mode from that field, through `ithibati.conf.identifier()`.
+`UsernameValidator` and `AddressValidator` from `ithibati.validators` check the two fields.
+`ithibati.E002` stops `migrate` while accounts lack the field the mode names.
+Migration 0013 moved addressed accounts' addresses from `username` to `email`.
 ithibati labels the sign-in and invitation fields by it.
 With `email`, an invitation binds an address, and ithibati mails its link through Django's mail settings.
 `EMAIL_URL` names the server and `DEFAULT_FROM_EMAIL` the sender; see the mail paragraph below.
@@ -115,7 +116,8 @@ The page names the account's pending address; the confirmation checks the link's
 The link's token follows `#`; `passkeys.mjs` keeps it in `sessionStorage` through a sign-in.
 The settings page links there for addressed accounts.
 The task `prune_account_links` deletes expired invitations and address requests hourly.
-Tests build accounts through a model_bakery generator for `IdentifierField` in `sikio/test_runner.py`.
+`sikio.test_runner.Baker` gives every baked account the identifier `USERNAME_FIELD` names.
+`tests.utils.addressed()` switches a test to addresses by patching `User.USERNAME_FIELD`.
 `PICTURE_CACHE_DIR` holds downloaded artwork; in `DEBUG` it defaults to `cache/pictures`.
 Outside `DEBUG` it has no default; `sikio.E003` refuses a missing or relative path.
 Mount it as a volume, so a new image keeps the cache.
@@ -381,8 +383,8 @@ Their static handler answers byte ranges, which Chromium needs to seek.
 
 ## Accounts
 
-Accounts sign in with passkeys only, through the `ithibati` app; every password is unusable.
-`ithibati/static/ithibati/passkeys.mjs` reads no cookie and no meta tag.
+Accounts sign in with passkeys only, through django-ithibati; every password is unusable.
+ithibati's `passkeys.mjs` reads no cookie and no meta tag.
 It takes the CSRF header and token from the element that `{% csrf_attributes %}` marks.
 The tag follows `CSRF_HEADER_NAME` and works with `CSRF_USE_SESSIONS`.
 `manage.py claim` prints an invitation for the first account, which becomes a superuser.
@@ -390,6 +392,7 @@ Administrators are active superusers with `is_staff`; `User.clean()` keeps the l
 `ithibati.apps.AdminConfig` replaces `django.contrib.admin` in `INSTALLED_APPS`.
 Its admin site signs in with a passkey and needs a passkey confirmation.
 Each admin request renews it; five idle minutes end it.
+A passkey sign-in counts as that confirmation; a recovery code sign-in does not.
 Views that change an account's security use `ithibati.confirmation.confirmation_required`.
 Tests sign an administrator in with `tests.utils.sign_in_as_admin`, which adds that confirmation.
 
@@ -421,7 +424,8 @@ Forms therefore live in `forms.py`, apart from the views.
 
 The page speaks the browser's language: English, or German through `LocaleMiddleware`.
 An account that chose a language in its settings, `User.locale`, gets that one; see `sikio.account.AccountLocaleMiddleware`.
-`sikio/locale` and `ithibati/locale` hold one German catalogue each, so ithibati leaves with its texts.
+`sikio/locale` holds the German catalogue; django-ithibati brings its own.
+The overrides in `sikio/templates/ithibati/` put ithibati's texts into Sikio's catalogue as well.
 After adding or changing a text, run `mise run messages` and translate the new entries.
 `tests/test_translations.py` refuses a text missing from a catalogue, an empty translation and a fuzzy one.
 The German texts use the app's terms: Eintrag, Bibliothek, Verlauf, Abo, Favoriten, Queue, Inbox.
@@ -647,7 +651,7 @@ htmx reports a stream as connected before the server subscribes it; `wait_for_st
 Playwright's `networkidle` never comes with an open stream; `settle()` waits for the other requests instead.
 `mise run test` leaves them out; `mise run test-browser` runs them, and CI runs both.
 Browser tests subclass `tests.browser.BrowserTestCase`, which opens one page per test.
-Chromium's virtual authenticator holds passkeys from `ithibati.tests.test_backend.enrol`.
+Chromium's virtual authenticator holds passkeys from `ithibati.testing.enrol`.
 Install the browser once with `uv run python -m playwright install chromium`.
 A bare `playwright` may resolve to the npm package through mise's node.
 

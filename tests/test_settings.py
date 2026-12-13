@@ -219,14 +219,12 @@ class MediathekUrlTest(SimpleTestCase):
 
 class AccountIdentityTest(SimpleTestCase):
     def test_accounts_are_named_by_default_and_addressed_on_request(self):
-        self.assertEqual(evaluate_settings()["ITHIBATI"]["IDENTIFIER"], "username")
-        addressed = evaluate_settings(ACCOUNT_IDENTITY="email")
-        self.assertEqual(addressed["ITHIBATI"]["IDENTIFIER"], "email")
+        self.assertEqual(evaluate_settings()["ACCOUNT_IDENTITY"], "username")
+        self.assertEqual(evaluate_settings(ACCOUNT_IDENTITY="email")["ACCOUNT_IDENTITY"], "email")
 
     def test_another_value_is_refused(self):
         for value, errors in (("username", []), ("email", []), ("mail", ["sikio.E005"])):
-            ithibati = {**settings.ITHIBATI, "IDENTIFIER": value}
-            with self.subTest(value=value), self.settings(ITHIBATI=ithibati):
+            with self.subTest(value=value), self.settings(ACCOUNT_IDENTITY=value):
                 self.assertEqual([error.id for error in check_account_identity(None)], errors)
 
 

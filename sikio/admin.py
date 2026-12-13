@@ -105,14 +105,14 @@ class BlockedEntryAdmin(admin.ModelAdmin):
 class SubscriptionAdmin(admin.ModelAdmin):
     list_display = ("__str__", "user", "delivery", "paused")
     list_filter = ("delivery", "paused")
-    search_fields = ("name", "feed__title", "user__username")
+    search_fields = ("name", "feed__title", "user__username", "user__email")
     raw_id_fields = ("user", "feed", "tags")
 
 
 @admin.register(Tag)
 class TagAdmin(admin.ModelAdmin):
     list_display = ("name", "user")
-    search_fields = ("name", "user__username")
+    search_fields = ("name", "user__username", "user__email")
     raw_id_fields = ("user",)
 
 
@@ -120,7 +120,7 @@ class TagAdmin(admin.ModelAdmin):
 class PlaybackStateAdmin(admin.ModelAdmin):
     list_display = ("entry", "user", "status", "position", "queue_rank")
     list_filter = ("status",)
-    search_fields = ("entry__title", "user__username")
+    search_fields = ("entry__title", "user__username", "user__email")
     raw_id_fields = ("user", "entry")
 
 

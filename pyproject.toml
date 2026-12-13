@@ -24,10 +24,10 @@ dependencies = [
   "django-pg-sse>=0.5.0",
   "django-structlog>=11.0.0",
   "lucide[django]>=1.1.4",
-  "webauthn>=3.0.1",
   "httpx2>=2.16.2",
   "nh3>=0.3.8",
   "django-periodic-tasks>=0.3.0",
+  "django-ithibati>=0.1.1",
 ]
 
 [dependency-groups]
@@ -60,7 +60,7 @@ exclude = ["**/migrations"]
 error-on-warning = true
 
 [tool.coverage.run]
-source = ["sikio", "ithibati"]
+source = ["sikio"]
 branch = true
 
 [tool.coverage.report]
@@ -140,7 +140,7 @@ exclude = [
 ]
 
 [tool.ruff.lint.isort]
-known-first-party = ["sikio", "ithibati"]
+known-first-party = ["sikio"]
 
 [tool.ruff.lint.flake8-tidy-imports]
 ban-relative-imports = "all"
@@ -151,4 +151,4 @@ ban-relative-imports = "all"
 
 # Directories the license task checks besides the defaults; see .mise/tasks/license.
 [tool.license]
-extra-paths = ["ithibati", "assets/css"]
+extra-paths = ["assets/css"]

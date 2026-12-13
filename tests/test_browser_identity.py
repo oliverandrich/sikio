@@ -1,15 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-from django.conf import settings
-from django.test import override_settings, tag
+from django.test import tag
 from playwright.sync_api import expect
 
 from ithibati.models import Invitation
 from tests.browser import BrowserTestCase
+from tests.utils import addressed
 
 
 @tag("browser")
 class AddressedSignInBrowserTest(BrowserTestCase):
-    @override_settings(ITHIBATI={**settings.ITHIBATI, "IDENTIFIER": "email"})
+    @addressed()
     def test_the_sign_in_field_takes_an_address(self):
         self.page.goto(self.url("/login/"))
         field = self.page.locator("#username")
@@ -18,7 +18,7 @@ class AddressedSignInBrowserTest(BrowserTestCase):
         self.assertEqual(field.get_attribute("autocomplete"), "email webauthn")
         self.assertTrue(field.evaluate("input => input.labels.length === 1"))
 
-    @override_settings(ITHIBATI={**settings.ITHIBATI, "IDENTIFIER": "email"})
+    @addressed()
     def test_an_addressed_invitation_shows_its_address_locked(self):
         _invitation, token = Invitation.issue(identifier="ada@example.org")
         self.page.goto(self.url(f"/invite/#{token}"))
@@ -28,7 +28,7 @@ class AddressedSignInBrowserTest(BrowserTestCase):
 
 
 @tag("browser")
-@override_settings(ITHIBATI={**settings.ITHIBATI, "IDENTIFIER": "email"})
+@addressed()
 class AddressLinkBrowserTest(BrowserTestCase):
     def test_the_link_names_the_new_address_and_a_press_takes_it(self):
         from django.core import mail
@@ -37,7 +37,7 @@ class AddressLinkBrowserTest(BrowserTestCase):
         from ithibati import address
         from sikio.models import User
 
-        ada = baker.make(User, username="ada@example.org")
+        ada = baker.make(User, email="ada@example.org")
         address.request(ada, "ada@new.example")
         link = mail.outbox[-1].body.split("https://testserver")[1].split()[0]
         self.sign_in(ada)
@@ -51,4 +51,4 @@ class AddressLinkBrowserTest(BrowserTestCase):
         stored = self.page.evaluate("sessionStorage.getItem('ithibati.address')")
         self.assertIsNone(stored)
         ada.refresh_from_db()
-        self.assertEqual(ada.username, "ada@new.example")
+        self.assertEqual(ada.email, "ada@new.example")

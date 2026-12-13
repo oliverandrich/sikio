@@ -126,7 +126,8 @@ A reverse proxy can write an access log; in Caddy, add a `log` directive.
 
 An account is named by a username or addressed by an email address.
 Choose before the first account registers.
-After a switch from usernames to addresses, existing usernames fail the address form.
+A later switch leaves accounts without the identifier the new mode needs.
+`migrate` then stops with `ithibati.E002`, and `web` does not start.
 
 The default is a username.
 An invitation is a link the inviter shares by any means.

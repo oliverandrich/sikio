@@ -112,7 +112,7 @@ class BrowserTestCase(StaticLiveServerTestCase):
         from django.conf import settings
         from django.test import Client
 
-        from ithibati.tests.utils import sign_in_confirmed
+        from ithibati.testing import sign_in_confirmed
 
         client = Client()
         if confirmed:

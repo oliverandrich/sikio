@@ -6,12 +6,12 @@ from unittest import mock
 
 import httpx2
 from django.conf import settings
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.test import runner
 from django.test.utils import override_settings
 from django_rich.test import RichRunner
-from model_bakery import generators
+from model_bakery import baker
 
-from ithibati import conf as ithibati_conf
 from sikio.feeds import http
 
 
@@ -31,6 +31,7 @@ def suite_settings() -> override_settings:
         STORAGES={**settings.STORAGES, "staticfiles": staticfiles},
         TASKS={**settings.TASKS, "default": immediate},
         SITE_URL="https://testserver",
+        BAKER_CUSTOM_CLASS="sikio.test_runner.Baker",
         # Picture tests use directories of their own; this one only passes sikio.E003.
         PICTURE_CACHE_DIR=Path(tempfile.gettempdir()) / "sikio-test-pictures",
         SECURE_SSL_REDIRECT=False,
@@ -40,10 +41,26 @@ def suite_settings() -> override_settings:
     )
 
 
-def identifier() -> str:
-    """A random username or address, as ITHIBATI["IDENTIFIER"] says, for model_bakery."""
-    name = secrets.token_hex(8)
-    return f"{name}@example.org" if ithibati_conf.identifier() == "email" else name
+class Baker(baker.Baker):
+    """Gives a new account the identifier USERNAME_FIELD names.
+
+    Both identifier fields are nullable, and model_bakery leaves nullable fields empty.
+    """
+
+    def make(self, *args, **attrs):
+        return super().make(*args, **self._identified(attrs))
+
+    def prepare(self, *args, **attrs):
+        return super().prepare(*args, **self._identified(attrs))
+
+    def _identified(self, attrs: dict) -> dict:
+        if not issubclass(self.model, AbstractBaseUser):
+            return attrs
+        field = self.model.USERNAME_FIELD
+        if field in attrs:
+            return attrs
+        name = secrets.token_hex(8)
+        return {field: f"{name}@example.org" if field == "email" else name, **attrs}
 
 
 def _unanswered(request):
@@ -52,7 +69,6 @@ def _unanswered(request):
 
 def _use_suite_settings(*args):
     suite_settings().enable()
-    generators.add("sikio.models.IdentifierField", identifier)
     # No test reaches the network. tests.utils.feed_server answers a test's requests instead.
     client = httpx2.Client(transport=httpx2.MockTransport(_unanswered))
     mock.patch.object(http, "client", lambda: client).start()

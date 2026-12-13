@@ -44,11 +44,11 @@ class DeliveryTest(InvariantTestCase):
         give_states()
         store.store(feed(entry("old", title="Old"), entry("two", title="Two")))
         for user in User.objects.exclude(pk=self.alice.pk):
-            with self.subTest(user.username):
+            with self.subTest(user.get_username()):
                 self.assertEqual(unstated(user), [])
                 state = PlaybackState.objects.get(user=user, entry__external_id="two")
                 expected = {"inbox": "new", "queue": "new", "skip": "archived"}
-                self.assertEqual(state.status, expected[user.username])
+                self.assertEqual(state.status, expected[user.get_username()])
 
     def test_hidden_shorts_get_a_state_when_their_subscription_shows_them(self):
         stored = store.store(feed(entry("old")))

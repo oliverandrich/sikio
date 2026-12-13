@@ -8,6 +8,7 @@ from django.test import SimpleTestCase, TestCase
 from model_bakery import baker
 
 from sikio.models import User
+from tests.utils import addressed
 
 
 class UserModelTest(SimpleTestCase):
@@ -29,9 +30,17 @@ class UsernameTest(TestCase):
         for username in ("ada", "ada_lovelace", "a" * 30, "user_42"):
             with self.subTest(username=username):
                 User(username=username).clean_fields(exclude=["password"])
-        for username in ("Ada", "ada lovelace", "a" * 31, "ada.l", "ädä", ""):
+        # An empty username passes: addressed accounts have none; ithibati's forms require one.
+        for username in ("Ada", "ada lovelace", "a" * 31, "ada.l", "ädä"):
             with self.subTest(username=username), self.assertRaises(ValidationError):
                 User(username=username).clean_fields(exclude=["password"])
+
+    def test_an_account_needs_the_identifier_the_mode_names(self):
+        # The admin's forms run clean(); an account without one stops the next migrate (E002).
+        with self.assertRaises(ValidationError):
+            User(username=None, email="ada@example.org").full_clean(exclude=["password"])
+        with addressed(), self.assertRaises(ValidationError):
+            User(username="ada").full_clean(exclude=["password"])
 
     def test_saving_normalises_the_username(self):
         # Accounts also come from the admin, the shell and management commands.

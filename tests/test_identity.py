@@ -1,57 +1,50 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-from django.conf import settings
 from datetime import timedelta
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.utils import timezone
 from model_bakery import baker
 
 from ithibati.models import AddressRequest, Invitation
 from sikio import tasks
 from sikio.models import User
+from tests.utils import addressed
 
 
 class IdentifierTest(TestCase):
-    def check(self, username: str) -> None:
-        User(username=username).full_clean(exclude=["password"])
-
-    def test_named_accounts_take_usernames_only(self):
-        self.check("grace_h")
+    def test_usernames_take_lower_case_letters_digits_and_underscores(self):
+        User(username="grace_h").full_clean(exclude=["password"])
         with self.assertRaises(ValidationError) as raised:
-            self.check("grace@example.org")
+            User(username="grace@example.org").full_clean(exclude=["password"])
         self.assertIn("lower-case letters", str(raised.exception))
 
-    @override_settings(ITHIBATI={**settings.ITHIBATI, "IDENTIFIER": "email"})
-    def test_addressed_accounts_take_addresses_only(self):
-        self.check("grace@example.org")
-        # validate_email takes the last two; the database constraint does not.
-        for invalid in (
-            "grace",
-            "grace@",
-            "@example.org",
-            "a b@example.org",
-            '"a@b"@example.org',
-            "a@b\u2028c.org",
-        ):
-            with self.subTest(invalid=invalid), self.assertRaises(ValidationError) as raised:
-                self.check(invalid)
-            self.assertIn("grace@example.org", str(raised.exception))
+    @addressed()
+    def test_addresses_take_no_quoted_part_and_no_spaces(self):
+        User(email="grace@example.org").full_clean(exclude=["password"])
+        for invalid in ("grace", "grace@", "@example.org", "a b@example.org", '"a@b"@example.org'):
+            with self.subTest(invalid=invalid), self.assertRaises(ValidationError):
+                User(email=invalid).full_clean(exclude=["password"])
 
-    @override_settings(ITHIBATI={**settings.ITHIBATI, "IDENTIFIER": "email"})
+    @addressed()
     def test_an_address_is_stored_in_lower_case(self):
-        user = baker.make(User, username=" Grace@Example.ORG ")
+        user = baker.make(User, email=" Grace@Example.ORG ")
         user.refresh_from_db()
-        self.assertEqual(user.username, "grace@example.org")
+        self.assertEqual((user.username, user.email), (None, "grace@example.org"))
 
-    def test_the_database_takes_either_form_and_nothing_else(self):
+    def test_the_database_refuses_malformed_identifiers(self):
         baker.make(User, username="grace_h")
-        baker.make(User, username="grace@example.org")
-        for invalid in ("Not valid", "Grace@example.org"):
+        for field, invalid in (
+            ("username", "Not valid"),
+            ("username", "grace@example.org"),
+            ("email", "Grace@example.org"),
+            ("email", "no address"),
+            ("email", '"ada"@example.org'),
+        ):
             with self.subTest(invalid=invalid), self.assertRaises(IntegrityError):
                 with transaction.atomic():
-                    User.objects.filter(username="grace_h").update(username=invalid)
+                    User.objects.filter(username="grace_h").update(**{field: invalid})
 
 
 class AccountLinksTest(TestCase):
@@ -70,8 +63,8 @@ class SettingsAddressTest(TestCase):
         user = baker.make(User, username="grace_h")
         self.client.force_login(user)
         self.assertNotContains(self.client.get("/account/settings/"), 'href="/account/address/"')
-        with self.settings(ITHIBATI={**settings.ITHIBATI, "IDENTIFIER": "email"}):
-            User.objects.filter(pk=user.pk).update(username="grace@example.org")
+        with addressed():
+            User.objects.filter(pk=user.pk).update(username=None, email="grace@example.org")
             page = self.client.get("/account/settings/")
         self.assertContains(page, 'href="/account/address/"')
         self.assertContains(page, "grace@example.org")

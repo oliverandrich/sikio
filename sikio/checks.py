@@ -7,8 +7,6 @@ from django.conf import settings
 from django.core.checks import Error
 from django.core.exceptions import ImproperlyConfigured
 
-from ithibati import conf as ithibati_conf
-
 
 def check_site_url(app_configs, **kwargs) -> list[Error]:
     """SITE_URL must be the public HTTPS origin outside DEBUG.
@@ -96,17 +94,16 @@ def check_mediathek_url(app_configs, **kwargs) -> list[Error]:
 
 
 def check_account_identity(app_configs, **kwargs) -> list[Error]:
-    try:
-        ithibati_conf.identifier()
-    except ImproperlyConfigured as error:
-        return [
-            Error(
-                f"ACCOUNT_IDENTITY must be username or email. {error}",
-                hint="Set the ACCOUNT_IDENTITY environment variable before the first account.",
-                id="sikio.E005",
-            )
-        ]
-    return []
+    value = settings.ACCOUNT_IDENTITY
+    if value in ("username", "email"):
+        return []
+    return [
+        Error(
+            f"ACCOUNT_IDENTITY must be username or email, not {value!r}.",
+            hint="Set the ACCOUNT_IDENTITY environment variable before the first account.",
+            id="sikio.E005",
+        )
+    ]
 
 
 # Without these two, the app starts and /health answers 200, yet pages fail.

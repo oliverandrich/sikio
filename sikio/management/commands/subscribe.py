@@ -26,7 +26,7 @@ base = import_module("..base", __package__)
 )
 @base.pass_logger
 def main(logger, username, url, pick, delivery, existing):
-    user = User.objects.filter(username=User.normalize_username(username)).first()
+    user = User.objects.filter(**{User.USERNAME_FIELD: User.normalize_username(username)}).first()
     if not user:
         raise CommandError(f"No account {username}.")
     try:
@@ -49,4 +49,4 @@ def main(logger, username, url, pick, delivery, existing):
     done = "subscribed" if created else "was already subscribed"
     # A private feed URL may carry a token, so the log names the feed by id and title.
     feed = subscription.feed
-    logger.info('%s %s to feed %s "%s".', user.username, done, feed.pk, feed.title)
+    logger.info('%s %s to feed %s "%s".', user.get_username(), done, feed.pk, feed.title)
