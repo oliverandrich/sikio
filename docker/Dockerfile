@@ -49,6 +49,11 @@ FROM python-base AS builder-base
 WORKDIR /app
 COPY . /app
 
+# Installs Sikio itself, editable from /app, so its metadata carries the version.
+# The build context holds no .git, so the release workflow passes the tag's version.
+ARG VERSION=0.0.0
+RUN SETUPTOOLS_SCM_PRETEND_VERSION=$VERSION uv sync --all-extras --frozen --no-dev
+
 # Build static files. The system checks need runtime settings such as SITE_URL, which a build has not.
 RUN python manage.py tailwind build --skip-checks
 RUN python manage.py collectstatic --no-input

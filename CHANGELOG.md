@@ -11,6 +11,10 @@ Its own section becomes the version's release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- The version comes from the git tag; the image carries it in its package metadata.
+
 ### Fixed
 
 - The admin no longer offers to add accounts; its form answered 500. Accounts join by invitation.

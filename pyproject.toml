@@ -1,6 +1,7 @@
 [project]
 name = "sikio"
-version = "0.10.0"
+# hatch-vcs reads the version from the git tag, such as v0.12.0.
+dynamic = ["version"]
 license = "AGPL-3.0-or-later"
 license-files = ["LICENSE"]
 requires-python = ">=3.14,<4.0"
@@ -46,6 +47,19 @@ dev = [
   "ty>=1.1.0",
   "ruff>=0.17.6",
 ]
+
+[build-system]
+requires = ["hatchling", "hatch-vcs"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+source = "vcs"
+# A checkout without tags, such as a shallow clone. The image build passes the tag's version instead.
+fallback-version = "0.0.0"
+
+[tool.uv]
+# The editable install keeps the version of its build; a new commit or tag builds it again.
+cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]
 
 # django-types 0.24.0 has no stubs for django.tasks. They are merged on main (#393) but unreleased.
 # Drop this source once a release ships them.

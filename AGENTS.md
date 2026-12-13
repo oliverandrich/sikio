@@ -667,6 +667,9 @@ Cookies are `Secure` and plain HTTP redirects to HTTPS; `SECURE_HSTS_SECONDS` (d
 `docs/compose.yaml` runs web, worker and PostgreSQL; `docs/compose.caddy-docker-proxy.yaml` joins shared networks.
 CI starts `docs/compose.yaml` with the built image and checks health, the sign-in page, `claim` and the worker.
 A version tag such as `v0.10.0` publishes the image to `ghcr.io/oliverandrich/sikio` for amd64 and arm64.
+The version comes from the git tag through hatch-vcs; `sikio.__version__` reads it from the package metadata.
+The image's build context holds no `.git`, so `release.yml` passes the version as the build argument `VERSION`.
+Without a tag, such as in CI, the version is `0.0.0`.
 It is tagged `0.10.0`, `0.10` and `latest`; a pre-release tag such as `v0.11.0-rc.1` only as itself.
 After the image, `release.yml` creates the GitHub release with the tag's section of `CHANGELOG.md`.
 `mise run release-notes <tag>` prints those notes; relative links point at the tag's files.

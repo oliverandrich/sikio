@@ -1,2 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-__version__ = "0.10.0"
+from importlib import metadata
+
+# The installed distribution's version, which hatch-vcs takes from the git tag.
+__version__ = metadata.version("sikio")

@@ -1464,8 +1464,7 @@ wheels = [
 
 [[package]]
 name = "sikio"
-version = "0.10.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "click" },
     { name = "dj-email-url" },
