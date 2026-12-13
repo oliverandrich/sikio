@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import contextlib
+
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
 from model_bakery import baker
 
-from tests.utils import sign_in_as_admin
+from tests.utils import addressed, sign_in_as_admin
 from sikio.models import (
     BlockedEntry,
     Entry,
@@ -16,7 +18,7 @@ from sikio.models import (
     User,
 )
 
-MODELS = (Feed, Entry, BlockedEntry, Subscription, Tag, PlaybackState, User)
+MODELS = (Feed, Entry, BlockedEntry, Subscription, Tag, PlaybackState)
 
 
 class AdminPagesTest(TestCase):
@@ -34,6 +36,23 @@ class AdminPagesTest(TestCase):
             ):
                 with self.subTest(url=url):
                     self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_the_user_list_and_change_pages_open(self):
+        user = baker.make(User)
+        for url in (
+            reverse("admin:sikio_user_changelist"),
+            reverse("admin:sikio_user_change", args=[user.pk]),
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_the_admin_adds_no_accounts(self):
+        # Accounts join through an invitation; an account added here would have no passkey.
+        add = reverse("admin:sikio_user_add")
+        self.assertEqual(self.client.get(add).status_code, 403)
+        for mode in (contextlib.nullcontext, addressed):
+            with self.subTest(mode=mode.__name__), mode():
+                self.assertEqual(self.client.post(add, {"username": ""}).status_code, 403)
 
     def test_the_user_page_shows_the_preferences(self):
         user = baker.make(User)

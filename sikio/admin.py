@@ -43,6 +43,10 @@ class SikioUserAdmin(UserAdmin):
     # A select of every tag or entry would load the whole table.
     raw_id_fields = ("start_tag", "favourites", "saved")
 
+    def has_add_permission(self, request) -> bool:
+        # Accounts join through an invitation; an account added here would have no passkey.
+        return False
+
     def has_delete_permission(self, request, obj=None) -> bool:
         # An administrator removes other accounts, never their own; the bulk action checks
         # this for every selected account.

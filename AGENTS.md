@@ -388,6 +388,7 @@ ithibati's `passkeys.mjs` reads no cookie and no meta tag.
 It takes the CSRF header and token from the element that `{% csrf_attributes %}` marks.
 The tag follows `CSRF_HEADER_NAME` and works with `CSRF_USE_SESSIONS`.
 `manage.py claim` prints an invitation for the first account, which becomes a superuser.
+Later accounts join by invitation; the admin adds none, since such an account would have no passkey.
 Administrators are active superusers with `is_staff`; `User.clean()` keeps the last one.
 `ithibati.apps.AdminConfig` replaces `django.contrib.admin` in `INSTALLED_APPS`.
 Its admin site signs in with a passkey and needs a passkey confirmation.

@@ -11,6 +11,10 @@ Its own section becomes the version's release notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- The admin no longer offers to add accounts; its form answered 500. Accounts join by invitation.
+
 ## [0.12.0] - 2026-12-13
 
 ### Changed
