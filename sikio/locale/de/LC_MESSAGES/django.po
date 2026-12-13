@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 12:46+0000\n"
+"POT-Creation-Date: 2026-12-13 12:56+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -328,7 +328,7 @@ msgstr "Keine"
 msgid "Podcast"
 msgstr "Podcast"
 
-#: models.py:26 models.py:463
+#: models.py:26 models.py:460
 msgid "Mediathek"
 msgstr "TV-Mediathek"
 
@@ -372,57 +372,57 @@ msgstr "Nach Name"
 msgid "By date added"
 msgstr "Nach Datum hinzugefügt"
 
-#: models.py:83
+#: models.py:80
 msgid "username"
 msgstr "Benutzername"
 
-#: models.py:89 models.py:97
+#: models.py:86 models.py:94
 msgid "This account exists already."
 msgstr "Dieses Konto gibt es schon."
 
-#: models.py:92
+#: models.py:89
 msgid "email address"
 msgstr "E-Mail-Adresse"
 
-#: models.py:101
+#: models.py:98
 msgid "Plays the next queued item when one ends."
 msgstr "Spielt nach dem Ende eines Eintrags den nächsten aus der Queue."
 
-#: models.py:169
+#: models.py:166
 msgid "This field is required."
 msgstr "Dieses Feld ist zwingend erforderlich."
 
-#: models.py:177
+#: models.py:174
 msgid "The last administrator keeps the role."
 msgstr "Der letzte Administrator behält die Rolle."
 
-#: models.py:247
+#: models.py:244
 msgid "In seconds."
 msgstr "In Sekunden."
 
-#: models.py:265
+#: models.py:262
 msgid "A YouTube Short."
 msgstr "Ein YouTube-Short."
 
-#: models.py:379
+#: models.py:376
 msgid "Shows YouTube Shorts."
 msgstr "Zeigt YouTube-Shorts."
 
-#: models.py:451
+#: models.py:448
 msgid "This platform is switched off on this instance. Ask an administrator."
 msgstr ""
 "Diese Plattform ist auf dieser Instanz abgeschaltet. Frag einen "
 "Administrator."
 
-#: models.py:460
+#: models.py:457
 msgid "podcasts"
 msgstr "Podcasts"
 
-#: models.py:466
+#: models.py:463
 msgid "platforms"
 msgstr "Plattformen"
 
-#: models.py:470
+#: models.py:467
 msgid "Platforms"
 msgstr "Plattformen"
 
@@ -1146,7 +1146,7 @@ msgstr "Melde dich an, um %(client)s mit deinem Konto zu verbinden."
 
 #: templates/extension_connect.html:27
 #: templates/ithibati/address_confirm.html:43 templates/ithibati/login.html:6
-#: templates/ithibati/login.html:17 templates/ithibati/recover.html:34
+#: templates/ithibati/login.html:17 templates/ithibati/recover.html:30
 msgid "Sign in"
 msgstr "Anmelden"
 
@@ -1209,6 +1209,22 @@ msgstr "Trennen"
 msgid "No browser extension is connected."
 msgstr "Keine Browser-Erweiterung ist verbunden."
 
+#: templates/ithibati/_codes.html:12
+msgid "Copied"
+msgstr "Kopiert"
+
+#: templates/ithibati/_codes.html:13
+msgid "Copy codes"
+msgstr "Codes kopieren"
+
+#: templates/ithibati/_codes.html:19
+msgid "Continue"
+msgstr "Weiter"
+
+#: templates/ithibati/_codes.html:24
+msgid "I saved them another way"
+msgstr "Ich habe sie anders gespeichert"
+
 #: templates/ithibati/_new_codes.html:2 templates/ithibati/recover.html:9
 msgid "Save your new recovery codes"
 msgstr "Speichere deine neuen Wiederherstellungscodes"
@@ -1218,11 +1234,6 @@ msgid "Each code signs you in once without a passkey. They are shown only now."
 msgstr ""
 "Jeder Code meldet dich einmal ohne Passkey an. Sie werden nur jetzt "
 "angezeigt."
-
-#: templates/ithibati/_new_codes.html:8 templates/ithibati/invite.html:45
-#: templates/ithibati/recover.html:17
-msgid "Continue"
-msgstr "Weiter"
 
 #: templates/ithibati/address.html:4 templates/ithibati/address.html:8
 #: templates/ithibati/address_confirm.html:8
@@ -1395,7 +1406,7 @@ msgid "Sign in with a passkey"
 msgstr "Mit einem Passkey anmelden"
 
 #: templates/ithibati/login.html:32 templates/ithibati/recover.html:4
-#: templates/ithibati/recover.html:22
+#: templates/ithibati/recover.html:18
 msgid "Sign in with a recovery code"
 msgstr "Mit Wiederherstellungscode anmelden"
 
@@ -1443,7 +1454,7 @@ msgstr ""
 "Das war dein letzter Code. Jeder neue Code meldet dich einmal an; sie werden "
 "nur jetzt angezeigt."
 
-#: templates/ithibati/recover.html:24
+#: templates/ithibati/recover.html:20
 msgid "Recovery code"
 msgstr "Wiederherstellungscode"
 

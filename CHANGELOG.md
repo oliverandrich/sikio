@@ -16,6 +16,7 @@ Its own section becomes the version's release notes.
 - Accounts come from the package django-ithibati instead of an app inside Sikio.
 - A sign-in with a passkey counts as the confirmation that sensitive pages and the admin ask for.
 - Addressed accounts keep their address in `email`; `username` stays empty for them.
+- New recovery codes have a copy button. Continue waits until they are copied or saved otherwise.
 
 ### Upgrading
 

@@ -7,6 +7,7 @@ import {
   mountSignIn,
   unmountSignIn,
 } from "../ithibati/passkeys.mjs";
+import { mountCodes } from "../ithibati/codes.mjs";
 import { register, update } from "./behaviors.mjs";
 import { sendToken } from "./csrf.mjs";
 import { TARGET, needsFullLoad } from "./page_fallback.mjs";
@@ -52,6 +53,7 @@ register("[data-passkey-sign-in]", { mount: mountSignIn, unmount: unmountSignIn 
 register("[data-passkey-register]", { mount: mountRegister });
 register("[data-passkey-add]", { mount: mountAddPasskey });
 register("[data-address-link]", { mount: (element) => addressLink(element) });
+register("[data-codes]", { mount: (element) => mountCodes(element) });
 register("#list", { mount: openList });
 register("#list", { mount: (list) => selectFirst(list) });
 register("#list[data-sortable]", { mount: mountQueue });

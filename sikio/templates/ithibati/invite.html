@@ -36,13 +36,8 @@
             <p class="mt-2">
                 {% translate "Each code signs you in once without a passkey. They are shown only now." %}
             </p>
-            <ol class="mt-4 grid grid-cols-2 gap-2 font-mono" data-recovery-codes>
-            </ol>
-            {# A full page load: the account is now signed in, which changes the whole page. #}
-            <a class="mt-6 inline-block text-link"
-               data-continue
-               hx-boost="false"
-               href="/">{% translate "Continue" %}</a>
+            {# passkeys.mjs sets Continue's target once the account exists. #}
+            {% include "ithibati/_codes.html" with fill=True continue_url="/" %}
         </section>
     </div>
 {% endblock content %}

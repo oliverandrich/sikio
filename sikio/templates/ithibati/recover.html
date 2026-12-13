@@ -10,11 +10,7 @@
             <p class="mt-2">
                 {% translate "That was your last code. Each new code signs you in once; they are shown only now." %}
             </p>
-            <ol class="mt-4 grid grid-cols-2 gap-2 font-mono">
-                {% for code in recovery_codes %}<li>{{ code }}</li>{% endfor %}
-            </ol>
-            {# A full page load: the account is now signed in, which changes the whole page. #}
-            <a class="mt-6 inline-block text-link" hx-boost="false" href="{{ continue_url }}">{% translate "Continue" %}</a>
+            {% include "ithibati/_codes.html" %}
         {% else %}
             {# Not boosted: signing in changes the whole page. #}
             <form method="post" hx-boost="false">

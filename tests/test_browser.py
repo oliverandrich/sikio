@@ -10,7 +10,7 @@ from django.core.management import call_command
 from django.test import override_settings
 from model_bakery import baker
 
-from ithibati.models import Passkey, RecoveryCode
+from ithibati.models import Passkey, RecoveryCode, digest
 from ithibati.testing import enrol
 from sikio.models import User
 from tests.browser import BrowserTestCase
@@ -88,6 +88,17 @@ class PasskeyBrowserTest(BrowserTestCase):
         self.page.click("[data-passkey-form] button")
         self.page.wait_for_selector("[data-registered]:not([hidden])")
         self.assertEqual(self.page.locator("[data-recovery-codes] li").count(), 12)
+        # Continue stays locked until the codes are copied.
+        self.assertEqual(self.page.get_attribute("[data-continue]", "aria-disabled"), "true")
+        self.assertEqual(
+            self.page.eval_on_selector("[data-continue]", "a => getComputedStyle(a).opacity"),
+            "0.5",
+        )
+        self.context.grant_permissions(["clipboard-read", "clipboard-write"])
+        self.page.click("[data-copy-codes]")
+        self.page.locator("[data-continue]:not([aria-disabled])").wait_for()
+        codes = self.page.locator("[data-recovery-codes] li").all_inner_texts()
+        self.assertEqual(self.page.evaluate("navigator.clipboard.readText()"), "\n".join(codes))
         self.page.click("[data-continue]")
         self.page.wait_for_url(self.url("/"))
         self.assertTrue(self.signed_in())
@@ -112,6 +123,22 @@ class PasskeyBrowserTest(BrowserTestCase):
         self.page.click("[data-passkey-button]")
         self.page.wait_for_url(self.url("/"))
         self.assertTrue(self.signed_in())
+
+    def test_the_last_recovery_code_shows_new_codes_before_continuing(self):
+        user = baker.make(User)
+        code = RecoveryCode.replace_for(user)[0]
+        RecoveryCode.objects.filter(user=user).exclude(code_hash=digest(code)).delete()
+        self.page.goto(self.url("/recover/"))
+        self.page.fill("input[name=code]", code)
+        self.page.click("form button")
+        self.page.wait_for_selector("[data-codes]")
+        self.assertEqual(self.page.locator("[data-codes] li").count(), 12)
+        # Playwright waits for an enabled element; force clicks the locked link anyway.
+        self.page.click("[data-continue]", force=True)
+        self.assertEqual(self.page.url, self.url("/recover/"))
+        self.page.click("[data-codes-saved] button")
+        self.page.click("[data-continue]")
+        self.page.wait_for_url(self.url("/"))
 
     def test_sign_in_with_a_recovery_code(self):
         code = RecoveryCode.replace_for(baker.make(User))[0]

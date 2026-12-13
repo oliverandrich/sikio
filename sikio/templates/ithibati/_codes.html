@@ -1,0 +1,27 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{# ithibati's _codes.html in Tailwind; codes.mjs shows the copy button where a clipboard exists. #}
+{# With continue_url, Continue follows; codes.mjs locks it until the codes are copied or saved otherwise. #}
+<div class="mt-4" data-codes>
+    <ol class="grid grid-cols-2 gap-2 font-mono" {% if fill %}data-recovery-codes{% endif %}>
+        {% for code in recovery_codes %}<li>{{ code }}</li>{% endfor %}
+    </ol>
+    <div class="mt-6 flex gap-3">
+        <button type="button"
+                class="flex-1 rounded-control border border-edge px-4 py-2"
+                data-copy-codes
+                data-copied="{% translate "Copied" %}"
+                hidden>{% translate "Copy codes" %}</button>
+        {% if continue_url %}
+            {# A full page load: the account may be signed in now, which changes the whole page. #}
+            <a class="flex-1 rounded-control bg-accent px-4 py-2 text-center font-medium text-on-accent aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+               data-continue
+               hx-boost="false"
+               href="{{ continue_url }}">{% translate "Continue" %}</a>
+        {% endif %}
+    </div>
+    {% if continue_url %}
+        <p class="mt-3 text-label" data-codes-saved hidden>
+            <button type="button" class="text-link">{% translate "I saved them another way" %}</button>
+        </p>
+    {% endif %}
+</div>
