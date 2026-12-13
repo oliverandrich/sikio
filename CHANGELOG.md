@@ -11,6 +11,8 @@ Its own section becomes the version's release notes.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-13
+
 ### Changed
 
 - Accounts come from the package django-ithibati instead of an app inside Sikio.
@@ -76,6 +78,7 @@ Its own section becomes the version's release notes.
   again; see [Using Sikio](docs/usage.md#moving-to-another-sikio).
 - Browser extensions connect again, since their tokens do not carry over.
 
-[Unreleased]: https://github.com/oliverandrich/sikio/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/oliverandrich/sikio/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/oliverandrich/sikio/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/oliverandrich/sikio/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/oliverandrich/sikio/releases/tag/v0.10.0
