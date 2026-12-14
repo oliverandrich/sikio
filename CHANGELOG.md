@@ -11,6 +11,15 @@ Its own section becomes the version's release notes.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-14
+
+### Added
+
+- A browser extension can connect through an ordinary tab. Sikio then sends the code to its own
+  page `/extension/connected`, under `SITE_URL`, in the address's fragment.
+  Firefox missed the redirect to its extension address after a passkey sign-in in the sign-in
+  window.
+
 ## [0.12.2] - 2026-12-14
 
 ### Security
@@ -99,7 +108,8 @@ Its own section becomes the version's release notes.
   again; see [Using Sikio](docs/usage.md#moving-to-another-sikio).
 - Browser extensions connect again, since their tokens do not carry over.
 
-[Unreleased]: https://github.com/oliverandrich/sikio/compare/v0.12.2...HEAD
+[Unreleased]: https://github.com/oliverandrich/sikio/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/oliverandrich/sikio/compare/v0.12.2...v0.13.0
 [0.12.2]: https://github.com/oliverandrich/sikio/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/oliverandrich/sikio/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/oliverandrich/sikio/compare/v0.11.0...v0.12.0
