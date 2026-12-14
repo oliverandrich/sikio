@@ -11,6 +11,8 @@ Its own section becomes the version's release notes.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-14
+
 ### Added
 
 - The extension API's `lookup` names the item's publication time and duration, and the path of
@@ -115,7 +117,8 @@ Its own section becomes the version's release notes.
   again; see [Using Sikio](docs/usage.md#moving-to-another-sikio).
 - Browser extensions connect again, since their tokens do not carry over.
 
-[Unreleased]: https://github.com/oliverandrich/sikio/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/oliverandrich/sikio/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/oliverandrich/sikio/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/oliverandrich/sikio/compare/v0.12.2...v0.13.0
 [0.12.2]: https://github.com/oliverandrich/sikio/compare/v0.12.1...v0.12.2
 [0.12.1]: https://github.com/oliverandrich/sikio/compare/v0.12.0...v0.12.1
