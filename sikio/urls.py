@@ -60,6 +60,7 @@ urlpatterns = [
     path("api/v1/lookup", api.lookup, name="api-lookup"),
     path("api/v1/items", api.items, name="api-items"),
     path("extension/connect", extensions.connect, name="extension-connect"),
+    path("extension/connected", extensions.connected, name="extension-connected"),
     path("websub/<str:token>", websub.callback, name="websub"),
     path("extension/sign-in/", extensions.sign_in, name="extension-sign-in"),
     path("account/extensions/", extensions.extensions_page, name="extensions"),

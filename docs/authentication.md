@@ -71,8 +71,8 @@ It shows how many codes are unused and creates a new set, which replaces the old
 ## Browser extensions
 
 A browser extension connects to an account through an authorization code with PKCE (RFC 7636, S256).
-The extension opens `/extension/connect` in its sign-in window.
-Only Firefox's and Chrome's own extension addresses receive a code.
+The extension opens `/extension/connect` in a tab or in its sign-in window.
+Only Sikio's own `/extension/connected` and Firefox's and Chrome's extension addresses receive a code.
 Connecting needs a recent confirmation, since the token gives lasting access.
 A sign-in through the connect page's own link counts as that confirmation, for connecting only.
 The code works once, for a minute, and only with its verifier.

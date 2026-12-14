@@ -10,7 +10,16 @@ from model_bakery import baker
 from ithibati import confirmation
 from sikio import extensions
 from sikio.models import ExtensionToken, User
-from tests.utils import FIREFOX, VERIFIER, challenge, connect_url, query, sign_in_as_admin
+from tests.utils import (
+    FIREFOX,
+    TAB,
+    VERIFIER,
+    challenge,
+    connect_url,
+    fragment,
+    query,
+    sign_in_as_admin,
+)
 
 
 class ConnectPageTest(TestCase):
@@ -38,6 +47,23 @@ class ConnectPageTest(TestCase):
             self.alice,
         )
         self.assertEqual(ExtensionToken.objects.get().label, "Sikio for Firefox")
+
+    def test_a_tab_gets_the_code_in_the_fragment_of_sikios_own_page(self):
+        self.confirm()
+        url = connect_url(redirect_uri=TAB)
+        target = self.post(url, "connect")["HX-Redirect"]
+        self.assertTrue(target.startswith(TAB + "#"))
+        sent = fragment(target)
+        self.assertEqual(sent["state"], "s1")
+        token = extensions.exchange(sent["code"], VERIFIER, TAB)
+        self.assertEqual(extensions.authenticate(token or ""), self.alice)
+        self.assertEqual(
+            fragment(self.post(url, "decline")["HX-Redirect"]),
+            {"error": "access_denied", "state": "s1"},
+        )
+
+    def test_the_tabs_page_asks_to_close_it(self):
+        self.assertContains(self.client.get("/extension/connected"), "You can close this tab.")
 
     def test_declining_sends_access_denied_back(self):
         self.confirm()

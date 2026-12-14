@@ -8,10 +8,12 @@ The paths end without a slash.
 
 ## Connecting
 
-The extension gets its token through a sign-in window:
+The extension gets its token through a tab or a sign-in window:
 
-1. It opens `/extension/connect` with `redirect_uri`, `state`, `code_challenge` (S256) and `client` through `identity.launchWebAuthFlow`.
+1. It opens `/extension/connect` with `redirect_uri`, `state`, `code_challenge` (S256) and `client`.
+   A tab uses the redirect URI `<SITE_URL>/extension/connected`; a window opens through `identity.launchWebAuthFlow`.
 2. Sikio redirects to `redirect_uri` with `code` and `state`, or with `error=access_denied` or `error=invalid_request`.
+   For `/extension/connected` these values follow `#` instead of `?`, so the navigation's request does not carry them.
 3. It exchanges the code:
 
 ```http
@@ -23,9 +25,10 @@ The answer is `{"token": "..."}`.
 A code serves once and for a minute.
 Any failure answers 400 with `{"error": "invalid_grant"}`.
 
-Only Firefox's `extensions.allizom.org` and Chrome's `chromiumapp.org` redirect URIs are accepted.
+Only `<SITE_URL>/extension/connected`, Firefox's `extensions.allizom.org` and Chrome's `chromiumapp.org` redirect URIs are accepted.
+`/extension/connected` asks to close the tab; the extension reads the address and closes it first.
 Connecting needs a passkey confirmation from the last five minutes.
-A sign-in through the window's own link counts as that confirmation.
+A sign-in through the connect page's own link counts as that confirmation.
 
 ## Requests
 

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-13 12:56+0000\n"
+"POT-Creation-Date: 2026-12-14 11:35+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -26,7 +26,7 @@ msgstr "Einstellungen"
 msgid "Starred and saved"
 msgstr "Favoriten und gespeicherte Einträge"
 
-#: admin.py:67
+#: admin.py:71
 msgid "Blocked entries"
 msgstr "Gesperrte Einträge"
 
@@ -1123,6 +1123,7 @@ msgstr ""
 "Einträge bleiben."
 
 #: templates/extension_connect.html:7 templates/extension_connect.html:11
+#: templates/extension_connected.html:7 templates/extension_connected.html:11
 msgid "Connect a browser extension"
 msgstr "Browser-Erweiterung verbinden"
 
@@ -1179,6 +1180,10 @@ msgstr "Nicht verbinden"
 #: templates/extension_connect.html:61
 msgid "Back to the extension"
 msgstr "Zurück zur Erweiterung"
+
+#: templates/extension_connected.html:12
+msgid "You can close this tab."
+msgstr "Du kannst diesen Tab schließen."
 
 #: templates/extensions.html:9 templates/extensions.html:14
 #: templates/settings.html:73

@@ -9,7 +9,7 @@ from model_bakery import baker
 from sikio import extensions
 from sikio.models import ExtensionGrant, ExtensionToken, User
 
-from tests.utils import CHROME, FIREFOX, VERIFIER, challenge
+from tests.utils import CHROME, FIREFOX, TAB, VERIFIER, challenge
 
 
 class RequestFormTest(TestCase):
@@ -18,6 +18,10 @@ class RequestFormTest(TestCase):
             (FIREFOX, True),
             (CHROME, True),
             (FIREFOX + "callback/x_y-z", True),
+            (TAB, True),
+            (TAB + "/", False),
+            (TAB.replace("https", "http"), False),
+            (TAB.replace("testserver", "example.org"), False),
             ("https://example.org/", False),
             (FIREFOX.replace("https", "http"), False),
             ("https://" + "a1" * 19 + ".extensions.allizom.org/", False),

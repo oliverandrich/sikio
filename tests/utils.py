@@ -59,6 +59,8 @@ def give_states() -> None:
 # A browser extension's connection, as sikio-extension sends it.
 FIREFOX = "https://" + "a1" * 20 + ".extensions.allizom.org/"
 CHROME = "https://" + "abcdefghijklmnop" * 2 + ".chromiumapp.org/sikio"
+# Sikio's own page, where an extension that connects through a tab reads the code.
+TAB = "https://testserver/extension/connected"
 VERIFIER = "v" * 64
 
 
@@ -89,6 +91,13 @@ def query(url: str) -> dict[str, str]:
     from urllib.parse import parse_qs, urlsplit
 
     return {key: values[0] for key, values in parse_qs(urlsplit(url).query).items()}
+
+
+def fragment(url: str) -> dict[str, str]:
+    """The single values of a URL's fragment, written like a query."""
+    from urllib.parse import parse_qs, urlsplit
+
+    return {key: values[0] for key, values in parse_qs(urlsplit(url).fragment).items()}
 
 
 def addressed():

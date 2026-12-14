@@ -403,7 +403,8 @@ Tests sign an administrator in with `tests.utils.sign_in_as_admin`, which adds t
 Its paths, parameters and JSON shapes are a contract: they end without a slash and keep sikio-elixir's names.
 `sikio.extensions` connects an extension with an authorization code and PKCE (RFC 7636, S256).
 The extension opens `/extension/connect` with `redirect_uri`, `state`, `code_challenge` and `client`.
-Only Firefox's `extensions.allizom.org` and Chrome's `chromiumapp.org` redirect URIs pass.
+Only `SITE_URL` + `/extension/connected` and Firefox's `extensions.allizom.org` and Chrome's `chromiumapp.org` redirect URIs pass.
+`/extension/connected` serves an extension that connects through a tab; the code and state follow `#` there.
 Connecting needs a recent confirmation, or a sign-in through the page's link within ten minutes of its click.
 `/extension/sign-in/` remembers the click; a `user_logged_in` receiver confirms the session that signs in.
 That confirmation counts for connecting only, and a sign-in on another device confirms nothing.

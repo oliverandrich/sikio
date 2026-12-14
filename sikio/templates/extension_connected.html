@@ -1,0 +1,14 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends "base.html" %}
+{% comment %}
+    The address an extension that connects through a tab reads; see sikio.extensions.connected.
+    The extension closes the tab, so this text shows only when it does not.
+{% endcomment %}
+{% block title %}{% translate "Connect a browser extension" %}{% endblock %}
+
+{% block content %}
+    <div class="mx-auto max-w-sm p-6">
+        <h1 class="text-title font-semibold">{% translate "Connect a browser extension" %}</h1>
+        <p class="mt-4">{% translate "You can close this tab." %}</p>
+    </div>
+{% endblock content %}

@@ -6,8 +6,9 @@ the extension's redirect URI and challenge. The extension exchanges it with its 
 token through `exchange()`. A code serves once, for a minute, and only with both. A token serves
 the extension API until the account disconnects it.
 
-Only an extension's own redirect URI passes: Firefox's `extensions.allizom.org` and Chrome's
-`chromiumapp.org`. Any other address would receive the code instead.
+Only an extension's own redirect URI passes: Firefox's `extensions.allizom.org`, Chrome's
+`chromiumapp.org`, or Sikio's own `/extension/connected` for an extension that connects through a
+tab. Any other address would receive the code instead.
 """
 
 import base64
@@ -44,8 +45,19 @@ REDIRECT_URIS = (
 CHALLENGE = re.compile(r"[A-Za-z0-9_-]{43}")
 
 
+# Sikio's own page, where an extension that connects through a tab reads the code. Like the API's
+# paths, it belongs to sikio-extension's contract.
+TAB_PATH = "/extension/connected"
+
+
+def tab_redirect_uri() -> str:
+    return f"{settings.SITE_URL}{TAB_PATH}"
+
+
 def is_redirect_uri(uri: object) -> bool:
-    return isinstance(uri, str) and any(each.fullmatch(uri) for each in REDIRECT_URIS)
+    if not isinstance(uri, str):
+        return False
+    return uri == tab_redirect_uri() or any(each.fullmatch(uri) for each in REDIRECT_URIS)
 
 
 def is_challenge(value: object) -> bool:
@@ -143,10 +155,10 @@ RETURN_LENGTH = 1000
 
 @require_http_methods(["GET", "POST"])
 def connect(request: HttpRequest) -> HttpResponse:
-    """The extension's sign-in window: connects the extension to the signed-in account.
+    """The extension's connect page: connects the extension to the signed-in account.
 
-    The extension opens it through `identity.launchWebAuthFlow`. Connecting needs a recent
-    confirmation, since the token gives lasting access. The answer sends the browser to the
+    The extension opens it in a tab or through `identity.launchWebAuthFlow`. Connecting needs a
+    recent confirmation, since the token gives lasting access. The answer sends the browser to the
     redirect URI through `HX-Redirect`: after a form's POST, `form-action 'self'` would block it.
     """
     params = {key: value for key in FIELDS if (value := request.GET.get(key)) is not None}
@@ -211,9 +223,19 @@ def signed_in(request: HttpRequest, user: User) -> None:
 
 
 def _back(params: dict[str, str], **values: str) -> HttpResponse:
-    # The extension's identity API catches this navigation and closes the window.
+    # The extension reads this navigation's address and closes its window or tab.
     query = urlencode({**values, "state": params.get("state", "")})
-    return HttpResponseClientRedirect(f"{params['redirect_uri']}?{query}")
+    uri = params["redirect_uri"]
+    # On Sikio's own page a fragment keeps the code out of the navigation's request. Without the
+    # verifier the code is worthless, so its place in the history is harmless.
+    separator = "#" if uri == tab_redirect_uri() else "?"
+    return HttpResponseClientRedirect(f"{uri}{separator}{query}")
+
+
+@require_GET
+def connected(request: HttpRequest) -> HttpResponse:
+    """The page an extension that connects through a tab reads the code from, then closes."""
+    return render(request, "extension_connected.html")
 
 
 @login_required

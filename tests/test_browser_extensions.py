@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-from django.test import Client, tag
+from django.test import Client, override_settings, tag
 from model_bakery import baker
 from playwright.sync_api import Route
 
 from sikio import extensions
 from sikio.models import User
 from tests.browser import BrowserTestCase
-from tests.utils import FIREFOX, VERIFIER, connect_url, query
+from tests.utils import FIREFOX, VERIFIER, connect_url, fragment, query
 
 
 @tag("browser")
@@ -35,3 +35,12 @@ class ConnectBrowserTest(BrowserTestCase):
             content_type="application/json",
         )
         self.assertEqual(extensions.authenticate(answer.json()["token"]), self.user)
+
+    def test_connecting_in_a_tab_leaves_the_code_in_the_fragment_of_sikios_page(self):
+        with override_settings(SITE_URL=self.live_server_url):
+            tab = self.url("/extension/connected")
+            self.page.goto(self.url(connect_url(redirect_uri=tab)))
+            self.page.click("#extension-connect button")
+            self.page.wait_for_url(f"{tab}#**")
+            self.assertEqual(fragment(self.page.url)["state"], "s1")
+            self.assertTrue(self.page.get_by_text("You can close this tab.").is_visible())
