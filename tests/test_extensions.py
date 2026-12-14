@@ -18,10 +18,7 @@ class RequestFormTest(TestCase):
             (FIREFOX, True),
             (CHROME, True),
             (FIREFOX + "callback/x_y-z", True),
-            (TAB, True),
-            (TAB + "/", False),
-            (TAB.replace("https", "http"), False),
-            (TAB.replace("testserver", "example.org"), False),
+            (TAB, False),
             ("https://example.org/", False),
             (FIREFOX.replace("https", "http"), False),
             ("https://" + "a1" * 19 + ".extensions.allizom.org/", False),
@@ -32,6 +29,16 @@ class RequestFormTest(TestCase):
         ):
             with self.subTest(uri=uri):
                 self.assertEqual(extensions.is_redirect_uri(uri), passes)
+
+    def test_sikios_own_page_passes_only_where_the_connect_page_was_requested(self):
+        for uri, passes in (
+            (TAB, True),
+            (TAB + "/", False),
+            (TAB.replace("http", "https"), False),
+            (TAB.replace("testserver", "example.org"), False),
+        ):
+            with self.subTest(uri=uri):
+                self.assertEqual(extensions.is_redirect_uri(uri, own=TAB), passes)
 
     def test_a_challenge_has_the_form_of_a_sha256_digest(self):
         self.assertTrue(extensions.is_challenge(challenge()))

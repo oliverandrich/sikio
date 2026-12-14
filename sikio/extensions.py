@@ -8,7 +8,8 @@ the extension API until the account disconnects it.
 
 Only an extension's own redirect URI passes: Firefox's `extensions.allizom.org`, Chrome's
 `chromiumapp.org`, or Sikio's own `/extension/connected` for an extension that connects through a
-tab. Any other address would receive the code instead.
+tab. That page passes only under `SITE_URL`, so the code stays on Sikio's origin.
+Any other address would receive the code instead.
 """
 
 import base64
@@ -45,19 +46,11 @@ REDIRECT_URIS = (
 CHALLENGE = re.compile(r"[A-Za-z0-9_-]{43}")
 
 
-# Sikio's own page, where an extension that connects through a tab reads the code. Like the API's
-# paths, it belongs to sikio-extension's contract.
-TAB_PATH = "/extension/connected"
-
-
-def tab_redirect_uri() -> str:
-    return f"{settings.SITE_URL}{TAB_PATH}"
-
-
-def is_redirect_uri(uri: object) -> bool:
+def is_redirect_uri(uri: object, own: str | None = None) -> bool:
+    """An extension's address, or `own`: Sikio's `/extension/connected` under `SITE_URL`."""
     if not isinstance(uri, str):
         return False
-    return uri == tab_redirect_uri() or any(each.fullmatch(uri) for each in REDIRECT_URIS)
+    return uri == own or any(each.fullmatch(uri) for each in REDIRECT_URIS)
 
 
 def is_challenge(value: object) -> bool:
@@ -70,9 +63,11 @@ def label(client: object) -> str:
     return name or "Browser extension"
 
 
-def authorize(user: User, redirect_uri: str, code_challenge: str, client: object) -> str:
+def authorize(
+    user: User, redirect_uri: str, code_challenge: str, client: object, own: str | None = None
+) -> str:
     """Issues a one-time code. Raises ValueError for a value the connect page refuses."""
-    if not is_redirect_uri(redirect_uri) or not is_challenge(code_challenge):
+    if not is_redirect_uri(redirect_uri, own) or not is_challenge(code_challenge):
         raise ValueError("refused request")
     code = secrets.token_urlsafe(32)
     ExtensionGrant.objects.create(
@@ -162,7 +157,10 @@ def connect(request: HttpRequest) -> HttpResponse:
     redirect URI through `HX-Redirect`: after a form's POST, `form-action 'self'` would block it.
     """
     params = {key: value for key in FIELDS if (value := request.GET.get(key)) is not None}
-    if not is_redirect_uri(params.get("redirect_uri")):
+    # SITE_URL names the origin, since DEBUG trusts no proxy's scheme; reverse() adds the
+    # prefix of an instance under a path.
+    own = f"{settings.SITE_URL}{reverse('extension-connected')}"
+    if not is_redirect_uri(params.get("redirect_uri"), own):
         kind = "foreign"
     elif not is_challenge(params.get("code_challenge")):
         kind = "incomplete"
@@ -173,11 +171,16 @@ def connect(request: HttpRequest) -> HttpResponse:
     if action == "connect" and kind == "valid" and confirmed:
         assert isinstance(request.user, User)
         code = authorize(
-            request.user, params["redirect_uri"], params["code_challenge"], params.get("client")
+            request.user,
+            params["redirect_uri"],
+            params["code_challenge"],
+            params.get("client"),
+            own,
         )
-        return _back(params, code=code)
+        return _back(params, own, code=code)
     if action == "decline" and kind != "foreign":
-        return _back(params, error="access_denied" if kind == "valid" else "invalid_request")
+        error = "access_denied" if kind == "valid" else "invalid_request"
+        return _back(params, own, error=error)
     path = request.get_full_path()
     context = {
         "kind": kind,
@@ -222,13 +225,13 @@ def signed_in(request: HttpRequest, user: User) -> None:
         confirmation.confirm(request, CONFIRMED_KEY, user=user)
 
 
-def _back(params: dict[str, str], **values: str) -> HttpResponse:
+def _back(params: dict[str, str], own: str, **values: str) -> HttpResponse:
     # The extension reads this navigation's address and closes its window or tab.
     query = urlencode({**values, "state": params.get("state", "")})
     uri = params["redirect_uri"]
     # On Sikio's own page a fragment keeps the code out of the navigation's request. Without the
     # verifier the code is worthless, so its place in the history is harmless.
-    separator = "#" if uri == tab_redirect_uri() else "?"
+    separator = "#" if uri == own else "?"
     return HttpResponseClientRedirect(f"{uri}{separator}{query}")
 
 

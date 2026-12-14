@@ -4,6 +4,7 @@ from unittest import mock
 from urllib.parse import urlencode
 
 from django.test import TestCase
+from django.urls import set_script_prefix
 from django.utils import timezone
 from model_bakery import baker
 
@@ -61,6 +62,32 @@ class ConnectPageTest(TestCase):
             fragment(self.post(url, "decline")["HX-Redirect"]),
             {"error": "access_denied", "state": "s1"},
         )
+
+    def test_a_tab_on_an_instance_under_a_path_gets_the_code_there(self):
+        self.confirm()
+        tab = "https://testserver/sikio/extension/connected"
+        # The server's handler sets the prefix from SCRIPT_NAME; the test client does not.
+        set_script_prefix("/sikio/")
+        self.addCleanup(set_script_prefix, "/")
+        answer = self.client.post(
+            connect_url(redirect_uri=tab),
+            {"action": "connect"},
+            headers={"HX-Request": "true"},
+            SCRIPT_NAME="/sikio",
+        )
+        self.assertTrue(answer["HX-Redirect"].startswith(tab + "#"))
+
+    # Outside DEBUG, Sikio reads the scheme from the proxy; in DEBUG it sees http.
+    def test_the_tabs_address_follows_site_url_not_the_requests_scheme(self):
+        self.confirm()
+        url = connect_url(redirect_uri=TAB.replace("https", "http"))
+        self.assertContains(self.client.get(url), "Its sign-in address is not an extension")
+
+    def test_sikios_page_on_another_host_is_foreign(self):
+        self.confirm()
+        url = connect_url(redirect_uri=TAB.replace("testserver", "example.org"))
+        self.assertContains(self.client.get(url), "Its sign-in address is not an extension")
+        self.assertNotIn("HX-Redirect", self.post(url, "connect"))
 
     def test_the_tabs_page_asks_to_close_it(self):
         self.assertContains(self.client.get("/extension/connected"), "You can close this tab.")

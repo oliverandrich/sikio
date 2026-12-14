@@ -59,7 +59,7 @@ def give_states() -> None:
 # A browser extension's connection, as sikio-extension sends it.
 FIREFOX = "https://" + "a1" * 20 + ".extensions.allizom.org/"
 CHROME = "https://" + "abcdefghijklmnop" * 2 + ".chromiumapp.org/sikio"
-# Sikio's own page, where an extension that connects through a tab reads the code.
+# Sikio's own page, under the test runner's SITE_URL, where a tab reads the code.
 TAB = "https://testserver/extension/connected"
 VERIFIER = "v" * 64
 
