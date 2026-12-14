@@ -7,7 +7,7 @@ import httpx2
 from django.test import TestCase
 from model_bakery import baker
 
-from sikio import api, extensions
+from sikio import api, extensions, pictures
 from sikio.models import BlockedEntry, Feed, FeedAlias, Platforms, PlaybackState, Subscription, User
 from tests.feed_fixtures import PODCAST_PAGE, podcast, podcast_naming
 from tests.test_feeds_discovery import CHANNEL, CHANNEL_FEED, alternate, page, serve
@@ -16,6 +16,11 @@ from tests.utils import FIREFOX, VERIFIER, challenge
 
 FEED = "https://example.org/feed.xml"
 SHOW = "https://example.org/show"
+
+
+def picture_path(*urls: str) -> str:
+    """The API's path to the first of `urls` that loads."""
+    return f"/api/v1/pictures/{pictures.reference(list(urls))}"
 
 
 class ApiTestCase(TestCase):
@@ -89,6 +94,7 @@ class SubscriptionsTest(ApiTestCase):
             ("post", "lookup"),
             ("post", "subscriptions"),
             ("post", "items"),
+            ("get", f"pictures/{pictures.reference(['https://img.example.org/1.jpg'])}"),
         ):
             with self.subTest(path=path):
                 answer = self.get(path) if method == "get" else self.post(path, {})
@@ -151,6 +157,7 @@ class LookupTest(ApiTestCase):
                         "kind": "podcast",
                         "title": "Small Hours",
                         "icon_url": "https://img.example.org/show.jpg",
+                        "picture_url": picture_path("https://img.example.org/show.jpg"),
                         "subscribed": False,
                     }
                 ],
@@ -163,13 +170,42 @@ class LookupTest(ApiTestCase):
         with serve(routes):
             first = self.post("lookup", {"url": PODCAST_PAGE}).json()
         self.assertEqual(
-            first["item"], {"title": "One & two", "source": "Small Hours", "place": None}
+            first["item"],
+            {
+                "title": "One & two",
+                "source": "Small Hours",
+                "picture_url": picture_path(
+                    "https://img.example.org/1.jpg", "https://img.example.org/show.jpg"
+                ),
+                "published": "2026-09-18T09:00:00+00:00",
+                "duration": 3723,
+                "place": None,
+            },
         )
         with serve(routes):
             self.post("subscriptions", {"feed_url": FEED})
             second = self.post("lookup", {"url": PODCAST_PAGE}).json()
         self.assertTrue(second["sources"][0]["subscribed"])
         self.assertEqual(second["item"]["place"], "inbox")
+
+    def test_an_item_without_its_own_image_or_duration_shows_its_sources(self):
+        bare = podcast().replace('<itunes:image href="https://img.example.org/1.jpg" />', "")
+        bare = bare.replace("<itunes:duration>01:02:03</itunes:duration>", "")
+        with serve({PODCAST_PAGE: page(alternate(FEED)), FEED: bare}):
+            item = self.post("lookup", {"url": PODCAST_PAGE}).json()["item"]
+        self.assertEqual(item["picture_url"], picture_path("https://img.example.org/show.jpg"))
+        self.assertIsNone(item["duration"])
+
+    def test_a_video_shows_its_widescreen_thumbnails_first(self):
+        with serve(youtube_routes()):
+            item = self.post("lookup", {"url": "https://youtu.be/abcdefghijk"}).json()["item"]
+        reference = item["picture_url"].removeprefix("/api/v1/pictures/")
+        signed = pictures.verify(reference)
+        assert signed
+        self.assertEqual(
+            signed[0][:2],
+            [f"https://i.ytimg.com/vi/abcdefghijk/{size}.jpg" for size in pictures.YOUTUBE_SIZES],
+        )
 
     def test_a_source_followed_under_an_alias_counts_as_subscribed(self):
         # The account follows the feed at its old URL, which now redirects to FEED.
@@ -194,6 +230,27 @@ class LookupTest(ApiTestCase):
 
     def test_a_missing_url_is_invalid(self):
         self.assertEqual(self.post("lookup", {"url": 1}).status_code, 400)
+
+
+class PictureTest(ApiTestCase):
+    def test_a_picture_comes_through_sikio(self):
+        found = pictures.Picture(type="image/png", body=b"png")
+        with mock.patch.object(pictures, "fetch", return_value=found) as fetch:
+            answer = self.client.get(
+                picture_path("https://img.example.org/1.jpg"), headers=self.headers
+            )
+        fetch.assert_called_once_with(["https://img.example.org/1.jpg"])
+        self.assertEqual((answer.status_code, answer["Content-Type"]), (200, "image/png"))
+        self.assertEqual(answer.content, b"png")
+
+    def test_a_picture_that_does_not_load_or_an_unsigned_reference_is_not_found(self):
+        with mock.patch.object(pictures, "fetch", return_value=None):
+            missing = self.client.get(
+                picture_path("https://img.example.org/1.jpg"), headers=self.headers
+            )
+        forged = self.get("pictures/forged")
+        for answer in (missing, forged):
+            self.assertEqual((answer.status_code, answer.json()), (404, {"error": "not_found"}))
 
 
 class SubscribeTest(ApiTestCase):

@@ -11,6 +11,13 @@ Its own section becomes the version's release notes.
 
 ## [Unreleased]
 
+### Added
+
+- The extension API's `lookup` names the item's publication time and duration, and the path of
+  the picture Sikio shows of the item and of each source, for the extension's popup.
+- `GET /api/v1/pictures/<reference>` serves the pictures `lookup` names. Sikio fetches them, so
+  publishers never see the browser.
+
 ## [0.13.0] - 2026-12-14
 
 ### Added

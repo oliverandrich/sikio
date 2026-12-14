@@ -18,12 +18,13 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_http_methods, require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from ithibati.payload import json_body
-from sikio import extensions, library
+from sikio import extensions, library, pictures
 from sikio.feeds import discovery, http
 from sikio.feeds.discovery import DiscoveryError, Found, Item
 from sikio.models import Feed, FeedAlias, PlaybackStatus, Subscription, User
@@ -152,16 +153,41 @@ def lookup(request: HttpRequest) -> JsonResponse:
             "kind": each.feed.kind,
             "title": each.feed.title,
             "icon_url": each.feed.icon_url,
+            "picture_url": _picture(pictures.source_icons(each.feed)),
             "subscribed": not followed.isdisjoint((each.feed.url, *each.aliases)),
         }
         for each in found
     ]
-    offered = item and {
-        "title": item.entry.title,
+    return JsonResponse({"sources": sources, "item": item and _page_item(user, item)})
+
+
+def _page_item(user: User, item: Item) -> dict:
+    """The page's item for `lookup`, with what the popup shows of it."""
+    entry = item.entry
+    return {
+        "title": entry.title,
         "source": item.found.feed.title,
+        "picture_url": _picture(pictures.item_candidates(entry, item.found.feed)),
+        "published": entry.published_at.isoformat() if entry.published_at else None,
+        "duration": entry.duration,
         "place": _place(user, item.found.feed.url, item.external_id),
     }
-    return JsonResponse({"sources": sources, "item": offered or None})
+
+
+def _picture(candidates: list[str]) -> str | None:
+    """The path of `picture` for the first of `candidates` that loads, or None without any."""
+    return reverse("api-picture", args=[pictures.reference(candidates)]) if candidates else None
+
+
+@extension_api
+@require_GET
+def picture(request: HttpRequest, reference: str) -> HttpResponse:
+    """A picture that `lookup` names. Sikio fetches it, so the publisher never sees the browser."""
+    signed = pictures.verify(reference)
+    found = signed and pictures.fetch(signed[0])
+    if not found:
+        return error("not_found", 404)
+    return HttpResponse(found.body, content_type=found.type)
 
 
 def _subscribe(request: HttpRequest) -> JsonResponse:

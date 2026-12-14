@@ -32,7 +32,7 @@ from django.core import signing
 from django.urls import reverse
 
 from sikio.feeds import broadcasters, discovery, http
-from sikio.feeds.parser import mediathek_feed
+from sikio.feeds.parser import ParsedEntry, ParsedFeed, mediathek_feed
 from sikio.models import Entry, Feed, FeedKind
 
 MAX_BYTES = 2_000_000
@@ -73,7 +73,12 @@ class Picture:
 
 
 def candidates(entry: Entry) -> list[str]:
-    """The URLs to try for an entry, best first. The feed icon is the last fallback.
+    """The URLs to try for a stored entry; see `item_candidates()`."""
+    return item_candidates(entry, entry.feed)
+
+
+def item_candidates(entry: Entry | ParsedEntry, feed: Feed | ParsedFeed) -> list[str]:
+    """The URLs to try for an entry of `feed`, best first. The feed icon is the last fallback.
 
     YouTube serves every thumbnail size under the video id. The feed links the letterboxed 4:3
     size, so the widescreen sizes come first. Not every video has `maxresdefault`.
@@ -83,14 +88,14 @@ def candidates(entry: Entry) -> list[str]:
         own = [f"https://i.ytimg.com/vi/{entry.video_id}/{size}.jpg" for size in YOUTUBE_SIZES]
     elif entry.image_url:
         own = [entry.image_url]
-    elif entry.feed.kind == FeedKind.MEDIATHEK and entry.page_url:
+    elif feed.kind == FeedKind.MEDIATHEK and entry.page_url:
         own = [PAGE + entry.page_url]
     else:
         own = []
-    return own + source_icons(entry.feed)
+    return own + source_icons(feed)
 
 
-def source_icons(feed: Feed) -> list[str]:
+def source_icons(feed: Feed | ParsedFeed) -> list[str]:
     """The candidates for a feed's icon. An empty list means the feed shows its initial."""
     return [feed.icon_url] if feed.icon_url else series_icons(feed.url)
 

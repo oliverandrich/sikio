@@ -412,7 +412,7 @@ The answer leaves through `HX-Redirect`, since `form-action 'self'` blocks a for
 `POST /api/v1/token` exchanges the code and its verifier for a token; a code serves one attempt within a minute.
 The database holds digests of codes and tokens only.
 `api.extension_api` admits a bearer token alone, never a session; it answers 401 with `invalid_token` otherwise.
-`docs/api.md` documents the endpoints: subscriptions, match, lookup and items.
+`docs/api.md` documents the endpoints: subscriptions, match, lookup, items and pictures.
 `lookup`, subscribing and adding run discovery inside `http.deadline(api.DEADLINE)`, 30 seconds for every fetch together.
 `/account/extensions/` lists the connected extensions and disconnects them.
 The task `prune_extension_grants` deletes expired codes hourly.

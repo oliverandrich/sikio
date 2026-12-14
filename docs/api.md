@@ -92,14 +92,25 @@ Send it only for a page the extension detected, so Sikio does not learn about ot
 
 ```json
 {"sources": [{"feed_url": "...", "kind": "podcast", "title": "...", "icon_url": "...",
-  "subscribed": false}],
- "item": {"title": "...", "source": "...", "place": null}}
+  "picture_url": "...", "subscribed": false}],
+ "item": {"title": "...", "source": "...", "picture_url": "...",
+  "published": "2026-09-18T09:00:00+00:00", "duration": 3723, "place": null}}
 ```
 
 `item` is null for a page that is no single episode or video.
+`icon_url` is the publisher's address of a source's picture.
+`picture_url` is the path of [`pictures`](#get-apiv1picturesreference) for the picture Sikio shows of a source or item, or null.
+An item without a picture of its own shows its source's.
+`published` is an ISO 8601 time and `duration` a number of seconds; either may be null.
 `place` names the list that holds the item: `queue`, `inbox`, `heard` or `all`.
 It is null while the account lacks the item.
 A page with nothing to add, or one that cannot be read in time, answers `{"sources": [], "item": null}`.
+
+### `GET /api/v1/pictures/<reference>`
+
+A picture that `lookup` names, with its image type.
+Sikio fetches and caches it, so the publisher never sees the browser.
+A picture that does not load, or a reference Sikio did not sign, answers 404 with `{"error": "not_found"}`.
 
 ### `POST /api/v1/subscriptions`
 

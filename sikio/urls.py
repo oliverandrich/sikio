@@ -59,6 +59,7 @@ urlpatterns = [
     path("api/v1/subscriptions/match", api.match, name="api-match"),
     path("api/v1/lookup", api.lookup, name="api-lookup"),
     path("api/v1/items", api.items, name="api-items"),
+    path("api/v1/pictures/<str:reference>", api.picture, name="api-picture"),
     path("extension/connect", extensions.connect, name="extension-connect"),
     path("extension/connected", extensions.connected, name="extension-connected"),
     path("websub/<str:token>", websub.callback, name="websub"),
