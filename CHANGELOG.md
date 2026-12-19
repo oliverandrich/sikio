@@ -11,6 +11,16 @@ Its own section becomes the version's release notes.
 
 ## [Unreleased]
 
+### Changed
+
+- Sikio requires django-pg-sse 0.8.0.
+
+### Fixed
+
+- An event sent while a page loads, before its stream connects, now reaches the page.
+- Under `mise run runserver`, a signed-in page no longer turns into an error page.
+  WSGI cannot stream, so pages served by it open no stream.
+
 ## [0.14.1] - 2026-12-19
 
 ### Changed

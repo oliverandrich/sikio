@@ -9,19 +9,27 @@ from collections.abc import Callable
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
 
+from django.core.handlers.asgi import ASGIRequest
 from django.db import transaction
 from django.http import HttpRequest, HttpResponseBase
 from django.template.loader import render_to_string
-from django_pg_sse import broadcast, broadcast_json
+from django_pg_sse import broadcast, broadcast_json, stream_position
 
 from sikio import library, rows, sidebar
 from sikio.models import PlaybackState, User
+
+if TYPE_CHECKING:
+    from sikio.views import HtmxHttpRequest
 
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 # The tab whose request runs now, from its X-Tab header; see TabMiddleware.
 _tab: ContextVar[str | None] = ContextVar("tab", default=None)
+
+# The stream position of the page load that runs now; see PositionMiddleware.
+_position: ContextVar[int | None] = ContextVar("position", default=None)
 
 
 class TabMiddleware:
@@ -40,6 +48,38 @@ class TabMiddleware:
             return self.get_response(request)
         finally:
             _tab.reset(token)
+
+
+class PositionMiddleware:
+    """Reads the stream position of a page load before the view's queries.
+
+    `#live`'s first connect replays the events after it. Read at render, as sse_attrs would,
+    it misses an event that commits while the view runs.
+    base.html renders `#live` only with a position, so this decides which pages open a stream.
+    The stream view refuses WSGI, and htmx would swap its error page into the page.
+    An htmx swap leaves `#live` alone, so its requests read no position.
+    """
+
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponseBase]) -> None:
+        self.get_response = get_response
+
+    def __call__(self, request: HtmxHttpRequest) -> HttpResponseBase:
+        loads_page = (
+            isinstance(request, ASGIRequest)
+            and not request.htmx
+            and "text/html" in request.headers.get("Accept", "")
+            and request.user.is_authenticated
+        )
+        token = _position.set(stream_position() if loads_page else None)
+        try:
+            return self.get_response(request)
+        finally:
+            _position.reset(token)
+
+
+def position() -> int | None:
+    """The stream position PositionMiddleware read for the page load that runs now."""
+    return _position.get()
 
 
 def topic(user_id: int) -> str:

@@ -207,6 +207,7 @@ The static storage rewrites `import` paths to hashed names, so modules import by
 The project runs on ASGI under granian, in development and production.
 Write views as sync functions unless they wait, such as a server-sent event stream.
 `mise run runserver` is WSGI and cannot stream an async response.
+Pages served over WSGI therefore render no `#live`; `live.PositionMiddleware` decides.
 
 Member pages extend `member.html` and fill its block `content`: a sidebar from `lg`, below it no bars.
 `member.html` replaces the block `page` of `base.html`, which holds `content` for plain pages.
@@ -487,6 +488,9 @@ Row locks with `SKIP LOCKED` keep two workers from enqueueing one schedule twice
 This section covers the project's wiring.
 
 Every page of a signed-in account opens one stream on `user:<pk>` in `#live`, beside the dock in `base.html`.
+`{% sse_attrs user=True since=live_since %}` renders it; the first connect replays the events after that position.
+`live.PositionMiddleware` reads the position of a page load before the view, so an event during the view is not lost.
+Only a page load gets `#live`: over ASGI, signed in, without htmx; a boosted swap leaves it in place.
 It lies outside `#page-content`, so navigation keeps it open.
 `sikio/live.py` sends the project's events; `assets/js/live.mjs` passes named events to their handlers.
 `live.progressed()` sends a row's bar and time left, `#progress-<pk>` and `#left-<pk>`, out of band.
@@ -507,13 +511,16 @@ Every htmx request from `#page-content` sends the tab's id as `X-Tab`, since its
 `live.TabMiddleware` puts it into the event, and that tab ignores it.
 
 `broadcast(topic, data)` sends after the current transaction commits; a rollback sends nothing.
+`broadcast(..., immediate=True)` sends at once, even if the transaction rolls back.
+It needs `PG_SSE["IMMEDIATE_DATABASE"]`; see [Sending now](https://django-pg-sse.readthedocs.io/en/latest/sending-now.html).
 Render HTML from a template partial, such as `render_to_string("chat.html#message", context)`.
-A page opens one stream for all its topics: `hx-sse:connect="{% url 'pg_sse:stream' %}?topic=a&topic=b"`.
+A page opens one stream for all its topics: `{% sse_attrs "a" "b" %}`, from `{% load pg_sse %}`.
+The tag adds the position the page rendered at, so the first connect replays what came after it.
 htmx swaps each message; elements with `hx-swap-oob` or `<hx-partial>` update the page anywhere.
 
 ```html
 <ul id="messages"></ul>
-<div hx-sse:connect="{% url 'pg_sse:stream' %}?topic=room:{{ room.pk }}"></div>
+<div {% sse_attrs room_topic %}></div>
 ```
 
 ```python
@@ -525,6 +532,7 @@ broadcast(f"room:{room.pk}", html)
 
 `broadcast_json(topic, value, event="name")` sends JSON in a named event for client code.
 htmx dispatches it as a DOM event on the stream element; `event.detail.data` holds the JSON.
+Event names starting with `pg-sse:` are reserved for the package; `broadcast()` refuses them.
 
 `can_subscribe()` in `<package>/events.py` decides who may read a topic.
 `public:…` is open to everyone, `user:<id>` to that user; every other kind stays closed.
