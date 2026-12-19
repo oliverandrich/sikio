@@ -31,7 +31,7 @@ from django_htmx.middleware import HtmxDetails
 from sikio import library as library_queries
 from sikio import detail, dialogs, head, paths, pictures, playback, rows, sidebar
 from sikio.library import Filters
-from sikio.models import Entry, PlaybackStatus, SubscriptionsShown, User
+from sikio.models import Entry, PlaybackStatus, SubscriptionsShown, User, concrete_field
 
 
 def favicon(request: HttpRequest) -> HttpResponseRedirect:
@@ -93,7 +93,7 @@ CALENDAR_TARGET = "#history-calendar"
 def _start(user: User) -> dict[str, str]:
     """The filters of the account's start page, which `/` shows."""
     # The foreign key's value, without fetching the tag.
-    if tag := User._meta.get_field("start_tag").value_from_object(user):
+    if tag := concrete_field(User, "start_tag").value_from_object(user):
         return {"tag": str(tag), "status": "inbox"}
     return {"status": user.start_view}
 

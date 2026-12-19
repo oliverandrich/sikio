@@ -22,6 +22,7 @@ from sikio import library, playback
 from sikio.feeds import discovery, parser
 from sikio.library import Existing, Source
 from sikio.models import (
+    concrete_field,
     URL_LENGTH,
     Delivery,
     Entry,
@@ -430,7 +431,7 @@ def _choose(user: User, found: list[tuple[EntryRecord, int, int]], following: se
 def _apply(user: User, preferences: Preferences) -> None:
     """Takes the document's preferences when the account still has the defaults."""
     defaults = {
-        name: User._meta.get_field(name).get_default()
+        name: concrete_field(User, name).get_default()
         for name in ("play_on", "start_view", "locale")
     }
     current = {name: getattr(user, name) for name in defaults}

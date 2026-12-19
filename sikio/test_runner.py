@@ -6,13 +6,13 @@ from unittest import mock
 
 import httpx2
 from django.conf import settings
-from django.contrib.auth.base_user import AbstractBaseUser
 from django.test import runner
 from django.test.utils import override_settings
 from django_rich.test import RichRunner
 from model_bakery import baker
 
 from sikio.feeds import http
+from sikio.models import User
 
 
 def suite_settings() -> override_settings:
@@ -54,7 +54,7 @@ class Baker(baker.Baker):
         return super().prepare(*args, **self._identified(attrs))
 
     def _identified(self, attrs: dict) -> dict:
-        if not issubclass(self.model, AbstractBaseUser):
+        if not issubclass(self.model, User):
             return attrs
         field = self.model.USERNAME_FIELD
         if field in attrs:
