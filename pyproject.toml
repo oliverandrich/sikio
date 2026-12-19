@@ -17,7 +17,7 @@ dependencies = [
   # email_url.py imports it directly; environs[django] only pulls it in.
   "dj-email-url>=1.0.6",
   "django-tailwind-cli[django-extensions]>=4.10.1",
-  "psycopg[binary,pool]>=3.3.9",
+  "psycopg[binary,pool]>=3.3.10",
   "granian[pname]>=2.8.10",
   # brotli for collectstatic: the staticfiles storage writes .br copies next to .gz and .zstd.
   "servestatic[brotli]>=4.5.1",

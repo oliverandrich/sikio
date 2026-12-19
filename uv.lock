@@ -1535,7 +1535,7 @@ requires-dist = [
     { name = "httpx2", specifier = ">=2.16.2" },
     { name = "lucide", extras = ["django"], specifier = ">=1.1.4" },
     { name = "nh3", specifier = ">=0.3.8" },
-    { name = "psycopg", extras = ["binary", "pool"], specifier = ">=3.3.9" },
+    { name = "psycopg", extras = ["binary", "pool"], specifier = ">=3.3.10" },
     { name = "servestatic", extras = ["brotli"], specifier = ">=4.5.1" },
 ]
 
