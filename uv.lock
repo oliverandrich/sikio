@@ -588,6 +588,21 @@ wheels = [
 ]
 
 [[package]]
+name = "django-stubs"
+version = "6.1.3"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "django" },
+    { name = "django-stubs-ext" },
+    { name = "types-pyyaml" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ff/8b/7526386c0ee5be4a8bb12796347eb9b260941d03be63f53a6fb2b5a6dfd2/django_stubs-6.1.3.tar.gz", hash = "sha256:ee74a2ac567dcfb99a135cc5d9f092ce9a56266b8b58431e608be1211a42f7a3", size = 348653, upload-time = "2026-12-05T18:38:21.022Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/04/47/9da25128418f78b87bffc5559340391d4377a9e9de6b4177794306828d1a/django_stubs-6.1.3-py3-none-any.whl", hash = "sha256:e23bc1b9e700817d1f369bfea62016c55c1d9ad7bc9ba73d3a21fc2008797816", size = 572723, upload-time = "2026-12-05T18:38:19.722Z" },
+]
+
+[[package]]
 name = "django-stubs-ext"
 version = "6.1.3"
 source = { registry = "https://pypi.org/simple" }
@@ -643,11 +658,6 @@ sdist = { url = "https://files.pythonhosted.org/packages/9d/cd/1a806a1f229c7dc53
 wheels = [
     { url = "https://files.pythonhosted.org/packages/50/76/5f27a2e40dd8384990de016b6a9b0993aac6e8970bc3b4f5eb4cf3808f4a/django_test_plus-2.7.0-py3-none-any.whl", hash = "sha256:a4fc9c4f66aa6e6e58312cda686b7e89f4457f5fcbb24a3037552cabf74f208c", size = 15300, upload-time = "2026-10-13T14:12:19.422Z" },
 ]
-
-[[package]]
-name = "django-types"
-version = "0.24.0"
-source = { git = "https://github.com/sbdchd/django-types?rev=25e39e15dd429a53ecaa79df9829bf1fa06a31dc#25e39e15dd429a53ecaa79df9829bf1fa06a31dc" }
 
 [[package]]
 name = "environs"
@@ -1495,8 +1505,8 @@ dependencies = [
 dev = [
     { name = "coverage" },
     { name = "django-rich" },
+    { name = "django-stubs" },
     { name = "django-test-plus" },
-    { name = "django-types" },
     { name = "faker" },
     { name = "granian", extra = ["reload"] },
     { name = "ipdb" },
@@ -1533,8 +1543,8 @@ requires-dist = [
 dev = [
     { name = "coverage", extras = ["toml"], specifier = ">=7.18.0" },
     { name = "django-rich", specifier = ">=2.2.0" },
+    { name = "django-stubs", specifier = ">=6.0.2" },
     { name = "django-test-plus", specifier = ">=2.6.2" },
-    { name = "django-types", git = "https://github.com/sbdchd/django-types?rev=25e39e15dd429a53ecaa79df9829bf1fa06a31dc" },
     { name = "faker", specifier = ">=40.69.0" },
     { name = "granian", extras = ["reload"], specifier = ">=2.8.10" },
     { name = "ipdb", specifier = ">=0.13.13" },
@@ -1617,6 +1627,15 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/e2/e2/266e0f9993c9100fd248c96f647a983808cba0b0ad02395c699d1501683e/ty-1.4.0-py3-none-win32.whl", hash = "sha256:4be6c21963b38e69fe8b666b65e7283c277ecb81283175e5fa749c1d3bcdb332", size = 15040005, upload-time = "2026-12-10T21:26:13.797Z" },
     { url = "https://files.pythonhosted.org/packages/b9/a6/9d8b3fd5e527deea38899a7bb829572cabe7913adc2e862191ce8a34706c/ty-1.4.0-py3-none-win_amd64.whl", hash = "sha256:9b76220237baf5e2b34034488838e41be98a8d4adce0471307aa891a9105fc57", size = 15936380, upload-time = "2026-12-10T21:26:16.855Z" },
     { url = "https://files.pythonhosted.org/packages/9f/00/335b0771c82084da310b8095c8c29d6633106d844fbcef3ad5e192a81426/ty-1.4.0-py3-none-win_arm64.whl", hash = "sha256:21dff15538c9f3728e8f862daeeaa1d7cb3b4b0ab5b0f7514bbd6310bb71c9d4", size = 15164122, upload-time = "2026-12-10T21:26:19.77Z" },
+]
+
+[[package]]
+name = "types-pyyaml"
+version = "6.0.12.20261217"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/9a/37/1e224390143c8abdfba444586e5f393b237aea10ae2811316d02ee108b7d/types_pyyaml-6.0.12.20261217.tar.gz", hash = "sha256:34474947c7dde601b2afef65857add97b9abd5a3f22b84b57202aa5449db892f", size = 19390, upload-time = "2026-12-17T07:51:55.656Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/94/59/bbfe6fc3205ac9bdd33ccf4814ad076e756aedd603bb9bf3454db4c32cfe/types_pyyaml-6.0.12.20261217-py3-none-any.whl", hash = "sha256:046572601c2bbc19561b8dbc9f9c1fdc3e8c560230f9b36f10c1dcc00e50731d", size = 21488, upload-time = "2026-12-17T07:51:54.898Z" },
 ]
 
 [[package]]

@@ -72,7 +72,7 @@ class DockContentTest(PlayerViewTestCase):
     def test_the_title_links_to_the_feed_once_the_entry_left_the_queue(self):
         state = playback.start(self.alice, self.one.pk)
         playback.dequeue(self.alice, self.one.pk)
-        page = self.client.get("/player/", {"entry": self.one.pk, "session": state.session_id})
+        page = self.client.get("/player/", {"entry": self.one.pk, "session": str(state.session_id)})
         self.assertContains(
             page, f'href="/feeds/{self.feed.pk}-small-hours/{self.one.pk}-episode-1/"'
         )
@@ -156,7 +156,7 @@ class VideoDockTest(PlayerViewTestCase):
 
     def test_a_rejoined_embed_waits_for_a_click(self):
         state = playback.start(self.alice, self.one.pk)
-        page = self.client.get("/player/", {"entry": self.one.pk, "session": state.session_id})
+        page = self.client.get("/player/", {"entry": self.one.pk, "session": str(state.session_id)})
         self.assertContains(page, "autoplay=0")
         self.assertContains(self.start(), "autoplay=1")
 
@@ -272,7 +272,9 @@ class PeerTubeVideoTest(NativeVideoTestCase):
     def test_a_rejoined_dock_asks_the_instance_again(self):
         state = playback.start(self.alice, self.one.pk)
         with self.instance():
-            page = self.client.get("/player/", {"entry": self.one.pk, "session": state.session_id})
+            page = self.client.get(
+                "/player/", {"entry": self.one.pk, "session": str(state.session_id)}
+            )
         self.assertContains(page, f'data-src="{self.PLAYLIST}"')
 
     def test_an_unreachable_instance_answers_with_a_notice_and_starts_nothing(self):

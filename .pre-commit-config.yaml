@@ -22,7 +22,9 @@ repos:
     rev: 1.33.0
     hooks:
       - id: django-upgrade
-        args: [--target-version, "6.1"]
+        # model_field_choices turns `choices=Enum.choices` into `choices=Enum`.
+        # django-stubs accepts only the first form.
+        args: [--target-version, "6.1", --skip, model_field_choices]
 
   - repo: local
     hooks:

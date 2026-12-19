@@ -11,6 +11,7 @@ from django.utils.translation import gettext_lazy as _
 
 from sikio.library import Existing
 from sikio.models import (
+    concrete_field,
     TAG_NAME_LENGTH,
     Delivery,
     FeedKind,
@@ -160,7 +161,8 @@ class SampleForm(SessionForm):
 
     def clean(self) -> dict[str, Any]:
         """Adds the `sample` the fields describe, or None without a sequence and position."""
-        data = super().clean()
+        super().clean()
+        data = self.cleaned_data
         data["sample"] = None
         if self.errors or data.get("sequence") is None or data.get("position") is None:
             return data
@@ -210,7 +212,7 @@ class SettingsForm(forms.Form):
     )
 
     def __init__(self, data: Any = None, *, user: User, only: list[str] | None = None):
-        tag = User._meta.get_field("start_tag").value_from_object(user)
+        tag = concrete_field(User, "start_tag").value_from_object(user)
         initial = {
             "start": f"tag-{tag}" if tag else user.start_view,
             "locale": user.locale,

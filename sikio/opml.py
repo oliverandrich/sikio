@@ -19,6 +19,7 @@ from sikio.feeds import http, refresh
 from sikio.feeds.parser import InvalidFeedError, reader
 from sikio.library import Source
 from sikio.models import (
+    concrete_field,
     PLATFORM_OFF,
     TAG_NAME_LENGTH,
     URL_LENGTH,
@@ -33,7 +34,7 @@ MAX_NODES = 1000
 MAX_DEPTH = 32
 MAX_SOURCES = 50
 # The model's limit for a feed's title.
-MAX_TITLE = Feed._meta.get_field("title").max_length or 512
+MAX_TITLE = concrete_field(Feed, "title").max_length or 512
 
 
 class OPMLError(Exception):

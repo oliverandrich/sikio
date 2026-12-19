@@ -11,8 +11,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.contrib.staticfiles.handlers import ASGIStaticFilesHandler
-from django.http import HttpRequest, HttpResponse, StreamingHttpResponse
-from django.http.response import HttpResponseBase
+from django.http import FileResponse, HttpRequest, HttpResponse, StreamingHttpResponse
 from django.templatetags.static import static
 from django.test import override_settings
 from model_bakery import baker
@@ -61,7 +60,7 @@ class RangeHandler(ASGIStaticFilesHandler):
     Django's static file view sends the whole file; podcast hosts answer ranges.
     """
 
-    def serve(self, request: HttpRequest) -> HttpResponseBase:
+    def serve(self, request: HttpRequest) -> HttpResponse | FileResponse:
         response = super().serve(request)
         if not request.path.endswith(".wav") or not isinstance(response, StreamingHttpResponse):
             return response

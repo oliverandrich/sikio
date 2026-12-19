@@ -35,7 +35,7 @@ dependencies = [
 dev = [
   # manage.py serve --reload, used by mise run debugserver.
   "granian[reload]>=2.8.10",
-  "django-types>=0.24.0",
+  "django-stubs>=6.0.2",
   "faker>=40.69.0",
   "ipdb>=0.13.13",
   "model-bakery>=1.24.1",
@@ -61,10 +61,6 @@ fallback-version = "0.0.0"
 # The editable install keeps the version of its build; a new commit or tag builds it again.
 cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]
 
-# django-types 0.24.0 has no stubs for django.tasks. They are merged on main (#393) but unreleased.
-# Drop this source once a release ships them.
-[tool.uv.sources]
-django-types = { git = "https://github.com/sbdchd/django-types", rev = "25e39e15dd429a53ecaa79df9829bf1fa06a31dc" }
 
 [tool.ty.src]
 exclude = ["**/migrations"]

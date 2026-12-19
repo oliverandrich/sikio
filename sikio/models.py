@@ -71,12 +71,20 @@ class SubscriptionOrder(models.TextChoices):
 USERNAME_PATTERN = UsernameValidator.regex
 
 
+def concrete_field(model: type[models.Model], name: str) -> models.Field:
+    """The model's field `name`, which a reverse relation cannot be."""
+    field = model._meta.get_field(name)
+    if not isinstance(field, models.Field):
+        raise TypeError(f"{model.__name__}.{name} is a reverse relation, not a field.")
+    return field
+
+
 class User(AbstractUser):
     """An account, with its preferences and its starred and saved entries."""
 
     # ACCOUNT_IDENTITY names the field that identifies an account; the other stays empty.
     # Both are nullable, unlike AbstractUser's, so either can be absent and still unique.
-    username = models.CharField(  # ty: ignore[incompatible-attribute-override]
+    username = models.CharField(
         _("username"),
         max_length=30,
         unique=True,
@@ -85,7 +93,7 @@ class User(AbstractUser):
         validators=[UsernameValidator()],
         error_messages={"unique": _("This account exists already.")},
     )
-    email = models.EmailField(  # ty: ignore[incompatible-attribute-override]
+    email = models.EmailField(
         _("email address"),
         unique=True,
         null=True,
@@ -97,7 +105,7 @@ class User(AbstractUser):
     play_on = models.BooleanField(
         default=True, help_text=_("Plays the next queued item when one ends.")
     )
-    start_view = models.CharField(max_length=8, choices=StartView, default=StartView.QUEUE)
+    start_view = models.CharField(max_length=8, choices=StartView.choices, default=StartView.QUEUE)
     # Opens the library on this tag instead of start_view.
     start_tag = models.ForeignKey(
         "Tag", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
@@ -105,10 +113,10 @@ class User(AbstractUser):
     # Empty follows the browser's language.
     locale = models.CharField(max_length=8, choices=settings.LANGUAGES, blank=True)
     subscriptions_shown = models.CharField(
-        max_length=8, choices=SubscriptionsShown, default=SubscriptionsShown.ALL
+        max_length=8, choices=SubscriptionsShown.choices, default=SubscriptionsShown.ALL
     )
     subscriptions_order = models.CharField(
-        max_length=8, choices=SubscriptionOrder, default=SubscriptionOrder.NAME
+        max_length=8, choices=SubscriptionOrder.choices, default=SubscriptionOrder.NAME
     )
     favourites = models.ManyToManyField("Entry", blank=True, related_name="favoured_by")
     # Single items kept without a subscription to their feed.
@@ -160,7 +168,8 @@ class User(AbstractUser):
     def clean(self) -> None:
         super().clean()
         # AbstractUser.clean() turns a missing address into "", which the unique field refuses.
-        self.email = self.email or None
+        # django-stubs keeps AbstractUser's non-null type for the field.
+        self.email = self.email or None  # ty: ignore[invalid-assignment]
         if not self.get_username():
             # An account without it cannot sign in, and ithibati.E002 stops the next migrate.
             raise ValidationError({self.USERNAME_FIELD: _("This field is required.")})
@@ -185,7 +194,7 @@ class Feed(models.Model):
 
     url = models.URLField(max_length=URL_LENGTH, unique=True)
     title = models.CharField(max_length=512)
-    kind = models.CharField(max_length=16, choices=FeedKind)
+    kind = models.CharField(max_length=16, choices=FeedKind.choices)
     page_url = models.URLField(max_length=URL_LENGTH, blank=True)
     icon_url = models.URLField(max_length=URL_LENGTH, blank=True)
     # Validators for a conditional GET, as the server sent them.
@@ -251,7 +260,7 @@ class Entry(models.Model):
     # Stored as the publisher sent it; sanitised when rendered.
     description = models.TextField(blank=True)
     description_format = models.CharField(
-        max_length=8, choices=DescriptionFormat, default=DescriptionFormat.HTML
+        max_length=8, choices=DescriptionFormat.choices, default=DescriptionFormat.HTML
     )
     excerpt = models.TextField(blank=True)
     # A list of {"at": seconds, "title": text}. None until loaded; [] when the file had none.
@@ -372,7 +381,7 @@ class Subscription(models.Model):
     # The account's own name for the feed; empty uses the feed's title.
     name = models.CharField(max_length=512, blank=True)
     paused = models.BooleanField(default=False)
-    delivery = models.CharField(max_length=8, choices=Delivery, default=Delivery.INBOX)
+    delivery = models.CharField(max_length=8, choices=Delivery.choices, default=Delivery.INBOX)
     shorts = models.BooleanField(default=False, help_text=_("Shows YouTube Shorts."))
     tags = models.ManyToManyField(Tag, blank=True, related_name="subscriptions")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -398,7 +407,9 @@ class PlaybackState(models.Model):
     # django-types knows a foreign key's column only from an annotation.
     user_id: int
     entry_id: int
-    status = models.CharField(max_length=16, choices=PlaybackStatus, default=PlaybackStatus.NEW)
+    status = models.CharField(
+        max_length=16, choices=PlaybackStatus.choices, default=PlaybackStatus.NEW
+    )
     position = models.FloatField(default=0)
     duration = models.FloatField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
@@ -527,7 +538,7 @@ class HubSubscription(models.Model):
     feed_id: int
     token = models.CharField(max_length=64, unique=True)
     secret = models.CharField(max_length=64)
-    state = models.CharField(max_length=8, choices=HubState, default=HubState.PENDING)
+    state = models.CharField(max_length=8, choices=HubState.choices, default=HubState.PENDING)
     requested_at = models.DateTimeField(null=True, blank=True)
     verified_at = models.DateTimeField(null=True, blank=True)
     lease_expires_at = models.DateTimeField(null=True, blank=True)
