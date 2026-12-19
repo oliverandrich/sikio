@@ -1530,7 +1530,7 @@ requires-dist = [
     { name = "django-structlog", specifier = ">=11.0.0" },
     { name = "django-tailwind-cli", extras = ["django-extensions"], specifier = ">=4.10.1" },
     { name = "django-tasks-db", specifier = ">=0.13.0" },
-    { name = "environs", extras = ["django"], specifier = ">=15.2.0" },
+    { name = "environs", extras = ["django"], specifier = ">=15.3.0" },
     { name = "granian", extras = ["pname"], specifier = ">=2.8.10" },
     { name = "httpx2", specifier = ">=2.16.2" },
     { name = "lucide", extras = ["django"], specifier = ">=1.1.4" },
