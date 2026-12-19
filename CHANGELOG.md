@@ -11,6 +11,12 @@ Its own section becomes the version's release notes.
 
 ## [Unreleased]
 
+## [0.14.1] - 2026-12-19
+
+### Changed
+
+- Sikio requires django-pg-sse 0.7.0, psycopg 3.3.10 and environs 15.3.0 as minimum versions.
+
 ## [0.14.0] - 2026-12-14
 
 ### Added
@@ -117,7 +123,8 @@ Its own section becomes the version's release notes.
   again; see [Using Sikio](docs/usage.md#moving-to-another-sikio).
 - Browser extensions connect again, since their tokens do not carry over.
 
-[Unreleased]: https://github.com/oliverandrich/sikio/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/oliverandrich/sikio/compare/v0.14.1...HEAD
+[0.14.1]: https://github.com/oliverandrich/sikio/compare/v0.14.0...v0.14.1
 [0.14.0]: https://github.com/oliverandrich/sikio/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/oliverandrich/sikio/compare/v0.12.2...v0.13.0
 [0.12.2]: https://github.com/oliverandrich/sikio/compare/v0.12.1...v0.12.2
