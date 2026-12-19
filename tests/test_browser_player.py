@@ -100,6 +100,12 @@ class PlayerBrowserTestCase(LibraryBrowserTestCase):
             self.assertLess(time.monotonic(), deadline, "the condition never held")
             self.page.wait_for_timeout(100)
 
+    def played_past(self, seconds: float, media: str = "audio") -> None:
+        """Waits for the media's position, which a fixed wait under load may not reach."""
+        self.page.wait_for_function(
+            f"() => document.querySelector('#player {media}').currentTime > {seconds}"
+        )
+
     def play(self, entry: Entry) -> None:
         self.page.goto(self.url(f"/queue/{entry.pk}/"))
         self.page.locator("#start-playback").click()
@@ -127,7 +133,7 @@ class PlayerBrowserTest(PlayerBrowserTestCase):
         expect(self.page.locator("#player")).to_contain_text("Episode one")
         dock = self.page.locator("#player-dock")
         self.assertEqual(dock.evaluate("dock => getComputedStyle(dock).position"), "fixed")
-        self.page.wait_for_timeout(600)
+        self.played_past(0.3)
         self.pause()
         self.eventually(lambda: self.stored(self.one).position > 0.3)
         self.assertIsNotNone(self.stored(self.one).session_id)
@@ -149,7 +155,7 @@ class PlayerBrowserTest(PlayerBrowserTestCase):
 
     def test_a_reload_brings_the_dock_back_paused_at_its_position(self):
         self.play(self.one)
-        self.page.wait_for_timeout(1200)
+        self.played_past(0.8)
         self.pause()
         self.eventually(lambda: self.stored(self.one).position > 0.8)
         session = str(self.stored(self.one).session_id)
@@ -177,8 +183,8 @@ class PlayerBrowserTest(PlayerBrowserTestCase):
         expect(self.page.locator("#player[data-paused]")).to_be_attached()
         self.page.locator("#player [data-player-toggle]:visible").first.click()
         expect(self.page.locator("#player[data-playing]")).to_be_attached()
-        self.page.wait_for_timeout(600)
         before = self.stored(self.one).position
+        self.played_past(before)
         self.pause()
         self.eventually(lambda: self.stored(self.one).position > before)
         expect(self.page.locator("[data-player-notice]")).to_be_empty()
@@ -609,7 +615,7 @@ class NativeVideoBrowserTest(PlayerBrowserTestCase):
         self.play(self.one)
         self.assertEqual(self.video("video => video.currentSrc"), self.FILM)
         self.eventually(lambda: self.video("video => video.videoWidth") == 64)
-        self.page.wait_for_timeout(600)
+        self.played_past(0.3, "video")
         self.pause()
         self.eventually(lambda: self.stored(self.one).position > 0.3)
 
@@ -972,13 +978,17 @@ class CapsuleBrowserTest(PlayerBrowserTestCase):
         self.play(self.one)
         self.page.locator("#item-back").click()
         expect(self.page.locator("#player[data-place=floating]")).to_be_attached()
-        self.page.wait_for_function("() => document.querySelector('#player audio').currentTime > 1")
+        # The line follows the position on timeupdate, so it can trail currentTime.
+        self.page.wait_for_function(
+            "() => document.querySelector('#player [data-player-progress]')"
+            ".getBoundingClientRect().width"
+            " > document.querySelector('#player').getBoundingClientRect().width * 0.2"
+        )
         line = self.box("#player [data-player-progress]")
         capsule = self.box("#player")
         self.assertAlmostEqual(
             line["y"] + line["height"], capsule["y"] + capsule["height"], delta=1
         )
-        self.assertGreater(line["width"], capsule["width"] * 0.2)
         # One row: artwork, title and play side by side, no taller than the artwork with padding.
         art, title, play = (
             self.box("#capsule-art"),
