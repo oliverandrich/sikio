@@ -7,7 +7,7 @@ from unittest import mock
 
 import structlog
 from django.http import HttpResponse
-from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
 from django.utils.module_loading import import_string
 from structlog.testing import capture_logs
 
@@ -67,6 +67,7 @@ class LoggingSettingTest(SimpleTestCase):
         self.assertIs(evaluate_settings()["DJANGO_STRUCTLOG_IP_LOGGING_ENABLED"], False)
 
 
+@override_settings(ROOT_URLCONF="tests.urls")
 class RequestLoggingTest(TestCase):
     def test_capture_logs_sees_requests_after_the_settings_ran_again(self):
         # The first request caches django-structlog's logger with the processor list of that time.

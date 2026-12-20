@@ -18,5 +18,11 @@ class DebugStaticFilesTest(TestCase):
         body = b"".join([chunk async for chunk in content])
         self.assertIn(b"htmx", body)
 
+    @override_settings(DEBUG=True)
+    async def test_debug_static_files_revalidate(self):
+        # Last-Modified alone lets a browser reuse an old tailwind.css after a rebuild.
+        response = await AsyncClient().get("/static/vendor/htmx/htmx.min.js")
+        self.assertEqual(response.headers["Cache-Control"], "no-cache")
+
     def test_outside_debug_django_serves_no_static_files(self):
         self.assertEqual(self.client.get("/static/vendor/htmx/htmx.min.js").status_code, 404)
