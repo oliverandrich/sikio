@@ -19,7 +19,7 @@ class UserModelTest(SimpleTestCase):
         self.assertTrue(issubclass(user_model, AbstractUser))
 
     def test_user_model_is_in_the_admin(self):
-        self.assertTrue(admin.site.is_registered(get_user_model()))
+        self.assertTrue(admin.site.is_registered(User))
 
 
 class UsernameTest(TestCase):

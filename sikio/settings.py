@@ -82,7 +82,6 @@ INSTALLED_APPS += [
     "django_browser_reload",
     "django_htmx",
     "django_tailwind_cli",
-    "django_extensions",
     "django_tasks_db",
     "django_periodic_tasks",
     "django_pg_sse",

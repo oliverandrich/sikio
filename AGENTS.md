@@ -35,7 +35,7 @@ mise run debugserver     # granian (ASGI), Tailwind and worker; Ctrl-C stops all
 mise run runserver       # WSGI dev server with Tailwind; use it for breakpoint()
 mise run migrate
 mise run makemigrations
-mise run shell           # shell_plus
+mise run shell           # Django shell with the models imported
 mise run worker          # run queued tasks and enqueue scheduled ones
 mise run manage <args>   # any other manage.py command
 mise run lint            # pre-commit: ruff, ty, django-upgrade, djade, license markers
@@ -516,11 +516,18 @@ It needs `PG_SSE["IMMEDIATE_DATABASE"]`; see [Sending now](https://django-pg-sse
 Render HTML from a template partial, such as `render_to_string("chat.html#message", context)`.
 A page opens one stream for all its topics: `{% sse_attrs "a" "b" %}`, from `{% load pg_sse %}`.
 The tag adds the position the page rendered at, so the first connect replays what came after it.
+`{% sse_scripts %}` in `base.html` retries a first connect that failed, such as during an update.
 htmx swaps each message; elements with `hx-swap-oob` or `<hx-partial>` update the page anywhere.
+
+```python
+def room(request, pk):
+    messages = list(Message.objects.filter(room=pk))
+    return render(request, "room.html", {"messages": messages, "topic": f"room:{pk}"})
+```
 
 ```html
 <ul id="messages"></ul>
-<div {% sse_attrs room_topic %}></div>
+<div {% sse_attrs topic %}></div>
 ```
 
 ```python
@@ -698,6 +705,8 @@ A `STATIC_URL` or `MEDIA_URL` with a host, such as an S3 bucket, turns that part
 The image keeps uploads in the volume `/data`, at `/data/media` through `MEDIA_ROOT`.
 Reference static files only through `{% static %}`; a hard-coded `/static/...` path gets a 404.
 In `DEBUG`, Django serves static files from the app directories without `collectstatic`.
+Under `manage.py serve` they carry `Cache-Control: no-cache`, so a browser fetches a rebuilt `tailwind.css` at once.
+`runserver` serves them through its own handler, without that header.
 `GRANIAN_*` environment variables configure granian, such as `GRANIAN_WORKERS`.
 granian waits for open responses when it stops, and a server-sent event stream stays open.
 `manage.py serve` therefore kills a worker that has not stopped after 5 seconds, or 1 with `--reload`.

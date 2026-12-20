@@ -14,14 +14,11 @@ import djclick as click
 from django.conf import settings
 from django.core.management import call_command
 from django.tasks import DEFAULT_TASK_BACKEND_ALIAS, task_backends
+from django.utils.autoreload import DJANGO_AUTORELOAD_ENV
 from django_periodic_tasks.conf import get_scheduler_class
 from django_tasks_db import DatabaseBackend
 
 base = import_module("..base", __package__)
-
-# django.utils.autoreload.DJANGO_AUTORELOAD_ENV, which django-types does not declare.
-# The reloader sets it to "true" in the child process.
-DJANGO_AUTORELOAD_ENV = "RUN_MAIN"
 
 
 @base.command()

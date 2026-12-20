@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import io
 from contextlib import contextmanager
 from unittest import mock
 
 from django.core import checks
+from django.core.management import call_command
 from django.core.signals import setting_changed
 from django.test import SimpleTestCase, override_settings
 from django.utils.module_loading import import_string
@@ -67,3 +69,9 @@ class RegistrationTest(SimpleTestCase):
         registry = checks.registry.registry
         self.assertIn(check_allowed_hosts, registry.get_checks(include_deployment_checks=True))
         self.assertNotIn(check_allowed_hosts, registry.get_checks(include_deployment_checks=False))
+
+
+class SystemCheckTest(SimpleTestCase):
+    def test_a_fresh_project_passes_its_checks_without_warnings(self):
+        # A warning, such as a dependency's deprecation notice, would print on every command.
+        call_command("check", fail_level="WARNING", stdout=io.StringIO(), stderr=io.StringIO())
