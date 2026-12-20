@@ -105,6 +105,11 @@ class StreamTest(PlaybackTestCase):
         ids = EventIds(owner, [live.topic(self.alice.pk)])
         self.assertEqual(ids.unsign_position(since), before)
 
+    def test_a_page_loads_the_script_that_retries_a_failed_first_connect(self):
+        self.async_client.force_login(self.alice)
+        page = async_to_sync(self.async_client.get)("/inbox/", headers={"accept": "text/html"})
+        self.assertContains(page, "django_pg_sse/stream.js")
+
     def test_a_page_without_an_account_opens_no_stream(self):
         page = async_to_sync(self.async_client.get)(reverse("ithibati:login"))
         self.assertNotContains(page, "hx-sse:connect")

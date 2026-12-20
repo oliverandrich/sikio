@@ -34,6 +34,8 @@
         {% endcomment %}
         <script src="{% static 'vendor/htmx/htmx.min.js' %}"></script>
         <script src="{% static 'vendor/htmx/ext/hx-sse.min.js' %}"></script>
+        {# Retries #live's first connect that failed, such as during an update. #}
+        {% sse_scripts %}
         <script type="module" src="{% static 'js/app.js' %}"></script>
         {% django_htmx_script %}
         {% django_browser_reload_script %}
