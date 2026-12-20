@@ -14,13 +14,14 @@ Its own section becomes the version's release notes.
 ### Changed
 
 - Sikio requires django-pg-sse 0.9.0.
+- `mise run runserver` serves ASGI through Daphne, with Tailwind and the worker.
+  Live updates work there, and `breakpoint()` stops in the terminal.
+- `mise run debugserver` and `mise run serve` are gone; `manage.py serve` remains for production.
 
 ### Fixed
 
 - An event sent while a page loads, before its stream connects, now reaches the page.
 - A page whose stream failed to connect, such as during an update, now connects once the server is back.
-- Under `mise run runserver`, a signed-in page no longer turns into an error page.
-  WSGI cannot stream, so pages served by it open no stream.
 
 ## [0.14.1] - 2026-12-19
 

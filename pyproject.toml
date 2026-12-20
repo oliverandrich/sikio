@@ -33,7 +33,9 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-  # manage.py serve --reload, used by mise run debugserver.
+  # Daphne's runserver, for mise run runserver.
+  "daphne>=4.2.3",
+  # manage.py serve --reload.
   "granian[reload]>=2.8.10",
   "django-stubs>=6.0.2",
   "faker>=40.69.0",

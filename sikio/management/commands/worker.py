@@ -3,7 +3,7 @@
 
 The scheduler runs as a thread next to db_worker and enqueues due schedules.
 With another task backend, db_worker cannot run, so django-periodic-tasks' run_scheduler runs.
-`mise run debugserver` runs this next to `manage.py serve`.
+`mise run runserver` runs this next to Daphne's runserver.
 """
 
 import os
