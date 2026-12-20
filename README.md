@@ -41,7 +41,7 @@ You need [mise](https://mise.jdx.dev) and a running PostgreSQL server.
 mise trust
 mise run bootstrap
 mise run manage claim
-mise run debugserver
+mise run runserver
 ```
 
 `bootstrap` writes `.env`, installs the dependencies, creates and migrates the database, and builds the CSS.

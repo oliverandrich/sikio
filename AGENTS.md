@@ -31,8 +31,7 @@ Run everything through mise. It pins Python and uv, and loads `.env`.
 ```bash
 mise run bootstrap       # first setup: .env, dependencies, database, CSS, git, pre-commit hook
 mise run upgrade         # upgrade all dependencies
-mise run debugserver     # granian (ASGI), Tailwind and worker; Ctrl-C stops all
-mise run runserver       # WSGI dev server with Tailwind; use it for breakpoint()
+mise run runserver       # Daphne (ASGI), Tailwind and worker; Ctrl-C stops all
 mise run migrate
 mise run makemigrations
 mise run shell           # Django shell with the models imported
@@ -204,10 +203,10 @@ JavaScript is native ES modules without a build step; `assets/js/app.js` is the 
 It mounts new matches after every swap and unmounts elements that left the document.
 The static storage rewrites `import` paths to hashed names, so modules import by relative path.
 
-The project runs on ASGI under granian, in development and production.
+The project runs on ASGI: under Daphne's runserver in development, under granian in production.
 Write views as sync functions unless they wait, such as a server-sent event stream.
-`mise run runserver` is WSGI and cannot stream an async response.
-Pages served over WSGI therefore render no `#live`; `live.PositionMiddleware` decides.
+`mise run runserver` keeps the terminal on stdin, so `breakpoint()` stops in a view.
+Pages served over WSGI render no `#live`, since the stream view refuses WSGI; `live.PositionMiddleware` decides.
 
 Member pages extend `member.html` and fill its block `content`: a sidebar from `lg`, below it no bars.
 `member.html` replaces the block `page` of `base.html`, which holds `content` for plain pages.
@@ -705,8 +704,9 @@ A `STATIC_URL` or `MEDIA_URL` with a host, such as an S3 bucket, turns that part
 The image keeps uploads in the volume `/data`, at `/data/media` through `MEDIA_ROOT`.
 Reference static files only through `{% static %}`; a hard-coded `/static/...` path gets a 404.
 In `DEBUG`, Django serves static files from the app directories without `collectstatic`.
-Under `manage.py serve` they carry `Cache-Control: no-cache`, so a browser fetches a rebuilt `tailwind.css` at once.
-`runserver` serves them through its own handler, without that header.
+Under `mise run runserver` and `manage.py serve` they carry `Cache-Control: no-cache`.
+A browser then fetches a rebuilt `tailwind.css` at once.
+`runserver` without `--nostatic` serves them through Daphne's handler, without that header.
 `GRANIAN_*` environment variables configure granian, such as `GRANIAN_WORKERS`.
 granian waits for open responses when it stops, and a server-sent event stream stays open.
 `manage.py serve` therefore kills a worker that has not stopped after 5 seconds, or 1 with `--reload`.
