@@ -1,9 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import html
 import json
+import re
+from unittest import mock
 from datetime import UTC, datetime
+from urllib.parse import parse_qs, urlsplit
 
+from asgiref.sync import async_to_sync
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
+from django_pg_sse import stream_position
+from django_pg_sse.messages import EventIds, Owner
 from django_pg_sse.models import StreamEvent
 
 from model_bakery import baker
@@ -15,6 +22,7 @@ from sikio.models import Entry, PlaybackState, Subscription, Tag, User
 from tests.test_feeds_store import entry as parsed_entry
 from tests.test_feeds_store import feed as parsed_feed
 from tests.test_playback import PlaybackTestCase
+from tests.utils import query
 
 
 class StampTest(SimpleTestCase):
@@ -65,14 +73,57 @@ class PlaybackEventTest(PlaybackTestCase):
 
 
 class StreamTest(PlaybackTestCase):
+    """The stream needs an ASGI server, so these pages are requested over ASGI."""
+
+    def stream_url(self) -> str:
+        """The URL of the `#live` stream on Alice's inbox."""
+        self.async_client.force_login(self.alice)
+        page = async_to_sync(self.async_client.get)("/inbox/", headers={"accept": "text/html"})
+        match = re.search(r'<div id="live"[^>]* hx-sse:connect="([^"]+)"', page.content.decode())
+        assert match is not None, "the page has no #live stream"
+        return html.unescape(match[1])
+
     def test_a_member_page_reads_the_accounts_topic_beside_the_dock(self):
-        self.client.force_login(self.alice)
-        page = self.client.get("/inbox/")
-        url = f"{reverse('pg_sse:stream')}?topic={live.topic(self.alice.pk)}"
-        self.assertContains(page, f'hx-sse:connect="{url}"')
+        url = urlsplit(self.stream_url())
+        self.assertEqual(url.path, reverse("pg_sse:stream"))
+        self.assertEqual(parse_qs(url.query)["topic"], [live.topic(self.alice.pk)])
+
+    def test_the_stream_replays_from_the_position_before_the_views_queries(self):
+        with self.captureOnCommitCallbacks(execute=True):
+            playback.start(self.alice, self.one.pk)
+        before = stream_position()
+        tally = library.tally
+
+        def tally_while_an_event_commits(user: User) -> library.Tally:
+            # The view has read some state; an event after this point must reach the page.
+            baker.make(StreamEvent, topic=live.topic(self.alice.pk))
+            return tally(user)
+
+        with mock.patch.object(library, "tally", tally_while_an_event_commits):
+            since = query(self.stream_url())["since"]
+        owner = Owner.of(user=str(self.alice.pk), session=self.async_client.session.session_key)
+        ids = EventIds(owner, [live.topic(self.alice.pk)])
+        self.assertEqual(ids.unsign_position(since), before)
+
+    def test_a_page_loads_the_script_that_retries_a_failed_first_connect(self):
+        self.async_client.force_login(self.alice)
+        page = async_to_sync(self.async_client.get)("/inbox/", headers={"accept": "text/html"})
+        self.assertContains(page, "django_pg_sse/stream.js")
 
     def test_a_page_without_an_account_opens_no_stream(self):
-        self.assertNotContains(self.client.get(reverse("ithibati:login")), "hx-sse:connect")
+        page = async_to_sync(self.async_client.get)(reverse("ithibati:login"))
+        self.assertNotContains(page, "hx-sse:connect")
+
+    def test_a_boosted_page_renders_no_stream_since_its_swap_leaves_live_alone(self):
+        self.async_client.force_login(self.alice)
+        headers = {"accept": "text/html", "hx-request": "true", "hx-boosted": "true"}
+        page = async_to_sync(self.async_client.get)("/inbox/", headers=headers)
+        self.assertNotContains(page, "hx-sse:connect")
+
+    def test_a_page_served_over_wsgi_opens_no_stream(self):
+        # The stream view refuses WSGI, and htmx would swap its error page into the page.
+        self.client.force_login(self.alice)
+        self.assertNotContains(self.client.get("/inbox/"), "hx-sse:connect")
 
     def test_the_dock_names_when_its_state_changed(self):
         self.client.force_login(self.alice)

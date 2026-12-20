@@ -5,10 +5,20 @@ from django.conf import settings
 from django.http import HttpRequest
 from django.utils.functional import SimpleLazyObject
 
+from sikio import live
+
 
 def source(request: HttpRequest) -> dict[str, str]:
     """The address of the source code, which every page offers under the AGPL."""
     return {"source_url": settings.SOURCE_URL}
+
+
+def live_since(request: HttpRequest) -> dict[str, int | None]:
+    """The stream position of a page load, from live.PositionMiddleware.
+
+    base.html opens #live with it; without one, the page opens no stream.
+    """
+    return {"live_since": live.position()}
 
 
 def sidebar(request: HttpRequest) -> dict[str, object]:

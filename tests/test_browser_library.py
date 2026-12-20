@@ -10,7 +10,7 @@ from django.db import transaction
 from django.test import override_settings
 from model_bakery import baker
 import httpx2
-from playwright.sync_api import Locator, ViewportSize, expect
+from playwright.sync_api import Locator, Route, ViewportSize, expect
 
 from sikio import playback, rows
 from sikio.feeds import store
@@ -58,6 +58,24 @@ class LiveListBrowserTest(LibraryBrowserTestCase):
         expect(bar).to_have_attribute("aria-valuenow", "17")
         expect(bar).to_be_visible()
         expect(self.page.locator(f"#left-{self.one.pk}")).to_contain_text("50 min left")
+
+    def test_a_save_between_the_render_and_the_streams_connect_still_arrives(self):
+        saves = 0
+
+        def save_then_connect(route: Route) -> None:
+            session = playback.start(self.user, self.one.pk).session_id
+            playback.save(self.user, self.one.pk, session, playback.Sample(1, 600, 3600))
+            nonlocal saves
+            saves += 1
+            route.continue_()
+
+        self.page.route(f"{self.stream}?*", save_then_connect, times=1)
+        self.page.goto(self.url("/all/"))
+        expect(self.page.locator(f"#progress-{self.one.pk}")).to_have_attribute(
+            "aria-valuenow", "17"
+        )
+        # The save happened between the render and the connect, not before the render.
+        self.assertEqual(saves, 1)
 
     def test_a_mark_elsewhere_lowers_the_count_and_hides_it_at_zero(self):
         self.page.goto(self.url("/inbox/"))

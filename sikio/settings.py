@@ -117,6 +117,8 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django_htmx.middleware.HtmxMiddleware",
     "sikio.live.TabMiddleware",
+    # Last, so the position is read just before the view.
+    "sikio.live.PositionMiddleware",
 ]
 
 # A string representing the full Python import path to your root URLconf.
@@ -141,6 +143,7 @@ TEMPLATES = [
                 "django.template.context_processors.request",
                 "django.template.context_processors.static",
                 "sikio.context_processors.source",
+                "sikio.context_processors.live_since",
                 "sikio.context_processors.sidebar",
             ],
             "builtins": [
