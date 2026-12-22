@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import gzip
 import socket
 import time
+import zlib
 from ipaddress import ip_address
 from unittest import mock
 
@@ -183,7 +185,7 @@ class PublicBackendTest(SimpleTestCase):
 class GetTest(SimpleTestCase):
     def test_returns_the_document(self):
         def handler(request: httpx2.Request) -> httpx2.Response:
-            self.assertEqual(request.headers["accept-encoding"], "identity")
+            self.assertEqual(request.headers["accept-encoding"], "gzip")
             self.assertEqual(request.headers["if-none-match"], '"v1"')
             self.assertTrue(request.headers["user-agent"].startswith("Sikio/"))
             return httpx2.Response(200, headers={"ETag": '"v2"'}, content=b"<rss/>")
@@ -242,13 +244,91 @@ class GetTest(SimpleTestCase):
             with self.assertRaises(http.TooLargeError):
                 http.get("https://example.com/", max_bytes=9)
 
-    def test_a_compressed_body_is_refused(self):
-        # Nothing decodes it, and decoding would bypass the size limit.
-        handler = lambda request: httpx2.Response(  # noqa: E731
-            200, headers={"Content-Encoding": "gzip"}, content=b"\x1f\x8b"
+    def compressed(self, *chunks: bytes, encoding: str = "gzip"):
+        """A server that sends `chunks` as they are under `encoding`."""
+
+        class Sent(httpx2.SyncByteStream):
+            def __iter__(self):
+                yield from chunks
+
+        return feed_server(
+            lambda request: httpx2.Response(
+                200, headers={"Content-Encoding": encoding}, stream=Sent()
+            )
         )
-        with feed_server(handler), self.assertRaises(http.UnsupportedEncodingError):
-            http.get("https://example.com/")
+
+    def test_a_gzip_body_is_decompressed(self):
+        body = gzip.compress(b"<rss/>" * 1000)
+        for encoding in ("gzip", "GZIP", "x-gzip"):
+            with self.subTest(encoding), self.compressed(body, encoding=encoding):
+                self.assertEqual(http.get("https://example.com/").body, b"<rss/>" * 1000)
+
+    def test_a_gzip_body_may_arrive_in_any_pieces_and_members(self):
+        body = gzip.compress(b"one ") + gzip.compress(b"two")
+        with self.compressed(*(body[n : n + 1] for n in range(len(body)))):
+            self.assertEqual(http.get("https://example.com/").body, b"one two")
+
+    def test_an_empty_body_needs_no_gzip_data(self):
+        with self.compressed():
+            self.assertEqual(http.get("https://example.com/").body, b"")
+
+    def test_the_limit_counts_decompressed_bytes(self):
+        body = gzip.compress(b"x" * 10)
+        with self.compressed(body):
+            self.assertEqual(http.get("https://example.com/", max_bytes=10).body, b"x" * 10)
+            with self.assertRaises(http.TooLargeError):
+                http.get("https://example.com/", max_bytes=9)
+
+    def test_a_small_body_that_expands_without_end_stops_at_the_limit(self):
+        bomb = gzip.compress(bytes(50_000_000))
+        produced = []
+        real = zlib.decompressobj
+
+        class Counting:
+            def __init__(self, *args):
+                self.inner = real(*args)
+
+            def __getattr__(self, name):
+                return getattr(self.inner, name)
+
+            def decompress(self, *args):
+                out = self.inner.decompress(*args)
+                produced.append(len(out))
+                return out
+
+        with (
+            self.compressed(bomb),
+            mock.patch.object(http.zlib, "decompressobj", Counting),
+            self.assertRaises(http.TooLargeError),
+        ):
+            http.get("https://example.com/", max_bytes=1000)
+        self.assertLessEqual(sum(produced), 1001)
+
+    def test_a_flood_of_empty_gzip_members_stops_at_the_limit(self):
+        # Each member decompresses to nothing, so only the bytes received can bound them.
+        with self.compressed(gzip.compress(b"") * 1000), self.assertRaises(http.TooLargeError):
+            http.get("https://example.com/", max_bytes=1000)
+
+    def test_a_broken_or_cut_off_gzip_body_is_unavailable(self):
+        whole = gzip.compress(b"<rss/>" * 1000)
+        for sent in (b"<rss/>", whole[:-9], whole + whole[:-9]):
+            with self.subTest(sent[-9:]), self.compressed(sent):
+                with self.assertRaises(http.UnavailableError):
+                    http.get("https://example.com/")
+
+    def test_bytes_after_the_gzip_data_are_ignored(self):
+        whole = gzip.compress(b"<rss/>")
+        for rest in (b"\r\n", bytes(512), b"\x1f", b"\x1fx", b"x" + whole):
+            sent = whole + rest
+            for chunks in ((sent,), tuple(sent[n : n + 1] for n in range(len(sent)))):
+                with self.subTest(rest[:3], chunks=len(chunks)), self.compressed(*chunks):
+                    self.assertEqual(http.get("https://example.com/").body, b"<rss/>")
+
+    def test_any_other_encoding_is_refused(self):
+        for encoding in ("br", "deflate", "gzip, gzip"):
+            with self.subTest(encoding), self.compressed(b"x", encoding=encoding):
+                with self.assertRaises(http.UnsupportedEncodingError):
+                    http.get("https://example.com/")
 
     def test_network_failures_are_unavailable(self):
         for error in (httpx2.ConnectError("refused"), httpx2.ReadTimeout("slow")):

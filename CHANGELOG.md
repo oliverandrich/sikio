@@ -28,6 +28,8 @@ Its own section becomes the version's release notes.
 
 ### Fixed
 
+- Feeds and pages are fetched with gzip, so YouTube links work on a slow line as well.
+  The size limits count the decompressed bytes.
 - An event sent while a page loads, before its stream connects, now reaches the page.
 - A page whose stream failed to connect, such as during an update, now connects once the server is back.
 - The sign-in button is dimmed until a press works.

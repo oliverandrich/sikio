@@ -13,6 +13,7 @@ import math
 import re
 import socket
 import time
+import zlib
 from collections.abc import Callable, Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -28,6 +29,9 @@ PORTS = (80, 443)
 MAX_URL_LENGTH = 2048
 MAX_REDIRECTS = 4
 MAX_BYTES = 8_000_000
+# What gzip may add to a body that does not shrink, beyond the body's own limit.
+GZIP_OVERHEAD = 1024
+GZIP_MAGIC = b"\x1f\x8b"
 CONNECT_TIMEOUT = 5.0
 READ_TIMEOUT = 10.0
 # Bounds a peer that sends data slowly without end, which the read timeout alone does not.
@@ -271,6 +275,46 @@ def post(
     return _fetch(normalize(url), {}, max_bytes, deadline, form=form, json=json, post=True)
 
 
+class _Gunzip:
+    """Decompresses a gzip body piece by piece, never past the room left for it.
+
+    A body may hold several members. What follows the last one, such as padding, is ignored.
+    """
+
+    def __init__(self) -> None:
+        # The member being read; None before the first, and after the end of each.
+        self._member: zlib._Decompress | None = None
+        # The first bytes after a member, which tell another one from padding. None before any
+        # member ended, since the body must start with one.
+        self._after: bytes | None = None
+
+    def read(self, data: bytes, room: int) -> bytes:
+        """What `data` adds to the body. One byte more than `room` shows that it is too large."""
+        parts = []
+        while data and room >= 0:
+            if self._member is None:
+                if self._after is not None:
+                    data = self._after + data
+                    if not data.startswith(GZIP_MAGIC):
+                        self._after = data[: len(GZIP_MAGIC)]
+                        break
+                # 16 selects the gzip format, with its checksum.
+                self._member = zlib.decompressobj(16 + zlib.MAX_WBITS)
+            part = self._member.decompress(data, room + 1)
+            parts.append(part)
+            room -= len(part)
+            data = self._member.unconsumed_tail
+            if self._member.eof:
+                data = self._member.unused_data
+                self._member, self._after = None, b""
+        return b"".join(parts)
+
+    def close(self) -> None:
+        """Raises zlib.error when the body ended inside a member."""
+        if self._member:
+            raise zlib.error("incomplete gzip body")
+
+
 def _fetch(
     url: str,
     headers: Mapping[str, str],
@@ -292,26 +336,32 @@ def _fetch(
             url,
             data=form,
             json=json,
-            headers={"User-Agent": USER_AGENT, **headers, "Accept-Encoding": "identity"},
+            headers={"User-Agent": USER_AGENT, **headers, "Accept-Encoding": "gzip"},
             timeout=httpx2.Timeout(min(left, READ_TIMEOUT), connect=min(left, CONNECT_TIMEOUT)),
         ) as answer:
             # A redirect's body is never read.
             if answer.status_code in REDIRECTS:
                 return Response(answer.status_code, answer.headers, b"", url)
-            encodings = answer.headers.get_list("content-encoding")
-            # Nothing decodes a compressed body, and decoding would bypass the size limit.
-            if encodings not in ([], ["identity"]):
-                raise UnsupportedEncodingError(", ".join(encodings))
-            chunks, size = [], 0
+            encoding = answer.headers.get("content-encoding", "identity").lower()
+            if encoding not in ("identity", "gzip", "x-gzip"):
+                raise UnsupportedEncodingError(encoding)
+            # iter_bytes() would decompress a whole chunk before its size is known.
+            gunzip = None if encoding == "identity" else _Gunzip()
+            chunks, size, received = [], 0, 0
             for chunk in answer.iter_raw():
+                received += len(chunk)
+                if gunzip:
+                    chunk = gunzip.read(chunk, max_bytes - size)
                 chunks.append(chunk)
                 size += len(chunk)
-                if size > max_bytes:
+                if size > max_bytes or received > max_bytes + GZIP_OVERHEAD:
                     raise TooLargeError(url)
                 if time.monotonic() > deadline:
                     raise UnavailableError("timeout")
+            if gunzip:
+                gunzip.close()
             return Response(answer.status_code, answer.headers, b"".join(chunks), url)
     except httpx2.InvalidURL as error:
         raise UnsafeURLError(url) from error
-    except httpx2.TransportError as error:
+    except (httpx2.TransportError, zlib.error) as error:
         raise UnavailableError(str(error)) from error
