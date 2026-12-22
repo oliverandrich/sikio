@@ -71,6 +71,87 @@ class YouTubeItemTest(TestCase):
         self.assertEqual(raised.exception.reason, "not_an_item")
 
 
+DJANGOTV_VIDEO = "https://djangotv.com/videos/djangocon-us/2026/a-good-talk/"
+PYVIDEO_VIDEO = "https://pyvideo.org/north-bay-python-2026/a-good-talk.html"
+
+
+def djangotv_page(video_id: str) -> str:
+    """A DjangoTV video page: its head names the embed, and it links no feed."""
+    embed = f"https://www.youtube.com/embed/{video_id}"
+    return page(
+        f'<meta property="og:video" content="{embed}">'
+        f'<meta property="og:video:url" content="{embed}">'
+        '<link rel="alternate" type="text/markdown" href="transcript.md">',
+        f'<lite-youtube videoid="{video_id}"></lite-youtube>',
+    )
+
+
+def pyvideo_page(src: str) -> str:
+    """A PyVideo video page: a player in a frame, and links to feeds without a file to play."""
+    return page(
+        alternate("https://pyvideo.org/feeds/all.rss.xml"), f'<iframe src="{src}"></iframe>'
+    )
+
+
+class VideoIndexItemTest(TestCase):
+    def test_a_video_page_leads_to_its_youtube_video(self):
+        pages = {
+            DJANGOTV_VIDEO: djangotv_page("abcdefghijk"),
+            PYVIDEO_VIDEO: pyvideo_page("https://www.youtube.com/embed/abcdefghijk"),
+        }
+        for link, body in pages.items():
+            with self.subTest(link), serve(youtube_routes(**{link: body})):
+                item = discovery.item(link)
+                self.assertEqual(item.external_id, "yt:video:abcdefghijk")
+                self.assertEqual(item.entry.title, "A good video")
+                self.assertEqual(item.found.feed.url, CHANNEL_FEED)
+                self.assertNotIn(link, item.found.aliases)
+
+    def test_a_video_its_channels_feed_no_longer_lists_is_built_from_oembed(self):
+        with serve(youtube_routes(**{DJANGOTV_VIDEO: djangotv_page(OTHER_VIDEO)})):
+            item = discovery.item(DJANGOTV_VIDEO)
+        self.assertEqual(item.external_id, f"yt:video:{OTHER_VIDEO}")
+        self.assertEqual((item.entry.title, item.entry.short), ("An older video", False))
+
+    def test_the_video_page_is_read_once(self):
+        requested: list[str] = []
+        with serve(youtube_routes(**{DJANGOTV_VIDEO: djangotv_page("abcdefghijk")}), requested):
+            discovery.item(DJANGOTV_VIDEO)
+        self.assertEqual(requested.count(DJANGOTV_VIDEO), 1)
+
+    def test_only_a_youtube_embed_with_a_video_id_counts(self):
+        frames = (
+            '<iframe src="https://player.example.org/embed/abcdefghijk"></iframe>'
+            '<iframe src="https://www.youtube.com/embed/no"></iframe>'
+            '<iframe src="https://www.youtube.com/embed/videoseries?list=PL1"></iframe>'
+            '<iframe src="https://www.youtube.com/embed/live_stream?channel=UC1"></iframe>'
+            f'<iframe src="https://www.youtube.com/embed/{OTHER_VIDEO}?rel=0"></iframe>'
+        )
+        with serve(youtube_routes(**{PYVIDEO_VIDEO: page("", frames)})):
+            item = discovery.item(PYVIDEO_VIDEO)
+        self.assertEqual(item.external_id, f"yt:video:{OTHER_VIDEO}")
+
+    def test_a_page_without_a_youtube_video_leads_nowhere(self):
+        pages = {
+            "https://djangotv.com/conferences/djangocon-us/": page("<title>DjangoCon US</title>"),
+            PYVIDEO_VIDEO: pyvideo_page("https://player.vimeo.com/video/269018080"),
+            "https://pyvideo.org/a/b.html": pyvideo_page("https://www.youtube.com/embed/no"),
+            "https://pyvideo.org/a/c.html": pyvideo_page("https://[broken/embed/abcdefghijk"),
+        }
+        for link, body in pages.items():
+            with self.subTest(link), serve(youtube_routes(**{link: body})):
+                with self.assertRaises(DiscoveryError) as raised:
+                    discovery.item(link)
+                self.assertEqual(raised.exception.reason, "not_found")
+
+    def test_a_video_embedded_on_another_site_does_not_hide_its_feed(self):
+        embed = '<iframe src="https://www.youtube.com/embed/abcdefghijk"></iframe>'
+        routes = youtube_routes(**{PODCAST_PAGE: page(alternate(FEED), embed), FEED: podcast()})
+        with serve(routes):
+            item = discovery.item(PODCAST_PAGE)
+        self.assertEqual(item.found.feed.url, FEED)
+
+
 class AppleItemTest(TestCase):
     def test_an_episode_link_names_its_feed_and_guid(self):
         lookup = {

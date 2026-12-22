@@ -251,6 +251,8 @@ Each row carries a token signed by `django.core.signing` with its feed's URL, al
 `discovery.item_in()` finds it among the feeds `discover()` already returned, so `/add/` fetches a link once.
 A video its channel's feed no longer lists is built from oEmbed.
 Its watch page adds the description, and a date if it states one.
+A video's page on a host of `discovery.VIDEO_INDEX_HOSTS`, DjangoTV or PyVideo, leads to its YouTube video.
+`Found.video_id` carries the id from `discover()` to `item_in()`; elsewhere an embedded video counts for nothing.
 A link to one item offers it alone on `/add/`; `library.save()` stores its feed without a subscription and saves it.
 It stores with `backfill`, so the feed's subscribers receive no item older than its newest.
 Subscribing fetches the feed again through it; the signature keeps a client from tying a link of its choice to a feed.

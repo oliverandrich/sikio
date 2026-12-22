@@ -11,7 +11,7 @@ from sikio import api, extensions, pictures
 from sikio.models import BlockedEntry, Feed, FeedAlias, Platforms, PlaybackState, Subscription, User
 from tests.feed_fixtures import PODCAST_PAGE, podcast, podcast_naming
 from tests.test_feeds_discovery import CHANNEL, CHANNEL_FEED, alternate, page, serve
-from tests.test_item import youtube_routes
+from tests.test_item import PYVIDEO_VIDEO, pyvideo_page, youtube_routes
 from tests.utils import FIREFOX, VERIFIER, challenge
 
 FEED = "https://example.org/feed.xml"
@@ -206,6 +206,13 @@ class LookupTest(ApiTestCase):
             signed[0][:2],
             [f"https://i.ytimg.com/vi/abcdefghijk/{size}.jpg" for size in pictures.YOUTUBE_SIZES],
         )
+
+    def test_a_pyvideo_page_names_its_youtube_video_and_channel(self):
+        body = pyvideo_page("https://www.youtube.com/embed/abcdefghijk")
+        with serve(youtube_routes(**{PYVIDEO_VIDEO: body})):
+            answer = self.post("lookup", {"url": PYVIDEO_VIDEO}).json()
+        self.assertEqual(answer["item"]["title"], "A good video")
+        self.assertEqual([source["feed_url"] for source in answer["sources"]], [CHANNEL_FEED])
 
     def test_a_source_followed_under_an_alias_counts_as_subscribed(self):
         # The account follows the feed at its old URL, which now redirects to FEED.

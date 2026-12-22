@@ -11,6 +11,11 @@ Its own section becomes the version's release notes.
 
 ## [Unreleased]
 
+### Added
+
+- A link to a video's page on DjangoTV or PyVideo leads to its YouTube video and channel.
+  `/add/` and the extension API's `lookup` offer both.
+
 ### Changed
 
 - Sikio requires django-pg-sse 0.9.0.
