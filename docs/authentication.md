@@ -50,7 +50,7 @@ Signing in with the last one shows a new set at once.
 
 Some actions need a passkey confirmation from the last five minutes:
 
-- adding a passkey,
+- adding or deleting a passkey,
 - opening the recovery codes page,
 - changing the address,
 - connecting a browser extension,

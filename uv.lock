@@ -634,15 +634,15 @@ wheels = [
 
 [[package]]
 name = "django-ithibati"
-version = "0.1.2"
+version = "0.2.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "django" },
     { name = "webauthn" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/1b/7b/3f574b8d72822c04779427c92a8da7b9688c8517f86ead66ef717d02c98c/django_ithibati-0.1.2.tar.gz", hash = "sha256:8660698128a4ccef88167117ddea0690da06225c34a45383d094b8a47ffc7b99", size = 145290, upload-time = "2026-12-13T14:25:06.058Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/7d/7d/1b7339ef7010a46042a9cb138ca62f00d3d94a9766fdd39a88a3e6639ae0/django_ithibati-0.2.0.tar.gz", hash = "sha256:ea9a1852943cf5e0e190d24574ea2b5690839a5ee9e4a59a5d15f7c41b46b5a7", size = 153445, upload-time = "2026-12-22T11:22:40.801Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/6e/81/994ded169f4eebd1324e736cad74d1e725d848d348243f54fe4db7c452aa/django_ithibati-0.1.2-py3-none-any.whl", hash = "sha256:63ccd8a302c9002976947b5a205f0452aad2428897ed2adb248d401d034967b3", size = 59439, upload-time = "2026-12-13T14:25:04.584Z" },
+    { url = "https://files.pythonhosted.org/packages/a5/d8/f1d471a931f0f67e56b6d481150f7d49c99d087c0502c330ad5b192b107b/django_ithibati-0.2.0-py3-none-any.whl", hash = "sha256:7fa38b6ac396d3e3c8de382dc5a61c12fc99be7f6054cad2ef7b1d5c810f515c", size = 61750, upload-time = "2026-12-22T11:22:39.695Z" },
 ]
 
 [[package]]
@@ -1659,7 +1659,7 @@ requires-dist = [
     { name = "django-browser-reload", specifier = ">=1.21.0" },
     { name = "django-click", specifier = ">=2.5.0" },
     { name = "django-htmx", specifier = ">=1.29.0" },
-    { name = "django-ithibati", specifier = ">=0.1.1" },
+    { name = "django-ithibati", specifier = ">=0.2.0" },
     { name = "django-periodic-tasks", specifier = ">=0.3.0" },
     { name = "django-pg-sse", specifier = ">=0.9.0" },
     { name = "django-structlog", specifier = ">=11.0.0" },

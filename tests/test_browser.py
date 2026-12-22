@@ -9,6 +9,7 @@ from django.conf import settings
 from django.core.management import call_command
 from django.test import override_settings
 from model_bakery import baker
+from playwright.sync_api import expect
 
 from ithibati.models import Passkey, RecoveryCode, digest
 from ithibati.testing import enrol
@@ -123,6 +124,50 @@ class PasskeyBrowserTest(BrowserTestCase):
         self.page.click("[data-passkey-button]")
         self.page.wait_for_url(self.url("/"))
         self.assertTrue(self.signed_in())
+
+    def test_the_sign_in_button_is_dimmed_until_the_autofill_options_arrive(self):
+        held = []
+        self.page.route("**/auth/authentication/options/", held.append)
+        with self.page.expect_request("**/auth/authentication/options/"):
+            self.page.goto(self.url("/login/"))
+        button = self.page.locator("[data-passkey-button]")
+        expect(button).to_be_disabled()
+        expect(button).to_have_css("opacity", "0.5")
+        held[0].continue_()
+        expect(button).to_be_enabled(timeout=2_000)
+        expect(button).to_have_css("opacity", "1")
+
+    def test_the_buttons_are_disabled_until_the_script_runs(self):
+        self.page.route("**/*.mjs", lambda route: route.abort())
+        self.page.goto(self.url("/login/"))
+        expect(self.page.locator("[data-passkey-button]")).to_be_disabled()
+        self.sign_in(baker.make(User))
+        self.page.goto(self.url("/account/confirm/"))
+        expect(self.page.locator("[data-passkey-button]")).to_be_disabled()
+
+    def test_the_recovery_link_keeps_the_page_to_return_to(self):
+        code = RecoveryCode.replace_for(baker.make(User))[0]
+        self.page.goto(self.url("/login/?next=/account/settings/"))
+        self.page.click("a[href^='/recover/']")
+        self.page.fill("input[name=code]", code)
+        self.page.click("form button")
+        self.page.wait_for_url(self.url("/account/settings/"))
+
+    def test_deleting_a_passkey_asks_for_a_confirmation(self):
+        user = baker.make(User)
+        enrol(user)
+        self.holds_passkey_of(user)
+        self.sign_in(user)
+        delete = self.page.locator("form[action*='/account/passkeys/'][action$='/delete/'] button")
+        self.page.goto(self.url("/account/passkeys/"))
+        delete.first.click()
+        self.page.wait_for_url("**/account/confirm/**")
+        self.assertEqual(Passkey.objects.filter(user=user).count(), 2)
+        self.page.click("[data-passkey-sign-in] button")
+        self.page.wait_for_url(self.url("/account/passkeys/"))
+        delete.first.click()
+        expect(delete).to_have_count(1)
+        self.assertEqual(Passkey.objects.filter(user=user).count(), 1)
 
     def test_the_last_recovery_code_shows_new_codes_before_continuing(self):
         user = baker.make(User)
