@@ -24,10 +24,13 @@ class FeedKind(models.TextChoices):
     YOUTUBE = "youtube", "YouTube"
     PEERTUBE = "peertube", "PeerTube"
     MEDIATHEK = "mediathek", _("Mediathek")
+    DJANGOTV = "djangotv", "DjangoTV"
 
 
 # Kinds whose entries play in a <video> with Sikio's controls.
 NATIVE_VIDEO_KINDS = (FeedKind.PEERTUBE, FeedKind.MEDIATHEK)
+# Kinds whose feeds name a YouTube video's page, not its id; see sikio.feeds.embeds.
+PAGE_KINDS = (FeedKind.DJANGOTV,)
 
 
 class DescriptionFormat(models.TextChoices):
@@ -247,6 +250,7 @@ class Entry(models.Model):
 
     feed = models.ForeignKey(Feed, on_delete=models.CASCADE, related_name="entries")
     # The feed's guid, "yt:video:<id>" for YouTube, or page URL and title for the Mediathek.
+    # DjangoTV's guid is the video's page.
     external_id = models.TextField()
     title = models.CharField(max_length=512)
     published_at = models.DateTimeField(null=True, blank=True)
@@ -332,6 +336,9 @@ class Entry(models.Model):
                 return bool(self.embed_url)
             case FeedKind.MEDIATHEK:
                 return bool(self.media_url)
+            case FeedKind.DJANGOTV:
+                # The page names the video, at the latest when it starts.
+                return bool(self.page_url)
         return bool(self.audio_file)
 
 
@@ -469,6 +476,7 @@ class Platforms(models.Model):
     youtube = models.BooleanField("YouTube", default=True)
     peertube = models.BooleanField("PeerTube", default=True)
     mediathek = models.BooleanField(_("Mediathek"), default=True)
+    djangotv = models.BooleanField("DjangoTV", default=True)
 
     class Meta:
         verbose_name = verbose_name_plural = _("platforms")

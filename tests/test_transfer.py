@@ -354,6 +354,25 @@ class RestoreTest(TestCase):
         # Outside any subscription it stays in the library through its save.
         self.assertTrue(self.bob.saved.filter(pk=state.entry_id).exists())
 
+    def test_a_djangotv_entry_its_feed_no_longer_lists_comes_back_as_its_youtube_video(self):
+        from tests.feed_fixtures import DJANGOTV_FEED_URL, djangotv
+        from tests.test_item import DJANGOTV_VIDEO, djangotv_page, youtube_routes
+
+        record = entry_record(
+            feed_url=DJANGOTV_FEED_URL,
+            external_id=DJANGOTV_VIDEO,
+            page_url=DJANGOTV_VIDEO,
+            queue=1,
+            status="in_progress",
+            position=30.0,
+            duration=600.0,
+        )
+        routes = youtube_routes(**{DJANGOTV_VIDEO: djangotv_page("abcdefghijk")})
+        content = document([subscription_record(feed_url=DJANGOTV_FEED_URL)], [record])
+        summary = self.restore(content, routes | {DJANGOTV_FEED_URL: djangotv()})
+        self.assertEqual(summary["entries"], {"restored": 1, "kept": 0, "missing": 0})
+        self.assertEqual(self.state("yt:video:abcdefghijk").position, 30)
+
     def test_two_wanted_entries_of_one_page_each_find_their_own(self):
         from tests.test_feeds_discovery import CHANNEL_FEED
         from tests.test_item import OTHER_VIDEO, WATCH, youtube_routes

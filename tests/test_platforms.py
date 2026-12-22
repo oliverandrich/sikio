@@ -2,15 +2,15 @@
 from django.db import IntegrityError
 from django.test import TestCase
 
-from sikio.models import Platforms
+from sikio.models import FeedKind, Platforms
 
 
 class PlatformsTest(TestCase):
     def test_every_platform_is_on_until_an_administrator_switches_it_off(self):
         platforms = Platforms.load()
         self.assertEqual(
-            (platforms.podcast, platforms.youtube, platforms.peertube, platforms.mediathek),
-            (True, True, True, True),
+            tuple(getattr(platforms, kind) for kind in FeedKind.values),
+            (True,) * len(FeedKind.values),
         )
 
     def test_load_returns_the_one_row(self):

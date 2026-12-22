@@ -22,10 +22,10 @@ from django.views.decorators.http import require_GET, require_POST
 from sikio import live, paths, pictures, playback
 from sikio.library import Filters
 from sikio.forms import EntryForm, ProgressForm, SessionForm, StartForm, StopForm
-from sikio.models import Entry, FeedKind, PlaybackState, PlaybackStatus, User
+from sikio.models import PAGE_KINDS, Entry, FeedKind, PlaybackState, PlaybackStatus, User
 from sikio.playback import EndedSessionError, StaleSessionError
 from sikio.face import Face
-from sikio.feeds import chapters, discovery, http
+from sikio.feeds import chapters, discovery, embeds, http
 from sikio.feeds.discovery import DiscoveryError, Stream
 from sikio.rows import known_length
 
@@ -34,11 +34,13 @@ def _gone() -> str:
     return _("This item is no longer in your library.")
 
 
-# Seconds a start waits for a PeerTube instance to name a video's stream.
+# Seconds a start waits for a PeerTube instance to name a video's stream, or for a video's page.
 STREAM_SECONDS = 5
 
 
-def _unreachable() -> str:
+def _unreachable(entry: Entry) -> str:
+    if entry.feed.kind in PAGE_KINDS:
+        return _("Sikio found no YouTube video on this item's page. Try again later.")
     return _("This video's instance could not be reached. Try again later.")
 
 
@@ -116,9 +118,11 @@ class Dock:
 def stream(entry: Entry) -> Stream:
     """What a <video> plays; an empty stream for entries without one.
 
-    A PeerTube entry's stream comes from its instance's API on every call. Raises
-    DiscoveryError.
+    A PeerTube entry's stream comes from its instance's API on every call. An entry whose video
+    only its page names has the page read first. Raises DiscoveryError.
     """
+    with http.deadline(STREAM_SECONDS):
+        embeds.load(entry)
     if entry.feed.kind != FeedKind.PEERTUBE:
         return Stream(entry.media_url if entry.native_video else "")
     if not entry.embed_url:
@@ -141,7 +145,7 @@ def _dock(
         try:
             dock = Dock(state, paused, stream(state.entry) if found is None else found)
         except DiscoveryError:
-            notice = _unreachable()
+            notice = _unreachable(state.entry)
     context = {"dock": dock, "notice": notice, "stale": _interrupted()}
     return render(request, "_player.html", context)
 
@@ -153,11 +157,32 @@ def _start(
 
     A start ends any other player's session of the entry. Raises Entry.DoesNotExist.
     """
+    entry = playback.reachable_entry(user, entry_id)
     try:
-        found = stream(playback.reachable_entry(user, entry_id))
+        found = stream(entry)
     except DiscoveryError:
-        return _dock(request, notice=_unreachable())
+        return _dock(request, notice=_unreachable(entry))
     return _dock(request, playback.start(user, entry_id, position), found=found)
+
+
+def _following(user: User, entry_id: int) -> tuple[Entry | None, DiscoveryError | None]:
+    """The next queued entry, past those whose page names no video.
+
+    The error tells why the entry cannot play: its page was unreachable, or no later one is left.
+    """
+    following, entry, failed = playback.following(user, entry_id), None, None
+    with http.deadline(STREAM_SECONDS):
+        while following is not None:
+            entry = playback.reachable_entry(user, following)
+            try:
+                embeds.load(entry)
+                return entry, None
+            except DiscoveryError as error:
+                failed = error
+            if failed.reason != "not_found":
+                break
+            following = playback.following(user, following)
+    return entry, failed
 
 
 @require_GET
@@ -246,11 +271,13 @@ def next_entry(request: HttpRequest) -> HttpResponse:
         return _dock(request, notice=_interrupted())
     except Entry.DoesNotExist:
         return _dock(request)
-    following = playback.following(user, entry_id) if user.play_on else None
-    if following is None:
-        return _dock(request)
     try:
-        return _start(request, user, following)
+        following, failed = _following(user, entry_id) if user.play_on else (None, None)
+        if following is None:
+            return _dock(request)
+        if failed:
+            return _dock(request, notice=_unreachable(following))
+        return _start(request, user, following.pk)
     except Entry.DoesNotExist:
         return _dock(request)
 

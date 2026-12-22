@@ -574,7 +574,7 @@ Only ports 80 and 443 pass; TLS verifies the host name.
 `http.get()` follows up to four redirects and checks each one like the first URL.
 It accepts gzip and refuses other encodings; the cap of 8 MB by default counts decompressed bytes.
 `http.deadline(seconds)` bounds every fetch inside its block together; `http.in_context()` carries it into a pool's thread.
-`sikio.feeds.parser` reads podcast RSS, PeerTube RSS, MediathekViewWeb RSS and YouTube Atom; it refuses any document with `DOCTYPE` or `ENTITY`.
+`sikio.feeds.parser` reads podcast RSS, PeerTube RSS, MediathekViewWeb RSS, DjangoTV RSS and YouTube Atom; it refuses any document with `DOCTYPE` or `ENTITY`.
 It parses with expat without namespace processing, so elements keep prefixes such as `itunes:image`.
 Some feeds use a prefix without declaring it, which a namespace-aware parser refuses.
 A `<generator>` starting with PeerTube marks a PeerTube feed, which also declares the podcast namespace.
@@ -587,7 +587,15 @@ A copy without geo-blocking replaces a blocked one.
 An entry's id joins its page and title, since MediathekViewWeb's guid changes between fetches.
 `refresh.poll()` asks such a feed at `MEDIATHEK_URL` and parses the answer under the public address.
 `sikio.feeds.store.store()` upserts a parsed feed and its entries in one transaction.
-A poll replaces title, media, audio and embed URLs, video id and date (`store.REPLACED`).
+A feed at `https://djangotv.com/…/feed/` is a DjangoTV channel, marked by its address; `/feeds/` dates no item and is refused.
+Its items name a YouTube video's page, not the video; `models.PAGE_KINDS` lists such kinds.
+`store()` enqueues `read_embeds`, and `sikio.feeds.embeds` reads each page once for the video id and the length.
+A failed page waits an hour and one without a YouTube video 30 days; a start reads the page in any case.
+A DjangoTV feed holds 20 items, while an import can bring more.
+With a new item, `refresh.add_overflow()` reads the feeds of the items' years too, before every store.
+It adds items newer than the oldest stored one; a failed year's feed is asked again by the next poll.
+Playing on passes over an item whose page names no video.
+A poll replaces title, media, audio and embed URLs and date (`store.REPLACED`).
 An empty value leaves any other stored field as it is.
 It writes only entries whose values changed, and never clears the Shorts flag.
 With `backfill`, such as a longer page of a series, subscribers receive only entries newer than the newest stored.

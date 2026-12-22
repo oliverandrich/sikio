@@ -15,13 +15,14 @@ from datetime import UTC, datetime
 from html.parser import HTMLParser
 from operator import itemgetter
 from typing import Any, Literal
-from urllib.parse import parse_qs, parse_qsl, quote, urlencode, urlsplit
+from urllib.parse import SplitResult, parse_qs, parse_qsl, quote, urlencode, urlsplit
 
 from django.conf import settings
 from django.utils.translation import gettext as _
 
 from sikio.feeds import http, refresh
 from sikio.feeds.parser import (
+    DJANGOTV_HOSTS,
     YOUTUBE_CHANNEL,
     YOUTUBE_HOSTS,
     YOUTUBE_VIDEO,
@@ -54,7 +55,7 @@ YOUTUBE_LINK_HOSTS = (
 # without it.
 YOUTUBE_CONSENT = {"Cookie": "SOCS=CAI"}
 # Sites that index videos of YouTube channels. Any other page may embed a video beside its feed.
-VIDEO_INDEX_HOSTS = ("djangotv.com", "www.djangotv.com", "pyvideo.org", "www.pyvideo.org")
+VIDEO_INDEX_HOSTS = (*DJANGOTV_HOSTS, "pyvideo.org", "www.pyvideo.org")
 YOUTUBE_EMBED_HOSTS = (*YOUTUBE_HOSTS, "www.youtube-nocookie.com")
 # Embeds of a playlist and of a channel's live stream, which look like video ids.
 YOUTUBE_EMBED_NAMES = ("videoseries", "live_stream")
@@ -1199,8 +1200,9 @@ class _Page(HTMLParser):
         self.initial_data = ""
         # A watch page's publishing time, from its microdata.
         self.published = ""
-        # The first YouTube video in a frame or in the Open Graph data.
+        # The first YouTube video in a frame or in the Open Graph data, and its length as text.
         self.video_id = ""
+        self.duration = ""
         self._script: list[str] | None = None
 
     @classmethod
@@ -1218,7 +1220,7 @@ class _Page(HTMLParser):
             if values.get("type", "").lower() in FEED_TYPES:
                 self.feed_hrefs.append(href)
             self.channel_ids.append(_youtube_feed_channel(href))
-        elif tag == "a" and FEED_PATH.search(urlsplit(href).path):
+        elif tag == "a" and FEED_PATH.search(_split(href).path):
             self.feed_hrefs.append(href)
         elif tag == "link" and "image_src" in rel:
             self.image_srcs.append(href)
@@ -1226,7 +1228,7 @@ class _Page(HTMLParser):
             self.touch_icons.append((_icon_size(values), href))
         elif tag == "link" and "icon" in rel:
             # The picture view takes raster images, not SVG or ICO.
-            png = urlsplit(href).path.lower().endswith(".png")
+            png = _split(href).path.lower().endswith(".png")
             if png or values.get("type", "").lower() == "image/png":
                 self.png_icons.append((_icon_size(values), href))
         elif tag == "iframe":
@@ -1234,6 +1236,8 @@ class _Page(HTMLParser):
         elif tag == "meta":
             if values.get("property") == "og:video":
                 self._embed(values.get("content", ""))
+            if values.get("property") == "video:duration":
+                self.duration = values.get("content", "")
             # The Open Graph property is meant for `property`; some pages name it with `name`.
             if "og:image" in (values.get("property"), values.get("name")):
                 self.og_images.append(values.get("content", ""))
@@ -1301,13 +1305,37 @@ class _Page(HTMLParser):
         return data if isinstance(data, dict) else {}
 
 
-def _embedded_video(src: str) -> str:
-    """The video id of a YouTube embed URL, or ""."""
+@dataclass(frozen=True)
+class Embed:
+    """The YouTube video a page embeds, with its length in seconds if the page states one."""
+
+    video_id: str
+    duration: int | None
+
+
+def embedded(url: str) -> Embed:
+    """The YouTube video on a video's page, such as on DjangoTV.
+
+    Raises DiscoveryError "unavailable" when the page may answer later, else "not_found".
+    """
+    found, _base = _head_page(url)
+    if not found.video_id:
+        raise DiscoveryError("not_found")
+    return Embed(found.video_id, duration(found.duration))
+
+
+def _split(href: str) -> SplitResult:
+    """The parts of a link on a page; empty ones for a malformed link."""
     try:
-        parts = urlsplit(src)
+        return urlsplit(href)
     # An unclosed IPv6 bracket, for one.
     except ValueError:
-        return ""
+        return urlsplit("")
+
+
+def _embedded_video(src: str) -> str:
+    """The video id of a YouTube embed URL, or ""."""
+    parts = _split(src)
     match parts.path.split("/"):
         case ["", "embed", name] if parts.hostname in YOUTUBE_EMBED_HOSTS:
             if YOUTUBE_VIDEO.match(name) and name not in YOUTUBE_EMBED_NAMES:
@@ -1347,7 +1375,7 @@ def site_icon(url: str) -> str:
 
 
 def _head_page(url: str) -> tuple[_Page, str]:
-    """A page read for its pictures, and the URL that answered."""
+    """A page read for what its head names, and the URL that answered."""
     try:
         response = http.get(url, max_bytes=PAGE_BYTES, timeout=PAGE_TIMEOUT)
     except http.FetchError as error:
@@ -1359,7 +1387,7 @@ def _head_page(url: str) -> tuple[_Page, str]:
 
 def _youtube_feed_channel(href: str) -> str:
     """The channel id of a YouTube channel feed URL, or ""."""
-    parts = urlsplit(href)
+    parts = _split(href)
     if parts.hostname in YOUTUBE_HOSTS and parts.path == "/feeds/videos.xml":
         return parse_qs(parts.query).get("channel_id", [""])[0]
     return ""

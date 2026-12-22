@@ -13,6 +13,10 @@ Its own section becomes the version's release notes.
 
 ### Added
 
+- Sikio subscribes to DjangoTV's conferences, years, podcasts, meetups and tutorials.
+  Paste the address of the page; its videos play from YouTube.
+  Administrators switch DjangoTV off under **Platforms** in the admin.
+- The extension API names these sources with the new `kind` `djangotv`.
 - A link to a video's page on DjangoTV or PyVideo leads to its YouTube video and channel.
   `/add/` and the extension API's `lookup` offer both.
 
@@ -42,6 +46,7 @@ Its own section becomes the version's release notes.
 
 - django-ithibati 0.2.0 brings the migration `0004_invitation_withdrawn_at`.
   It adds an empty column.
+- The migration `0014_djangotv` adds the platform DjangoTV, which is switched on.
 
 ## [0.14.1] - 2026-12-19
 
