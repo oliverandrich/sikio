@@ -570,7 +570,7 @@ Every outgoing request goes through `sikio.feeds.http`, never through httpx2 dir
 Its `PublicBackend` resolves each host where it connects and refuses it unless every address is public.
 Only ports 80 and 443 pass; TLS verifies the host name.
 `http.get()` follows up to four redirects and checks each one like the first URL.
-It sends `Accept-Encoding: identity`, refuses compressed bodies and caps the body at 8 MB by default.
+It accepts gzip and refuses other encodings; the cap of 8 MB by default counts decompressed bytes.
 `http.deadline(seconds)` bounds every fetch inside its block together; `http.in_context()` carries it into a pool's thread.
 `sikio.feeds.parser` reads podcast RSS, PeerTube RSS, MediathekViewWeb RSS and YouTube Atom; it refuses any document with `DOCTYPE` or `ENTITY`.
 It parses with expat without namespace processing, so elements keep prefixes such as `itunes:image`.

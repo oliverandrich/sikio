@@ -123,6 +123,18 @@ class PollTest(TestCase):
         self.assertTrue(polled.not_modified)
         self.assertIsNone(polled.feed)
 
+    def test_an_etag_marked_as_compressed_is_sent_without_the_mark_too(self):
+        # Apache marks the ETag of a gzip answer and then compares it with the unmarked one.
+        cases = {'"v1-gzip"': '"v1-gzip", "v1"', 'W/"v1-gzip"': 'W/"v1-gzip", W/"v1"'}
+        for stored, sent in cases.items():
+
+            def handler(request, sent=sent):
+                self.assertEqual(request.headers["if-none-match"], sent)
+                return httpx2.Response(304)
+
+            with self.subTest(stored), feed_server(handler):
+                self.assertTrue(refresh.poll(URL, etag=stored).not_modified)
+
     def test_sends_no_empty_validators(self):
         sent = []
 

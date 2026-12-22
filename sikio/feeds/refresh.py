@@ -42,6 +42,9 @@ def poll(url: str, etag: str = "", last_modified: str = "") -> Polled:
     A MediathekViewWeb feed under the public address is asked at `MEDIATHEK_URL`. It is parsed
     under the public address, after any redirect too, so subscriptions keep naming it.
     """
+    if etag.endswith('-gzip"'):
+        # Apache marks the ETag of a compressed answer, but compares it with the unmarked one.
+        etag = f'{etag}, {etag.removesuffix('-gzip"')}"'
     headers = {"If-None-Match": etag, "If-Modified-Since": last_modified}
     mediathek = parser.mediathek_feed(url)
     asked = _mediathek_at(url) if mediathek else url
