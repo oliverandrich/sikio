@@ -729,7 +729,7 @@ wheels = [
 
 [[package]]
 name = "django-tailwind-cli"
-version = "4.10.1"
+version = "4.11.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "click" },
@@ -737,9 +737,9 @@ dependencies = [
     { name = "django-click" },
     { name = "semver" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/03/a5/7eb53c722dad09c135f24c93a74ee94aadcf0abb73778eb495e5337d5bf2/django_tailwind_cli-4.10.1.tar.gz", hash = "sha256:702a17263cc8eeffc88c7d65cb86e9f633c63ca4412a9d84ab89fd4f910dfd66", size = 186892, upload-time = "2026-12-02T21:15:03.799Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/e9/76/b6db81d3f13f73908ab5b7ae547d0fd8d9ba16617fa42061c3bdf9332683/django_tailwind_cli-4.11.0.tar.gz", hash = "sha256:ec2b3f3356fc48858ce53c35874924327350cc243c44af2dfd16f3fdc3f85b83", size = 196396, upload-time = "2026-12-18T15:40:38.03Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/1f/84/ed8c9c68db6cfc2b71b6d3c0a35a7eeac1d75b89227aa5aa10754e927181/django_tailwind_cli-4.10.1-py3-none-any.whl", hash = "sha256:f57818c656c641a25065081ba23c2dd252e9cd64bc315ce350e08acb54fb353a", size = 56734, upload-time = "2026-12-02T21:15:02.669Z" },
+    { url = "https://files.pythonhosted.org/packages/11/3d/3dc0df9dcc17d5d65e2f44c9150c04d616fb3e1b64eed8f2a8b7f4f7bcaf/django_tailwind_cli-4.11.0-py3-none-any.whl", hash = "sha256:1d5281cf3340e61045eaa93e9b7a5bfeb8e864110549a32edd4c81b4aa04816a", size = 58663, upload-time = "2026-12-18T15:40:36.617Z" },
 ]
 
 [[package]]
@@ -1663,7 +1663,7 @@ requires-dist = [
     { name = "django-periodic-tasks", specifier = ">=0.3.0" },
     { name = "django-pg-sse", specifier = ">=0.9.0" },
     { name = "django-structlog", specifier = ">=11.0.0" },
-    { name = "django-tailwind-cli", specifier = ">=4.10.1" },
+    { name = "django-tailwind-cli", specifier = ">=4.11.0" },
     { name = "django-tasks-db", specifier = ">=0.13.0" },
     { name = "environs", extras = ["django"], specifier = ">=15.3.0" },
     { name = "granian", extras = ["pname"], specifier = ">=2.8.10" },
