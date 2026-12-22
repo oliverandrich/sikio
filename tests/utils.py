@@ -31,11 +31,10 @@ def feed_server(handler):
     from sikio.feeds import http
 
     def streamed(request):
-        # A Response built from `content` counts as read, so iter_raw() would refuse it.
+        # A Response built from `content` counts as read, so iter_raw() would refuse it. Its
+        # stream holds the bytes as sent; `content` would be decompressed.
         answer = handler(request)
-        return httpx2.Response(
-            answer.status_code, headers=answer.headers, stream=httpx2.ByteStream(answer.content)
-        )
+        return httpx2.Response(answer.status_code, headers=answer.headers, stream=answer.stream)
 
     client = httpx2.Client(transport=httpx2.MockTransport(streamed))
     return mock.patch.object(http, "client", lambda: client)

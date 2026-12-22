@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Resolves a pasted link or a search term into feeds to subscribe to.
 
-A link may name a feed, a podcast's website, a YouTube channel, handle or video, or a show in
-Apple Podcasts. No personal API key is required.
+A link may name a feed, a podcast's website, a YouTube channel, handle or video, a video's page
+on DjangoTV or PyVideo, or a show in Apple Podcasts. No personal API key is required.
 """
 
 import json
@@ -53,6 +53,11 @@ YOUTUBE_LINK_HOSTS = (
 # The consent choice "reject all". In the EU, YouTube answers every page with a consent page
 # without it.
 YOUTUBE_CONSENT = {"Cookie": "SOCS=CAI"}
+# Sites that index videos of YouTube channels. Any other page may embed a video beside its feed.
+VIDEO_INDEX_HOSTS = ("djangotv.com", "www.djangotv.com", "pyvideo.org", "www.pyvideo.org")
+YOUTUBE_EMBED_HOSTS = (*YOUTUBE_HOSTS, "www.youtube-nocookie.com")
+# Embeds of a playlist and of a channel's live stream, which look like video ids.
+YOUTUBE_EMBED_NAMES = ("videoseries", "live_stream")
 APPLE_HOSTS = ("podcasts.apple.com", "itunes.apple.com")
 APPLE_ORIGIN = "https://itunes.apple.com"
 # A link has a scheme, or is one word with a dot and two or more letters, like a host.
@@ -111,6 +116,8 @@ class Found:
     backfill: bool = False
     # Built from a search's data without a fetch; a stored feed keeps its state.
     preview: bool = False
+    # The YouTube video the link's page embeds; see _webpage().
+    video_id: str = ""
 
 
 @dataclass(frozen=True)
@@ -224,6 +231,8 @@ def item_in(url: str, found: list[Found]) -> Item:
     A link to a channel, a show or another page raises "not_an_item". A video missing from its
     channel's feed, which lists only the newest, is built from what YouTube states about it.
     """
+    if found and (embedded := found[0].video_id):
+        return _video_item(found[0], embedded, short=False)
     parts = urlsplit(http.normalize(url))
     path = [part for part in parts.path.split("/") if part]
     if parts.hostname in YOUTUBE_LINK_HOSTS:
@@ -405,7 +414,10 @@ def _external_ids(feed: ParsedFeed) -> set[str]:
 
 
 def _webpage(url: str) -> list[Found]:
-    """A feed the URL answers with, else the feeds its page links."""
+    """A feed the URL answers with, else the feeds its page links.
+
+    A video's page on one of VIDEO_INDEX_HOSTS leads to the channel of its YouTube video.
+    """
     try:
         response = http.get(url)
     except http.FetchError as error:
@@ -415,6 +427,11 @@ def _webpage(url: str) -> list[Found]:
         return [_settled(polled, url)]
     if response.status != 200:
         raise DiscoveryError(polled.error)
+    if urlsplit(response.url).hostname in VIDEO_INDEX_HOSTS:
+        page = _Page.read(response.body)
+        if page.video_id:
+            return [replace(_video_channel(page.video_id), video_id=page.video_id)]
+        return _linked_feeds(page, response.url)
     # Before link discovery: a PeerTube video page links its comment feed.
     if (feed_url := _peertube_feed(response.url)) is not None:
         # A channel's or an account's page leads to its feed for good, so it becomes an alias.
@@ -1182,6 +1199,8 @@ class _Page(HTMLParser):
         self.initial_data = ""
         # A watch page's publishing time, from its microdata.
         self.published = ""
+        # The first YouTube video in a frame or in the Open Graph data.
+        self.video_id = ""
         self._script: list[str] | None = None
 
     @classmethod
@@ -1210,7 +1229,11 @@ class _Page(HTMLParser):
             png = urlsplit(href).path.lower().endswith(".png")
             if png or values.get("type", "").lower() == "image/png":
                 self.png_icons.append((_icon_size(values), href))
+        elif tag == "iframe":
+            self._embed(values.get("src", ""))
         elif tag == "meta":
+            if values.get("property") == "og:video":
+                self._embed(values.get("content", ""))
             # The Open Graph property is meant for `property`; some pages name it with `name`.
             if "og:image" in (values.get("property"), values.get("name")):
                 self.og_images.append(values.get("content", ""))
@@ -1221,6 +1244,10 @@ class _Page(HTMLParser):
         elif tag == "script" and not self.initial_data:
             # Only YouTube's `ytInitialData` script is read; after it, scripts are skipped.
             self._script = []
+
+    def _embed(self, src: str) -> None:
+        if not self.video_id:
+            self.video_id = _embedded_video(src)
 
     def handle_data(self, data: str) -> None:
         if self._script is not None:
@@ -1272,6 +1299,20 @@ class _Page(HTMLParser):
         except ValueError:
             return {}
         return data if isinstance(data, dict) else {}
+
+
+def _embedded_video(src: str) -> str:
+    """The video id of a YouTube embed URL, or ""."""
+    try:
+        parts = urlsplit(src)
+    # An unclosed IPv6 bracket, for one.
+    except ValueError:
+        return ""
+    match parts.path.split("/"):
+        case ["", "embed", name] if parts.hostname in YOUTUBE_EMBED_HOSTS:
+            if YOUTUBE_VIDEO.match(name) and name not in YOUTUBE_EMBED_NAMES:
+                return name
+    return ""
 
 
 def _icon_size(values: dict[str, str]) -> int:

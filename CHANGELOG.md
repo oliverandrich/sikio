@@ -11,6 +11,11 @@ Its own section becomes the version's release notes.
 
 ## [Unreleased]
 
+### Added
+
+- A link to a video's page on DjangoTV or PyVideo leads to its YouTube video and channel.
+  `/add/` and the extension API's `lookup` offer both.
+
 ### Changed
 
 - Sikio requires django-pg-sse 0.9.0.
@@ -24,6 +29,8 @@ Its own section becomes the version's release notes.
 ### Fixed
 
 - The notice about `SITE_URL` goes away once a slow YouTube embed connects.
+- Feeds and pages are fetched with gzip, so YouTube links work on a slow line as well.
+  The size limits count the decompressed bytes.
 - An event sent while a page loads, before its stream connects, now reaches the page.
 - A page whose stream failed to connect, such as during an update, now connects once the server is back.
 - The sign-in button is dimmed until a press works.
