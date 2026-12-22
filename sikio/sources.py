@@ -24,7 +24,6 @@ from django.utils.functional import Promise
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext, pgettext_lazy
 from django.views.decorators.http import require_http_methods
-from django_htmx.http import HttpResponseLocation
 
 from sikio import library, paths, pictures
 from sikio.feeds import discovery
@@ -32,7 +31,7 @@ from sikio.forms import SubscribeForm
 from sikio.feeds.search_rank import score
 from sikio.library import Filters
 from sikio.models import PLATFORM_OFF, FeedAlias, FeedKind, Platforms, Subscription, User
-from sikio.views import HtmxHttpRequest
+from sikio.views import HtmxHttpRequest, load_page
 
 SALT = "sikio.sources"
 # A preview older than this asks for a new lookup.
@@ -386,7 +385,7 @@ def _subscribe(request: HtmxHttpRequest, user: User) -> HttpResponse:
         )
     except library.PlatformOffError:
         return _notice(request, str(PLATFORM_OFF))
-    return HttpResponseLocation(paths.source_path(subscription.feed.pk, str(subscription)))
+    return load_page(request, paths.source_path(subscription.feed.pk, str(subscription)))
 
 
 def _save(request: HtmxHttpRequest, user: User) -> HttpResponse:

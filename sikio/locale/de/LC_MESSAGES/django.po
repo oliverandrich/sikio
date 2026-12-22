@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-14 11:35+0000\n"
+"POT-Creation-Date: 2026-12-22 14:25+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -66,43 +66,47 @@ msgstr "Auf PeerTube öffnen"
 msgid "Open in the Mediathek"
 msgstr "In der TV-Mediathek öffnen"
 
-#: detail.py:60
+#: detail.py:23
+msgid "Open on DjangoTV"
+msgstr "Auf DjangoTV öffnen"
+
+#: detail.py:61
 msgid "Play again"
 msgstr "Erneut abspielen"
 
-#: detail.py:61
+#: detail.py:62
 msgid "Resume"
 msgstr "Fortsetzen"
 
-#: detail.py:61
+#: detail.py:62
 msgid "Play"
 msgstr "Abspielen"
 
-#: detail.py:75
+#: detail.py:76
 msgid "Queue again"
 msgstr "Nochmal in die Queue"
 
-#: detail.py:75
+#: detail.py:76
 msgid "Add to queue"
 msgstr "In die Queue"
 
-#: detail.py:83
+#: detail.py:84
 msgid "Mark as watched"
 msgstr "Als gesehen markieren"
 
-#: detail.py:83
+#: detail.py:84
 msgid "Mark as listened"
 msgstr "Als gehört markieren"
 
-#: detail.py:89
+#: detail.py:90
 msgid "Back to the inbox"
 msgstr "Zurück in die Inbox"
 
-#: detail.py:90
+#: detail.py:91
 msgid "Mark as unwatched"
 msgstr "Als ungesehen markieren"
 
-#: detail.py:90
+#: detail.py:91
 msgid "Mark as unlistened"
 msgstr "Als ungehört markieren"
 
@@ -129,7 +133,7 @@ msgstr "Abo bearbeiten"
 msgid "Unsubscribe"
 msgstr "Abo entfernen"
 
-#: feeds/discovery.py:347
+#: feeds/discovery.py:356
 msgid ""
 "Please use a public http or https URL. Local and private addresses cannot be "
 "imported."
@@ -137,7 +141,7 @@ msgstr ""
 "Verwende eine öffentliche http- oder https-URL. Lokale und private Adressen "
 "können nicht importiert werden."
 
-#: feeds/discovery.py:352
+#: feeds/discovery.py:361
 msgid ""
 "No podcast, YouTube, PeerTube or Mediathek feed found. Try the show's RSS "
 "URL or the channel's URL."
@@ -145,7 +149,7 @@ msgstr ""
 "Kein Podcast-, YouTube-, PeerTube- oder Mediathek-Feed gefunden. Versuche "
 "die RSS-URL der Sendung oder die URL des Kanals."
 
-#: feeds/discovery.py:357
+#: feeds/discovery.py:366
 msgid ""
 "YouTube did not reveal this channel. Try its channel URL; private or "
 "unavailable videos cannot be resolved."
@@ -153,135 +157,135 @@ msgstr ""
 "YouTube hat diesen Kanal nicht preisgegeben. Versuche die Kanal-URL; private "
 "oder nicht verfügbare Videos lassen sich nicht auflösen."
 
-#: feeds/discovery.py:361
+#: feeds/discovery.py:370
 msgid ""
 "This source is not a supported podcast, YouTube, PeerTube or Mediathek feed."
 msgstr ""
 "Diese Quelle ist kein unterstützter Podcast-, YouTube-, PeerTube- oder "
 "Mediathek-Feed."
 
-#: feeds/discovery.py:363
+#: feeds/discovery.py:372
 msgid "This page or feed is too large to import. Try a direct feed URL."
 msgstr ""
 "Diese Seite oder dieser Feed ist zu groß für den Import. Versuche eine "
 "direkte Feed-URL."
 
-#: feeds/discovery.py:365
+#: feeds/discovery.py:374
 msgid "Could not read this source. Please check the link or try again later."
 msgstr ""
 "Diese Quelle konnte nicht gelesen werden. Prüfe den Link oder versuche es "
 "später erneut."
 
-#: feeds/refresh.py:181
+#: feeds/refresh.py:212
 msgid "The address no longer serves a feed Sikio can read."
 msgstr "Unter der Adresse liegt kein Feed mehr, den Sikio lesen kann."
 
-#: feeds/refresh.py:183
+#: feeds/refresh.py:214
 msgid "The address no longer exists on its server."
 msgstr "Die Adresse gibt es auf ihrem Server nicht mehr."
 
-#: feeds/refresh.py:185
+#: feeds/refresh.py:216
 msgid "The feed is larger than Sikio reads."
 msgstr "Der Feed ist größer, als Sikio liest."
 
-#: feeds/refresh.py:187
+#: feeds/refresh.py:218
 msgid "The address redirects too often."
 msgstr "Die Adresse leitet zu oft weiter."
 
-#: feeds/refresh.py:189
+#: feeds/refresh.py:220
 msgid "The address leads somewhere Sikio does not fetch from."
 msgstr "Die Adresse führt an einen Ort, von dem Sikio nichts abruft."
 
-#: feeds/refresh.py:191
+#: feeds/refresh.py:222
 msgid "The server could not be reached. Sikio will try again."
 msgstr "Der Server war nicht erreichbar. Sikio versucht es erneut."
 
-#: forms.py:41
+#: forms.py:42
 msgid "Include items in progress"
 msgstr "Angefangene Einträge einschließen"
 
-#: forms.py:47
+#: forms.py:48
 msgid "Also archive the item in the player"
 msgstr "Auch den Eintrag im Player archivieren"
 
-#: forms.py:58
+#: forms.py:59
 msgid "A tag needs a name."
 msgstr "Ein Tag braucht einen Namen."
 
-#: forms.py:63 forms.py:104 templates/ithibati/passkeys.html:19
+#: forms.py:64 forms.py:105 templates/ithibati/passkeys.html:19
 msgid "Name"
 msgstr "Name"
 
-#: forms.py:73
+#: forms.py:74
 msgid "Another tag is called that already."
 msgstr "Ein anderer Tag heißt schon so."
 
-#: forms.py:79
+#: forms.py:80
 msgid "The inbox"
 msgstr "in der Inbox"
 
-#: forms.py:80
+#: forms.py:81
 msgid "The end of the queue"
 msgstr "am Ende der Queue"
 
-#: forms.py:81
+#: forms.py:82
 msgid "The archive, unheard"
 msgstr "ungehört im Archiv"
 
-#: forms.py:92 templates/_sidebar.html:26
+#: forms.py:93 templates/_sidebar.html:26
 msgid "Tags"
 msgstr "Tags"
 
-#: forms.py:96
+#: forms.py:97
 msgid "New tags"
 msgstr "Neue Tags"
 
-#: forms.py:97
+#: forms.py:98
 msgid "Separate several tags with commas."
 msgstr "Trenne mehrere Tags durch Kommas."
 
-#: forms.py:104 forms.py:263
+#: forms.py:105 forms.py:265
 msgid "New items go to"
 msgstr "Neue Einträge landen"
 
-#: forms.py:104
+#: forms.py:105
 msgid "Show Shorts"
 msgstr "Shorts anzeigen"
 
-#: forms.py:129
+#: forms.py:130
 #, python-format
 msgid "A tag name has at most %(limit)d characters."
 msgstr "Ein Tag-Name hat höchstens %(limit)d Zeichen."
 
-#: forms.py:171
+#: forms.py:173
 msgid "The sample lies outside the bounds."
 msgstr "Die Position liegt außerhalb der Grenzen."
 
-#: forms.py:196
+#: forms.py:198
 msgid "Start page"
 msgstr "Startseite"
 
-#: forms.py:199
+#: forms.py:201
 msgid "Language"
 msgstr "Sprache"
 
-#: forms.py:200
+#: forms.py:202
 msgid "The browser's language"
 msgstr "Sprache des Browsers"
 
-#: forms.py:205
+#: forms.py:207
 msgid "Play on with the queue"
 msgstr "Mit der Queue weiterspielen"
 
-#: forms.py:224 models.py:40 models.py:56 sidebar.py:15
+#: forms.py:226 models.py:43 models.py:59 sidebar.py:15
 msgid "Queue"
 msgstr "Queue"
 
-#: forms.py:225 models.py:39 models.py:57 sidebar.py:14
+#: forms.py:227 models.py:42 models.py:60 sidebar.py:14
 msgid "Inbox"
 msgstr "Inbox"
 
-#: forms.py:257
+#: forms.py:259
 msgid "Items so far"
 msgstr "Bisherige Einträge"
 
@@ -328,113 +332,113 @@ msgstr "Keine"
 msgid "Podcast"
 msgstr "Podcast"
 
-#: models.py:26 models.py:460
+#: models.py:26 models.py:478
 msgid "Mediathek"
 msgstr "TV-Mediathek"
 
-#: models.py:35
+#: models.py:38
 msgid "Text"
 msgstr "Text"
 
-#: models.py:41
+#: models.py:44
 msgid "Skip"
 msgstr "Überspringen"
 
-#: models.py:45 sidebar.py:20
+#: models.py:48 sidebar.py:20
 msgid "New"
 msgstr "Neu"
 
-#: models.py:46
+#: models.py:49
 msgid "In progress"
 msgstr "Angefangen"
 
-#: models.py:47
+#: models.py:50
 msgid "Heard"
 msgstr "Gehört"
 
-#: models.py:48
+#: models.py:51
 msgid "Archived"
 msgstr "Archiviert"
 
-#: models.py:61 sidebar.py:20
+#: models.py:64 sidebar.py:20
 msgid "All"
 msgstr "Alle"
 
-#: models.py:62
+#: models.py:65
 msgid "With new items"
 msgstr "Mit neuen Einträgen"
 
-#: models.py:66
+#: models.py:69
 msgid "By name"
 msgstr "Nach Name"
 
-#: models.py:67
+#: models.py:70
 msgid "By date added"
 msgstr "Nach Datum hinzugefügt"
 
-#: models.py:80
+#: models.py:91
 msgid "username"
 msgstr "Benutzername"
 
-#: models.py:86 models.py:94
+#: models.py:97 models.py:105
 msgid "This account exists already."
 msgstr "Dieses Konto gibt es schon."
 
-#: models.py:89
+#: models.py:100
 msgid "email address"
 msgstr "E-Mail-Adresse"
 
-#: models.py:98
+#: models.py:109
 msgid "Plays the next queued item when one ends."
 msgstr "Spielt nach dem Ende eines Eintrags den nächsten aus der Queue."
 
-#: models.py:166
+#: models.py:178
 msgid "This field is required."
 msgstr "Dieses Feld ist zwingend erforderlich."
 
-#: models.py:174
+#: models.py:186
 msgid "The last administrator keeps the role."
 msgstr "Der letzte Administrator behält die Rolle."
 
-#: models.py:244
+#: models.py:257
 msgid "In seconds."
 msgstr "In Sekunden."
 
-#: models.py:262
+#: models.py:275
 msgid "A YouTube Short."
 msgstr "Ein YouTube-Short."
 
-#: models.py:376
+#: models.py:392
 msgid "Shows YouTube Shorts."
 msgstr "Zeigt YouTube-Shorts."
 
-#: models.py:448
+#: models.py:466
 msgid "This platform is switched off on this instance. Ask an administrator."
 msgstr ""
 "Diese Plattform ist auf dieser Instanz abgeschaltet. Frag einen "
 "Administrator."
 
-#: models.py:457
+#: models.py:475
 msgid "podcasts"
 msgstr "Podcasts"
 
-#: models.py:463
+#: models.py:482
 msgid "platforms"
 msgstr "Plattformen"
 
-#: models.py:467
+#: models.py:486
 msgid "Platforms"
 msgstr "Plattformen"
 
-#: opml.py:169
+#: opml.py:170
 msgid "Imported"
 msgstr "Importiert"
 
-#: opml.py:171
+#: opml.py:172
 msgid "Already subscribed, unchanged"
 msgstr "Bereits abonniert, unverändert"
 
-#: opml.py:181
+#: opml.py:182
 #, python-format
 msgid ""
 "%(imported)d imported · %(existing)d already subscribed · %(failed)d failed"
@@ -446,12 +450,18 @@ msgstr ""
 msgid "This item is no longer in your library."
 msgstr "Dieser Eintrag ist nicht mehr in deiner Bibliothek."
 
-#: player.py:42
+#: player.py:43
+msgid "Sikio found no YouTube video on this item's page. Try again later."
+msgstr ""
+"Sikio fand auf der Seite dieses Eintrags kein YouTube-Video. Versuche es "
+"später erneut."
+
+#: player.py:44
 msgid "This video's instance could not be reached. Try again later."
 msgstr ""
 "Die Instanz dieses Videos war nicht erreichbar. Versuche es später erneut."
 
-#: player.py:46
+#: player.py:48
 msgid ""
 "Your progress changed in another player. Open the item to continue here."
 msgstr ""
@@ -508,11 +518,11 @@ msgstr "Noch keine Einträge."
 msgid "New items arrive as your sources publish them."
 msgstr "Neue Einträge kommen, sobald deine Quellen sie veröffentlichen."
 
-#: settings.py:276
+#: settings.py:286
 msgid "English"
 msgstr "Englisch"
 
-#: settings.py:277
+#: settings.py:287
 msgid "German"
 msgstr "Deutsch"
 
@@ -1315,15 +1325,15 @@ msgstr "Dieser Passkey gehört nicht zu deinem Konto."
 msgid "Confirming did not work. Please try again."
 msgstr "Die Bestätigung hat nicht geklappt. Bitte versuche es erneut."
 
-#: templates/ithibati/confirm.html:25
+#: templates/ithibati/confirm.html:27
 msgid "Confirm with a passkey"
 msgstr "Mit einem Passkey bestätigen"
 
-#: templates/ithibati/confirm.html:32
+#: templates/ithibati/confirm.html:34
 msgid "Or use a recovery code"
 msgstr "Oder verwende einen Wiederherstellungscode"
 
-#: templates/ithibati/confirm.html:41
+#: templates/ithibati/confirm.html:43
 msgid "Confirm"
 msgstr "Bestätigen"
 
@@ -1406,11 +1416,11 @@ msgstr "Speichere deine Wiederherstellungscodes"
 msgid "Signing in did not work. Please try again."
 msgstr "Die Anmeldung hat nicht geklappt. Bitte versuche es erneut."
 
-#: templates/ithibati/login.html:28
+#: templates/ithibati/login.html:30
 msgid "Sign in with a passkey"
 msgstr "Mit einem Passkey anmelden"
 
-#: templates/ithibati/login.html:32 templates/ithibati/recover.html:4
+#: templates/ithibati/login.html:34 templates/ithibati/recover.html:4
 #: templates/ithibati/recover.html:18
 msgid "Sign in with a recovery code"
 msgstr "Mit Wiederherstellungscode anmelden"

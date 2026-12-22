@@ -49,9 +49,11 @@ class SettingsBrowserTest(LibraryBrowserTestCase):
 
     def test_a_new_language_shows_the_page_in_it(self):
         self.page.goto(self.url("/account/settings/"))
+        self.page.locator("#player-dock").evaluate("e => (e.dataset.probe = 'kept')")
         self.page.select_option("#settings-locale", "de")
         expect(self.page.locator("h1")).to_have_text("Einstellungen")
         expect(self.page.locator("#settings-locale")).to_have_value("de")
+        expect(self.page.locator("#player-dock[data-probe=kept]")).to_be_attached()
 
     def test_account_pages_sit_beside_the_sidebar(self):
         self.page.goto(self.url(reverse("ithibati:passkeys")))

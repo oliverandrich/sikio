@@ -19,7 +19,7 @@ from typing import Any
 from django.db.models import Exists, OuterRef, Q
 
 from sikio import library, playback
-from sikio.feeds import discovery, parser
+from sikio.feeds import discovery, parser, refresh
 from sikio.library import Existing, Source
 from sikio.models import (
     concrete_field,
@@ -401,8 +401,10 @@ def _stored[T: (discovery.Found, discovery.Item)](
     for url, got in library.fetched(urls, get=get):
         if isinstance(got, discovery.DiscoveryError):
             continue
+        found = got if isinstance(got, discovery.Found) else got.found
+        refresh.add_overflow(found.feed)
         try:
-            feed = library.store_found(got if isinstance(got, discovery.Found) else got.found)
+            feed = library.store_found(found)
         except library.PlatformOffError:
             continue
         yield url, got, feed

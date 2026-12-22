@@ -75,12 +75,13 @@ DJANGOTV_VIDEO = "https://djangotv.com/videos/djangocon-us/2026/a-good-talk/"
 PYVIDEO_VIDEO = "https://pyvideo.org/north-bay-python-2026/a-good-talk.html"
 
 
-def djangotv_page(video_id: str) -> str:
+def djangotv_page(video_id: str, duration: str = "") -> str:
     """A DjangoTV video page: its head names the embed, and it links no feed."""
     embed = f"https://www.youtube.com/embed/{video_id}"
     return page(
         f'<meta property="og:video" content="{embed}">'
         f'<meta property="og:video:url" content="{embed}">'
+        f'<meta property="video:duration" content="{duration}">'
         '<link rel="alternate" type="text/markdown" href="transcript.md">',
         f'<lite-youtube videoid="{video_id}"></lite-youtube>',
     )

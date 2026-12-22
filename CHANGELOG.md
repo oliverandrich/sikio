@@ -13,6 +13,10 @@ Its own section becomes the version's release notes.
 
 ### Added
 
+- Sikio subscribes to DjangoTV's conferences, years, podcasts, meetups and tutorials.
+  Paste the address of the page; its videos play from YouTube.
+  Administrators switch DjangoTV off under **Platforms** in the admin.
+- The extension API names these sources with the new `kind` `djangotv`.
 - A link to a video's page on DjangoTV or PyVideo leads to its YouTube video and channel.
   `/add/` and the extension API's `lookup` offer both.
 
@@ -28,6 +32,8 @@ Its own section becomes the version's release notes.
 
 ### Fixed
 
+- Subscribing on `/add/` and changing the language keep the player and the live updates.
+  Both replaced the whole page before, so playback stopped.
 - The notice about `SITE_URL` goes away once a slow YouTube embed connects.
 - Feeds and pages are fetched with gzip, so YouTube links work on a slow line as well.
   The size limits count the decompressed bytes.
@@ -40,6 +46,7 @@ Its own section becomes the version's release notes.
 
 - django-ithibati 0.2.0 brings the migration `0004_invitation_withdrawn_at`.
   It adds an empty column.
+- The migration `0014_djangotv` adds the platform DjangoTV, which is switched on.
 
 ## [0.14.1] - 2026-12-19
 

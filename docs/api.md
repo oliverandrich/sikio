@@ -56,7 +56,7 @@ To check the sources of a page, use [`match`](#post-apiv1subscriptionsmatch) ins
   "page_url": "...", "channel_id": "UC..."}]}
 ```
 
-`kind` is `podcast`, `youtube`, `peertube` or `mediathek`.
+`kind` is `podcast`, `youtube`, `peertube`, `mediathek` or `djangotv`.
 `channel_id` is set for a YouTube channel's feed only.
 `aliases` lists other URLs the feed was fetched at.
 A new feed is stored at the URL its `atom:link rel="self"` names, while a page may link another one.

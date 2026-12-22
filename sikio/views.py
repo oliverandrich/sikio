@@ -171,7 +171,7 @@ def library(
             return HttpResponseBadRequest()
         bound = _bind(request, shown, user, place, request.POST)
         if (target := shown.run(user, filters, place, bound)) is not None:
-            return _load_page(request, target)
+            return load_page(request, target)
         # The form is invalid; the dialog shows again with its errors.
         code = 422
     elif name := request.GET.get("dialog"):
@@ -273,11 +273,12 @@ def _month(value: str) -> date | None:
     return library_queries.parse_day(f"{value}-01") if len(value) == 7 else None
 
 
-def _load_page(request: HtmxHttpRequest, path: str) -> HttpResponse:
-    """Loads the page at `path` after a dialog; without htmx, a redirect to it."""
+def load_page(request: HtmxHttpRequest, path: str) -> HttpResponse:
+    """Loads the page at `path` after a form; without htmx, a redirect to it."""
     if not request.htmx:
         return HttpResponseRedirect(path, status=303)
-    # The boosted swap keeps the player beside #page-content playing.
+    # The boosted swap keeps the player and #live beside #page-content. Without a target, htmx
+    # would replace the body.
     return HttpResponseLocation(
         path, target="#page-content", select="#page-content", swap="outerHTML"
     )

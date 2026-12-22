@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Parses podcast RSS, PeerTube RSS, MediathekViewWeb RSS and YouTube Atom.
+"""Parses podcast RSS, PeerTube RSS, MediathekViewWeb RSS, DjangoTV RSS and YouTube Atom.
 
 Feed documents are untrusted, so a document with a DTD or entity declaration is refused.
 Expat reads the document without namespace processing: elements keep their prefix, such as
@@ -50,6 +50,8 @@ MEDIATHEK_VARIANT = re.compile(
 )
 # The ARD marks blocked files with /geo/, ZDF and 3sat with /de/, ORF with cms-austria.
 GEO_BLOCKED = re.compile(r"/geo/|/de/|cms-austria")
+DJANGOTV_HOSTS = ("djangotv.com", "www.djangotv.com")
+DJANGOTV_TITLE = re.compile(r"\A(?:Latest )?videos from ", re.IGNORECASE)
 
 
 class InvalidFeedError(Exception):
@@ -147,6 +149,8 @@ def _rss(root: Element, url: str) -> ParsedFeed:
     items = _children(channel, "item")
     if mediathek_feed(url):
         return _mediathek(channel, items, url)
+    if _djangotv_feed(url):
+        return _djangotv(channel, items, url)
     kind = _rss_kind(root, channel, items)
     read = _peertube_entry if kind == FeedKind.PEERTUBE else _podcast_entry
     return ParsedFeed(
@@ -290,6 +294,44 @@ def one_per_programme[T: Copy](entries: Iterable[T]) -> list[T]:
         ):
             kept[entry.external_id] = entry
     return list(kept.values())
+
+
+def _djangotv_feed(url: str) -> bool:
+    """A feed of one conference, year, podcast or other channel on DjangoTV.
+
+    Its items look like a blog's, so the address marks it. The site's own feed at `/feeds/`
+    dates no item, so it does not count.
+    """
+    parts = urlsplit(url)
+    return parts.hostname in DJANGOTV_HOSTS and parts.path.endswith("/feed/")
+
+
+def _djangotv(channel: Element, items: list[Element], url: str) -> ParsedFeed:
+    return ParsedFeed(
+        url=url,
+        title=DJANGOTV_TITLE.sub("", _value(channel, "title")),
+        kind=FeedKind.DJANGOTV,
+        page_url=_page(channel, url),
+        ttl=_ttl(channel),
+        entries=_first_entries(items, lambda item: _djangotv_entry(item, url)),
+    )
+
+
+def _djangotv_entry(item: Element, feed_url: str) -> ParsedEntry | None:
+    """An entry without its video, which only its page names; see sikio.feeds.embeds."""
+    title, page = _value(item, "title"), _page(item, feed_url)
+    if not title or urlsplit(page).hostname not in DJANGOTV_HOSTS:
+        return None
+    notes, kind = _notes(item, [("description", DescriptionFormat.TEXT)])
+    return ParsedEntry(
+        external_id=external_id(_text(_child(item, "guid")).strip() or page),
+        title=title,
+        page_url=page,
+        published_at=parse_date(_value(item, "pubDate")),
+        description=notes,
+        description_format=kind,
+        excerpt=excerpt(notes, kind),
+    )
 
 
 def _youtube(root: Element, url: str) -> ParsedFeed:

@@ -2,23 +2,32 @@
 """Fetches a stored feed again with a conditional GET and stores the result."""
 
 import re
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 from email.utils import parsedate_to_datetime
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit
 
 import structlog
 from django.conf import settings
+from django.core.cache import cache
+from django.db.models import Min
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
 from sikio.feeds import http, hub, parser, store
 from sikio.feeds.parser import ParsedFeed
-from sikio.models import Feed, FeedKind
+from sikio.models import BlockedEntry, Entry, Feed, FeedKind
 
 logger = structlog.get_logger(__name__)
 
 MAX_AGE = re.compile(r"(?:^|[,\s])max-age=(\d+)", re.IGNORECASE)
+# Years whose DjangoTV feeds one poll reads at most.
+MAX_YEARS = 3
+# Seconds those requests take at most, together; a subscription waits for them.
+OVERFLOW_SECONDS = 10
+# Seconds the polls of a feed keep asking a year's feed that failed.
+UNREAD_FOR = 7 * 24 * 3600
 SHORTS_PLAYLIST = "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH"
 
 
@@ -110,6 +119,7 @@ def _refresh(feed: Feed) -> Polled:
     if polled.feed:
         # A redirect leaves the feed at the URL it was subscribed under.
         polled.feed.url = feed.url
+        add_overflow(polled.feed)
         store.store(
             polled.feed, wait=polled.wait, etag=polled.etag, last_modified=polled.last_modified
         )
@@ -133,6 +143,51 @@ def _refresh(feed: Feed) -> Polled:
         last_checked_at=now, last_error=last_error, next_check_at=next_check
     )
     return polled
+
+
+def add_overflow(parsed: ParsedFeed) -> None:
+    """Adds the items an import of a conference pushed out of a known DjangoTV feed.
+
+    The feed holds the newest 20, while an import can bring more. When it lists a new item, the
+    feeds of the items' years, which hold more, name the others. Call it before every store().
+    """
+    if parsed.kind != FeedKind.DJANGOTV:
+        return
+    known = Entry.objects.filter(feed__url=parsed.url)
+    # The first store took every item since the oldest one, so a later one is new. Older ones
+    # were left out then and stay out.
+    oldest = known.aggregate(oldest=Min("published_at"))["oldest"]
+    if oldest is None:
+        return
+    names = {entry.external_id for entry in parsed.entries}
+    # A removed item stays in the feed and is not new.
+    blocked = BlockedEntry.objects.filter(feed__url=parsed.url)
+    settled = {
+        name
+        for items in (known, blocked)
+        for name in items.filter(external_id__in=names).values_list("external_id", flat=True)
+    }
+    unread = f"overflow-unread:{parsed.url}"
+    if settled == names and not cache.get(unread):
+        return
+    # A video's page is /videos/<channel>/<year>/<title>/, its year's feed beside it.
+    years = dict.fromkeys(urljoin(entry.page_url, "../feed/") for entry in parsed.entries)
+    years.pop(parsed.url, None)
+    with http.deadline(OVERFLOW_SECONDS), ThreadPoolExecutor(max_workers=MAX_YEARS) as pool:
+        answers = [
+            polled.feed for polled in pool.map(http.in_context(poll), list(years)[:MAX_YEARS])
+        ]
+    for year in filter(None, answers):
+        for entry in year.entries:
+            later = entry.published_at is not None and entry.published_at > oldest
+            if later and entry.external_id not in names:
+                names.add(entry.external_id)
+                parsed.entries.append(entry)
+    # The next poll knows the listed items, so the mark makes it ask a failed feed again.
+    if None in answers:
+        cache.set(unread, True, UNREAD_FOR)
+    else:
+        cache.delete(unread)
 
 
 def _mark_shorts(parsed: ParsedFeed) -> None:
