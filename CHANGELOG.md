@@ -28,6 +28,7 @@ Its own section becomes the version's release notes.
 
 ### Fixed
 
+- The notice about `SITE_URL` goes away once a slow YouTube embed connects.
 - Feeds and pages are fetched with gzip, so YouTube links work on a slow line as well.
   The size limits count the decompressed bytes.
 - An event sent while a page loads, before its stream connects, now reaches the page.

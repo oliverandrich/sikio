@@ -93,6 +93,15 @@ export function mountPlayer(player) {
   const say = (text) => {
     if (notice) notice.textContent = text;
   };
+  // Shows a guess unless a notice is there. The returned function takes it back, unless another
+  // notice replaced it.
+  const suggest = (text) => {
+    if (!notice || notice.textContent.trim()) return () => {};
+    say(text);
+    return () => {
+      if (notice.textContent === text) say("");
+    };
+  };
   // The session is no longer this player's: it ended here, or another player took it over.
   let finished = false;
   // The dock asked for its replacement already.
@@ -183,7 +192,7 @@ export function mountPlayer(player) {
   if (face) bindFace(media, face, length, signal);
   // An embed has a Media Session of its own, which this page cannot reach.
   if (native) announce(native, player.dataset, length, signal);
-  if (youtube) connect(embed, youtube, player.dataset, say, signal);
+  if (youtube) connect(embed, youtube, player.dataset, { say, suggest }, signal);
   let stopStream = () => {};
   if (video) {
     const failed = () => say(player.dataset.videoFailed);

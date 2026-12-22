@@ -142,17 +142,23 @@ export function loadYouTube() {
 }
 
 // Connects an embed to a YouTubeMedia until `signal` aborts. `say` shows a notice from the
-// dock's data attributes. Without onReady within READY_TIMEOUT no progress could be saved.
-export function connect(iframe, media, dataset, say, signal) {
+// dock's data attributes; `suggest` shows a guess and returns the function that takes it back.
+// Without onReady within READY_TIMEOUT no progress could be saved; on a slow line it may still
+// follow.
+export function connect(iframe, media, dataset, { say, suggest }, signal) {
   loadYouTube().then(
     (YT) => {
       if (signal.aborted) return;
-      const silent = setTimeout(() => say(dataset.youtubeOrigin), READY_TIMEOUT);
+      let retract = () => {};
+      const silent = setTimeout(() => {
+        retract = suggest(dataset.youtubeOrigin);
+      }, READY_TIMEOUT);
       signal.addEventListener("abort", () => clearTimeout(silent));
       new YT.Player(iframe, {
         events: {
           onReady: (event) => {
             clearTimeout(silent);
+            retract();
             // Some videos show captions despite cc_load_policy=0; the CC button brings them back.
             event.target.unloadModule?.("captions");
             media.ready(event.target);
@@ -160,6 +166,8 @@ export function connect(iframe, media, dataset, say, signal) {
           onStateChange: (event) => media.changed(event.data),
           onError: (event) => {
             clearTimeout(silent);
+            // The error is no guess, even when its notice reads the same.
+            retract = () => {};
             say(errorText(event.data, dataset));
           },
         },
