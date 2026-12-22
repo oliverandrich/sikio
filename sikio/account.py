@@ -11,13 +11,12 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.utils import translation
 from django.views.decorators.http import require_http_methods
-from django_htmx.http import HttpResponseLocation
 
 from ithibati import conf as ithibati_conf
 from ithibati.models import Passkey, RecoveryCode
 from sikio.forms import SettingsForm
 from sikio.models import User
-from sikio.views import HtmxHttpRequest
+from sikio.views import HtmxHttpRequest, load_page
 
 
 class AccountLocaleMiddleware:
@@ -57,7 +56,7 @@ def settings_page(request: HtmxHttpRequest) -> HttpResponse:
             return HttpResponseRedirect(reverse("settings"), status=303)
         if only == ["locale"]:
             # The page speaks the new language once it loads again.
-            return HttpResponseLocation(reverse("settings"))
+            return load_page(request, reverse("settings"))
         return render(request, "settings.html#saved", {"saved": True})
     context = {
         "form": SettingsForm(user=user),

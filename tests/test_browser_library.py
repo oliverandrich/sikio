@@ -16,7 +16,7 @@ from sikio import playback, rows
 from sikio.feeds import store
 from sikio.models import Entry, Feed, FeedKind, PlaybackState, Subscription, Tag, User
 from tests.browser import BrowserTestCase
-from tests.feed_fixtures import MAUS_SERIES
+from tests.feed_fixtures import MAUS_SERIES, podcast
 from tests.test_feeds_discovery import page, serve
 from tests.test_library import daily
 from tests.utils import feed_server, give_states
@@ -114,6 +114,20 @@ class LiveReloadBrowserTest(LibraryBrowserTestCase):
         with transaction.atomic():
             store.deliver(self.feed, [newer])
         expect(self.page.locator(f"#play-{newer.pk}")).to_be_attached()
+
+    def test_subscribing_keeps_the_stream_and_the_dock(self):
+        self.page.goto(self.url("/add/"))
+        self.wait_for_stream(self.user.pk)
+        self.page.locator("#player-dock").evaluate("e => (e.dataset.probe = 'kept')")
+        with serve({"https://example.org/new.xml": podcast()}):
+            self.page.fill("main input[name=q]", "https://example.org/new.xml")
+            self.page.press("main input[name=q]", "Enter")
+            self.page.click("#add-found button[command=show-modal]")
+            self.page.click("#subscribe button:not([type=button])")
+            self.page.wait_for_url("**/feeds/**")
+        expect(self.page.locator("#player-dock[data-probe=kept]")).to_be_attached()
+        self.page.evaluate("window.probed = false")
+        self.wait_for_stream(self.user.pk)
 
     def test_an_item_that_left_the_library_gives_way_to_its_list(self):
         self.open(f"/inbox/{self.one.pk}/")

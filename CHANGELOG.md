@@ -28,6 +28,8 @@ Its own section becomes the version's release notes.
 
 ### Fixed
 
+- Subscribing on `/add/` and changing the language keep the player and the live updates.
+  Both replaced the whole page before, so playback stopped.
 - The notice about `SITE_URL` goes away once a slow YouTube embed connects.
 - Feeds and pages are fetched with gzip, so YouTube links work on a slow line as well.
   The size limits count the decompressed bytes.
