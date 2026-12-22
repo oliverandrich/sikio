@@ -23,6 +23,7 @@ Its own section becomes the version's release notes.
 
 ### Fixed
 
+- The notice about `SITE_URL` goes away once a slow YouTube embed connects.
 - An event sent while a page loads, before its stream connects, now reaches the page.
 - A page whose stream failed to connect, such as during an update, now connects once the server is back.
 - The sign-in button is dimmed until a press works.

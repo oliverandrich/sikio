@@ -541,8 +541,8 @@ class YouTubeBrowserTest(PlayerBrowserTestCase):
         self.page.locator("#start-playback").click()
         expect(self.page.locator("[data-player-notice]")).to_contain_text("did not load")
 
-    def test_an_embed_that_never_gets_ready_shows_a_notice(self):
-        # As with an `origin` that does not match the page: the embed plays, the API stays silent.
+    def start_silent(self):
+        """Starts an embed whose API stays silent; returns the empty notice."""
         silent = FAKE_API.replace("setTimeout(() => events.onReady({ target: this }), 0);", "")
         self.page.unroute("https://www.youtube.com/iframe_api")
         self.page.route(
@@ -553,9 +553,41 @@ class YouTubeBrowserTest(PlayerBrowserTestCase):
         self.page.goto(self.url(f"/queue/{self.one.pk}/"))
         self.page.locator("#start-playback").click()
         self.page.wait_for_function("() => window.__yt")
-        expect(self.page.locator("[data-player-notice]")).to_be_empty()
+        notice = self.page.locator("[data-player-notice]")
+        expect(notice).to_be_empty()
+        return notice
+
+    def wait_in_vain(self, notice) -> None:
         self.page.clock.fast_forward(16_000)
-        expect(self.page.locator("[data-player-notice]")).to_contain_text("SITE_URL")
+        expect(notice).to_contain_text("SITE_URL")
+
+    def test_an_embed_that_never_gets_ready_shows_a_notice(self):
+        # As with an `origin` that does not match the page: the embed plays, the API stays silent.
+        self.wait_in_vain(self.start_silent())
+
+    def test_an_embed_that_gets_ready_late_takes_its_notice_back(self):
+        notice = self.start_silent()
+        self.wait_in_vain(notice)
+        self.youtube("events.onReady({ target: window.__yt })")
+        expect(notice).to_be_empty()
+
+    def test_an_embed_that_gets_ready_late_keeps_another_notice(self):
+        notice = self.start_silent()
+        self.wait_in_vain(notice)
+        self.youtube("fail(150)")
+        self.youtube("events.onReady({ target: window.__yt })")
+        expect(notice).to_contain_text("outside YouTube")
+
+    def test_a_slow_embed_keeps_the_notice_of_a_takeover(self):
+        notice = self.start_silent()
+        stale = self.page.locator("#player").get_attribute("data-stale")
+        assert stale
+        # What interrupt() shows when another player took the session over.
+        notice.evaluate("(element, text) => { element.textContent = text; }", stale)
+        self.page.clock.fast_forward(16_000)
+        expect(notice).to_have_text(stale)
+        self.youtube("events.onReady({ target: window.__yt })")
+        expect(notice).to_have_text(stale)
 
 
 class NativeVideoBrowserTest(PlayerBrowserTestCase):

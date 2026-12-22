@@ -154,6 +154,7 @@ test("each YouTube error code names its notice", () => {
 const connecting = async () => {
   mock.timers.enable({ apis: ["setTimeout"] });
   const said = [];
+  const unsaid = [];
   const player = {};
   globalThis.YT = {
     Player: class {
@@ -164,11 +165,18 @@ const connecting = async () => {
   };
   const done = new AbortController();
   const media = { ready: () => {} };
-  connect({}, media, { youtubeOrigin: "O", youtubeBlocked: "B" }, (text) => said.push(text), done.signal);
+  const notices = {
+    say: (text) => said.push(text),
+    suggest: (text) => {
+      said.push(text);
+      return () => unsaid.push(text);
+    },
+  };
+  connect({}, media, { youtubeOrigin: "O", youtubeBlocked: "B" }, notices, done.signal);
   // The API counts as loaded; its player exists after the promise settles.
   await Promise.resolve();
   await Promise.resolve();
-  return { said, player, done };
+  return { said, unsaid, player, done };
 };
 
 afterEach(() => delete globalThis.YT);
@@ -179,6 +187,22 @@ test("an embed that never gets ready shows the origin notice", async () => {
   assert.deepEqual(said, []);
   mock.timers.tick(1);
   assert.deepEqual(said, ["O"]);
+});
+
+test("an embed that gets ready late takes the origin notice back", async () => {
+  const { said, unsaid, player } = await connecting();
+  mock.timers.tick(READY_TIMEOUT);
+  assert.deepEqual(said, ["O"]);
+  player.events.onReady({ target: {} });
+  assert.deepEqual(unsaid, ["O"]);
+});
+
+test("a reported origin error stays when the embed gets ready", async () => {
+  const { unsaid, player } = await connecting();
+  mock.timers.tick(READY_TIMEOUT);
+  player.events.onError({ data: 153 });
+  player.events.onReady({ target: {} });
+  assert.deepEqual(unsaid, []);
 });
 
 test("a ready embed or a gone dock shows no notice", async () => {
