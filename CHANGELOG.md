@@ -14,6 +14,9 @@ Its own section becomes the version's release notes.
 ### Changed
 
 - Sikio requires django-pg-sse 0.9.0.
+- Sikio requires django-ithibati 0.2.0.
+- Deleting a passkey asks for a recent confirmation, like adding one.
+- Withdrawn invitations count towards the twenty a member may create in 24 hours.
 - `mise run runserver` serves ASGI through Daphne, with Tailwind and the worker.
   Live updates work there, and `breakpoint()` stops in the terminal.
 - `mise run debugserver` and `mise run serve` are gone; `manage.py serve` remains for production.
@@ -22,6 +25,13 @@ Its own section becomes the version's release notes.
 
 - An event sent while a page loads, before its stream connects, now reaches the page.
 - A page whose stream failed to connect, such as during an update, now connects once the server is back.
+- The sign-in button is dimmed until a press works.
+- Signing in with a recovery code leads to the page that asked for the sign-in.
+
+### Upgrading
+
+- django-ithibati 0.2.0 brings the migration `0004_invitation_withdrawn_at`.
+  It adds an empty column.
 
 ## [0.14.1] - 2026-12-19
 

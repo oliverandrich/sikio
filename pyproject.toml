@@ -28,7 +28,7 @@ dependencies = [
   "httpx2>=2.16.2",
   "nh3>=0.3.8",
   "django-periodic-tasks>=0.3.0",
-  "django-ithibati>=0.1.1",
+  "django-ithibati>=0.2.0",
 ]
 
 [dependency-groups]
