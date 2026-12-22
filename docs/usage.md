@@ -16,6 +16,8 @@ A link is looked up at once:
 - An Apple Podcasts link to a show or an episode.
 - A YouTube channel, handle, video, Shorts or live link.
   A video leads to its channel.
+- A video's page on [DjangoTV](https://djangotv.com/) or [PyVideo](https://pyvideo.org/).
+  It leads to the video on YouTube and to its channel; videos hosted elsewhere are not found.
 - A PeerTube channel, account or video link.
 - A search feed of MediathekViewWeb, for programmes of the German public broadcasters.
   Sign-language, audio-description and plain-language copies and trailers are left out.

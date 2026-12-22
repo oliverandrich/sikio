@@ -305,6 +305,19 @@ class SaveItemTest(AddSourceTestCase):
         self.assertContains(page, "A good video")
         self.assertContains(page, "data-token=")
 
+    def test_a_djangotv_link_offers_and_saves_its_youtube_video(self):
+        from tests.test_item import DJANGOTV_VIDEO, djangotv_page
+
+        routes = self.routes() | {DJANGOTV_VIDEO: djangotv_page("abcdefghijk")}
+        offered = self.look_up(DJANGOTV_VIDEO, routes)
+        self.assertContains(offered, 'id="add-item"')
+        save = {"action": "save", "token": self.item_token(offered), "at": "inbox"}
+        with serve(routes):
+            saved = self.client.post(ADD, save, headers={"HX-Request": "true"})
+        self.assertContains(saved, "Added A good video to the inbox.")
+        self.assertEqual(self.alice.saved.get().video_id, "abcdefghijk")
+        self.assertFalse(Subscription.objects.exists())
+
     def test_a_link_to_a_feed_offers_no_item(self):
         self.assertNotContains(self.look_up(FEED, {FEED: podcast()}), 'id="add-item"')
 
