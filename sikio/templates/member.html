@@ -44,6 +44,9 @@
                                 class="block w-full rounded-control px-3 py-2 text-left hover:bg-ground">
                             {% translate "Keyboard shortcuts" %}
                         </button>
+                        <a id="menu-about"
+                           href="{% url 'about' %}"
+                           class="block rounded-control px-3 py-2 hover:bg-ground">{% translate "About Sikio" %}</a>
                         <form method="post" action="{% url 'ithibati:logout' %}" hx-boost="false">
                             {% csrf_token %}
                             <button class="block w-full rounded-control px-3 py-2 text-left text-danger hover:bg-danger-surface">
@@ -83,9 +86,5 @@
     {% include "_shortcuts.html" %}
 {% endblock page %}
 
-{# From lg the sidebar's colophon offers the source; below lg the end of every page does. #}
-{% block source_offer %}
-    <p id="page-source" class="py-8 text-center text-meta text-muted lg:hidden">
-        {% include "_source_link.html" with class="text-link" %}
-    </p>
-{% endblock source_offer %}
+{# The account menu leads to /about/, and below lg the home does. #}
+{% block about_link %}{% endblock %}

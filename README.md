@@ -73,5 +73,5 @@ version 3 or later (`AGPL-3.0-or-later`). See [LICENSE](LICENSE) for the full te
 
 Sikio is network-facing software, so AGPL section 13 applies.
 A hosted instance must offer its source, modifications included, to its users.
-Every page links to it.
+The page **About Sikio** links to it.
 [Operations](docs/operations.md#settings) names the setting, `SOURCE_URL`, for a modified version.

@@ -85,7 +85,9 @@ The settings module raises nothing itself, so tests can evaluate it with any env
 `FEED_POLL_MINUTES` (default 60) is the shortest interval between checks of a feed.
 `sikio.E002` refuses less than 5, the schedule of `claim_due_feeds`.
 `WEBSUB` (default on, off in `DEBUG`) subscribes YouTube channels at Google's hub; a hub must reach `SITE_URL`.
-`SOURCE_URL` is the address of the running code's source, which every page offers under AGPL section 13.
+`SOURCE_URL` is the address of the running code's source, which `/about/` offers under AGPL section 13.
+The account menu, the home and the pages of the plain layout link `/about/`; only an account sees the version there.
+The invitation page has no such link, since leaving it loses the recovery codes it shows once.
 It defaults to the upstream repository; a deployment of modified code sets its own.
 `sikio.E004` refuses anything but an absolute http or https URL.
 `PEERTUBE_SEARCH_URL` (default Sepia Search) is the index `/add/` asks for PeerTube channels and videos.

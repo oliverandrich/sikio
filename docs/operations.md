@@ -59,7 +59,7 @@ A value of the wrong type, such as a word for a number, stops every process as t
 | `FEED_POLL_MINUTES` | `60` | The shortest interval between checks of a feed; at least 5 |
 | `PEERTUBE_SEARCH_URL` | `https://search.joinpeertube.org` | The index searched for PeerTube channels and videos; an https origin |
 | `MEDIATHEK_URL` | `https://mediathekviewweb.de` | The MediathekViewWeb instance asked for Mediathek feeds and searches; an https origin |
-| `SOURCE_URL` | this repository | The source of the running code, which every page offers (AGPL section 13) |
+| `SOURCE_URL` | this repository | The source of the running code, which **About Sikio** links (AGPL section 13) |
 | `LANGUAGE_CODE` | `en` | The language for visitors whose browser asks for none Sikio speaks |
 | `TIME_ZONE` | `UTC` | The zone of new schedules and of dates without a reader's zone |
 | `SECURE_HSTS_SECONDS` | `0` | HSTS lifetime; browsers keep it for its whole term, so raise it deliberately |

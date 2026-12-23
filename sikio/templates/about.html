@@ -1,0 +1,55 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends user.is_authenticated|yesno:"member.html,base.html" %}
+{% comment %}
+    The source of the running code, which AGPL section 13 asks an instance to offer, and the
+    legal notices of section 5. Open to everyone, since the sign-in page is part of Sikio too.
+    Only an account sees the version, so a scanner cannot match it with known flaws.
+{% endcomment %}
+{% block title %}{% translate "About Sikio" %}{% endblock %}
+
+{% block content %}
+    <div class="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-6 sm:px-10 lg:py-10">
+        <div class="flex flex-col gap-2">
+            <h1 class="text-title font-semibold">{% translate "About Sikio" %}</h1>
+            <p class="text-muted">
+                {% translate "Podcasts and videos from your subscriptions, in one library and one queue." %}
+            </p>
+        </div>
+        <div id="about-facts" class="settings-group">
+            {% if user.is_authenticated %}
+                <p class="settings-row">
+                    <span>{% translate "Version" %}</span>
+                    <span id="about-version" class="min-w-0 break-all text-right text-muted">{{ version }}</span>
+                </p>
+            {% endif %}
+            <a id="about-source"
+               href="{{ source_url }}"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="settings-link">
+                <span>{% translate "Source code" %}</span>
+                {% lucide "external-link" size=16 aria_hidden="true" class="shrink-0 text-muted" %}
+            </a>
+            <a id="about-license"
+               href="https://www.gnu.org/licenses/agpl-3.0.html"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="settings-link">
+                <span>{% translate "License" %}</span>
+                <span class="text-muted">AGPL-3.0-or-later</span>
+            </a>
+        </div>
+        <div class="flex flex-col gap-2 px-4 text-label text-muted">
+            <p>Copyright © 2026 Oliver Andrich {% translate "and contributors" %}</p>
+            <p>
+                {% translate "Sikio is free software: you may use, change and share it under the terms of its license. It comes without any warranty, as far as the law allows." %}
+            </p>
+        </div>
+        {% if not user.is_authenticated %}
+            <a id="about-back" href="/" class="self-start px-4 text-link">{% translate "Go to the start page" %}</a>
+        {% endif %}
+    </div>
+{% endblock content %}
+
+{# The page itself is the offer. #}
+{% block about_link %}{% endblock %}

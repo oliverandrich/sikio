@@ -48,6 +48,9 @@
                    hx-boost="false"
                    class="flex min-h-11 items-center px-4 hover:bg-ground">{% translate "Administration" %}</a>
             {% endif %}
+            <a id="home-about"
+               href="{% url 'about' %}"
+               class="flex min-h-11 items-center px-4 hover:bg-ground">{% translate "About Sikio" %}</a>
             <form method="post" action="{% url 'ithibati:logout' %}" hx-boost="false">
                 {% csrf_token %}
                 <button class="flex min-h-11 w-full items-center px-4 text-left text-danger hover:bg-danger-surface">

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 05:26+0000\n"
+"POT-Creation-Date: 2026-12-23 15:54+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -512,11 +512,11 @@ msgstr "Noch keine Einträge."
 msgid "New items arrive as your sources publish them."
 msgstr "Neue Einträge kommen, sobald deine Quellen sie veröffentlichen."
 
-#: settings.py:286
+#: settings.py:285
 msgid "English"
 msgstr "Englisch"
 
-#: settings.py:287
+#: settings.py:286
 msgid "German"
 msgstr "Deutsch"
 
@@ -696,7 +696,7 @@ msgid "The request could not be understood."
 msgstr "Die Anfrage konnte nicht verstanden werden."
 
 #: templates/400.html:11 templates/403.html:11 templates/404.html:11
-#: templates/500.html:11
+#: templates/500.html:11 templates/about.html:49
 msgid "Go to the start page"
 msgstr "Zur Startseite"
 
@@ -888,7 +888,7 @@ msgid "Close"
 msgstr "Schließen"
 
 #: templates/_shortcuts.html:16 templates/library.html:53
-#: templates/member.html:71 templates/places.html:8 templates/places.html:25
+#: templates/member.html:74 templates/places.html:8 templates/places.html:25
 msgid "Library"
 msgstr "Bibliothek"
 
@@ -963,13 +963,41 @@ msgstr "Abos verwalten"
 msgid "No subscription has new items."
 msgstr "Kein Abo hat neue Einträge."
 
-#: templates/_sidebar.html:81
-msgid "Sikio is free and open source software under the AGPL-3.0."
-msgstr "Sikio ist freie Open-Source-Software unter der AGPL-3.0."
+#: templates/about.html:8 templates/about.html:13 templates/base.html:64
+#: templates/member.html:50 templates/places.html:53
+msgid "About Sikio"
+msgstr "Über Sikio"
 
-#: templates/_source_link.html:6
+#: templates/about.html:15
+msgid ""
+"Podcasts and videos from your subscriptions, in one library and one queue."
+msgstr ""
+"Podcasts und Videos aus deinen Abos, in einer Bibliothek und einer Queue."
+
+#: templates/about.html:21
+msgid "Version"
+msgstr "Version"
+
+#: templates/about.html:30
 msgid "Source code"
 msgstr "Quelltext"
+
+#: templates/about.html:38
+msgid "License"
+msgstr "Lizenz"
+
+#: templates/about.html:43
+msgid "and contributors"
+msgstr "und Mitwirkende"
+
+#: templates/about.html:45
+msgid ""
+"Sikio is free software: you may use, change and share it under the terms of "
+"its license. It comes without any warranty, as far as the law allows."
+msgstr ""
+"Sikio ist freie Software: Du darfst es nach den Bedingungen seiner Lizenz "
+"nutzen, verändern und weitergeben. Es kommt ohne jede Gewährleistung, soweit "
+"das Gesetz es zulässt."
 
 #: templates/account.html:6 templates/extensions.html:6
 #: templates/member.html:30 templates/places.html:43 templates/settings.html:8
@@ -978,7 +1006,7 @@ msgid "Settings"
 msgstr "Einstellungen"
 
 #: templates/add_source.html:8 templates/add_source.html:52
-#: templates/member.html:78 templates/member.html:79
+#: templates/member.html:81 templates/member.html:82
 #: templates/subscriptions.html:218
 msgid "Add a source"
 msgstr "Quelle hinzufügen"
@@ -1613,7 +1641,7 @@ msgstr "Dein Konto"
 msgid "Administration"
 msgstr "Verwaltung"
 
-#: templates/member.html:51 templates/places.html:54
+#: templates/member.html:54 templates/places.html:57
 msgid "Sign out"
 msgstr "Abmelden"
 

@@ -5,6 +5,7 @@ from datetime import date
 from typing import Any, cast
 
 from asgiref.sync import sync_to_async
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.contrib.staticfiles.views import serve
 from django.db import connection
@@ -30,6 +31,7 @@ from django_browser_reload.views import events as browser_reload_events
 from django_htmx.http import HttpResponseLocation
 from django_htmx.middleware import HtmxDetails
 
+import sikio
 from sikio import library as library_queries
 from sikio import detail, dialogs, head, paths, pictures, playback, rows, sidebar
 from sikio.library import Filters
@@ -44,6 +46,12 @@ def reload_events(request: HttpRequest) -> HttpResponseBase:
     """
     connection.close()
     return browser_reload_events(request)
+
+
+def about(request: HttpRequest) -> HttpResponse:
+    """Names the running version and its license, and links its source; see about.html."""
+    context = {"version": sikio.__version__, "source_url": settings.SOURCE_URL}
+    return render(request, "about.html", context)
 
 
 def favicon(request: HttpRequest) -> HttpResponseRedirect:
