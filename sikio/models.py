@@ -210,6 +210,10 @@ class Feed(models.Model):
     # Set while a fetch_artwork task owns the feed, so no store enqueues a second one.
     # After an unreachable directory it stays until it expires, as the retry delay.
     artwork_claimed_at = models.DateTimeField(null=True, blank=True)
+    # Set while items of a DjangoTV import may be missing, which its feed left out: items newer
+    # than `overflow_after`, noticed at `overflow_at`. See sikio.feeds.overflow.
+    overflow_after = models.DateTimeField(null=True, blank=True)
+    overflow_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

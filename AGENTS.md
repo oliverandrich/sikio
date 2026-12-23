@@ -590,8 +590,11 @@ An entry's id joins its page and title, since MediathekViewWeb's guid changes be
 A feed at `https://djangotv.com/…/feed/` is a DjangoTV channel, marked by its address; `/feeds/` lists 10 items of all channels and is refused.
 Its items name the YouTube video and its length in `media:content`; an item without a YouTube video is left out.
 A DjangoTV feed holds 20 items, while an import can bring more.
-With a new item, `refresh.add_overflow()` reads the feeds of the items' years too, before every store.
-It adds items newer than the oldest stored one; a failed year's feed is asked again by the next poll.
+When a full feed brings a new item, `store()` notes a search in `Feed.overflow_after` and `overflow_at`.
+The task `read_overflow` then runs `overflow.search()`, which reads the feeds of every year since the oldest item and of every year the items' pages name.
+Every poll repeats an open search while a year's feed fails, for seven days after the last import; a 404 is no failure.
+A subscription made after `overflow_at` archives the items the search finds.
+A queue holds the items of one import in order of their date.
 A poll replaces title, media, audio and embed URLs, video id and date (`store.REPLACED`).
 An empty value leaves any other stored field as it is.
 It writes only entries whose values changed, and never clears the Shorts flag.

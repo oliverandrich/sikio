@@ -8,12 +8,13 @@ between accounts.
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from functools import partial
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Max, Q, QuerySet
+from django.db.models import DateTimeField, Max, Min, Q, QuerySet, Value
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
 from sikio.feeds import hub, parser, schedule
@@ -50,6 +51,8 @@ KEPT = ("page_url", "image_url", "chapters_url", "excerpt", "duration", "chapter
 ARTWORK_RETRY = timedelta(days=30)
 # A claim older than this counts as lost. After an unreachable directory it is the retry delay.
 CLAIM_TIMEOUT = timedelta(hours=1)
+# No Django video is older; the start of a search for a feed that held no item.
+DJANGOTV_START = datetime(2005, 1, 1, tzinfo=UTC)
 WRITTEN = [*REPLACED, *KEPT, "description", "description_format", "short", "search_text"]
 
 
@@ -82,6 +85,8 @@ def store(
     with transaction.atomic():
         # The row lock serialises stores of one feed, as the upsert's conflict update does.
         known = Feed.objects.select_for_update().filter(url=parsed.url).first() if preview else None
+        # A first store leaves items out on purpose; only a later import can lose some.
+        exceeded = parsed.full and Feed.objects.filter(url=parsed.url).exists()
         feed = known or _upsert_feed(parsed, now, etag, last_modified)
         FeedAlias.objects.bulk_create(
             [FeedAlias(feed=feed, url=url) for url in aliases], ignore_conflicts=True
@@ -89,6 +94,7 @@ def store(
         # Another feed keeps its alias, unless that feed is gone and the URL leads here now.
         gone = FeedAlias.objects.filter(url__in=aliases, feed__last_error="gone")
         gone.exclude(feed=feed).update(feed=feed)
+        oldest = _oldest(feed) if exceeded else None
         newest = _newest(feed) if backfill or preview else None
         new = _store_entries(feed, parsed.entries, now)
         deliver(feed, [entry for entry in new if _newer(entry, newest)])
@@ -102,7 +108,72 @@ def store(
 
             # A task asks Apple's directory, so no poll waits for it.
             transaction.on_commit(partial(tasks.fetch_artwork.enqueue, feed.pk))
-        return Stored(Feed.objects.get(pk=feed.pk), [entry.pk for entry in new])
+        if new and exceeded:
+            _open_search(feed, oldest or DJANGOTV_START, now)
+        stored = Feed.objects.get(pk=feed.pk)
+        continue_search(stored)
+        return Stored(stored, [entry.pk for entry in new])
+
+
+def continue_search(feed: Feed) -> None:
+    """Enqueues the search for items the feed left out, if one is open."""
+    if feed.overflow_at:
+        from sikio import tasks  # noqa: PLC0415
+
+        transaction.on_commit(partial(tasks.read_overflow.enqueue, feed.pk))
+
+
+def store_overflow(feed: Feed, entries: list[ParsedEntry], *, done: bool) -> None:
+    """Stores the items a DjangoTV feed left out and delivers the new ones.
+
+    `done` ends the search, unless a store since `feed` was loaded may have left out more.
+    """
+    with transaction.atomic():
+        current = Feed.objects.select_for_update(no_key=True).get(pk=feed.pk)
+        new = _store_entries(feed, entries, timezone.now())
+        deliver(feed, new, since=feed.overflow_at)
+        if new and feed.overflow_at:
+            _sort_queued(feed, feed.overflow_at)
+        if done and current.last_checked_at == feed.last_checked_at:
+            Feed.objects.filter(pk=feed.pk).update(overflow_after=None, overflow_at=None)
+
+
+def _sort_queued(feed: Feed, since: datetime) -> None:
+    """Puts the feed's items stored from `since` on in order of their date, in every queue.
+
+    The listed items of an import were queued before the ones the feed left out. The items share
+    out the ranks they already hold, so every other entry keeps its place.
+    """
+    subscribers = Subscription.objects.filter(feed=feed, delivery=Delivery.QUEUE).order_by("user")
+    for user_id in subscribers.values_list("user", flat=True):
+        lock_queue(user_id)
+        states = list(
+            PlaybackState.objects.filter(
+                user=user_id,
+                entry__feed=feed,
+                entry__created_at__gte=since,
+                status=PlaybackStatus.NEW,
+                queue_rank__isnull=False,
+            ).order_by("entry__published_at", "entry")
+        )
+        ranks = sorted(state.queue_rank for state in states if state.queue_rank is not None)
+        for state, rank in zip(states, ranks, strict=True):
+            state.queue_rank = rank
+        PlaybackState.objects.bulk_update(states, ["queue_rank"])
+
+
+def _open_search(feed: Feed, after: datetime, now: datetime) -> None:
+    """Notes that items newer than `after` may be missing.
+
+    An open search keeps its start, but lasts from now on, for the items that came last.
+    """
+    Feed.objects.filter(pk=feed.pk).update(
+        overflow_after=Coalesce("overflow_after", Value(after, DateTimeField())), overflow_at=now
+    )
+
+
+def _oldest(feed: Feed) -> datetime | None:
+    return Entry.objects.filter(feed=feed).aggregate(oldest=Min("published_at"))["oldest"]
 
 
 def _newest(feed: Feed) -> datetime | None:
@@ -233,11 +304,12 @@ def search_text(entry: Entry) -> str:
     return re.sub(r"\s+", " ", f"{entry.title} {entry.excerpt} {notes}").strip().lower()
 
 
-def deliver(feed: Feed, entries: list[Entry]) -> None:
+def deliver(feed: Feed, entries: list[Entry], since: datetime | None = None) -> None:
     """Applies each subscription's delivery to new entries of `feed`, oldest first.
 
     `inbox` gives them the status new, `queue` appends them to the account's queue and `skip`
-    archives them. A Short the subscription hides gets no state until it shows; see
+    archives them. A subscription made after `since` archives them too, as it does a source's
+    present entries. A Short the subscription hides gets no state until it shows; see
     library.configure(). Runs inside the transaction that stores them.
     """
     if not entries:
@@ -247,18 +319,18 @@ def deliver(feed: Feed, entries: list[Entry]) -> None:
         Subscription.objects.filter(feed=feed)
         # Queue locks are held until the store commits; a fixed order prevents deadlocks.
         .order_by("user")
-        .values_list("user", "delivery", "shorts")
+        .values_list("user", "delivery", "shorts", "created_at")
     )
     reached = []
-    for user_id, delivery, shorts in subscriptions:
+    for user_id, delivery, shorts, created_at in subscriptions:
         shown = [entry.pk for entry in entries if shorts or not entry.short]
         if not shown:
             continue
         reached.append(user_id)
-        if delivery == Delivery.QUEUE:
-            append_to_queue(user_id, shown)
-        elif delivery == Delivery.SKIP:
+        if delivery == Delivery.SKIP or (since is not None and created_at > since):
             archive(user_id, shown, now)
+        elif delivery == Delivery.QUEUE:
+            append_to_queue(user_id, shown)
         else:
             add_new(user_id, shown)
     if reached:

@@ -54,6 +54,8 @@ MEDIATHEK_VARIANT = re.compile(
 # The ARD marks blocked files with /geo/, ZDF and 3sat with /de/, ORF with cms-austria.
 GEO_BLOCKED = re.compile(r"/geo/|/de/|cms-austria")
 DJANGOTV_HOSTS = ("djangotv.com", "www.djangotv.com")
+# The items a DjangoTV feed lists at most.
+DJANGOTV_FULL = 20
 DJANGOTV_TITLE = re.compile(r"\A(?:Latest )?videos from ", re.IGNORECASE)
 
 
@@ -95,6 +97,8 @@ class ParsedFeed:
     self_url: str = ""
     # Minutes the channel may be cached, from <ttl>.
     ttl: int | None = None
+    # A DjangoTV feed that lists as many items as it can, so an import can exceed it.
+    full: bool = False
     entries: list[ParsedEntry] = field(default_factory=list)
 
 
@@ -316,6 +320,8 @@ def _djangotv(channel: Element, items: list[Element], url: str) -> ParsedFeed:
         kind=FeedKind.DJANGOTV,
         page_url=_page(channel, url),
         ttl=_ttl(channel),
+        # Counts the items without a YouTube video too. A year's feed holds all of its items.
+        full=len(items) >= DJANGOTV_FULL and not urlsplit(url).path.startswith("/videos/"),
         entries=_first_entries(items, lambda item: _djangotv_entry(item, url)),
     )
 

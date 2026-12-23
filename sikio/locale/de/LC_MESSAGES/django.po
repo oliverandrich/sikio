@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 05:24+0000\n"
+"POT-Creation-Date: 2026-12-23 05:26+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -176,27 +176,27 @@ msgstr ""
 "Diese Quelle konnte nicht gelesen werden. Prüfe den Link oder versuche es "
 "später erneut."
 
-#: feeds/refresh.py:239
+#: feeds/refresh.py:185
 msgid "The address no longer serves a feed Sikio can read."
 msgstr "Unter der Adresse liegt kein Feed mehr, den Sikio lesen kann."
 
-#: feeds/refresh.py:241
+#: feeds/refresh.py:187
 msgid "The address no longer exists on its server."
 msgstr "Die Adresse gibt es auf ihrem Server nicht mehr."
 
-#: feeds/refresh.py:243
+#: feeds/refresh.py:189
 msgid "The feed is larger than Sikio reads."
 msgstr "Der Feed ist größer, als Sikio liest."
 
-#: feeds/refresh.py:245
+#: feeds/refresh.py:191
 msgid "The address redirects too often."
 msgstr "Die Adresse leitet zu oft weiter."
 
-#: feeds/refresh.py:247
+#: feeds/refresh.py:193
 msgid "The address leads somewhere Sikio does not fetch from."
 msgstr "Die Adresse führt an einen Ort, von dem Sikio nichts abruft."
 
-#: feeds/refresh.py:249
+#: feeds/refresh.py:195
 msgid "The server could not be reached. Sikio will try again."
 msgstr "Der Server war nicht erreichbar. Sikio versucht es erneut."
 
@@ -316,15 +316,15 @@ msgid_plural "%(day)s, %(count)d items"
 msgstr[0] "%(day)s, %(count)d Eintrag"
 msgstr[1] "%(day)s, %(count)d Einträge"
 
-#: library.py:66
+#: library.py:65
 msgid "Only the newest"
 msgstr "Nur den neuesten"
 
-#: library.py:67
+#: library.py:66
 msgid "All, oldest first"
 msgstr "Alle, älteste zuerst"
 
-#: library.py:68
+#: library.py:67
 msgid "None"
 msgstr "Keine"
 
@@ -332,7 +332,7 @@ msgstr "Keine"
 msgid "Podcast"
 msgstr "Podcast"
 
-#: models.py:26 models.py:473
+#: models.py:26 models.py:477
 msgid "Mediathek"
 msgstr "TV-Mediathek"
 
@@ -400,33 +400,33 @@ msgstr "Dieses Feld ist zwingend erforderlich."
 msgid "The last administrator keeps the role."
 msgstr "Der letzte Administrator behält die Rolle."
 
-#: models.py:255
+#: models.py:259
 msgid "In seconds."
 msgstr "In Sekunden."
 
-#: models.py:273
+#: models.py:277
 msgid "A YouTube Short."
 msgstr "Ein YouTube-Short."
 
-#: models.py:387
+#: models.py:391
 msgid "Shows YouTube Shorts."
 msgstr "Zeigt YouTube-Shorts."
 
-#: models.py:461
+#: models.py:465
 msgid "This platform is switched off on this instance. Ask an administrator."
 msgstr ""
 "Diese Plattform ist auf dieser Instanz abgeschaltet. Frag einen "
 "Administrator."
 
-#: models.py:470
+#: models.py:474
 msgid "podcasts"
 msgstr "Podcasts"
 
-#: models.py:477
+#: models.py:481
 msgid "platforms"
 msgstr "Plattformen"
 
-#: models.py:481
+#: models.py:485
 msgid "Platforms"
 msgstr "Plattformen"
 

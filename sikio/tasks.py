@@ -19,7 +19,7 @@ from django_tasks_db.models import DBTaskResult
 
 from ithibati.models import AddressRequest, Invitation
 from sikio import extensions, library, live, opml, pictures, transfer
-from sikio.feeds import discovery, hub, refresh, store
+from sikio.feeds import discovery, hub, overflow, refresh, store
 from sikio.models import Feed, Subscription, User
 
 logger = structlog.get_logger(__name__)
@@ -154,6 +154,13 @@ def refresh_feed(feed_id: int, asked_by: int | None = None) -> None:
         Feed.objects.filter(pk=feed_id).update(refresh_claimed_at=None)
         if asked_by is not None:
             live.changed([asked_by])
+
+
+@task
+def read_overflow(feed_id: int) -> None:
+    """Reads the items of an import that a DjangoTV feed left out, from the feeds of its years."""
+    if feed := Feed.objects.filter(pk=feed_id).first():
+        overflow.search(feed)
 
 
 @task
