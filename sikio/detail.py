@@ -13,7 +13,7 @@ from sikio import notes, pictures, playback, rows
 from sikio.face import Face, current
 from sikio.feeds import chapters, descriptions
 from sikio.library import Filters
-from sikio.models import NATIVE_VIDEO_KINDS, PAGE_KINDS, Entry, FeedKind, PlaybackStatus
+from sikio.models import NATIVE_VIDEO_KINDS, Entry, FeedKind, PlaybackStatus
 
 ORIGINAL_LABELS = {
     FeedKind.PODCAST: _("Open episode page"),
@@ -23,7 +23,7 @@ ORIGINAL_LABELS = {
     FeedKind.DJANGOTV: _("Open on DjangoTV"),
 }
 
-VIDEO_KINDS = (FeedKind.YOUTUBE, *NATIVE_VIDEO_KINDS, *PAGE_KINDS)
+VIDEO_KINDS = (FeedKind.YOUTUBE, FeedKind.DJANGOTV, *NATIVE_VIDEO_KINDS)
 
 
 @dataclass(frozen=True)
@@ -45,7 +45,7 @@ class Detail(rows.Shown):
     @cached_property
     def cue(self) -> Face | None:
         """The audio face before playback, where playback resumes; a video shows its picture."""
-        if self.video and not self.entry.native_video:
+        if self.entry.video_id:
             return None
         position = playback.resume_at(self.status, self.entry.state_position)
         return Face(int(position), self.length, self.chapters)

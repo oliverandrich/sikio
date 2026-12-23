@@ -75,13 +75,12 @@ DJANGOTV_VIDEO = "https://djangotv.com/videos/djangocon-us/2026/a-good-talk/"
 PYVIDEO_VIDEO = "https://pyvideo.org/north-bay-python-2026/a-good-talk.html"
 
 
-def djangotv_page(video_id: str, duration: str = "") -> str:
+def djangotv_page(video_id: str) -> str:
     """A DjangoTV video page: its head names the embed, and it links no feed."""
     embed = f"https://www.youtube.com/embed/{video_id}"
     return page(
         f'<meta property="og:video" content="{embed}">'
         f'<meta property="og:video:url" content="{embed}">'
-        f'<meta property="video:duration" content="{duration}">'
         '<link rel="alternate" type="text/markdown" href="transcript.md">',
         f'<lite-youtube videoid="{video_id}"></lite-youtube>',
     )
@@ -119,6 +118,17 @@ class VideoIndexItemTest(TestCase):
         with serve(youtube_routes(**{DJANGOTV_VIDEO: djangotv_page("abcdefghijk")}), requested):
             discovery.item(DJANGOTV_VIDEO)
         self.assertEqual(requested.count(DJANGOTV_VIDEO), 1)
+
+    def test_a_malformed_link_on_the_page_hides_no_video(self):
+        for tag in (
+            '<a href="http://[host">x</a>',
+            '<link rel="alternate" href="http://[host">',
+            '<link rel="icon" href="http://[host">',
+            '<iframe src="http://[host"></iframe>',
+        ):
+            body = tag + djangotv_page("abcdefghijk")
+            with self.subTest(tag), serve(youtube_routes(**{DJANGOTV_VIDEO: body})):
+                self.assertEqual(discovery.item(DJANGOTV_VIDEO).external_id, "yt:video:abcdefghijk")
 
     def test_only_a_youtube_embed_with_a_video_id_counts(self):
         frames = (

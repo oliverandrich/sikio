@@ -29,8 +29,6 @@ class FeedKind(models.TextChoices):
 
 # Kinds whose entries play in a <video> with Sikio's controls.
 NATIVE_VIDEO_KINDS = (FeedKind.PEERTUBE, FeedKind.MEDIATHEK)
-# Kinds whose feeds name a YouTube video's page, not its id; see sikio.feeds.embeds.
-PAGE_KINDS = (FeedKind.DJANGOTV,)
 
 
 class DescriptionFormat(models.TextChoices):
@@ -336,9 +334,6 @@ class Entry(models.Model):
                 return bool(self.embed_url)
             case FeedKind.MEDIATHEK:
                 return bool(self.media_url)
-            case FeedKind.DJANGOTV:
-                # The page names the video, at the latest when it starts.
-                return bool(self.page_url)
         return bool(self.audio_file)
 
 

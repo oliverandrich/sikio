@@ -20,7 +20,6 @@ from sikio.feeds import hub, parser, schedule
 from sikio.signals import library_changed
 from sikio.feeds.parser import ParsedEntry, ParsedFeed
 from sikio.models import (
-    PAGE_KINDS,
     BlockedEntry,
     Delivery,
     DescriptionFormat,
@@ -44,10 +43,9 @@ FEED_FIELDS = [
     "updated_at",
 ]
 # A poll always sets these. A changed media URL means the file moved.
-REPLACED = ("title", "media_url", "audio_url", "embed_url", "published_at")
+REPLACED = ("title", "media_url", "audio_url", "embed_url", "video_id", "published_at")
 # A poll that omits these keeps the stored value, so a trimmed document erases nothing.
-# DjangoTV's feeds never name the video; sikio.feeds.embeds stores it.
-KEPT = ("video_id", "page_url", "image_url", "chapters_url", "excerpt", "duration", "chapters")
+KEPT = ("page_url", "image_url", "chapters_url", "excerpt", "duration", "chapters")
 # A podcast Apple's directory does not list is asked about again after this time.
 ARTWORK_RETRY = timedelta(days=30)
 # A claim older than this counts as lost. After an unreachable directory it is the retry delay.
@@ -104,12 +102,6 @@ def store(
 
             # A task asks Apple's directory, so no poll waits for it.
             transaction.on_commit(partial(tasks.fetch_artwork.enqueue, feed.pk))
-        if parsed.kind in PAGE_KINDS:
-            from sikio import tasks  # noqa: PLC0415
-            from sikio.feeds import embeds  # noqa: PLC0415
-
-            if embeds.waiting(feed):
-                transaction.on_commit(partial(tasks.read_embeds.enqueue, feed.pk))
         return Stored(Feed.objects.get(pk=feed.pk), [entry.pk for entry in new])
 
 

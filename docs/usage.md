@@ -23,8 +23,7 @@ A link is looked up at once:
   Sign-language, audio-description and plain-language copies and trailers are left out.
 - A page of [DjangoTV](https://djangotv.com/) that links its feed, such as a conference, a year, a podcast or a meetup.
   Its newest videos are listed, 20 for most pages; a year's page lists more.
-  Sikio reads each video's page once to find its YouTube video, which can take a moment after subscribing.
-  The feed of the whole site is left out, since it dates no video.
+  The feed of the whole site is left out, since it lists only the newest 10 videos of all channels.
 - A link to one episode or video also offers that item alone.
   **To the inbox** or **To the queue** saves it without a subscription.
 
