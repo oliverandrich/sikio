@@ -90,6 +90,8 @@ assets/css/tailwind.css
 # Secrets of a compose example run from docs/
 docs/.env
 docs/sikio.env
+docs/ts.env
+docs/ts-config/
 
 # Logs and snapshots of the Playwright MCP server
 .playwright-mcp/

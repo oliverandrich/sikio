@@ -31,6 +31,7 @@ You choose what enters your lists and mark what you have heard or watched.
 
 Sikio runs as a container image beside PostgreSQL, behind a proxy such as Caddy.
 [Run Sikio with Docker](docs/install/docker.md) covers it up to a claimed instance.
+[Run Sikio on a tailnet](docs/install/tailscale.md) keeps it private to your Tailscale network, without a public address.
 [Operations](docs/operations.md) documents every setting, the logs, updates and backups.
 
 ## Develop it
@@ -56,6 +57,7 @@ Sikio was generated from [django-project-starter](https://github.com/oliverandri
 
 - [Using Sikio](docs/usage.md): sources, the library, playback and administration.
 - [Run Sikio with Docker](docs/install/docker.md): installation up to a claimed instance.
+- [Run Sikio on a tailnet](docs/install/tailscale.md): a private installation behind Tailscale, without Caddy.
 - [Operations](docs/operations.md): settings, logs, accounts, updates and background work.
 - [Authentication](docs/authentication.md): passkeys, invitations and browser extensions.
 - [Extension API](docs/api.md): the browser extension's sign-in and requests.

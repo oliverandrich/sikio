@@ -1,7 +1,7 @@
 # Operations
 
 This is the reference for running Sikio: settings, processes, logs, accounts, updates and limits.
-To install it, follow [Run Sikio with Docker](install/docker.md).
+To install it, follow [Run Sikio with Docker](install/docker.md) or [Run Sikio on a tailnet](install/tailscale.md).
 
 ## Processes
 
