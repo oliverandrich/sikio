@@ -8,7 +8,7 @@ from django.test import AsyncClient, TestCase, override_settings
 class DebugStaticFilesTest(TestCase):
     @override_settings(DEBUG=True)
     async def test_debug_serves_app_static_files_without_collectstatic(self):
-        # Outside DEBUG, file_serving.py serves STATIC_ROOT. In DEBUG, Django serves the app
+        # Outside DEBUG, asgi.py serves STATIC_ROOT. In DEBUG, Django serves the app
         # directories.
         response = await AsyncClient().get("/static/vendor/htmx/htmx.min.js")
         assert isinstance(response, StreamingHttpResponse)

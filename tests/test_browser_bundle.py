@@ -9,17 +9,18 @@ from urllib.parse import urlsplit
 
 from django.core.management import call_command
 from django.test import override_settings
+from django_static_bundle.asgi import wrap
 from model_bakery import baker
 from playwright.sync_api import expect
 
-from sikio import file_serving, playback
+from sikio import playback
 from sikio.models import Entry
 from tests.test_browser_library import WIDE, LibraryBrowserTestCase
 from tests.utils import evaluate_settings, give_states
 
 
 class BundleBrowserTest(LibraryBrowserTestCase):
-    static_handler = staticmethod(file_serving.wrap)
+    static_handler = staticmethod(wrap)
 
     @classmethod
     def setUpClass(cls):

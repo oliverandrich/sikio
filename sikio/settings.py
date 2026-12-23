@@ -302,9 +302,15 @@ STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
     },
-    # Writes .br, .gz and .zstd copies next to each hashed file. file_serving.py serves them.
+    # Writes .br, .gz and .zstd copies next to each hashed file. asgi.py serves them.
     "staticfiles": {
-        "BACKEND": "sikio.storage.HashedStaticFilesStorage",
+        "BACKEND": "django_static_bundle.storage.HashedStaticFilesStorage",
+        "OPTIONS": {
+            # The entry that base.html loads; its bundle holds every module it imports.
+            "bundle": ["js/app.js"],
+            # Minifying drops the comments, and with them the modules' license lines.
+            "banner": "// SPDX-License-Identifier: AGPL-3.0-or-later",
+        },
     },
 }
 # Hashed names only: an immutable cache never serves a stale file. A reference that bypasses the

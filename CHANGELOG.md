@@ -22,6 +22,7 @@ Its own section becomes the version's release notes.
 - The Compose examples name the image `0.15` instead of `0.10`.
 - An empty `MEDIA_ROOT` counts as unset.
   It named the project directory before, so `/media/` could serve `.env`.
+- Browsers ask before they reuse an upload, so a replaced file shows at once.
 
 ## [0.15.0] - 2026-12-23
 

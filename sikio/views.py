@@ -59,7 +59,7 @@ async def serve_static(request: HttpRequest, path: str) -> HttpResponseBase:
     """staticfiles' serve() for DEBUG, with a body Django's ASGI handler streams without a warning.
 
     serve() answers with a FileResponse over a synchronous file iterator, and the handler warns
-    about every such response. file_serving.py serves STATIC_ROOT outside DEBUG.
+    about every such response. asgi.py serves STATIC_ROOT outside DEBUG.
     """
     response = await sync_to_async(serve)(request, path)
     # serve() sends Last-Modified without Cache-Control, so a browser may reuse a file

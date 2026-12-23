@@ -19,8 +19,8 @@ dependencies = [
   "django-tailwind-cli>=4.12.0",
   "psycopg[binary,pool]>=3.3.10",
   "granian[pname]>=2.8.10",
-  # brotli for collectstatic: the staticfiles storage writes .br copies next to .gz and .zstd.
-  "servestatic[brotli]>=4.5.1",
+  # Serves static files and media, and bundles the JavaScript modules in collectstatic.
+  "django-static-bundle>=0.1.0",
   "django-tasks-db>=0.13.0",
   "django-pg-sse>=0.9.0",
   "django-structlog>=12.0.0",
@@ -34,8 +34,8 @@ dependencies = [
 [dependency-groups]
 # What collectstatic needs besides the dependencies; the image drops it after the build.
 build = [
-  # The official esbuild binary; storage.py bundles the JavaScript modules with it.
-  "esbuild-bin>=0.28.2",
+  # The esbuild binary that bundles the JavaScript modules.
+  "django-static-bundle[esbuild]>=0.1.0",
 ]
 dev = [
   { include-group = "build" },

@@ -200,7 +200,7 @@ A response without `#page-content` is loaded as a full page instead, by `assets/
 
 JavaScript is native ES modules; `assets/js/app.js` is the entry.
 Development loads the modules one by one, without a build step.
-`collectstatic` replaces `js/app.js` with one minified bundle of them, built by esbuild in `sikio/storage.py`.
+`collectstatic` replaces `js/app.js` with one minified bundle of them, built by esbuild through `django-static-bundle`.
 The binary comes from the package `esbuild-bin`, so the build needs no Node.js.
 The dependency group `build` holds it; `dev` includes that group, and the Docker image drops it after `collectstatic`.
 hls.js stays a file of its own, since `import()` loads it by a URL from the page.
@@ -709,13 +709,13 @@ After the image, `release.yml` creates the GitHub release with the tag's section
 A tag without a section fails before the build; a pre-release falls back to `[Unreleased]`.
 The build skips the system checks, since they need runtime settings such as `SITE_URL`.
 The test runner sets a picture directory and no HTTPS redirect, so the suite runs without `.env` as in CI.
-Outside `DEBUG`, servestatic serves `STATIC_ROOT` and `MEDIA_ROOT` in front of Django, see `<package>/file_serving.py`.
+Outside `DEBUG`, servestatic serves `STATIC_ROOT` and `MEDIA_ROOT` in front of Django, through `wrap()` of `django-static-bundle` in `<package>/asgi.py`.
 `collectstatic` keeps only files with a content hash in their name, plus the manifest.
 It writes `.br`, `.gz` and `.zstd` copies of each, and servestatic sends the smallest one the browser accepts.
-The storage is `<package>/storage.py`; it bundles `js/app.js` and rewrites `import` paths in `.mjs` modules.
+The storage comes from `django-static-bundle`; it bundles `js/app.js` and rewrites `import` paths in `.mjs` modules.
 Hashed static files get an immutable ten-year cache.
-Media gets an `ETag` and no `Cache-Control`, so browsers revalidate.
-Media skips Django's middleware, so `file_serving.py` adds `nosniff` and a sandboxing CSP itself.
+Media gets an `ETag` and `Cache-Control: no-cache`, so browsers revalidate.
+Media skips Django's middleware, so `wrap()` adds `nosniff` and a sandboxing CSP itself.
 Media responses carry no `Access-Control-Allow-Origin`, so other origins cannot read them through `fetch`.
 servestatic serves nothing outside `MEDIA_ROOT`.
 A `STATIC_URL` or `MEDIA_URL` with a host, such as an S3 bucket, turns that part off.

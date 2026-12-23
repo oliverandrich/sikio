@@ -685,6 +685,24 @@ wheels = [
 ]
 
 [[package]]
+name = "django-static-bundle"
+version = "0.1.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "django" },
+    { name = "servestatic", extra = ["brotli"] },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/32/04/07f7e10d70896f9b5b6767972e440d0f7a21e1ef97f225421526f3aa6bb9/django_static_bundle-0.1.0.tar.gz", hash = "sha256:4274f7d34d67952b28e8957c7308458d812c88b6944480117760c5e1ab4fb708", size = 114355, upload-time = "2026-12-23T14:51:29.641Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/14/e4/a0b5f44ee0bac2e911986c40fd70f71549914c7d124c0676212f250b8897/django_static_bundle-0.1.0-py3-none-any.whl", hash = "sha256:bde65647b934387c3e4d2e2f771b4406921ce66df5e1e4690a808e559a9bef23", size = 11563, upload-time = "2026-12-23T14:51:28.238Z" },
+]
+
+[package.optional-dependencies]
+esbuild = [
+    { name = "esbuild-bin" },
+]
+
+[[package]]
 name = "django-structlog"
 version = "12.0.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1641,6 +1659,7 @@ dependencies = [
     { name = "django-ithibati" },
     { name = "django-periodic-tasks" },
     { name = "django-pg-sse" },
+    { name = "django-static-bundle" },
     { name = "django-structlog" },
     { name = "django-tailwind-cli" },
     { name = "django-tasks-db" },
@@ -1650,20 +1669,19 @@ dependencies = [
     { name = "lucide", extra = ["django"] },
     { name = "nh3" },
     { name = "psycopg", extra = ["binary", "pool"] },
-    { name = "servestatic", extra = ["brotli"] },
 ]
 
 [package.dev-dependencies]
 build = [
-    { name = "esbuild-bin" },
+    { name = "django-static-bundle", extra = ["esbuild"] },
 ]
 dev = [
     { name = "coverage" },
     { name = "daphne" },
     { name = "django-rich" },
+    { name = "django-static-bundle", extra = ["esbuild"] },
     { name = "django-stubs" },
     { name = "django-test-plus" },
-    { name = "esbuild-bin" },
     { name = "faker" },
     { name = "granian", extra = ["reload"] },
     { name = "ipdb" },
@@ -1684,6 +1702,7 @@ requires-dist = [
     { name = "django-ithibati", specifier = ">=0.2.0" },
     { name = "django-periodic-tasks", specifier = ">=0.3.0" },
     { name = "django-pg-sse", specifier = ">=0.9.0" },
+    { name = "django-static-bundle", specifier = ">=0.1.0" },
     { name = "django-structlog", specifier = ">=12.0.0" },
     { name = "django-tailwind-cli", specifier = ">=4.12.0" },
     { name = "django-tasks-db", specifier = ">=0.13.0" },
@@ -1693,18 +1712,17 @@ requires-dist = [
     { name = "lucide", extras = ["django"], specifier = ">=1.1.4" },
     { name = "nh3", specifier = ">=0.3.8" },
     { name = "psycopg", extras = ["binary", "pool"], specifier = ">=3.3.10" },
-    { name = "servestatic", extras = ["brotli"], specifier = ">=4.5.1" },
 ]
 
 [package.metadata.requires-dev]
-build = [{ name = "esbuild-bin", specifier = ">=0.28.2" }]
+build = [{ name = "django-static-bundle", extras = ["esbuild"], specifier = ">=0.1.0" }]
 dev = [
     { name = "coverage", extras = ["toml"], specifier = ">=7.18.0" },
     { name = "daphne", specifier = ">=4.2.3" },
     { name = "django-rich", specifier = ">=2.2.0" },
+    { name = "django-static-bundle", extras = ["esbuild"], specifier = ">=0.1.0" },
     { name = "django-stubs", specifier = ">=6.0.2" },
     { name = "django-test-plus", specifier = ">=2.6.2" },
-    { name = "esbuild-bin", specifier = ">=0.28.2" },
     { name = "faker", specifier = ">=40.83.0" },
     { name = "granian", extras = ["reload"], specifier = ">=2.8.10" },
     { name = "ipdb", specifier = ">=0.13.13" },
