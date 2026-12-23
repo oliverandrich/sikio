@@ -696,6 +696,7 @@ Outside `DEBUG` Sikio trusts `X-Forwarded-Proto` (`SECURE_PROXY_SSL_HEADER`), so
 Without it, the CSRF check refuses every POST from the browser's https origin.
 Cookies are `Secure` and plain HTTP redirects to HTTPS; `SECURE_HSTS_SECONDS` (default 0) is the operator's choice.
 `docs/compose.yaml` runs web, worker and PostgreSQL; `docs/compose.caddy-docker-proxy.yaml` joins shared networks.
+Each example names the latest released `X.Y`; `tests/test_compose_examples.py` compares it with `CHANGELOG.md`.
 CI starts `docs/compose.yaml` with the built image and checks health, the sign-in page, `claim` and the worker.
 A version tag such as `v0.10.0` publishes the image to `ghcr.io/oliverandrich/sikio` for amd64 and arm64.
 The version comes from the git tag through hatch-vcs; `sikio.__version__` reads it from the package metadata.
