@@ -71,6 +71,7 @@ urlpatterns = [
         name="disconnect-extension",
     ),
     path("account/settings/", account.settings_page, name="settings"),
+    path("about/", views.about, name="about"),
     path("add/", sources.add_source, name="add"),
     path("subscriptions/", subscriptions.subscriptions_page, name="subscriptions"),
     path("subscriptions/import/", subscriptions.import_page, name="import-opml"),

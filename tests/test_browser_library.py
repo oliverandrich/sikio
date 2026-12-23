@@ -168,15 +168,19 @@ class MemberLayoutBrowserTest(LibraryBrowserTestCase):
         width = self.page.locator("#app-header").evaluate("element => element.offsetWidth")
         self.assertEqual(width, 256)
 
-    def test_the_source_offer_sits_in_the_sidebar_or_at_the_pages_end(self):
-        self.page.set_viewport_size(WIDE)
-        self.page.goto(self.url("/inbox/"))
-        self.assertTrue(self.page.locator("#colophon").is_visible())
-        # It scrolls with the sidebar, so the compact player never covers it for good.
-        self.assertEqual(self.page.locator("#sidebar #colophon").count(), 1)
-        self.page.set_viewport_size(PHONE)
-        self.assertTrue(self.page.locator("#colophon").is_hidden())
-        self.assertTrue(self.page.locator("#page-source").is_visible())
+    def test_the_about_page_is_two_clicks_away(self):
+        for size, path, clicks in (
+            (WIDE, "/inbox/", ("#user-menu summary", "#menu-about")),
+            (PHONE, "/library/", ("#home-about",)),
+        ):
+            with self.subTest(path=path):
+                self.page.set_viewport_size(size)
+                self.page.goto(self.url(path))
+                for selector in clicks:
+                    self.page.click(selector)
+                expect(self.page).to_have_url(self.url("/about/"))
+                expect(self.page.locator("#about-version")).to_be_visible()
+                expect(self.page.locator("#about-source")).to_be_visible()
 
     def test_phones_show_neither_bars_nor_the_sidebar(self):
         self.page.set_viewport_size(PHONE)

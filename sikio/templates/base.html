@@ -55,12 +55,12 @@
                     {% block content %}{% endblock %}
                 </div>
             {% endblock page %}
-            {# AGPL section 13: the source of the running code; member.html offers it itself. #}
-            {% block source_offer %}
+            {# /about/ offers the source under AGPL section 13; member.html links it in its menu. #}
+            {% block about_link %}
                 <p class="py-8 text-center text-meta text-muted">
-                    {% include "_source_link.html" with class="text-link" %}
+                    <a href="{% url 'about' %}" class="text-link">{% translate "About Sikio" %}</a>
                 </p>
-            {% endblock source_offer %}
+            {% endblock about_link %}
         </main>
         {% comment %}
             The account's server-sent events; assets/js/live.mjs passes them on. It sits outside

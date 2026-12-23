@@ -11,6 +11,17 @@ Its own section becomes the version's release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **About Sikio** shows the running version, the license and the link to the source code.
+  The account menu and the library's page on a phone lead there.
+  Only signed-in accounts see the version.
+
+### Changed
+
+- The link to the source code moved from every page to **About Sikio**.
+- The account menu groups its entries: library and account, help, signing out.
+
 ## [0.15.1] - 2026-12-23
 
 ### Added
