@@ -686,7 +686,7 @@ wheels = [
 
 [[package]]
 name = "django-structlog"
-version = "11.0.0"
+version = "12.0.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "asgiref" },
@@ -694,9 +694,9 @@ dependencies = [
     { name = "django-ipware" },
     { name = "structlog" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/cc/50/ddd2c8f0477b964d162271bbf28c5a3d1f98f4b6fbf72b2527a1ea76f86e/django_structlog-11.0.0.tar.gz", hash = "sha256:4ec327f669543b05941c5a1ba7881e9a400493a0098d71a5dce0fc7b0ce97558", size = 25227, upload-time = "2026-10-24T18:08:04.089Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/25/79/8ea13820772f59aaee5b8754c277a77bc9cbeca3624992e84998540d2db1/django_structlog-12.0.0.tar.gz", hash = "sha256:560553d1240fbdc96a1e944ba26fed786fd203c2cdf69f5b2dcea92f727a0c3a", size = 25572, upload-time = "2026-12-15T01:13:28.274Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/ff/36/6e3742fd9c8f151563e08f5be19128497ad31110ca719d7a08cf94b5e95e/django_structlog-11.0.0-py3-none-any.whl", hash = "sha256:4f5d3822bfa1667fec6324e959b6824a4c3fd975b0d5143f0b5bec3ec97f3463", size = 20992, upload-time = "2026-10-24T18:08:02.304Z" },
+    { url = "https://files.pythonhosted.org/packages/c1/68/00d474f67456534b18f592f1a9461ee9195626c5d8fa3ca3276a71299d86/django_structlog-12.0.0-py3-none-any.whl", hash = "sha256:48b4aa3507c3170594580b2d6b8f8a7b10ec98019f5378382de23481445ce642", size = 21264, upload-time = "2026-12-15T01:13:26.8Z" },
 ]
 
 [[package]]
@@ -1684,7 +1684,7 @@ requires-dist = [
     { name = "django-ithibati", specifier = ">=0.2.0" },
     { name = "django-periodic-tasks", specifier = ">=0.3.0" },
     { name = "django-pg-sse", specifier = ">=0.9.0" },
-    { name = "django-structlog", specifier = ">=11.0.0" },
+    { name = "django-structlog", specifier = ">=12.0.0" },
     { name = "django-tailwind-cli", specifier = ">=4.12.0" },
     { name = "django-tasks-db", specifier = ">=0.13.0" },
     { name = "environs", extras = ["django"], specifier = ">=15.3.0" },
