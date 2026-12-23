@@ -4,6 +4,7 @@ This guide runs Sikio with Docker Compose on a Linux host, behind Caddy.
 Caddy obtains the TLS certificate.
 The last steps claim the instance and register your passkey.
 [Operations](../operations.md) documents every setting.
+For a server without a public address, see [Run Sikio on a tailnet](tailscale.md).
 
 ## What you need
 
@@ -81,6 +82,7 @@ sikio.example.org {
 [Caddyfile](../Caddyfile) holds the same block.
 Caddy sets `X-Forwarded-Proto`, which Sikio trusts to know a request came over HTTPS.
 Reach Sikio only through Caddy, or a client could claim HTTPS itself.
+If Caddy serves Sikio on a tailnet, [turn HTTP/3 off](tailscale.md#with-caddy-on-a-tailnet).
 Reload Caddy and open `https://sikio.example.org`.
 
 ## 5. Claim the instance

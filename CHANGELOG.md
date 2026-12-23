@@ -11,6 +11,12 @@ Its own section becomes the version's release notes.
 
 ## [Unreleased]
 
+### Added
+
+- [Run Sikio on a tailnet](docs/install/tailscale.md) installs Sikio behind Tailscale, without Caddy.
+  It also describes how to turn off HTTP/3 in Caddy.
+  HTTP/3 can stall Safari on a tailnet.
+
 ### Fixed
 
 - The Compose examples name the image `0.15` instead of `0.10`.

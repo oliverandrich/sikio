@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#
+# Sikio on a tailnet, with its own PostgreSQL and without Caddy. The tailscale container joins the
+# tailnet as `sikio`, terminates TLS and forwards to Sikio on the loopback. Copy the file next to a
+# sikio.env that holds SECRET_KEY, a .env that holds POSTGRES_PASSWORD, a ts.env that holds
+# TS_AUTHKEY, and ts-config/serve.json. Adjust the host name. See docs/install/tailscale.md.
+x-sikio: &sikio
+  image: ghcr.io/oliverandrich/sikio:0.15
+  restart: unless-stopped
+  env_file: sikio.env
+  environment:
+    SITE_URL: https://sikio.example.ts.net
+    ALLOWED_HOSTS: sikio.example.ts.net
+    DATABASE_URL: postgres://sikio:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@db/sikio
+    # Google's hub cannot reach a tailnet.
+    WEBSUB: "false"
+  volumes:
+    - sikio-data:/data
+
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sikio
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: sikio
+    volumes:
+      # PostgreSQL 18 keeps its data in a versioned directory below this mount.
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: on first start a temporary server listens on the socket alone, then restarts.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "sikio", "-d", "sikio"]
+      interval: 5s
+      retries: 10
+
+  tailscale:
+    image: tailscale/tailscale:stable
+    restart: unless-stopped
+    env_file: ts.env
+    environment:
+      # The first label of the host name in SITE_URL.
+      TS_HOSTNAME: sikio
+      TS_STATE_DIR: /var/lib/tailscale
+      # The auth key serves the first start only; the state keeps the machine signed in.
+      TS_AUTH_ONCE: "true"
+      TS_SERVE_CONFIG: /config/serve.json
+      TS_ENABLE_HEALTH_CHECK: "true"
+      # The loopback only, so other containers cannot reach the health check.
+      TS_LOCAL_ADDR_PORT: 127.0.0.1:9002
+    volumes:
+      - tailscale-state:/var/lib/tailscale
+      # A directory: Tailscale misses changes to a file mounted on its own.
+      - ./ts-config:/config:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9002/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+
+  # The web process migrates the database as it starts, so the worker waits for it.
+  web:
+    <<: *sikio
+    command: web
+    # Shares the loopback with tailscale, so no port is published. The tailnet's access rules
+    # decide whether other devices reach port 8000 besides 443.
+    network_mode: service:tailscale
+    depends_on:
+      db:
+        condition: service_healthy
+      tailscale:
+        condition: service_healthy
+        # A restarted tailscale container has a new network, which web joins only by restarting.
+        restart: true
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready')"]
+      interval: 10s
+      start_period: 30s
+
+  worker:
+    <<: *sikio
+    command: worker
+    # The worker runs the tasks and enqueues the schedules.
+    # On SIGTERM it finishes its current task. Docker kills it after this period.
+    stop_grace_period: 60s
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  # The picture cache. Sikio downloads a missing picture again, so it needs no backup.
+  sikio-data:
+  postgres-data:
+  # The machine's identity on the tailnet. Without it, the container joins as a new machine.
+  tailscale-state:
