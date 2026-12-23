@@ -51,7 +51,7 @@ dev = [
   "django-test-plus>=2.6.2",
   "django-rich>=2.2.0",
   # The browser tests; `uv run python -m playwright install chromium` fetches the browser.
-  "playwright>=1.65.3",
+  "playwright>=1.66.1",
   "ty>=1.1.0",
   "ruff>=0.17.8",
 ]
