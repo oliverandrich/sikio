@@ -20,6 +20,7 @@ Its own section becomes the version's release notes.
 ### Changed
 
 - The link to the source code moved from every page to **About Sikio**.
+- The account menu groups its entries: library and account, help, signing out.
 
 ## [0.15.1] - 2026-12-23
 
