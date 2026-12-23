@@ -22,6 +22,8 @@ Its own section becomes the version's release notes.
 
 ### Changed
 
+- A page loads Sikio's JavaScript as one file instead of 28.
+  A single hanging request, as seen in Safari behind Tailscale, now stops a page less often.
 - Sikio requires django-pg-sse 0.9.0.
 - Sikio requires django-ithibati 0.2.0.
 - Deleting a passkey asks for a recent confirmation, like adding one.

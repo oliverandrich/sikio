@@ -32,7 +32,13 @@ dependencies = [
 ]
 
 [dependency-groups]
+# What collectstatic needs besides the dependencies; the image drops it after the build.
+build = [
+  # The official esbuild binary; storage.py bundles the JavaScript modules with it.
+  "esbuild-bin>=0.28.2",
+]
 dev = [
+  { include-group = "build" },
   # Daphne's runserver, for mise run runserver.
   "daphne>=4.2.3",
   # manage.py serve --reload.

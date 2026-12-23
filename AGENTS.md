@@ -161,7 +161,7 @@ Management commands keep their own log files under `logs/`.
 ## Frontend
 
 Pages are rendered on the server.
-htmx adds interactivity; there is no JavaScript build step and no SPA framework.
+htmx adds interactivity; there is no SPA framework.
 htmx 4 and its hx-sse extension are vendored in `assets/vendor/htmx`.
 `mise run update-htmx <version>` replaces them after checking the npm checksum.
 Both load without `defer`, so htmx starts at `DOMContentLoaded`, after hx-sse registered.
@@ -198,10 +198,15 @@ A link or form with its own `hx-get` or `hx-post` is not boosted.
 Every page, error pages included, extends `base.html`.
 A response without `#page-content` is loaded as a full page instead, by `assets/js/app.js`.
 
-JavaScript is native ES modules without a build step; `assets/js/app.js` is the entry.
+JavaScript is native ES modules; `assets/js/app.js` is the entry.
+Development loads the modules one by one, without a build step.
+`collectstatic` replaces `js/app.js` with one minified bundle of them, built by esbuild in `sikio/storage.py`.
+The binary comes from the package `esbuild-bin`, so the build needs no Node.js.
+The dependency group `build` holds it; `dev` includes that group, and the Docker image drops it after `collectstatic`.
+hls.js stays a file of its own, since `import()` loads it by a URL from the page.
 `register(selector, {mount, unmount})` from `assets/js/behaviors.mjs` attaches code to elements.
 It mounts new matches after every swap and unmounts elements that left the document.
-The static storage rewrites `import` paths to hashed names, so modules import by relative path.
+The static storage rewrites `import` paths in other modules to hashed names, so modules import by relative path.
 
 The project runs on ASGI: under Daphne's runserver in development, under granian in production.
 Write views as sync functions unless they wait, such as a server-sent event stream.
@@ -677,6 +682,7 @@ htmx reports a stream as connected before the server subscribes it; `wait_for_st
 Playwright's `networkidle` never comes with an open stream; `settle()` waits for the other requests instead.
 `mise run test` leaves them out; `mise run test-browser` runs them, and CI runs both.
 Browser tests subclass `tests.browser.BrowserTestCase`, which opens one page per test.
+They load the single modules; `tests/test_browser_bundle.py` runs against the collected files with the bundle.
 Chromium's virtual authenticator holds passkeys from `ithibati.testing.enrol`.
 Install the browser once with `uv run python -m playwright install chromium`.
 A bare `playwright` may resolve to the npm package through mise's node.
@@ -704,7 +710,7 @@ The test runner sets a picture directory and no HTTPS redirect, so the suite run
 Outside `DEBUG`, servestatic serves `STATIC_ROOT` and `MEDIA_ROOT` in front of Django, see `<package>/file_serving.py`.
 `collectstatic` keeps only files with a content hash in their name, plus the manifest.
 It writes `.br`, `.gz` and `.zstd` copies of each, and servestatic sends the smallest one the browser accepts.
-The storage is `<package>/storage.py`; it also rewrites `import` paths in `.mjs` modules.
+The storage is `<package>/storage.py`; it bundles `js/app.js` and rewrites `import` paths in `.mjs` modules.
 Hashed static files get an immutable ten-year cache.
 Media gets an `ETag` and no `Cache-Control`, so browsers revalidate.
 Media skips Django's middleware, so `file_serving.py` adds `nosniff` and a sandboxing CSP itself.

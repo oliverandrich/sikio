@@ -2,13 +2,17 @@
 import gzip
 import importlib
 import json
+import os
 import re
+import sys
 import tempfile
+import time
 from importlib import import_module
 from pathlib import Path
+from unittest import mock
 
 from asgiref.testing import ApplicationCommunicator
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.test import SimpleTestCase, override_settings
 from servestatic import ServeStaticASGI
 
@@ -100,19 +104,93 @@ class StaticFilesTest(SimpleTestCase):
         self.assertRegex(names[0], r"^htmx\.min\.[0-9a-f]{12}\.js$")
         self.assertEqual(names[1:], [names[0] + suffix for suffix in (".br", ".gz", ".zstd")])
 
+    def test_the_app_is_one_file_that_imports_no_module(self):
+        # A page needs one request for its script instead of one per module.
+        app = next((self.static_root / "js").glob("app.????????????.js"))
+        script = app.read_text()
+        self.assertNotRegex(script, r"""(from|import)\s*\(?\s*["']""")
+        # The code of a module it imports, of one that module imports and of ithibati.
+        for text in ("X-Playing-Entry", "topTitle", "publicKey"):
+            self.assertIn(text, script)
+        # Minifying drops the comments, and with them the license lines of the modules.
+        self.assertTrue(script.startswith("// SPDX-License-Identifier: AGPL-3.0-or-later\n"))
+        compressed = gzip.decompress(app.with_name(f"{app.name}.gz").read_bytes()).decode()
+        self.assertEqual(compressed, script)
+
     def test_modules_import_hashed_names_in_every_copy(self):
         # storage.py rewrites import statements in *.mjs, which Django leaves alone.
-        js = self.static_root / "js"
-        app = next(js.glob("app.*.js")).read_text()
-        self.assertRegex(app, r'from "\./behaviors\.[0-9a-f]{12}\.mjs"')
-        player = next(js.glob("player.????????????.mjs"))
-        self.assertRegex(player.read_text(), r'from "\./audio_cue\.[0-9a-f]{12}\.mjs"')
+        # The admin's sign-in loads ithibati's modules one by one.
+        module = next((self.static_root / "ithibati").glob("ithibati.????????????.mjs"))
+        self.assertRegex(module.read_text(), r'from "\./codes\.[0-9a-f]{12}\.mjs"')
         # The compressed copies hold the rewritten module, not the source.
-        compressed = gzip.decompress((js / f"{player.name}.gz").read_bytes()).decode()
-        self.assertEqual(compressed, player.read_text())
+        compressed = gzip.decompress(module.with_name(f"{module.name}.gz").read_bytes()).decode()
+        self.assertEqual(compressed, module.read_text())
         for module in self.static_root.rglob("*.mjs"):
             for name in re.findall(r'from "(\.{1,2}/[^"]+)"', module.read_text()):
                 self.assertTrue((module.parent / name).is_file(), f"{module.name}: {name}")
+
+
+class BundleTest(SimpleTestCase):
+    """The bundle of a small entry script with one module."""
+
+    def setUp(self):
+        self.source = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.package = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.static_root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (self.source / "js").mkdir()
+        self.entry = self.source / "js/app.js"
+        self.entry.write_text('import { part } from "./part.mjs";\npart();\n')
+        self.write_part("first")
+        self.enterContext(
+            override_settings(
+                DEBUG=False,
+                STATIC_ROOT=self.static_root,
+                STATICFILES_DIRS=[self.source, self.package],
+                # Without the apps' files, which this test does not need.
+                STATICFILES_FINDERS=["django.contrib.staticfiles.finders.FileSystemFinder"],
+                STORAGES=evaluate_settings()["STORAGES"],
+            )
+        )
+
+    def write_part(self, text: str) -> None:
+        (self.source / "js/part.mjs").write_text(f'export const part = () => alert("{text}");\n')
+
+    def collect(self, **options) -> str:
+        """Collects the static files and returns the bundle the manifest names."""
+        call_command("collectstatic", interactive=False, verbosity=0, **options)
+        manifest = json.loads((self.static_root / "staticfiles.json").read_text())
+        return (self.static_root / manifest["paths"]["js/app.js"]).read_text()
+
+    def test_a_run_after_a_failed_one_bundles_the_current_modules(self):
+        # Django copies a file again only if its source is newer than the collected copy.
+        broken = self.source / "broken.css"
+        broken.write_text("a { background: url(missing.png) }")
+        with self.assertRaises(CommandError):
+            self.collect()
+        broken.unlink()
+        (self.static_root / "broken.css").unlink()
+        self.write_part("second")
+        # Django compares whole seconds.
+        later = time.time() + 10
+        os.utime(self.source / "js/part.mjs", (later, later))
+        self.assertIn("second", self.collect())
+
+    def test_the_storage_loads_without_esbuild(self):
+        # The production image holds the collected files, but not the binary.
+        storage = import_module(f"{PACKAGE}.storage")
+        with mock.patch.dict(sys.modules, {"esbuild_bin": None}):
+            importlib.reload(storage)
+
+    def test_linked_files_are_bundled_and_their_sources_stay(self):
+        # A package's modules lie beside the entry in STATIC_ROOT only, as ithibati's do.
+        (self.package / "package").mkdir()
+        (self.package / "package/other.mjs").write_text('alert("other");\n')
+        source = f'import "../package/other.mjs";\n{self.entry.read_text()}'
+        self.entry.write_text(source)
+        script = self.collect(link=True)
+        self.assertIn("first", script)
+        self.assertIn("other", script)
+        self.assertEqual(self.entry.read_text(), source)
 
 
 class MediaTest(SimpleTestCase):

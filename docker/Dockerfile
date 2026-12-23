@@ -41,7 +41,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.12.22 /uv /usr/local/bin/uv
 # Create virtual environment and install dependencies
 COPY pyproject.toml ./
 COPY uv.lock ./
-RUN uv sync --all-extras --frozen --no-dev --no-install-project
+RUN uv sync --all-extras --frozen --no-dev --group build --no-install-project
 
 # Stage 3: Building environment
 FROM python-base AS builder-base
@@ -52,11 +52,13 @@ COPY . /app
 # Installs Sikio itself, editable from /app, so its metadata carries the version.
 # The build context holds no .git, so the release workflow passes the tag's version.
 ARG VERSION=0.0.0
-RUN SETUPTOOLS_SCM_PRETEND_VERSION=$VERSION uv sync --all-extras --frozen --no-dev
+RUN SETUPTOOLS_SCM_PRETEND_VERSION=$VERSION uv sync --all-extras --frozen --no-dev --group build
 
 # Build static files. The system checks need runtime settings such as SITE_URL, which a build has not.
 RUN python manage.py tailwind build --skip-checks
 RUN python manage.py collectstatic --no-input
+# Only collectstatic runs esbuild, so the image leaves its binary out.
+RUN uv pip uninstall --python "$UV_PROJECT_ENVIRONMENT" esbuild-bin
 
 # Compile translation files
 RUN python manage.py compilemessages
