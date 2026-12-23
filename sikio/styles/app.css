@@ -461,6 +461,14 @@ body:has(#player[data-place="compact"]) :is(#sidebar, #list-scroll) {
   &:hover { text-decoration-color: currentColor; }
 }
 
+/* The source's name above an item: text-link's amber underline, on hover and focus alone. */
+@utility source-link {
+  @apply text-link;
+  color: inherit;
+  &:not(:hover, :focus-visible) { text-decoration-line: none; }
+  &:hover { text-decoration-color: var(--color-signal); }
+}
+
 /* Publisher show notes: spacing for paragraphs, lists, headings, images and links.
    overflow-wrap: anywhere lets a bare URL break, so it cannot widen the page. */
 @utility notes {

@@ -9,7 +9,7 @@ from django.utils.formats import date_format
 from django.utils.safestring import SafeString
 from django.utils.translation import gettext_lazy as _
 
-from sikio import notes, pictures, playback, rows
+from sikio import notes, paths, pictures, playback, rows
 from sikio.face import Face, current
 from sikio.feeds import chapters, descriptions
 from sikio.library import Filters
@@ -89,6 +89,12 @@ class Detail(rows.Shown):
         if self.status != PlaybackStatus.HEARD:
             return str(_("Back to the inbox"))
         return str(_("Mark as unwatched") if self.video else _("Mark as unlistened"))
+
+    @property
+    def source_url(self) -> str:
+        """The list of the entry's feed, whose head offers the subscription's settings."""
+        filters = Filters(status="open", feed=self.entry.feed_id)
+        return paths.library_path(filters, name=self.entry.source_name)
 
     @property
     def original(self) -> tuple[str, str] | None:

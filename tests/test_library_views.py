@@ -274,10 +274,18 @@ class DetailViewTest(LibraryViewTestCase):
         self.assertContains(page, 'id="item-notes"')
         self.assertContains(page, "Some notes")
         # The source has no icon, so it shows its initial.
-        self.assertRegex(page.content.decode(), r'id="item-source-mark"[^>]*>\s*S\s*</span>')
+        self.assertRegex(page.content.decode(), r'id="item-source-mark"[^>]*>\s*S\s*</a>')
         self.assertContains(page, 'id="list"')
         self.assertContains(page, "<title>New one · Sikio</title>", html=False)
         self.assertRegex(page.content.decode(), r'id="item-back"\s+href="/inbox/"')
+
+    def test_the_detail_links_the_list_of_its_source(self):
+        # The queue holds many sources; the source's list offers its settings and unsubscribing.
+        url = f"/feeds/{self.feed.pk}-small-hours/"
+        page = self.get(f"/queue/{self.queued.pk}/").content.decode()
+        detail = page.split('id="item-detail"')[1]
+        self.assertRegex(detail, rf'id="item-source"\s+href="{url}"')
+        self.assertEqual(self.client.get(url).status_code, 200)
 
     def test_a_list_page_has_an_empty_detail(self):
         page = self.get("/inbox/")

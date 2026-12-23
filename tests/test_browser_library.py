@@ -539,6 +539,32 @@ class DetailBrowserTest(LibraryBrowserTestCase):
         self.assertEqual(current.get_attribute("id"), f"play-{item.pk}")
         self.assertEqual(self.page.locator("#item-notes").inner_text(), "Notes of the item")
 
+    def test_the_source_of_an_item_leads_to_its_list(self):
+        for size in (WIDE, PHONE):
+            with self.subTest(size=size):
+                self.page.set_viewport_size(size)
+                self.page.goto(self.url(f"/inbox/{self.items[0].pk}/"))
+                self.page.click("#item-source")
+                expect(self.page.locator("#list-head h1")).to_have_text(self.feed.title)
+                self.assertIn(f"/feeds/{self.feed.pk}-", self.page.url)
+
+    def test_the_source_is_underlined_like_the_link_below_it_on_hover(self):
+        Entry.objects.update(page_url="https://example.org/episode")
+        self.page.set_viewport_size(WIDE)
+        self.page.goto(self.url(f"/inbox/{self.items[0].pk}/"))
+        underline = """element => {
+            const style = getComputedStyle(element);
+            return [
+                style.textDecorationLine, style.textDecorationColor, style.textUnderlineOffset,
+                style.textDecorationThickness, style.textDecorationSkipInk,
+            ];
+        }"""
+        source = self.page.locator("#item-source")
+        self.assertEqual(source.evaluate(underline)[0], "none")
+        source.hover()
+        original = self.page.locator("#playback-status a")
+        self.assertEqual(source.evaluate(underline), original.evaluate(underline))
+
     def test_a_clicked_row_does_not_pull_the_list_back(self):
         self.page.set_viewport_size(WIDE)
         self.page.goto(self.url("/inbox/"))
