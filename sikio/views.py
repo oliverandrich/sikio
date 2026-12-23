@@ -7,6 +7,7 @@ from typing import Any, cast
 from asgiref.sync import sync_to_async
 from django.contrib.auth.decorators import login_required
 from django.contrib.staticfiles.views import serve
+from django.db import connection
 from django.http import (
     Http404,
     HttpRequest,
@@ -25,6 +26,7 @@ from django.utils.cache import patch_cache_control
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods, require_POST
 from django.views.decorators.vary import vary_on_headers
+from django_browser_reload.views import events as browser_reload_events
 from django_htmx.http import HttpResponseLocation
 from django_htmx.middleware import HtmxDetails
 
@@ -32,6 +34,16 @@ from sikio import library as library_queries
 from sikio import detail, dialogs, head, paths, pictures, playback, rows, sidebar
 from sikio.library import Filters
 from sikio.models import Entry, PlaybackStatus, SubscriptionsShown, User, concrete_field
+
+
+def reload_events(request: HttpRequest) -> HttpResponseBase:
+    """django-browser-reload's stream, without the connection the middleware's queries took.
+
+    Under ASGI a request keeps its connection until the response ends, and this one ends with
+    its page. Ten open pages would otherwise use up the pool. close() returns it to the pool.
+    """
+    connection.close()
+    return browser_reload_events(request)
 
 
 def favicon(request: HttpRequest) -> HttpResponseRedirect:

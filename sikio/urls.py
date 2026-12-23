@@ -93,7 +93,8 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("", include("ithibati.urls")),
     path("events/", include("django_pg_sse.urls")),
-    # Django browser reload
+    # Django browser reload; the first path replaces the package's own view of the stream.
+    path("__reload__/events/", views.reload_events),
     path("__reload__/", include("django_browser_reload.urls")),
 ]
 
