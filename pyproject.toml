@@ -44,7 +44,7 @@ dev = [
   # manage.py serve --reload.
   "granian[reload]>=2.8.10",
   "django-stubs>=6.0.2",
-  "faker>=40.69.0",
+  "faker>=40.83.0",
   "ipdb>=0.13.13",
   "model-bakery>=1.24.1",
   "coverage[toml]>=7.18.0",
