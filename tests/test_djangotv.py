@@ -1,36 +1,40 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""DjangoTV's feeds, whose items name a video's page instead of the video."""
+"""DjangoTV's feeds, whose items name a YouTube video."""
 
-from datetime import UTC, datetime
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
 from unittest import mock
 
 import httpx2
-from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
+from django.utils import timezone
 from model_bakery import baker
 
-from sikio import library, playback, tasks
-from sikio.feeds import discovery, embeds, parser, refresh, store
-from sikio.feeds.discovery import DiscoveryError
-from sikio.models import DescriptionFormat, Entry, Feed, FeedKind, PlaybackState, Platforms, User
-from sikio.signals import library_changed
+from sikio import library, tasks
+from sikio.feeds import discovery, overflow, parser, refresh, store
+from sikio.models import (
+    DescriptionFormat,
+    Entry,
+    Feed,
+    FeedKind,
+    PlaybackState,
+    Platforms,
+    Subscription,
+    User,
+)
 from tests.feed_fixtures import (
     DJANGOTV_FEED_URL,
     DJANGOTV_YEAR_FEED_URL,
     djangotv,
     djangotv_link,
+    djangotv_video,
 )
 from tests.test_feeds_discovery import alternate, page, serve
-from tests.test_item import djangotv_page
-from tests.utils import give_states
 
 LINK = djangotv_link("a-good-talk")
-VIDEO = "abcdefghijk"
-
-
-def video_page(video_id: str = VIDEO, duration: str = "1516") -> str:
-    return djangotv_page(video_id, duration)
+VIDEO = djangotv_video("a-good-talk")
+JULY = datetime(2026, 7, 20, tzinfo=UTC)
 
 
 class ParserTest(SimpleTestCase):
@@ -40,7 +44,9 @@ class ParserTest(SimpleTestCase):
         self.assertEqual(feed.page_url, "https://djangotv.com/conferences/djangocon-europe/")
         [entry] = feed.entries
         self.assertEqual((entry.external_id, entry.page_url), (LINK, LINK))
-        self.assertEqual((entry.title, entry.video_id), ("Talk a-good-talk", ""))
+        self.assertEqual((entry.title, entry.video_id), ("Talk a-good-talk", VIDEO))
+        self.assertEqual(entry.duration, 1516)
+        self.assertEqual(entry.image_url, f"https://i.ytimg.com/vi/{VIDEO}/hqdefault.jpg")
         self.assertEqual(entry.published_at, datetime(2026, 10, 26, 8, 4, 28, tzinfo=UTC))
         self.assertEqual(entry.description, "About a-good-talk\n\nBy a speaker.")
         self.assertEqual(entry.description_format, DescriptionFormat.TEXT)
@@ -54,8 +60,20 @@ class ParserTest(SimpleTestCase):
         body = djangotv().replace(LINK, "https://example.org/videos/x/2026/y/")
         self.assertEqual(parser.parse(body, DJANGOTV_FEED_URL).entries, [])
 
+    def test_an_item_without_a_youtube_video_is_left_out(self):
+        embed = f"https://www.youtube.com/embed/{VIDEO}"
+        for url in ("", "https://player.example.org/embed/abcdefghijk", "http://[host"):
+            with self.subTest(url):
+                body = djangotv().replace(embed, url)
+                self.assertEqual(parser.parse(body, DJANGOTV_FEED_URL).entries, [])
+
+    def test_an_item_without_a_length_keeps_its_video(self):
+        body = djangotv().replace('duration="1516" ', "")
+        [entry] = parser.parse(body, DJANGOTV_FEED_URL).entries
+        self.assertEqual((entry.video_id, entry.duration), (VIDEO, None))
+
     def test_only_djangotv_s_own_feeds_count(self):
-        # /feeds/ gives its items no date; another host could name any page.
+        # /feeds/ lists 10 items of all channels; another host could name any page.
         for url in ("https://djangotv.com/feeds/", "https://example.org/conferences/x/feed/"):
             with self.subTest(url), self.assertRaises(parser.InvalidFeedError):
                 parser.parse(djangotv(), url)
@@ -82,7 +100,6 @@ class DiscoveryTest(TestCase):
 
 class DjangoTVTestCase(TestCase):
     def setUp(self):
-        cache.clear()
         self.alice = baker.make(User)
 
     def subscribe(self, *slugs: str) -> Feed:
@@ -92,246 +109,214 @@ class DjangoTVTestCase(TestCase):
         return subscription.feed
 
 
-class EmbedTest(DjangoTVTestCase):
-    def setUp(self):
-        super().setUp()
-        self.feed = self.subscribe()
-        self.entry = Entry.objects.get(feed=self.feed)
-
-    def test_the_task_reads_the_video_and_its_length_from_the_page(self):
-        told = mock.Mock()
-        library_changed.connect(told)
-        self.addCleanup(library_changed.disconnect, told)
-        with serve({LINK: video_page()}):
-            tasks.read_embeds.call(self.feed.pk)
-        self.entry.refresh_from_db()
-        self.assertEqual((self.entry.video_id, self.entry.duration), (VIDEO, 1516))
-        self.assertEqual(list(told.call_args.kwargs["users"]), [self.alice.pk])
-
-    def test_a_new_entry_starts_the_task_and_a_read_one_does_not(self):
-        parsed = parser.parse(djangotv(), DJANGOTV_FEED_URL)
-        with mock.patch.object(tasks, "read_embeds") as task:
-            enqueue = task.enqueue
-            with self.captureOnCommitCallbacks(execute=True):
-                store.store(parsed)
-            enqueue.assert_called_once_with(self.feed.pk)
-            enqueue.reset_mock()
-            Entry.objects.update(video_id=VIDEO)
-            with self.captureOnCommitCallbacks(execute=True):
-                store.store(parsed)
-            enqueue.assert_not_called()
-
-    def test_a_poll_keeps_the_video_and_its_length(self):
-        Entry.objects.update(video_id=VIDEO, duration=1516)
-        store.store(parser.parse(djangotv(), DJANGOTV_FEED_URL))
-        self.entry.refresh_from_db()
-        self.assertEqual((self.entry.video_id, self.entry.duration), (VIDEO, 1516))
-
-    def test_a_failed_page_waits_an_hour_and_one_without_a_video_longer(self):
-        cases = (
-            (httpx2.Response(503), embeds.RETRY_AFTER),
-            (page("<title>Gone</title>"), embeds.EMPTY_AFTER),
-        )
-        for answer, wait in cases:
-            cache.clear()
-            requested: list[str] = []
-            with (
-                self.subTest(wait=wait),
-                serve({LINK: answer}, requested),
-                mock.patch.object(cache, "set", wraps=cache.set) as kept,
-            ):
-                tasks.read_embeds.call(self.feed.pk)
-                self.assertEqual(kept.call_args.args[2], wait)
-                tasks.read_embeds.call(self.feed.pk)
-                self.assertEqual(requested, [LINK])
-
-    def test_a_page_that_failed_among_others_is_asked_once_more(self):
-        # Pages read at once share the line, so a slow one may exceed the timeout.
-        other = djangotv_link("another")
-        baker.make(Entry, feed=self.feed, external_id=other, page_url=other)
-        requested: list[str] = []
-        failing = {LINK: httpx2.Response(503), other: video_page("bcdefghijkl")}
-        with serve(failing, requested):
-            tasks.read_embeds.call(self.feed.pk)
-        self.assertEqual(sorted(requested), sorted([LINK, LINK, other]))
-
-    def test_an_unreachable_site_is_not_asked_again(self):
-        requested: list[str] = []
-        with serve({LINK: httpx2.Response(503)}, requested):
-            tasks.read_embeds.call(self.feed.pk)
-        self.assertEqual(requested, [LINK])
-
-    def test_a_malformed_link_on_the_page_hides_no_video(self):
-        for tag in (
-            '<a href="http://[host">x</a>',
-            '<link rel="alternate" href="http://[host">',
-            '<link rel="icon" href="http://[host">',
-        ):
-            with self.subTest(tag), serve({LINK: tag + video_page()}):
-                self.assertEqual(discovery.embedded(LINK).video_id, VIDEO)
-
-    def test_the_second_attempts_end_at_the_first_failure(self):
-        links = [djangotv_link(name) for name in ("b", "c", "d")]
-        for link in links:
-            baker.make(Entry, feed=self.feed, external_id=link, page_url=link)
-        requested: list[str] = []
-        failing = {link: httpx2.Response(503) for link in links}
-        with serve(failing | {LINK: video_page()}, requested):
-            tasks.read_embeds.call(self.feed.pk)
-        # Each page once, and one more request.
-        self.assertEqual(len(requested), 5)
-
-    def test_a_length_that_is_no_number_is_left_out(self):
-        for text in ("", "soon", "-5", "9" * 30):
-            Entry.objects.update(video_id="", duration=None)
-            self.entry.refresh_from_db()
-            with self.subTest(text), serve({LINK: video_page(duration=text)}):
-                embeds.load(self.entry)
-                self.assertEqual((self.entry.video_id, self.entry.duration), (VIDEO, None))
-
-    def test_entries_of_other_kinds_wait_for_no_page(self):
-        podcast = baker.make(Entry, feed=baker.make(Feed, kind=FeedKind.PODCAST), page_url=LINK)
-        self.assertEqual(embeds.waiting(podcast.feed), [])
-        self.assertEqual(embeds.waiting(self.feed), [self.entry])
-        with serve({}):
-            embeds.load(podcast)
-
-
 class OverflowTest(DjangoTVTestCase):
     """The feed holds the newest 20 items; an import of a conference can exceed it."""
 
-    def refresh(self, feed: Feed, routes: dict) -> list[str]:
+    def setUp(self):
+        super().setUp()
+        # The feeds of these tests are full with two items.
+        full = mock.patch.object(parser, "DJANGOTV_FULL", 2)
+        full.start()
+        self.addCleanup(full.stop)
+
+    def run_with(self, routes: dict, action: Callable[[], object]) -> list[str]:
+        """Runs `action` and the tasks it enqueues; returns the feeds they requested."""
         requested: list[str] = []
-        with serve(routes, requested):
-            refresh.refresh(feed)
-        return requested
+        with serve(routes, requested), self.captureOnCommitCallbacks(execute=True):
+            action()
+        return [url for url in requested if url.endswith("/feed/")]
 
-    def follow_since_july(self) -> Feed:
-        """A subscription whose only item is older than an import of October."""
-        feed = self.subscribe("old")
-        Entry.objects.update(published_at=datetime(2026, 7, 20, tzinfo=UTC))
-        return feed
+    def refresh(self, feed: Feed, routes: dict) -> list[str]:
+        feed.refresh_from_db()
+        return self.run_with(routes, lambda: refresh.refresh(feed))
 
-    def delivered(self) -> set[str]:
-        states = PlaybackState.objects.filter(user=self.alice)
+    def delivered(self, user: User | None = None, status: str = "new") -> set[str]:
+        states = PlaybackState.objects.filter(user=user or self.alice, status=status)
         return set(states.values_list("entry__title", flat=True))
 
-    def test_a_poll_of_new_items_alone_reads_the_years_feeds_too(self):
-        feed = self.follow_since_july()
-        year = djangotv("c", "b", "a").replace("</channel>", self.earlier() + "</channel>")
-        self.refresh(feed, {DJANGOTV_FEED_URL: djangotv("c", "b"), DJANGOTV_YEAR_FEED_URL: year})
+    def follow_since(self, day: datetime) -> Feed:
+        """A subscription whose only item has the date `day`, before an import of October."""
+        feed = self.subscribe("old")
+        Entry.objects.update(published_at=day)
+        return feed
+
+    def items(self, body: str) -> str:
+        return body[body.index("<item>") : body.index("</channel>")]
+
+    def test_an_import_brings_the_items_of_its_year_the_feed_leaves_out(self):
+        feed = self.follow_since(JULY)
         # An item older than the oldest known one was left out before, so it stays out.
+        earlier = self.items(djangotv("earlier").replace("26 Oct 2026", "11 Jul 2026"))
+        year = djangotv("c", "b", "a").replace("</channel>", earlier + "</channel>")
+        self.refresh(feed, {DJANGOTV_FEED_URL: djangotv("c", "b"), DJANGOTV_YEAR_FEED_URL: year})
         self.assertEqual(self.delivered(), {"Talk old", "Talk c", "Talk b", "Talk a"})
 
-    def earlier(self) -> str:
-        return self.items(djangotv("earlier").replace("26 Oct 2026", "11 Jul 2026"))
+    def test_an_import_brings_the_items_of_years_the_feed_does_not_list(self):
+        feed = self.follow_since(datetime(2019, 3, 1, tzinfo=UTC))
+        years = {
+            f"https://djangotv.com/videos/djangocon-europe/{year}/feed/": djangotv(
+                f"talk-{year}"
+            ).replace("26 Oct 2026", f"26 Oct {year}")
+            for year in range(2019, 2026)
+        }
+        requested = self.refresh(feed, years | {DJANGOTV_FEED_URL: djangotv("c", "b")})
+        expected = {"Talk old", "Talk c", "Talk b"} | {f"Talk talk-{y}" for y in range(2019, 2026)}
+        self.assertEqual(self.delivered(), expected)
+        # Each year once, from the one before the oldest item to the present one.
+        self.assertEqual(len(requested), len(set(requested)))
 
-    def test_a_poll_without_a_new_item_reads_no_other_feed(self):
-        feed = self.subscribe("old")
-        requested = self.refresh(feed, {DJANGOTV_FEED_URL: djangotv("old")})
-        self.assertNotIn(DJANGOTV_YEAR_FEED_URL, requested)
+    def test_the_first_import_of_a_followed_empty_feed_arrives_whole(self):
+        empty = djangotv("x")
+        empty = empty.replace(self.items(empty), "")
+        with serve({DJANGOTV_FEED_URL: empty}):
+            [found] = discovery.discover(DJANGOTV_FEED_URL)
+        feed = library.subscribe(self.alice, found)[0].feed
+        year = djangotv("c", "b", "a")
+        self.refresh(feed, {DJANGOTV_FEED_URL: djangotv("c", "b"), DJANGOTV_YEAR_FEED_URL: year})
+        self.assertEqual(self.delivered(), {"Talk c", "Talk b", "Talk a"})
 
-    def test_an_import_still_running_at_the_last_poll_loses_nothing(self):
-        feed = self.follow_since_july()
-        first = djangotv("newest", day=27)
-        self.refresh(feed, {DJANGOTV_FEED_URL: first, DJANGOTV_YEAR_FEED_URL: first})
-        # The rest is older than the newest known item, which the feed still lists.
-        rest = djangotv("c", "b").replace("<item>", self.items(first) + "<item>", 1)
-        year = rest.replace("</channel>", self.items(djangotv("a")) + "</channel>")
-        self.refresh(feed, {DJANGOTV_FEED_URL: rest, DJANGOTV_YEAR_FEED_URL: year})
-        self.assertEqual(
-            self.delivered(), {"Talk old", "Talk newest", "Talk c", "Talk b", "Talk a"}
-        )
+    def test_nothing_is_missing_without_a_new_item_or_below_a_full_feed(self):
+        feed = self.subscribe("old", "older")
+        same = self.refresh(feed, {DJANGOTV_FEED_URL: djangotv("old", "older")})
+        store.remove_entries(Entry.objects.filter(title="Talk older"))
+        removed = self.refresh(feed, {DJANGOTV_FEED_URL: djangotv("old", "older")})
+        short = self.refresh(feed, {DJANGOTV_FEED_URL: djangotv("new")})
+        self.assertEqual([same, removed, short], [[DJANGOTV_FEED_URL]] * 3)
 
-    def test_another_account_s_subscription_brings_the_others_too(self):
-        self.follow_since_july()
+    def test_a_first_store_and_a_year_s_feed_ask_no_other_feed(self):
+        for url in (DJANGOTV_FEED_URL, DJANGOTV_YEAR_FEED_URL):
+            with self.subTest(url):
+                parsed = parser.parse(djangotv("b", "a"), url)
+                self.assertEqual(self.run_with({}, lambda p=parsed: store.store(p)), [])
+        parsed = parser.parse(djangotv("c", "b"), DJANGOTV_YEAR_FEED_URL)
+        self.assertEqual(self.run_with({}, lambda: store.store(parsed)), [])
+
+    def test_a_later_subscriber_finds_the_import_in_the_archive(self):
+        self.follow_since(JULY)
         routes = {
             DJANGOTV_FEED_URL: djangotv("c", "b"),
             DJANGOTV_YEAR_FEED_URL: djangotv("c", "b", "a"),
         }
         bob = baker.make(User)
-        with serve(routes):
-            library.subscribe(bob, discovery.fetch(DJANGOTV_FEED_URL, []), existing="none")
-        self.assertEqual(self.delivered(), {"Talk old", "Talk c", "Talk b", "Talk a"})
-        self.assertFalse(PlaybackState.objects.filter(user=bob, status="new").exists())
-
-    def test_a_year_s_feed_that_failed_is_read_by_the_next_poll(self):
-        feed = self.follow_since_july()
-        body = djangotv("c", "b")
-        self.refresh(feed, {DJANGOTV_FEED_URL: body})
-        year = {DJANGOTV_YEAR_FEED_URL: djangotv("c", "b", "a")}
-        self.refresh(feed, {DJANGOTV_FEED_URL: body} | year)
-        self.assertEqual(self.delivered(), {"Talk old", "Talk c", "Talk b", "Talk a"})
-        self.assertNotIn(
-            DJANGOTV_YEAR_FEED_URL, self.refresh(feed, {DJANGOTV_FEED_URL: body} | year)
+        self.run_with(
+            routes, lambda: library.subscribe(bob, discovery.fetch(DJANGOTV_FEED_URL, []))
         )
+        self.assertEqual(self.delivered(), {"Talk old", "Talk c", "Talk b", "Talk a"})
+        self.assertEqual(len(self.delivered(bob)), 1)
+        self.assertIn("Talk a", self.delivered(bob, "archived"))
 
-    def test_a_removed_item_the_feed_still_lists_is_not_new(self):
-        feed = self.subscribe("old", "removed")
-        store.remove_entries(Entry.objects.filter(title="Talk removed"))
-        requested = self.refresh(feed, {DJANGOTV_FEED_URL: djangotv("old", "removed")})
-        self.assertNotIn(DJANGOTV_YEAR_FEED_URL, requested)
+    def test_a_year_that_failed_is_asked_again_for_seven_days(self):
+        feed = self.follow_since(JULY)
+        body = {DJANGOTV_FEED_URL: djangotv("c", "b")}
+        self.refresh(feed, body | {DJANGOTV_YEAR_FEED_URL: httpx2.Response(503)})
+        self.assertNotIn("Talk a", self.delivered())
+        year = {DJANGOTV_YEAR_FEED_URL: djangotv("c", "b", "a")}
+        self.assertIn(DJANGOTV_YEAR_FEED_URL, self.refresh(feed, body | year))
+        self.assertIn("Talk a", self.delivered())
+        self.assertEqual(self.refresh(feed, body | year), [DJANGOTV_FEED_URL])
 
-    def items(self, body: str) -> str:
-        return body[body.index("<item>") : body.index("</channel>")]
+    def test_an_unchanged_feed_repeats_an_open_search(self):
+        feed = self.follow_since(JULY)
+        failing = {DJANGOTV_YEAR_FEED_URL: httpx2.Response(503)}
+        self.refresh(feed, failing | {DJANGOTV_FEED_URL: djangotv("c", "b")})
+        year = {DJANGOTV_YEAR_FEED_URL: djangotv("c", "b", "a")}
+        self.refresh(feed, year | {DJANGOTV_FEED_URL: httpx2.Response(304)})
+        self.assertIn("Talk a", self.delivered())
 
-    def test_an_unreachable_year_s_feed_keeps_the_poll_s_items(self):
-        feed = self.follow_since_july()
+    def test_a_page_in_place_of_a_year_s_feed_does_not_end_the_search(self):
+        # Such as a maintenance page with the status 200.
+        feed = self.follow_since(JULY)
+        body = {DJANGOTV_FEED_URL: djangotv("c", "b")}
+        self.refresh(feed, body | {DJANGOTV_YEAR_FEED_URL: "<html></html>"})
+        self.refresh(feed, body | {DJANGOTV_YEAR_FEED_URL: djangotv("c", "b", "a")})
+        self.assertIn("Talk a", self.delivered())
+
+    def test_a_full_feed_with_an_item_without_a_video_opens_the_search(self):
+        feed = self.follow_since(JULY)
+        listed = djangotv("c", "b").replace(djangotv_video("b"), "none")
+        year = djangotv("c", "a")
+        self.refresh(feed, {DJANGOTV_FEED_URL: listed, DJANGOTV_YEAR_FEED_URL: year})
+        self.assertEqual(self.delivered(), {"Talk old", "Talk c", "Talk a"})
+
+    def test_an_import_of_an_older_conference_reads_that_year(self):
+        feed = self.follow_since(JULY)
+        listed = djangotv("c", "b").replace("/2026/", "/2019/")
+        year = "https://djangotv.com/videos/djangocon-europe/2019/feed/"
+        self.refresh(feed, {DJANGOTV_FEED_URL: listed, year: djangotv("a")})
+        self.assertIn("Talk a", self.delivered())
+
+    def test_a_second_import_gives_the_search_seven_more_days(self):
+        feed = self.follow_since(JULY)
+        failing = {DJANGOTV_YEAR_FEED_URL: httpx2.Response(503)}
+        self.refresh(feed, failing | {DJANGOTV_FEED_URL: djangotv("c", "b")})
+        after = Feed.objects.get().overflow_after
+        Feed.objects.update(overflow_at=timezone.now() - timedelta(days=8))
+        self.refresh(feed, failing | {DJANGOTV_FEED_URL: djangotv("e", "d")})
+        feed.refresh_from_db()
+        self.assertIsNotNone(feed.overflow_at)
+        self.assertEqual(feed.overflow_after, after)
+
+    def test_an_import_is_queued_oldest_first(self):
+        feed = self.follow_since(JULY)
+        Subscription.objects.update(delivery="queue")
+        other = baker.make(Entry, title="Other")
+        store.append_to_queue(self.alice.pk, [Entry.objects.get(title="Talk old").pk, other.pk])
+        PlaybackState.objects.filter(entry__title="Talk old").update(queue_rank=0.5)
+        day = "26 Oct 2026"
+        early = self.items(djangotv("b", "a").replace(day, "25 Oct 2026"))
+        year = djangotv("d", "c").replace("</channel>", early + "</channel>")
+        self.refresh(feed, {DJANGOTV_FEED_URL: djangotv("d", "c"), DJANGOTV_YEAR_FEED_URL: year})
+        queued = PlaybackState.objects.exclude(queue_rank=None).order_by("queue_rank")
+        titles = list(queued.values_list("entry__title", flat=True))
+        self.assertEqual(titles[:2], ["Talk old", "Other"])
+        self.assertEqual({*titles[2:4]}, {"Talk a", "Talk b"})
+        self.assertEqual({*titles[4:]}, {"Talk c", "Talk d"})
+
+    def test_the_search_for_a_failing_year_ends(self):
+        feed = self.follow_since(JULY)
+        body = {
+            DJANGOTV_FEED_URL: djangotv("c", "b"),
+            DJANGOTV_YEAR_FEED_URL: httpx2.Response(503),
+        }
+        self.refresh(feed, body)
+        Feed.objects.update(overflow_at=timezone.now() - timedelta(days=8))
+        self.refresh(feed, body)
+        self.assertEqual(self.refresh(feed, body), [DJANGOTV_FEED_URL])
+
+    def test_a_year_that_does_not_exist_ends_the_search(self):
+        feed = self.follow_since(JULY)
         self.refresh(feed, {DJANGOTV_FEED_URL: djangotv("c", "b")})
-        self.assertEqual(self.delivered(), {"Talk old", "Talk c", "Talk b"})
+        requested = self.refresh(feed, {DJANGOTV_FEED_URL: djangotv("c", "b")})
+        self.assertEqual(requested, [DJANGOTV_FEED_URL])
+
+    def test_a_store_during_the_search_keeps_it_open(self):
+        feed = self.follow_since(JULY)
+        with mock.patch.object(tasks, "read_overflow"):
+            self.refresh(feed, {DJANGOTV_FEED_URL: djangotv("c", "b")})
+        feed.refresh_from_db()
+        Feed.objects.update(last_checked_at=timezone.now())
+        with serve({}):
+            overflow.search(feed)
+        feed.refresh_from_db()
+        self.assertIsNotNone(feed.overflow_at)
 
 
 class PlayTest(DjangoTVTestCase):
     def setUp(self):
         super().setUp()
-        self.feed = self.subscribe()
-        self.entry = Entry.objects.get(feed=self.feed)
+        self.entry = Entry.objects.get(feed=self.subscribe())
         self.client.force_login(self.alice)
 
-    def start(self, routes: dict):
-        with serve(routes):
-            return self.client.post(reverse("player:start"), {"entry": self.entry.pk})
-
-    def test_a_start_before_the_task_reads_the_page_itself(self):
-        self.assertContains(self.start({LINK: video_page()}), f"/embed/{VIDEO}?")
-
-    def test_a_page_without_a_video_starts_no_session(self):
-        for answer in (page(""), httpx2.Response(503)):
-            cache.clear()
-            with self.subTest(answer=answer):
-                dock = self.start({LINK: answer})
-                self.assertContains(dock, "found no YouTube video")
-                self.assertNotContains(dock, 'id="player"')
-                self.assertFalse(PlaybackState.objects.filter(status="in_progress").exists())
-
-    def test_playing_on_passes_over_an_item_without_a_video(self):
-        broken = djangotv_link("broken")
-        other = baker.make(Entry, feed=self.feed, external_id=broken, page_url=broken)
-        last = baker.make(Entry, feed=self.feed, video_id="bcdefghijkl")
-        give_states()
-        with serve({LINK: video_page()}):
-            embeds.load(self.entry)
-        for entry in (self.entry, other, last):
-            playback.enqueue(self.alice, entry.pk, "last")
-        session = playback.start(self.alice, self.entry.pk).session_id
-        with serve({broken: page("")}):
-            dock = self.client.post(
-                reverse("player:next"), {"entry": self.entry.pk, "session": session}
-            )
-        self.assertContains(dock, "/embed/bcdefghijkl?")
+    def test_a_start_plays_the_video_without_a_request(self):
+        requested: list[str] = []
+        with serve({}, requested):
+            dock = self.client.post(reverse("player:start"), {"entry": self.entry.pk})
+        self.assertContains(dock, f"/embed/{VIDEO}?")
+        self.assertEqual(requested, [])
 
     def test_the_detail_offers_the_video_and_its_original(self):
-        give_states()
-        with serve({}):
-            detail = self.client.get(f"/inbox/{self.entry.pk}/")
+        detail = self.client.get(f"/inbox/{self.entry.pk}/")
         self.assertContains(detail, 'id="start-playback"')
         self.assertContains(detail, "video-cue")
         self.assertContains(detail, "Open on DjangoTV")
         self.assertContains(detail, f'href="{LINK}"')
-
-
-class EmbeddedTest(SimpleTestCase):
-    def test_a_page_without_a_video_is_not_found(self):
-        with serve({LINK: page("")}), self.assertRaises(DiscoveryError) as raised:
-            discovery.embedded(LINK)
-        self.assertEqual(raised.exception.reason, "not_found")

@@ -17,7 +17,7 @@ from itertools import islice
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import SplitResult, parse_qs, urlsplit
 from xml.etree.ElementTree import Element, TreeBuilder
 from xml.parsers import expat
 
@@ -28,6 +28,9 @@ ATOM = "http://www.w3.org/2005/Atom"
 YOUTUBE_HOSTS = ("www.youtube.com", "youtube.com")
 YOUTUBE_CHANNEL = re.compile(r"\AUC[A-Za-z0-9_-]{22}\Z")
 YOUTUBE_VIDEO = re.compile(r"\A[A-Za-z0-9_-]{11}\Z")
+YOUTUBE_EMBED_HOSTS = (*YOUTUBE_HOSTS, "www.youtube-nocookie.com")
+# Embeds of a playlist and of a channel's live stream, which look like video ids.
+YOUTUBE_EMBED_NAMES = ("videoseries", "live_stream")
 MAX_ENTRIES = 500
 MAX_CHAPTERS = 500
 MAX_VALUE = 512
@@ -51,6 +54,8 @@ MEDIATHEK_VARIANT = re.compile(
 # The ARD marks blocked files with /geo/, ZDF and 3sat with /de/, ORF with cms-austria.
 GEO_BLOCKED = re.compile(r"/geo/|/de/|cms-austria")
 DJANGOTV_HOSTS = ("djangotv.com", "www.djangotv.com")
+# The items a DjangoTV feed lists at most.
+DJANGOTV_FULL = 20
 DJANGOTV_TITLE = re.compile(r"\A(?:Latest )?videos from ", re.IGNORECASE)
 
 
@@ -92,6 +97,8 @@ class ParsedFeed:
     self_url: str = ""
     # Minutes the channel may be cached, from <ttl>.
     ttl: int | None = None
+    # A DjangoTV feed that lists as many items as it can, so an import can exceed it.
+    full: bool = False
     entries: list[ParsedEntry] = field(default_factory=list)
 
 
@@ -300,7 +307,7 @@ def _djangotv_feed(url: str) -> bool:
     """A feed of one conference, year, podcast or other channel on DjangoTV.
 
     Its items look like a blog's, so the address marks it. The site's own feed at `/feeds/`
-    dates no item, so it does not count.
+    lists 10 items of all channels, fewer than an import can bring, so it does not count.
     """
     parts = urlsplit(url)
     return parts.hostname in DJANGOTV_HOSTS and parts.path.endswith("/feed/")
@@ -313,25 +320,50 @@ def _djangotv(channel: Element, items: list[Element], url: str) -> ParsedFeed:
         kind=FeedKind.DJANGOTV,
         page_url=_page(channel, url),
         ttl=_ttl(channel),
+        # Counts the items without a YouTube video too. A year's feed holds all of its items.
+        full=len(items) >= DJANGOTV_FULL and not urlsplit(url).path.startswith("/videos/"),
         entries=_first_entries(items, lambda item: _djangotv_entry(item, url)),
     )
 
 
 def _djangotv_entry(item: Element, feed_url: str) -> ParsedEntry | None:
-    """An entry without its video, which only its page names; see sikio.feeds.embeds."""
     title, page = _value(item, "title"), _page(item, feed_url)
-    if not title or urlsplit(page).hostname not in DJANGOTV_HOSTS:
+    media = _child(item, "media:content")
+    video_id = embedded_video(_attr(media, "url"))
+    if not title or not video_id or urlsplit(page).hostname not in DJANGOTV_HOSTS:
         return None
     notes, kind = _notes(item, [("description", DescriptionFormat.TEXT)])
     return ParsedEntry(
         external_id=external_id(_text(_child(item, "guid")).strip() or page),
         title=title,
+        video_id=video_id,
         page_url=page,
         published_at=parse_date(_value(item, "pubDate")),
+        image_url=_image(item, feed_url),
+        duration=duration(_attr(media, "duration")),
         description=notes,
         description_format=kind,
         excerpt=excerpt(notes, kind),
     )
+
+
+def split_link(href: str) -> SplitResult:
+    """The parts of an untrusted link; empty ones for a malformed link."""
+    try:
+        return urlsplit(href)
+    # An unclosed IPv6 bracket, for one.
+    except ValueError:
+        return urlsplit("")
+
+
+def embedded_video(url: str) -> str:
+    """The video id of a YouTube embed URL, or ""."""
+    parts = split_link(url)
+    match parts.path.split("/"):
+        case ["", "embed", name] if parts.hostname in YOUTUBE_EMBED_HOSTS:
+            if YOUTUBE_VIDEO.match(name) and name not in YOUTUBE_EMBED_NAMES:
+                return name
+    return ""
 
 
 def _youtube(root: Element, url: str) -> ParsedFeed:

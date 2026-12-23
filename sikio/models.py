@@ -29,8 +29,6 @@ class FeedKind(models.TextChoices):
 
 # Kinds whose entries play in a <video> with Sikio's controls.
 NATIVE_VIDEO_KINDS = (FeedKind.PEERTUBE, FeedKind.MEDIATHEK)
-# Kinds whose feeds name a YouTube video's page, not its id; see sikio.feeds.embeds.
-PAGE_KINDS = (FeedKind.DJANGOTV,)
 
 
 class DescriptionFormat(models.TextChoices):
@@ -212,6 +210,10 @@ class Feed(models.Model):
     # Set while a fetch_artwork task owns the feed, so no store enqueues a second one.
     # After an unreachable directory it stays until it expires, as the retry delay.
     artwork_claimed_at = models.DateTimeField(null=True, blank=True)
+    # Set while items of a DjangoTV import may be missing, which its feed left out: items newer
+    # than `overflow_after`, noticed at `overflow_at`. See sikio.feeds.overflow.
+    overflow_after = models.DateTimeField(null=True, blank=True)
+    overflow_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -336,9 +338,6 @@ class Entry(models.Model):
                 return bool(self.embed_url)
             case FeedKind.MEDIATHEK:
                 return bool(self.media_url)
-            case FeedKind.DJANGOTV:
-                # The page names the video, at the latest when it starts.
-                return bool(self.page_url)
         return bool(self.audio_file)
 
 

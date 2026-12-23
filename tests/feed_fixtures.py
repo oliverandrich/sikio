@@ -227,18 +227,28 @@ def djangotv_link(slug: str, year: int = 2026) -> str:
     return f"https://djangotv.com/videos/djangocon-europe/{year}/{slug}/"
 
 
+def djangotv_video(slug: str) -> str:
+    """The YouTube video id of the item `slug`."""
+    return slug[:11].ljust(11, "x")
+
+
 def djangotv(*slugs: str, title: str = "Latest videos from DjangoCon Europe", day: int = 26) -> str:
-    """A DjangoTV feed: its items name a page, no file and no video id."""
+    """A DjangoTV feed: its items name a page and a YouTube embed."""
     items = "".join(
         f"<item><title>Talk {slug}</title><link>{djangotv_link(slug)}</link>"
         f"<description>About {slug}\n\nBy a speaker.</description>"
         f"<pubDate>Mon, {day} Oct 2026 08:04:28 +0000</pubDate>"
-        f"<guid>{djangotv_link(slug)}</guid></item>"
+        f"<guid>{djangotv_link(slug)}</guid>"
+        '<media:content duration="1516" medium="video" '
+        f'url="https://www.youtube.com/embed/{djangotv_video(slug)}"/>'
+        f'<media:thumbnail url="https://i.ytimg.com/vi/{djangotv_video(slug)}/hqdefault.jpg"/>'
+        "</item>"
         for slug in slugs or ("a-good-talk",)
     )
     return (
         '<?xml version="1.0" encoding="utf-8"?>'
-        '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"><channel>'
+        '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">'
+        '<channel xmlns:media="http://search.yahoo.com/mrss/">'
         f"<title>{title}</title><link>https://djangotv.com/conferences/djangocon-europe/</link>"
         f'<atom:link href="{DJANGOTV_FEED_URL}" rel="self"/>{items}</channel></rss>'
     )

@@ -35,7 +35,6 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 from sikio.feeds import discovery, store
-from sikio.feeds import refresh as feed_refresh
 from sikio.feeds.discovery import DiscoveryError, Found, Item
 from sikio.models import (
     Delivery,
@@ -458,8 +457,6 @@ def subscribe(
     Subscribing again changes nothing. Raises PlatformOffError when the platform is off.
     """
     following = Subscription.objects.filter(user=user, feed__url=found.feed.url).exists()
-    # Its requests stay outside the transaction.
-    feed_refresh.add_overflow(found.feed)
     with transaction.atomic():
         # A feed the account follows is found again whatever the platform switch says now.
         feed = store_found(found, platform=not following)

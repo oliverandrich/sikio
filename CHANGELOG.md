@@ -47,6 +47,7 @@ Its own section becomes the version's release notes.
 - django-ithibati 0.2.0 brings the migration `0004_invitation_withdrawn_at`.
   It adds an empty column.
 - The migration `0014_djangotv` adds the platform DjangoTV, which is switched on.
+  `0015_feed_overflow` adds empty columns for its feeds.
 
 ## [0.14.1] - 2026-12-19
 

@@ -19,7 +19,7 @@ from django_tasks_db.models import DBTaskResult
 
 from ithibati.models import AddressRequest, Invitation
 from sikio import extensions, library, live, opml, pictures, transfer
-from sikio.feeds import discovery, embeds, hub, refresh, store
+from sikio.feeds import discovery, hub, overflow, refresh, store
 from sikio.models import Feed, Subscription, User
 
 logger = structlog.get_logger(__name__)
@@ -157,10 +157,10 @@ def refresh_feed(feed_id: int, asked_by: int | None = None) -> None:
 
 
 @task
-def read_embeds(feed_id: int) -> None:
-    """Reads which YouTube video each new entry's page names, for a feed that names only pages."""
+def read_overflow(feed_id: int) -> None:
+    """Reads the items of an import that a DjangoTV feed left out, from the feeds of its years."""
     if feed := Feed.objects.filter(pk=feed_id).first():
-        embeds.load_all(feed)
+        overflow.search(feed)
 
 
 @task

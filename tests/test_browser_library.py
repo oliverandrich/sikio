@@ -12,12 +12,11 @@ from model_bakery import baker
 import httpx2
 from playwright.sync_api import Locator, Route, ViewportSize, expect
 
-from sikio import playback, rows, tasks
+from sikio import playback, rows
 from sikio.feeds import store
 from sikio.models import Entry, Feed, FeedKind, PlaybackState, Subscription, Tag, User
 from tests.browser import BrowserTestCase
-from tests.feed_fixtures import MAUS_SERIES, djangotv_link, podcast
-from tests.test_djangotv import video_page
+from tests.feed_fixtures import MAUS_SERIES, podcast
 from tests.test_feeds_discovery import page, serve
 from tests.test_library import daily
 from tests.utils import feed_server, give_states
@@ -115,23 +114,6 @@ class LiveReloadBrowserTest(LibraryBrowserTestCase):
         with transaction.atomic():
             store.deliver(self.feed, [newer])
         expect(self.page.locator(f"#play-{newer.pk}")).to_be_attached()
-
-    def test_a_video_read_from_its_page_shows_its_picture_and_length(self):
-        Entry.objects.all().delete()
-        feed = baker.make(Feed, kind=FeedKind.DJANGOTV)
-        baker.make(Subscription, user=self.user, feed=feed)
-        link = djangotv_link("a-talk")
-        entry = baker.make(Entry, feed=feed, page_url=link, external_id=link)
-        give_states()
-        self.open(f"/inbox/{entry.pk}/")
-        picture = self.page.locator("#list-scroll img")
-        before = picture.get_attribute("src")
-        # The reader clicked in the detail, as a start does.
-        self.page.locator("#start-playback").focus()
-        with serve({link: video_page()}):
-            tasks.read_embeds.call(feed.pk)
-        expect(self.page.locator(f"#runtime-{entry.pk}")).to_have_text("25:16")
-        self.assertNotEqual(picture.get_attribute("src"), before)
 
     def test_subscribing_keeps_the_stream_and_the_dock(self):
         self.page.goto(self.url("/add/"))
