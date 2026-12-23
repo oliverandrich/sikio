@@ -316,7 +316,8 @@ SERVESTATIC_KEEP_ONLY_HASHED_FILES = True
 # https://docs.djangoproject.com/en/6.1/ref/settings/#media-root
 MEDIA_URL = "/media/"
 # MEDIA_ROOT names the upload directory, relative to BASE_DIR unless absolute.
-MEDIA_ROOT = BASE_DIR / env.path("MEDIA_ROOT", default=Path("media"))
+# An empty value counts as unset; it would name BASE_DIR and publish the project directory.
+MEDIA_ROOT = BASE_DIR / (env.str("MEDIA_ROOT", default="") or "media")
 
 # Email through MAILERS, configured by one URL
 # https://docs.djangoproject.com/en/6.1/ref/settings/#mailers

@@ -35,6 +35,11 @@ class MediaRootSettingTest(SimpleTestCase):
         media_root = evaluate_settings(MEDIA_ROOT="uploads")["MEDIA_ROOT"]
         self.assertEqual(Path(media_root), Path(settings.BASE_DIR) / "uploads")
 
+    def test_an_empty_media_root_does_not_name_the_project(self):
+        # /media/ would otherwise serve the project directory, .env included.
+        media_root = evaluate_settings(MEDIA_ROOT="")["MEDIA_ROOT"]
+        self.assertEqual(Path(media_root), Path(settings.BASE_DIR) / "media")
+
 
 class DatabaseSettingTest(SimpleTestCase):
     def test_local_postgresql_by_default(self):
