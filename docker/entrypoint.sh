@@ -14,7 +14,7 @@ web)
     python manage.py migrate
 
     echo "Starting granian..."
-    exec python manage.py serve
+    exec python manage.py runprodserver
     ;;
 worker)
     # Runs the queued tasks and enqueues the periodic ones.

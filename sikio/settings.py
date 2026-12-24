@@ -9,7 +9,6 @@ https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
 import logging
-from importlib.util import find_spec
 from pathlib import Path
 
 import structlog
@@ -68,6 +67,9 @@ SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=0)
 # Application definition
 # https://docs.djangoproject.com/en/6.1/ref/settings/#installed-apps
 INSTALLED_APPS = [
+    # Before staticfiles, whose runserver is WSGI. Server-sent events stream only over ASGI.
+    # Brings runprodserver too, which the image starts.
+    "django_granian_asgi",
     # django.contrib.admin with ithibati's AdminSite: passkey sign-in and a fresh confirmation.
     "ithibati.apps.AdminConfig",
     "django.contrib.auth",
@@ -89,11 +91,6 @@ INSTALLED_APPS += [
     "django_structlog",
 ]
 
-# Daphne replaces runserver with an ASGI server in one process.
-# Server-sent events stream there, and breakpoint() reads the terminal.
-# Only the dev group installs it; production runs granian through manage.py serve.
-if find_spec("daphne"):
-    INSTALLED_APPS.insert(0, "daphne")
 ASGI_APPLICATION = "sikio.asgi.application"
 
 # Our apps; ithibati never imports from sikio, so it can leave the repository later.
