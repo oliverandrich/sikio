@@ -11,6 +11,8 @@ Its own section becomes the version's release notes.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-24
+
 ### Added
 
 - **About Sikio** shows the running version, the license and the link to the source code.
@@ -207,7 +209,8 @@ Its own section becomes the version's release notes.
   again; see [Using Sikio](docs/usage.md#moving-to-another-sikio).
 - Browser extensions connect again, since their tokens do not carry over.
 
-[Unreleased]: https://github.com/oliverandrich/sikio/compare/v0.15.1...HEAD
+[Unreleased]: https://github.com/oliverandrich/sikio/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/oliverandrich/sikio/compare/v0.15.1...v0.16.0
 [0.15.1]: https://github.com/oliverandrich/sikio/compare/v0.15.0...v0.15.1
 [0.15.0]: https://github.com/oliverandrich/sikio/compare/v0.14.1...v0.15.0
 [0.14.1]: https://github.com/oliverandrich/sikio/compare/v0.14.0...v0.14.1
