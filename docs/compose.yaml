@@ -5,7 +5,7 @@
 # and digits only. Caddy on the host terminates TLS and forwards to 127.0.0.1:8000; see
 # docs/Caddyfile.
 x-sikio: &sikio
-  image: ghcr.io/oliverandrich/sikio:0.15
+  image: ghcr.io/oliverandrich/sikio:0.16
   restart: unless-stopped
   env_file: sikio.env
   environment:
