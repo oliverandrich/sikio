@@ -518,6 +518,7 @@ Receivers in `sikio/receivers.py` call it for subscriptions, tags, saved and sta
 `assets/js/live.mjs` loads a page marked `data-live-reload` again on `library-changed`, swapping `#page-content` with `outerMorph`.
 The first change reloads at once; changes within the next second reload once after it.
 An open dialog or a focused field in `#page-content` holds the reload until it closes or loses the focus.
+An answer that arrives meanwhile is dropped, and the page reloads afterwards.
 One transaction tells each account once, however many receivers call `live.changed()`.
 The reload sends `X-Live-Reload`; an item that left the library then gives way to its list, through `HX-Replace-Url`.
 Every htmx request from `#page-content` sends the tab's id as `X-Tab`, since its answer updates the page itself.

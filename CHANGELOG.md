@@ -26,6 +26,10 @@ Its own section becomes the version's release notes.
 - `manage.py runprodserver` replaces `manage.py serve`; it comes from `django-granian-asgi`.
   In development, `mise run runserver` runs granian instead of Daphne.
 
+### Fixed
+
+- A dialog no longer closes when the page updates itself just as the dialog opens.
+
 ### Upgrading
 
 - The image needs no change. A setup that calls `manage.py serve` itself calls `manage.py runprodserver` now.

@@ -147,6 +147,29 @@ class LiveReloadBrowserTest(LibraryBrowserTestCase):
         self.page.keyboard.press("Escape")
         expect(self.page.locator(f"#play-{self.two.pk}")).not_to_be_attached()
 
+    def test_a_dialog_opened_during_a_reload_stays_and_the_page_reloads_after_it(self):
+        self.open("/inbox/")
+        held: list[Route] = []
+
+        def hold_first_reload(route: Route) -> None:
+            if "x-live-reload" in route.request.headers and not held:
+                held.append(route)
+            else:
+                route.continue_()
+
+        self.page.route("**/inbox/**", hold_first_reload)
+        playback.mark(self.user, self.two.pk, "heard")
+        self.eventually(lambda: held)
+        self.page.locator("#page-content a[href*='dialog=']").first.click()
+        dialog = self.page.locator("dialog[open]")
+        expect(dialog).to_be_visible()
+        held[0].continue_()
+        # Longer than the reloader's window, whose end tries the reload again.
+        self.page.wait_for_timeout(1500)
+        expect(dialog).to_be_visible()
+        self.page.keyboard.press("Escape")
+        expect(self.page.locator(f"#play-{self.two.pk}")).not_to_be_attached()
+
 
 class MemberLayoutBrowserTest(LibraryBrowserTestCase):
     context_options = {"timezone_id": "Europe/Berlin"}

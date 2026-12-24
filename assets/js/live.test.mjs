@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { TAB, createReloader, fromOtherTab, listen, sendTab } from "./live.mjs";
+import { TAB, comesTooLate, createReloader, fromOtherTab, listen, sendTab } from "./live.mjs";
 
 test("each named event reaches its handler with its parsed JSON", () => {
   const stream = new EventTarget();
@@ -53,6 +53,14 @@ test("a change waits while the page is busy and reloads once it is free", () => 
   assert.equal(state.reloads, 1);
   reloader.freed();
   assert.equal(state.reloads, 1);
+});
+
+test("only a reload's answer comes too late, and only while the page is busy", () => {
+  const reload = { request: { headers: { "X-Live-Reload": "true" } } };
+  const other = { request: { headers: {} } };
+  assert.equal(comesTooLate(reload, () => true), true);
+  assert.equal(comesTooLate(reload, () => false), false);
+  assert.equal(comesTooLate(other, () => true), false);
 });
 
 test("requests from the page name this tab; the dock's do not", () => {

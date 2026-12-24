@@ -14,7 +14,15 @@ import { TARGET, needsFullLoad } from "./page_fallback.mjs";
 import { mountChapters } from "./chapters.mjs";
 import { openDialog } from "./dialogs.mjs";
 import { schedulePlacement, unwatchPlayer, watchPlayer } from "./dock_place.mjs";
-import { busy, createReloader, fromOtherTab, listen, reloadPage, sendTab } from "./live.mjs";
+import {
+  busy,
+  comesTooLate,
+  createReloader,
+  fromOtherTab,
+  listen,
+  reloadPage,
+  sendTab,
+} from "./live.mjs";
 import { markSelected, mountToggle, openList, selectFirst } from "./list.mjs";
 import { mountMenu, unmountMenu } from "./menu.mjs";
 import { mountQueue } from "./queue_sort.mjs";
@@ -44,6 +52,12 @@ document.addEventListener("htmx:config:request", sendPlaying);
 document.addEventListener("htmx:config:request", sendTab);
 document.addEventListener("htmx:after:request", (event) => {
   const { ctx } = event.detail;
+  if (comesTooLate(ctx)) {
+    event.preventDefault();
+    // The page still lacks the change, so it loads again once it is free.
+    reloader.changed();
+    return;
+  }
   if (!needsFullLoad(ctx, hasTarget)) return;
   event.preventDefault();
   window.location.assign(ctx.response.raw.url);

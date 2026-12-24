@@ -93,13 +93,6 @@ class PlayerBrowserTestCase(LibraryBrowserTestCase):
     def stored(self, entry: Entry) -> PlaybackState:
         return PlaybackState.objects.get(user=self.user, entry=entry)
 
-    def eventually(self, check, seconds: float = 8) -> None:
-        """Waits until `check()` holds, as the browser's requests reach the database."""
-        deadline = time.monotonic() + seconds
-        while not check():
-            self.assertLess(time.monotonic(), deadline, "the condition never held")
-            self.page.wait_for_timeout(100)
-
     def played_past(self, seconds: float, media: str = "audio") -> None:
         """Waits for the media's position, which a fixed wait under load may not reach."""
         self.page.wait_for_function(
