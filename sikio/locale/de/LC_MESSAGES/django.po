@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 06:47+0000\n"
+"POT-Creation-Date: 2026-12-24 09:31+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,21 +18,53 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: admin.py:23
-msgid "Sikio administration"
-msgstr "Sikio-Verwaltung"
-
-#: admin.py:31
+#: admin.py:44
 msgid "Preferences"
 msgstr "Einstellungen"
 
-#: admin.py:43
+#: admin.py:56
 msgid "Starred and saved"
 msgstr "Favoriten und gespeicherte Einträge"
 
-#: admin.py:73
+#: admin.py:88
 msgid "Blocked entries"
 msgstr "Gesperrte Einträge"
+
+#: admin_site.py:10
+msgid "Accounts"
+msgstr "Konten"
+
+#: admin_site.py:11
+msgid "Sources"
+msgstr "Quellen"
+
+#: admin_site.py:12
+msgid "Libraries"
+msgstr "Bibliotheken"
+
+#: admin_site.py:14
+msgid "System"
+msgstr "System"
+
+#: admin_site.py:24
+msgid "Scheduled tasks"
+msgstr "Geplante Aufgaben"
+
+#: admin_site.py:25
+msgid "Task executions"
+msgstr "Ausführungen"
+
+#: admin_site.py:26
+msgid "Task results"
+msgstr "Ergebnisse"
+
+#: admin_site.py:31
+msgid "Sikio administration"
+msgstr "Sikio-Verwaltung"
+
+#: admin_site.py:46
+msgid "More"
+msgstr "Weitere"
 
 #: date_groups.py:18
 msgid "No date"
@@ -336,7 +368,7 @@ msgstr "Keine"
 msgid "Podcast"
 msgstr "Podcast"
 
-#: models.py:26 models.py:477
+#: models.py:26 models.py:488
 msgid "Mediathek"
 msgstr "TV-Mediathek"
 
@@ -404,33 +436,89 @@ msgstr "Dieses Feld ist zwingend erforderlich."
 msgid "The last administrator keeps the role."
 msgstr "Der letzte Administrator behält die Rolle."
 
-#: models.py:259
+#: models.py:221
+msgid "feed"
+msgstr "Feed"
+
+#: models.py:222
+msgid "feeds"
+msgstr "Feeds"
+
+#: models.py:246
+msgid "feed alias"
+msgstr "Feed-Alias"
+
+#: models.py:247
+msgid "feed aliases"
+msgstr "Feed-Aliasse"
+
+#: models.py:262
 msgid "In seconds."
 msgstr "In Sekunden."
 
-#: models.py:277
+#: models.py:280
 msgid "A YouTube Short."
 msgstr "Ein YouTube-Short."
 
-#: models.py:391
+#: models.py:295
+msgid "entry"
+msgstr "Eintrag"
+
+#: models.py:296
+msgid "entries"
+msgstr "Einträge"
+
+#: models.py:356
+msgid "blocked entry"
+msgstr "gesperrter Eintrag"
+
+#: models.py:357
+msgid "blocked entries"
+msgstr "gesperrte Einträge"
+
+#: models.py:377
+msgid "tag"
+msgstr "Tag"
+
+#: models.py:378
+msgid "tags"
+msgstr "Tags"
+
+#: models.py:398
 msgid "Shows YouTube Shorts."
 msgstr "Zeigt YouTube-Shorts."
 
-#: models.py:465
+#: models.py:404
+msgid "subscription"
+msgstr "Abo"
+
+#: models.py:405
+msgid "subscriptions"
+msgstr "Abos"
+
+#: models.py:441
+msgid "playback state"
+msgstr "Wiedergabestand"
+
+#: models.py:442
+msgid "playback states"
+msgstr "Wiedergabestände"
+
+#: models.py:476
 msgid "This platform is switched off on this instance. Ask an administrator."
 msgstr ""
 "Diese Plattform ist auf dieser Instanz abgeschaltet. Frag einen "
 "Administrator."
 
-#: models.py:474
+#: models.py:485
 msgid "podcasts"
 msgstr "Podcasts"
 
-#: models.py:481
+#: models.py:492
 msgid "platforms"
 msgstr "Plattformen"
 
-#: models.py:485
+#: models.py:496
 msgid "Platforms"
 msgstr "Plattformen"
 
@@ -516,11 +604,11 @@ msgstr "Noch keine Einträge."
 msgid "New items arrive as your sources publish them."
 msgstr "Neue Einträge kommen, sobald deine Quellen sie veröffentlichen."
 
-#: settings.py:286
+#: settings.py:284
 msgid "English"
 msgstr "Englisch"
 
-#: settings.py:287
+#: settings.py:285
 msgid "German"
 msgstr "Deutsch"
 
@@ -941,7 +1029,7 @@ msgstr "Vollbild, bei einem Video"
 msgid "Esc closes the search or this overview."
 msgstr "Esc schließt die Suche oder diese Übersicht."
 
-#: templates/_sidebar.html:15
+#: templates/_sidebar.html:15 templates/admin/app_list.html:29
 msgid "Add"
 msgstr "Hinzufügen"
 
@@ -1082,6 +1170,30 @@ msgstr "Du kommst von einer anderen App?"
 #: templates/add_source.html:219 templates/subscriptions.html:24
 msgid "Import OPML"
 msgstr "OPML importieren"
+
+#: templates/admin/app_list.html:12
+msgid "Model name"
+msgstr "Modellname"
+
+#: templates/admin/app_list.html:13
+msgid "Add link"
+msgstr "Link hinzufügen"
+
+#: templates/admin/app_list.html:14
+msgid "Change or view list link"
+msgstr "Linkliste bearbeiten oder ansehen"
+
+#: templates/admin/app_list.html:36
+msgid "View"
+msgstr "Ansehen"
+
+#: templates/admin/app_list.html:38
+msgid "Change"
+msgstr "Ändern"
+
+#: templates/admin/app_list.html:50
+msgid "You don’t have permission to view or edit anything."
+msgstr "Du darfst hier nichts ansehen oder ändern."
 
 #: templates/admin/sikio/entry/delete_confirmation.html:6
 msgid ""

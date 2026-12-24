@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.models import Group
 from django.db.models import QuerySet
 from django.http import HttpRequest
 from django.urls import reverse
@@ -20,13 +21,25 @@ from sikio.models import (
     User,
 )
 
-admin.site.site_header = admin.site.site_title = _("Sikio administration")
+# An administrator is a superuser, so groups and single permissions change nothing.
+admin.site.unregister(Group)
+UNUSED = {"groups", "user_permissions"}
+
+
+class SikioCreates(admin.ModelAdmin):
+    """Rows that Sikio creates itself, such as through a subscription or a refresh."""
+
+    def has_add_permission(self, request) -> bool:
+        return False
 
 
 @admin.register(User)
 class SikioUserAdmin(UserAdmin):
     fieldsets = (
-        *(UserAdmin.fieldsets or ()),
+        *(
+            (name, {**options, "fields": [f for f in options["fields"] if f not in UNUSED]})
+            for name, options in UserAdmin.fieldsets or ()
+        ),
         (
             _("Preferences"),
             {
@@ -44,6 +57,7 @@ class SikioUserAdmin(UserAdmin):
     )
     # A select of every tag or entry would load the whole table.
     raw_id_fields = ("start_tag", "favourites", "saved")
+    list_filter = ("is_staff", "is_superuser", "is_active")
 
     def has_add_permission(self, request) -> bool:
         # Accounts join through an invitation; an account added here would have no passkey.
@@ -63,7 +77,7 @@ class FeedAliasInline(admin.TabularInline):
 
 
 @admin.register(Feed)
-class FeedAdmin(admin.ModelAdmin):
+class FeedAdmin(SikioCreates):
     list_display = ("title", "kind", "last_checked_at", "next_check_at", "last_error")
     list_filter = ("kind",)
     search_fields = ("title", "url")
@@ -81,7 +95,7 @@ class FeedAdmin(admin.ModelAdmin):
 
 
 @admin.register(Entry)
-class EntryAdmin(admin.ModelAdmin):
+class EntryAdmin(SikioCreates):
     """Deleting an entry removes it for everyone and blocks it in its feed."""
 
     list_display = ("title", "feed", "published_at", "short")
@@ -101,14 +115,14 @@ class EntryAdmin(admin.ModelAdmin):
 
 
 @admin.register(BlockedEntry)
-class BlockedEntryAdmin(admin.ModelAdmin):
+class BlockedEntryAdmin(SikioCreates):
     list_display = ("external_id", "feed", "created_at")
     search_fields = ("external_id",)
     raw_id_fields = ("feed",)
 
 
 @admin.register(Subscription)
-class SubscriptionAdmin(admin.ModelAdmin):
+class SubscriptionAdmin(SikioCreates):
     list_display = ("__str__", "user", "delivery", "paused")
     list_filter = ("delivery", "paused")
     search_fields = ("name", "feed__title", "user__username", "user__email")
@@ -116,14 +130,14 @@ class SubscriptionAdmin(admin.ModelAdmin):
 
 
 @admin.register(Tag)
-class TagAdmin(admin.ModelAdmin):
+class TagAdmin(SikioCreates):
     list_display = ("name", "user")
     search_fields = ("name", "user__username", "user__email")
     raw_id_fields = ("user",)
 
 
 @admin.register(PlaybackState)
-class PlaybackStateAdmin(admin.ModelAdmin):
+class PlaybackStateAdmin(SikioCreates):
     list_display = ("entry", "user", "status", "position", "queue_rank")
     list_filter = ("status",)
     search_fields = ("entry__title", "user__username", "user__email")

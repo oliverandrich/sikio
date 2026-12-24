@@ -219,7 +219,7 @@ class PasskeyBrowserTest(BrowserTestCase):
         self.page.goto(self.url("/login/"))
         self.page.wait_for_url(self.url("/"))
         self.page.goto(self.url("/admin/"))
-        self.assertIn("Site administration", self.page.title())
+        self.assertEqual(self.page.title(), "Sikio administration")
 
     def test_the_admin_asks_for_a_confirmation(self):
         admin = baker.make(User, is_staff=True, is_superuser=True)
@@ -229,4 +229,4 @@ class PasskeyBrowserTest(BrowserTestCase):
         self.page.wait_for_url("**/account/confirm/**")
         self.page.click("[data-passkey-sign-in] button")
         self.page.wait_for_url(self.url("/admin/"))
-        self.assertIn("Site administration", self.page.title())
+        self.assertEqual(self.page.title(), "Sikio administration")

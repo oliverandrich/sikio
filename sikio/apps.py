@@ -5,6 +5,8 @@ from django.apps import AppConfig
 from django.core import checks
 from django.db.models.signals import post_migrate, pre_migrate
 
+from ithibati import apps as ithibati_apps
+
 
 class ProjectConfig(AppConfig):
     # The package this module lives in, whatever the project is called.
@@ -31,3 +33,9 @@ class ProjectConfig(AppConfig):
         pre_migrate.connect(cache.create_cache_tables, sender=self)
         schedules = import_module(f"{self.name}.schedules")
         post_migrate.connect(schedules.create_default_schedules, sender=self)
+
+
+class AdminConfig(ithibati_apps.AdminConfig):
+    """Lists in INSTALLED_APPS in place of django.contrib.admin, so admin.site is Sikio's."""
+
+    default_site = "sikio.admin_site.AdminSite"

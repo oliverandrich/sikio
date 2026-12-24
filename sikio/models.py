@@ -218,6 +218,8 @@ class Feed(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        verbose_name = _("feed")
+        verbose_name_plural = _("feeds")
         constraints = [
             models.CheckConstraint(condition=Q(kind__in=FeedKind.values), name="feed_kind_valid"),
         ]
@@ -241,7 +243,8 @@ class FeedAlias(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        verbose_name_plural = "feed aliases"
+        verbose_name = _("feed alias")
+        verbose_name_plural = _("feed aliases")
 
     def __str__(self) -> str:
         return self.url
@@ -289,7 +292,8 @@ class Entry(models.Model):
     state_completed_at: datetime | None
 
     class Meta:
-        verbose_name_plural = "entries"
+        verbose_name = _("entry")
+        verbose_name_plural = _("entries")
         constraints = [
             models.UniqueConstraint(fields=["feed", "external_id"], name="entry_unique_per_feed"),
             models.CheckConstraint(
@@ -349,7 +353,8 @@ class BlockedEntry(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
-        verbose_name_plural = "blocked entries"
+        verbose_name = _("blocked entry")
+        verbose_name_plural = _("blocked entries")
         constraints = [
             models.UniqueConstraint(fields=["feed", "external_id"], name="blocked_entry_unique"),
         ]
@@ -369,6 +374,8 @@ class Tag(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
+        verbose_name = _("tag")
+        verbose_name_plural = _("tags")
         constraints = [
             models.UniqueConstraint(Lower("name"), "user", name="tag_name_unique_per_user"),
         ]
@@ -394,6 +401,8 @@ class Subscription(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        verbose_name = _("subscription")
+        verbose_name_plural = _("subscriptions")
         constraints = [
             models.UniqueConstraint(fields=["user", "feed"], name="subscription_unique"),
             models.CheckConstraint(
@@ -429,6 +438,8 @@ class PlaybackState(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
+        verbose_name = _("playback state")
+        verbose_name_plural = _("playback states")
         constraints = [
             models.UniqueConstraint(fields=["user", "entry"], name="playback_state_unique"),
             models.CheckConstraint(

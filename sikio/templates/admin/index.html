@@ -1,0 +1,7 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends "admin/index.html" %}
+
+{# The header already names the start page. app_index.html extends this template too. #}
+{% block title %}{% if app_label %}{{ block.super }}{% else %}{{ site_title }}{% endif %}{% endblock %}
+
+{% block content_title %}{% if app_label %}{{ block.super }}{% else %}<h1 class="visually-hidden">{{ site_title }}</h1>{% endif %}{% endblock %}

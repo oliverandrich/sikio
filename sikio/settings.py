@@ -94,9 +94,10 @@ ASGI_APPLICATION = "sikio.asgi.application"
 # Our apps; ithibati never imports from sikio, so it can leave the repository later.
 # sikio first, so its templates replace ithibati's, such as the invitation mail.
 INSTALLED_APPS += ["sikio", "ithibati"]
-# django.contrib.admin with ithibati's AdminSite: passkey sign-in and a fresh confirmation.
-# After sikio, whose admin/base_site.html adds the colours of assets/css/admin.css.
-INSTALLED_APPS += ["ithibati.apps.AdminConfig"]
+# django.contrib.admin with Sikio's AdminSite, which extends ithibati's: passkey sign-in and a
+# fresh confirmation.
+# After sikio, whose templates in admin/ replace the admin's own.
+INSTALLED_APPS += ["sikio.apps.AdminConfig"]
 
 # A project model from the start: swapping it after the first migration breaks the history.
 AUTH_USER_MODEL = "sikio.User"
