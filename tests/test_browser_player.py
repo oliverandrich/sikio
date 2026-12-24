@@ -649,7 +649,8 @@ class NativeVideoBrowserTest(PlayerBrowserTestCase):
         PlaybackState.objects.filter(user=self.user, entry=self.one).update(position=2.5)
         with self.instance():
             self.play(self.one)
-        self.assertTrue(self.video("video => video.currentSrc").startswith("blob:"))
+        # The player shows as playing before hls.js, loaded on first use, sets the source.
+        self.eventually(lambda: self.video("video => video.currentSrc").startswith("blob:"))
         self.eventually(lambda: self.video("video => video.videoWidth") == 64)
         # From the start it would take 2.4 s of playback to get there.
         self.eventually(lambda: self.video("video => video.currentTime") > 2.4, seconds=1.5)
