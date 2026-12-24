@@ -11,6 +11,12 @@ Its own section becomes the version's release notes.
 
 ## [Unreleased]
 
+### Added
+
+- A page that embeds one episode in Podigee's player offers that episode and its podcast,
+  on **Add a source** and in the browser extension.
+  Before, a site that links an older feed offered that feed alone.
+
 ## [0.16.0] - 2026-12-24
 
 ### Added

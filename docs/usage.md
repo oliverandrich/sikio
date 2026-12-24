@@ -13,6 +13,8 @@ A link is looked up at once:
 
 - A podcast feed, or a podcast's website that links its feed.
   If the page links several feeds, such as an MP3 and an Opus version, you choose one.
+- A page that embeds one episode in the player of [Podigee](https://www.podigee.com/).
+  It leads to that episode and its podcast, besides the feeds the page links.
 - An Apple Podcasts link to a show or an episode.
 - A YouTube channel, handle, video, Shorts or live link.
   A video leads to its channel.

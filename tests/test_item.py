@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import httpx2
 from django.test import SimpleTestCase, TestCase
 
 from sikio.feeds import discovery
@@ -69,6 +70,132 @@ class YouTubeItemTest(TestCase):
         with serve(youtube_routes()), self.assertRaises(DiscoveryError) as raised:
             discovery.item(CHANNEL_PAGE)
         self.assertEqual(raised.exception.reason, "not_an_item")
+
+
+BLOG_POST = "https://blog.example.org/2026/one-and-two/"
+BLOG_FEED = "https://blog.example.org/feed/"
+
+
+def podigee_player(episode: str) -> str:
+    """The script a site embeds an episode of Podigee with."""
+    return (
+        '<script class="podigee-podcast-player" src="https://player.podigee-cdn.net/player.js" '
+        f'data-configuration="{episode}/embed?context=external"></script>'
+    )
+
+
+class PodigeePlayerItemTest(TestCase):
+    """A blog that links an old feed and embeds its newer episodes in Podigee's player."""
+
+    def routes(self, *players: str, head: str = alternate(BLOG_FEED)) -> dict:
+        return {
+            BLOG_POST: page(head, "".join(players)),
+            BLOG_FEED: podcast("Old feed"),
+            PODCAST_PAGE: page(alternate(FEED)),
+            FEED: podcast(),
+        }
+
+    def test_the_embedded_episode_is_the_item_and_its_feed_comes_first(self):
+        with serve(self.routes(podigee_player(PODCAST_PAGE))):
+            found = discovery.discover(BLOG_POST)
+        self.assertEqual([each.feed.url for each in found], [FEED, BLOG_FEED])
+        item = discovery.item_in(BLOG_POST, found)
+        self.assertEqual((item.found.feed.url, item.external_id), (FEED, "episode-1"))
+        self.assertNotIn(BLOG_POST, item.found.aliases)
+
+    def test_a_page_without_a_feed_link_leads_to_the_embedded_episode(self):
+        with serve(self.routes(podigee_player(PODCAST_PAGE), head="")):
+            item = discovery.item(BLOG_POST)
+        self.assertEqual((item.found.feed.url, item.external_id), (FEED, "episode-1"))
+
+    def test_a_player_shown_twice_is_one_episode(self):
+        with serve(self.routes(podigee_player(PODCAST_PAGE) * 2)):
+            self.assertEqual(discovery.item(BLOG_POST).found.feed.url, FEED)
+
+    def test_a_page_with_several_players_is_no_item(self):
+        other = podigee_player("https://show.example.org/2-other")
+        requested: list[str] = []
+        with serve(self.routes(podigee_player(PODCAST_PAGE), other), requested):
+            found = discovery.discover(BLOG_POST)
+        self.assertEqual([each.feed.url for each in found], [BLOG_FEED])
+        self.assertNotIn(PODCAST_PAGE, requested)
+        with self.assertRaises(DiscoveryError):
+            discovery.item_in(BLOG_POST, found)
+
+    def test_an_entry_of_the_linked_feed_needs_no_player(self):
+        routes = self.routes() | {PODCAST_PAGE: page(alternate(FEED), podigee_player(BLOG_POST))}
+        requested: list[str] = []
+        with serve(routes, requested):
+            item = discovery.item(PODCAST_PAGE)
+        self.assertEqual(item.found.feed.url, FEED)
+        self.assertNotIn(BLOG_POST, requested)
+
+    def test_an_episode_that_cannot_be_found_leaves_the_linked_feed(self):
+        gone = podigee_player("https://show.example.org/gone")
+        # A page that links a feed without an entry for it.
+        unlisted = podigee_player("https://show.example.org/unlisted")
+        extra = {"https://show.example.org/unlisted": page(alternate(FEED))}
+        for player in (gone, unlisted):
+            with self.subTest(player), serve(self.routes(player) | extra):
+                found = discovery.discover(BLOG_POST)
+                self.assertEqual([each.feed.url for each in found], [BLOG_FEED])
+
+    def test_a_start_page_is_no_episode(self):
+        # The site's root, and the page the linked feed names as its show's.
+        show = "https://blog.example.org/show/"
+        linked = podcast("Old feed").replace(PODCAST_SITE, show)
+        for link in ("https://blog.example.org/", show):
+            body = page(alternate(BLOG_FEED), podigee_player(PODCAST_PAGE))
+            with self.subTest(link), serve(self.routes() | {link: body, BLOG_FEED: linked}):
+                found = discovery.discover(link)
+                self.assertEqual([each.feed.url for each in found], [BLOG_FEED])
+                with self.assertRaises(DiscoveryError):
+                    discovery.item_in(link, found)
+
+    def test_a_start_page_without_a_feed_link_leads_to_the_embedded_podcast(self):
+        start = "https://blog.example.org/"
+        with serve(self.routes() | {start: page("", podigee_player(PODCAST_PAGE))}):
+            found = discovery.discover(start)
+        self.assertEqual([each.feed.url for each in found], [FEED])
+        with self.assertRaises(DiscoveryError):
+            discovery.item_in(start, found)
+
+    def test_an_episode_page_that_moved_is_found_at_its_new_address(self):
+        moved = "https://show.example.org/1-one-and-two"
+        redirect = httpx2.Response(301, headers={"Location": PODCAST_PAGE})
+        with serve(self.routes(podigee_player(moved)) | {moved: redirect}):
+            item = discovery.item(BLOG_POST)
+        self.assertEqual((item.found.feed.url, item.external_id), (FEED, "episode-1"))
+
+    def test_a_link_that_redirects_to_a_listed_episode_needs_no_player(self):
+        old = "https://example.org/old-link"
+        redirect = httpx2.Response(301, headers={"Location": PODCAST_PAGE})
+        body = page(alternate(FEED), podigee_player(BLOG_POST))
+        requested: list[str] = []
+        with serve(self.routes() | {old: redirect, PODCAST_PAGE: body}, requested):
+            item = discovery.item(old)
+        self.assertEqual((item.found.feed.url, item.external_id), (FEED, "episode-1"))
+        self.assertNotIn(BLOG_POST, requested)
+
+    def test_the_embedded_podcast_keeps_the_addresses_the_page_links(self):
+        moved = "https://example.org/moved.xml"
+        redirect = httpx2.Response(301, headers={"Location": FEED})
+        routes = self.routes(podigee_player(PODCAST_PAGE), head=alternate(moved))
+        with serve(routes | {moved: redirect}):
+            [found] = discovery.discover(BLOG_POST)
+        self.assertEqual(found.feed.url, FEED)
+        self.assertIn(moved, found.aliases)
+
+    def test_a_player_configured_by_a_script_counts_as_another_player(self):
+        script = '<script class="podigee-podcast-player" data-configuration="config"></script>'
+        with serve(self.routes(podigee_player(PODCAST_PAGE), script)):
+            found = discovery.discover(BLOG_POST)
+        self.assertEqual([each.feed.url for each in found], [BLOG_FEED])
+
+    def test_a_player_configured_by_a_script_is_ignored(self):
+        script = '<script class="podigee-podcast-player" data-configuration="config"></script>'
+        with serve(self.routes(script)):
+            self.assertEqual(len(discovery.discover(BLOG_POST)), 1)
 
 
 DJANGOTV_VIDEO = "https://djangotv.com/videos/djangocon-us/2026/a-good-talk/"
