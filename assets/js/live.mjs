@@ -61,6 +61,11 @@ export function busy() {
   );
 }
 
+// A dialog can open while a reload is under way; its answer would replace the dialog too.
+export function comesTooLate(ctx, blocked = busy) {
+  return ctx.request.headers["X-Live-Reload"] === "true" && blocked();
+}
+
 // This tab's id; see sikio.live.TabMiddleware.
 export const TAB = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
 

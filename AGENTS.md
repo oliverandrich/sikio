@@ -404,6 +404,10 @@ Administrators are active superusers with `is_staff`; `User.clean()` keeps the l
 Its admin site signs in with a passkey and needs a passkey confirmation.
 Each admin request renews it; five idle minutes end it.
 A passkey sign-in counts as that confirmation; a recovery code sign-in does not.
+`AdminConfig` follows `sikio` in `INSTALLED_APPS`, so `sikio/templates/admin/base_site.html` wins and loads `assets/css/admin.css`.
+That file sets the admin's colour variables to the palette of `app.css`; change both together.
+`tests/test_browser_admin.py` compares them.
+`sikio/admin.py` sets the admin's name.
 Views that change an account's security use `ithibati.confirmation.confirmation_required`.
 Tests sign an administrator in with `tests.utils.sign_in_as_admin`, which adds that confirmation.
 
@@ -514,6 +518,7 @@ Receivers in `sikio/receivers.py` call it for subscriptions, tags, saved and sta
 `assets/js/live.mjs` loads a page marked `data-live-reload` again on `library-changed`, swapping `#page-content` with `outerMorph`.
 The first change reloads at once; changes within the next second reload once after it.
 An open dialog or a focused field in `#page-content` holds the reload until it closes or loses the focus.
+An answer that arrives meanwhile is dropped, and the page reloads afterwards.
 One transaction tells each account once, however many receivers call `live.changed()`.
 The reload sends `X-Live-Reload`; an item that left the library then gives way to its list, through `HX-Replace-Url`.
 Every htmx request from `#page-content` sends the tab's id as `X-Tab`, since its answer updates the page itself.

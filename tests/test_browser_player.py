@@ -93,13 +93,6 @@ class PlayerBrowserTestCase(LibraryBrowserTestCase):
     def stored(self, entry: Entry) -> PlaybackState:
         return PlaybackState.objects.get(user=self.user, entry=entry)
 
-    def eventually(self, check, seconds: float = 8) -> None:
-        """Waits until `check()` holds, as the browser's requests reach the database."""
-        deadline = time.monotonic() + seconds
-        while not check():
-            self.assertLess(time.monotonic(), deadline, "the condition never held")
-            self.page.wait_for_timeout(100)
-
     def played_past(self, seconds: float, media: str = "audio") -> None:
         """Waits for the media's position, which a fixed wait under load may not reach."""
         self.page.wait_for_function(
@@ -656,7 +649,8 @@ class NativeVideoBrowserTest(PlayerBrowserTestCase):
         PlaybackState.objects.filter(user=self.user, entry=self.one).update(position=2.5)
         with self.instance():
             self.play(self.one)
-        self.assertTrue(self.video("video => video.currentSrc").startswith("blob:"))
+        # The player shows as playing before hls.js, loaded on first use, sets the source.
+        self.eventually(lambda: self.video("video => video.currentSrc").startswith("blob:"))
         self.eventually(lambda: self.video("video => video.videoWidth") == 64)
         # From the start it would take 2.4 s of playback to get there.
         self.eventually(lambda: self.video("video => video.currentTime") > 2.4, seconds=1.5)

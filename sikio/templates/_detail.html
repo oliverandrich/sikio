@@ -13,17 +13,24 @@
                  data-top-title="{{ detail.entry.title }}"
                  {% if detail.icon %}data-top-icon="{{ detail.icon }}"{% endif %}
                  class="flex items-start gap-3">
-                <span id="item-source-mark"
-                      aria-hidden="true"
-                      class="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent/15 text-meta font-semibold text-accent">
+                {# The name beside it is the same link, so keyboards and screen readers skip this one. #}
+                <a id="item-source-mark"
+                   href="{{ detail.source_url }}"
+                   aria-hidden="true"
+                   tabindex="-1"
+                   class="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent/15 text-meta font-semibold text-accent">
                     {% if detail.icon %}
                         <img src="{{ detail.icon }}" alt="" class="size-full object-cover">
                     {% else %}
                         {{ detail.entry.source_name|first|upper }}
                     {% endif %}
-                </span>
+                </a>
                 <div class="flex min-w-0 flex-1 flex-col">
-                    <p class="truncate text-label font-semibold text-ink">{{ detail.entry.source_name }}</p>
+                    <p class="truncate text-label font-semibold text-ink">
+                        <a id="item-source"
+                           href="{{ detail.source_url }}"
+                           class="source-link">{{ detail.entry.source_name }}</a>
+                    </p>
                     <p id="playback-status"
                        class="flex flex-wrap items-center gap-x-1.5 text-meta text-muted">
                         {% if detail.original %}
