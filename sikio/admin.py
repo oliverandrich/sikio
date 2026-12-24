@@ -20,6 +20,8 @@ from sikio.models import (
     User,
 )
 
+admin.site.site_header = admin.site.site_title = _("Sikio administration")
+
 
 @admin.register(User)
 class SikioUserAdmin(UserAdmin):

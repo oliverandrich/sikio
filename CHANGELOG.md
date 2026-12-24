@@ -20,6 +20,7 @@ Its own section becomes the version's release notes.
 ### Changed
 
 - The name and the icon of a source above an item lead to the source's list.
+- The admin carries Sikio's name and colours, in light and dark.
 - The link to the source code moved from every page to **About Sikio**.
 - The account menu groups its entries: library and account, help, signing out.
 - `manage.py runprodserver` replaces `manage.py serve`; it comes from `django-granian-asgi`.

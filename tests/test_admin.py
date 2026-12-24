@@ -21,6 +21,16 @@ from sikio.models import (
 MODELS = (Feed, Entry, BlockedEntry, Subscription, Tag, PlaybackState)
 
 
+class AdminNameTest(TestCase):
+    def test_the_admin_carries_sikios_name(self):
+        sign_in_as_admin(self.client, baker.make(User, is_staff=True, is_superuser=True))
+        for language, name in (("en", "Sikio administration"), ("de", "Sikio-Verwaltung")):
+            with self.subTest(language):
+                page = self.client.get("/admin/", headers={"accept-language": language})
+                self.assertContains(page, f'<a href="/admin/">{name}</a>')
+                self.assertContains(page, f"| {name}</title>")
+
+
 class AdminPagesTest(TestCase):
     def setUp(self):
         sign_in_as_admin(self.client, baker.make(User, is_staff=True, is_superuser=True))

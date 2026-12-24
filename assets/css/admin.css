@@ -1,0 +1,139 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* Sikio's colours for Django's admin; layout, font and icons stay the admin's own.
+   The values repeat the palette of sikio/styles/app.css, whose build would also reset the
+   admin's layout. tests/test_browser_admin.py compares the two.
+   light-dark() follows color-scheme, which the admin sets for the system and its theme switch. */
+:root,
+html[data-theme] {
+  --sikio-ground: light-dark(oklch(98.5% 0 none), oklch(14.5% 0 none));
+  --sikio-surface: light-dark(#fff, oklch(20.5% 0 none));
+  --sikio-ink: light-dark(oklch(14.5% 0 none), oklch(97% 0 none));
+  --sikio-muted: light-dark(oklch(43.9% 0 none), oklch(70.8% 0 none));
+  --sikio-line: light-dark(oklch(92.2% 0 none), oklch(26.9% 0 none));
+  --sikio-edge: light-dark(oklch(87% 0 none), oklch(37.1% 0 none));
+  --sikio-on-accent: light-dark(#fff, oklch(14.5% 0 none));
+  --sikio-selection: light-dark(oklch(97% 0 none), oklch(26.9% 0 none));
+  --sikio-signal: light-dark(oklch(76.9% .188 70.08), oklch(82.8% .189 84.429));
+  --sikio-danger: light-dark(oklch(50.5% .213 27.518), oklch(80.8% .114 19.571));
+  /* Tailwind's 100 and 950 shades; app.css has no green and paler surfaces. */
+  --sikio-amber-surface: light-dark(oklch(96.2% .059 95.617), oklch(27.9% .077 45.635));
+  --sikio-green-surface: light-dark(oklch(96.2% .044 156.743), oklch(26.6% .065 152.934));
+  --sikio-red-surface: light-dark(oklch(93.6% .032 17.717), oklch(25.8% .092 26.042));
+
+  --primary: var(--sikio-ink);
+  --secondary: var(--sikio-selection);
+  --accent: var(--sikio-signal);
+  --primary-fg: var(--sikio-on-accent);
+
+  --body-fg: var(--sikio-ink);
+  --body-bg: var(--sikio-ground);
+  --body-quiet-color: var(--sikio-muted);
+  --body-medium-color: var(--sikio-muted);
+
+  /* The bars of the header and of each block's heading. */
+  --header-color: var(--sikio-ink);
+  --header-branding-color: var(--sikio-ink);
+  --header-bg: var(--sikio-line);
+  --header-link-color: var(--sikio-ink);
+
+  --breadcrumbs-fg: var(--sikio-muted);
+  --breadcrumbs-link-fg: var(--sikio-ink);
+  --breadcrumbs-bg: var(--sikio-surface);
+
+  --link-fg: var(--sikio-ink);
+  --link-hover-color: var(--sikio-muted);
+  --link-selected-fg: var(--sikio-ink);
+
+  --hairline-color: var(--sikio-line);
+  --border-color: var(--sikio-edge);
+  --error-fg: var(--sikio-danger);
+
+  --message-debug-bg: var(--sikio-selection);
+  --message-info-bg: var(--sikio-selection);
+  --message-success-bg: var(--sikio-green-surface);
+  --message-warning-bg: var(--sikio-amber-surface);
+  --message-error-bg: var(--sikio-red-surface);
+
+  --darkened-bg: light-dark(oklch(97% 0 none), oklch(20.5% 0 none));
+  --selected-bg: var(--sikio-selection);
+  --selected-row: var(--sikio-amber-surface);
+
+  --button-fg: var(--sikio-on-accent);
+  --button-bg: var(--sikio-muted);
+  --button-hover-bg: var(--sikio-ink);
+  --default-button-bg: var(--sikio-ink);
+  --default-button-hover-bg: var(--sikio-muted);
+  --close-button-bg: var(--sikio-muted);
+  --close-button-hover-bg: var(--sikio-ink);
+  --delete-button-bg: var(--sikio-danger);
+  --delete-button-hover-bg: light-dark(oklch(44.4% .177 26.899), oklch(88.5% .062 18.334));
+  /* Dark in both palettes, since the icons on these buttons are white. */
+  --object-tools-fg: #fff;
+  --object-tools-bg: light-dark(oklch(14.5% 0 none), oklch(37.1% 0 none));
+  --object-tools-hover-bg: oklch(43.9% 0 none);
+}
+
+/* Rules below start with html, since a form's stylesheets load after this one. */
+
+html #header {
+  background: var(--sikio-surface);
+}
+
+/* The admin draws this line in translucent white, for its blue bar. */
+html :is(#user-tools a, #logout-form button) {
+  border-bottom-color: var(--sikio-edge);
+}
+
+/* The inner part of the theme switch's icon takes the colour of the header behind it. */
+html .theme-toggle svg[class] {
+  color: var(--sikio-surface);
+}
+
+html ol.breadcrumbs {
+  border-block: 1px solid var(--sikio-line);
+}
+
+html #site-name a:is(:link, :visited) {
+  color: var(--sikio-ink);
+}
+
+/* Amber as in app.css's text-link, for the links the admin underlines. !important, since the
+   admin's rule carries the weight of three ids and resets the colour. */
+a {
+  text-decoration-color: var(--sikio-signal) !important;
+  text-decoration-thickness: 1.5px !important;
+  text-underline-offset: 3px;
+}
+
+a:hover {
+  text-decoration-color: currentColor !important;
+}
+
+html #nav-sidebar .current-model {
+  background: var(--sikio-selection);
+}
+
+/* The admin sets white text here, which a light button of the dark palette hides. */
+html .paginator a:not([aria-current="page"], .showall):is(:focus, :hover),
+html :is(.calendar td a, .timelist a):is(:hover, :active),
+html .calendar td.selected a {
+  background: var(--sikio-ink);
+  color: var(--sikio-on-accent);
+}
+
+/* Fixed light colours of the date picker and the two-column selector. */
+html .calendar table,
+html .stacked ul.selector-chooser {
+  background: var(--sikio-surface);
+}
+
+/* Light in both palettes, since the arrows on it are dark. */
+html :is(.calendar caption, .calendarbox h2) {
+  background: oklch(92.2% 0 none);
+  color: oklch(14.5% 0 none);
+}
+
+html .selector-chosen .list-footer-display {
+  background: var(--sikio-line);
+}

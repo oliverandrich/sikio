@@ -404,6 +404,10 @@ Administrators are active superusers with `is_staff`; `User.clean()` keeps the l
 Its admin site signs in with a passkey and needs a passkey confirmation.
 Each admin request renews it; five idle minutes end it.
 A passkey sign-in counts as that confirmation; a recovery code sign-in does not.
+`AdminConfig` follows `sikio` in `INSTALLED_APPS`, so `sikio/templates/admin/base_site.html` wins and loads `assets/css/admin.css`.
+That file sets the admin's colour variables to the palette of `app.css`; change both together.
+`tests/test_browser_admin.py` compares them.
+`sikio/admin.py` sets the admin's name.
 Views that change an account's security use `ithibati.confirmation.confirmation_required`.
 Tests sign an administrator in with `tests.utils.sign_in_as_admin`, which adds that confirmation.
 

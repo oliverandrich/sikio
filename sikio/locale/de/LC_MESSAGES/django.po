@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 15:54+0000\n"
+"POT-Creation-Date: 2026-12-24 06:47+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,15 +18,19 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: admin.py:29
+#: admin.py:23
+msgid "Sikio administration"
+msgstr "Sikio-Verwaltung"
+
+#: admin.py:31
 msgid "Preferences"
 msgstr "Einstellungen"
 
-#: admin.py:41
+#: admin.py:43
 msgid "Starred and saved"
 msgstr "Favoriten und gespeicherte Einträge"
 
-#: admin.py:71
+#: admin.py:73
 msgid "Blocked entries"
 msgstr "Gesperrte Einträge"
 
@@ -446,7 +450,7 @@ msgstr ""
 "%(imported)d importiert · %(existing)d bereits abonniert · %(failed)d "
 "fehlgeschlagen"
 
-#: player.py:34 templates/_detail.html:226
+#: player.py:34 templates/_detail.html:233
 msgid "This item is no longer in your library."
 msgstr "Dieser Eintrag ist nicht mehr in deiner Bibliothek."
 
@@ -512,11 +516,11 @@ msgstr "Noch keine Einträge."
 msgid "New items arrive as your sources publish them."
 msgstr "Neue Einträge kommen, sobald deine Quellen sie veröffentlichen."
 
-#: settings.py:285
+#: settings.py:286
 msgid "English"
 msgstr "Englisch"
 
-#: settings.py:286
+#: settings.py:287
 msgid "German"
 msgstr "Deutsch"
 
@@ -775,53 +779,53 @@ msgstr "Alle Tage zeigen"
 msgid "Selected item"
 msgstr "Ausgewählter Eintrag"
 
-#: templates/_detail.html:69 templates/_detail.html:122
+#: templates/_detail.html:76 templates/_detail.html:129
 #: templates/dialogs/archive-all.html:35
 msgid "Archive"
 msgstr "Archivieren"
 
-#: templates/_detail.html:72 templates/_entry_row.html:55
+#: templates/_detail.html:79 templates/_entry_row.html:55
 #: templates/_entry_row.html:57
 msgid "Favourite"
 msgstr "Favorit"
 
-#: templates/_detail.html:86 templates/_detail.html:98
+#: templates/_detail.html:93 templates/_detail.html:105
 msgid "Copy link"
 msgstr "Link kopieren"
 
-#: templates/_detail.html:87
+#: templates/_detail.html:94
 msgid "Link copied."
 msgstr "Link kopiert."
 
-#: templates/_detail.html:88
+#: templates/_detail.html:95
 msgid "The link could not be copied."
 msgstr "Der Link konnte nicht kopiert werden."
 
-#: templates/_detail.html:90 templates/_detail.html:97
+#: templates/_detail.html:97 templates/_detail.html:104
 msgid "Share"
 msgstr "Teilen"
 
-#: templates/_detail.html:107 templates/_detail.html:108
+#: templates/_detail.html:114 templates/_detail.html:115
 msgid "More actions"
 msgstr "Weitere Aktionen"
 
-#: templates/_detail.html:116
+#: templates/_detail.html:123
 msgid "Remove from the queue"
 msgstr "Aus der Queue nehmen"
 
-#: templates/_detail.html:139
+#: templates/_detail.html:146
 msgid "Remove from library"
 msgstr "Aus der Bibliothek entfernen"
 
-#: templates/_detail.html:197
+#: templates/_detail.html:204
 msgid "Chapters"
 msgstr "Kapitel"
 
-#: templates/_detail.html:218
+#: templates/_detail.html:225
 msgid "The publisher sent no notes for this item."
 msgstr "Zu diesem Eintrag hat der Herausgeber keine Notizen geschickt."
 
-#: templates/_detail.html:229
+#: templates/_detail.html:236
 msgid "Choose an item to read its notes."
 msgstr "Wähle einen Eintrag, um seine Notizen zu lesen."
 
@@ -879,7 +883,7 @@ msgstr ""
 msgid "Close player"
 msgstr "Player schließen"
 
-#: templates/_shortcuts.html:7 templates/member.html:46
+#: templates/_shortcuts.html:7 templates/member.html:47
 msgid "Keyboard shortcuts"
 msgstr "Tastenkürzel"
 
@@ -888,7 +892,7 @@ msgid "Close"
 msgstr "Schließen"
 
 #: templates/_shortcuts.html:16 templates/library.html:53
-#: templates/member.html:74 templates/places.html:8 templates/places.html:25
+#: templates/member.html:76 templates/places.html:8 templates/places.html:25
 msgid "Library"
 msgstr "Bibliothek"
 
@@ -955,7 +959,7 @@ msgid "Subscriptions shown"
 msgstr "Angezeigte Abos"
 
 #: templates/_sidebar.html:58 templates/_sidebar.html:59
-#: templates/member.html:33
+#: templates/member.html:30
 msgid "Manage subscriptions"
 msgstr "Abos verwalten"
 
@@ -964,7 +968,7 @@ msgid "No subscription has new items."
 msgstr "Kein Abo hat neue Einträge."
 
 #: templates/about.html:8 templates/about.html:13 templates/base.html:64
-#: templates/member.html:50 templates/places.html:53
+#: templates/member.html:51 templates/places.html:53
 msgid "About Sikio"
 msgstr "Über Sikio"
 
@@ -1000,13 +1004,13 @@ msgstr ""
 "das Gesetz es zulässt."
 
 #: templates/account.html:6 templates/extensions.html:6
-#: templates/member.html:30 templates/places.html:43 templates/settings.html:8
+#: templates/member.html:33 templates/places.html:43 templates/settings.html:8
 #: templates/settings.html:12
 msgid "Settings"
 msgstr "Einstellungen"
 
 #: templates/add_source.html:8 templates/add_source.html:52
-#: templates/member.html:81 templates/member.html:82
+#: templates/member.html:83 templates/member.html:84
 #: templates/subscriptions.html:218
 msgid "Add a source"
 msgstr "Quelle hinzufügen"
@@ -1641,7 +1645,7 @@ msgstr "Dein Konto"
 msgid "Administration"
 msgstr "Verwaltung"
 
-#: templates/member.html:54 templates/places.html:57
+#: templates/member.html:56 templates/places.html:57
 msgid "Sign out"
 msgstr "Abmelden"
 
