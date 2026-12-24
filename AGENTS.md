@@ -400,14 +400,18 @@ The tag follows `CSRF_HEADER_NAME` and works with `CSRF_USE_SESSIONS`.
 `manage.py claim` prints an invitation for the first account, which becomes a superuser.
 Later accounts join by invitation; the admin adds none, since such an account would have no passkey.
 Administrators are active superusers with `is_staff`; `User.clean()` keeps the last one.
-`ithibati.apps.AdminConfig` replaces `django.contrib.admin` in `INSTALLED_APPS`.
-Its admin site signs in with a passkey and needs a passkey confirmation.
+`sikio.apps.AdminConfig` replaces `django.contrib.admin` in `INSTALLED_APPS`.
+Its admin site extends ithibati's, which signs in with a passkey and needs a passkey confirmation.
 Each admin request renews it; five idle minutes end it.
 A passkey sign-in counts as that confirmation; a recovery code sign-in does not.
-`AdminConfig` follows `sikio` in `INSTALLED_APPS`, so `sikio/templates/admin/base_site.html` wins and loads `assets/css/admin.css`.
-That file sets the admin's colour variables to the palette of `app.css`; change both together.
+`AdminConfig` follows `sikio` in `INSTALLED_APPS`, so the templates in `sikio/templates/admin/` win.
+`base_site.html` there loads `assets/css/admin.css`, which sets the admin's colour variables to the palette of `app.css`; change both together.
 `tests/test_browser_admin.py` compares them.
-`sikio/admin.py` sets the admin's name.
+`sikio/admin_site.py` sets the admin's name and groups its models by task in `GROUPS`.
+Add a new admin model there; without a group it appears under More.
+`app_list.html` is Django's template without links in the group headings; compare it after a Django upgrade.
+`index.html` hides the start page's heading, which would repeat the header.
+Models whose rows Sikio creates itself extend `SikioCreates`, which offers no Add.
 Views that change an account's security use `ithibati.confirmation.confirmation_required`.
 Tests sign an administrator in with `tests.utils.sign_in_as_admin`, which adds that confirmation.
 

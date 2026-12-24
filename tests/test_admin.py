@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import contextlib
 
+from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
@@ -11,6 +12,7 @@ from sikio.models import (
     BlockedEntry,
     Entry,
     Feed,
+    HubSubscription,
     PlaybackState,
     Platforms,
     Subscription,
@@ -28,20 +30,81 @@ class AdminNameTest(TestCase):
             with self.subTest(language):
                 page = self.client.get("/admin/", headers={"accept-language": language})
                 self.assertContains(page, f'<a href="/admin/">{name}</a>')
-                self.assertContains(page, f"| {name}</title>")
+                self.assertContains(page, f"<title>{name}</title>", html=True)
+                self.assertContains(page, f'<h1 class="visually-hidden">{name}</h1>', html=True)
+
+    def test_the_other_pages_keep_their_headings(self):
+        sign_in_as_admin(self.client, baker.make(User, is_staff=True, is_superuser=True))
+        for path, title in (
+            (reverse("admin:sikio_feed_changelist"), "Select feed to change"),
+            (reverse("admin:app_list", args=["sikio"]), "Sikio administration"),
+        ):
+            with self.subTest(path=path):
+                page = self.client.get(path)
+                self.assertContains(page, f"<h1>{title}</h1>", html=True)
+                self.assertContains(page, f"{title} | Sikio administration</title>")
+
+
+GROUPS = {
+    "en": [
+        ("Accounts", ["Users"]),
+        ("Sources", ["Feeds", "Entries", "Blocked entries", "Platforms"]),
+        ("Libraries", ["Subscriptions", "Tags", "Playback states"]),
+        ("System", ["Scheduled tasks", "Task executions", "Task results"]),
+    ],
+    "de": [
+        ("Konten", ["Benutzer"]),
+        ("Quellen", ["Feeds", "Einträge", "Gesperrte Einträge", "Plattformen"]),
+        ("Bibliotheken", ["Abos", "Tags", "Wiedergabestände"]),
+        ("System", ["Geplante Aufgaben", "Ausführungen", "Ergebnisse"]),
+    ],
+}
+
+
+class AdminGroupsTest(TestCase):
+    def setUp(self):
+        sign_in_as_admin(self.client, baker.make(User, is_staff=True, is_superuser=True))
+
+    def groups(self, path: str, variable: str, language: str = "en") -> list:
+        page = self.client.get(path, headers={"accept-language": language})
+        return [
+            (str(group["name"]), [str(model["name"]) for model in group["models"]])
+            for group in page.context[variable]
+        ]
+
+    def test_the_start_page_and_the_sidebar_group_the_models_by_task(self):
+        for language, expected in GROUPS.items():
+            for path, variable in (
+                ("/admin/", "app_list"),
+                (reverse("admin:sikio_feed_changelist"), "available_apps"),
+            ):
+                with self.subTest(language=language, path=path):
+                    self.assertEqual(self.groups(path, variable, language), expected)
+
+    def test_a_model_without_a_group_comes_last(self):
+        admin.site.register(HubSubscription)
+        self.addCleanup(admin.site.unregister, HubSubscription)
+        self.assertEqual(self.groups("/admin/", "app_list")[4:], [("More", ["Hub subscriptions"])])
+
+    def test_a_group_has_a_heading_without_a_link(self):
+        page = self.client.get("/admin/")
+        self.assertContains(page, "<caption>Accounts</caption>", html=True)
+
+    def test_without_a_passkey_confirmation_the_admin_stays_closed(self):
+        self.client.force_login(baker.make(User, is_staff=True, is_superuser=True))
+        self.assertEqual(self.client.get("/admin/").status_code, 302)
 
 
 class AdminPagesTest(TestCase):
     def setUp(self):
         sign_in_as_admin(self.client, baker.make(User, is_staff=True, is_superuser=True))
 
-    def test_every_model_has_a_list_an_add_and_a_change_page(self):
+    def test_every_model_has_a_list_and_a_change_page(self):
         for model in MODELS:
             name = f"admin:sikio_{model._meta.model_name}"
             item = baker.make(model)
             for url in (
                 reverse(f"{name}_changelist"),
-                reverse(f"{name}_add"),
                 reverse(f"{name}_change", args=[item.pk]),
             ):
                 with self.subTest(url=url):
@@ -55,6 +118,21 @@ class AdminPagesTest(TestCase):
         ):
             with self.subTest(url=url):
                 self.assertEqual(self.client.get(url).status_code, 200)
+
+    def test_the_admin_adds_no_rows_that_sikio_creates(self):
+        for model in MODELS:
+            with self.subTest(model=model.__name__):
+                add = reverse(f"admin:sikio_{model._meta.model_name}_add")
+                self.assertEqual(self.client.get(add).status_code, 403)
+
+    def test_the_user_page_offers_the_role_without_groups_and_single_permissions(self):
+        user = baker.make(User)
+        page = self.client.get(reverse("admin:sikio_user_change", args=[user.pk]))
+        for field in ("is_active", "is_staff", "is_superuser"):
+            self.assertContains(page, f'name="{field}"')
+        for field in ("groups", "user_permissions"):
+            self.assertNotContains(page, f'name="{field}"')
+        self.assertEqual(self.client.get("/admin/auth/group/").status_code, 404)
 
     def test_the_admin_adds_no_accounts(self):
         # Accounts join through an invitation; an account added here would have no passkey.

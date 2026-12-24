@@ -27,7 +27,7 @@ On `SIGTERM` the worker finishes its current task; the compose files give it 60 
 A longer task, such as a large library import, is killed and later marked failed.
 Any other command runs as given, such as `python manage.py claim`.
 
-The recurring tasks are rows under **Scheduled tasks** in the admin, with a cron expression each.
+The recurring tasks are rows under **System**, **Scheduled tasks** in the admin, with a cron expression each.
 An administrator may change or disable them there.
 `migrate` creates each default schedule whose task has none, so a deleted one returns.
 Disable a schedule instead of deleting it.
@@ -166,6 +166,7 @@ Passkeys are bound to the host of `SITE_URL`, so claim on the final domain.
 The claiming account is the administrator: an active superuser with staff status.
 Administrators reach `/admin/` from Settings.
 The admin site asks for a passkey confirmation, which five idle minutes end.
+Its start page groups accounts, sources, libraries and the system's tasks.
 There an administrator grants the role to others, removes feeds or entries for everyone, and switches platforms.
 The admin refuses to take the role from the last administrator.
 
