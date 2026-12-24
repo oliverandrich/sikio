@@ -31,7 +31,7 @@ Run everything through mise. It pins Python and uv, and loads `.env`.
 ```bash
 mise run bootstrap       # first setup: .env, dependencies, database, CSS, git, pre-commit hook
 mise run upgrade         # upgrade all dependencies
-mise run runserver       # Daphne (ASGI), Tailwind and worker; Ctrl-C stops all
+mise run runserver       # granian (ASGI), Tailwind and worker; Ctrl-C stops all
 mise run migrate
 mise run makemigrations
 mise run shell           # Django shell with the models imported
@@ -210,7 +210,8 @@ hls.js stays a file of its own, since `import()` loads it by a URL from the page
 It mounts new matches after every swap and unmounts elements that left the document.
 The static storage rewrites `import` paths in other modules to hashed names, so modules import by relative path.
 
-The project runs on ASGI: under Daphne's runserver in development, under granian in production.
+The project runs on ASGI, under granian: `runserver` in development, `runprodserver` in production.
+Both commands come from `django-granian-asgi`, which stands before `django.contrib.staticfiles` in `INSTALLED_APPS`.
 Write views as sync functions unless they wait, such as a server-sent event stream.
 `mise run runserver` keeps the terminal on stdin, so `breakpoint()` stops in a view.
 Pages served over WSGI render no `#live`, since the stream view refuses WSGI; `live.PositionMiddleware` decides.
@@ -691,7 +692,7 @@ A bare `playwright` may resolve to the npm package through mise's node.
 
 ## Production
 
-The Docker image runs `manage.py serve`, granian over ASGI on port 8000, and migrates on start.
+The Docker image runs `manage.py runprodserver`, granian over ASGI on port 8000, and migrates on start.
 Before that it runs `check --deploy`, which stops the start on errors but not on warnings.
 Deployments run behind Caddy, which terminates TLS and compresses pages.
 Outside `DEBUG` Sikio trusts `X-Forwarded-Proto` (`SECURE_PROXY_SSL_HEADER`), so the proxy must be the only way in.
@@ -724,16 +725,16 @@ A `STATIC_URL` or `MEDIA_URL` with a host, such as an S3 bucket, turns that part
 The image keeps uploads in the volume `/data`, at `/data/media` through `MEDIA_ROOT`.
 Reference static files only through `{% static %}`; a hard-coded `/static/...` path gets a 404.
 In `DEBUG`, Django serves static files from the app directories without `collectstatic`.
-Under `mise run runserver` and `manage.py serve` they carry `Cache-Control: no-cache`.
+Under `mise run runserver` they carry `Cache-Control: no-cache`.
 A browser then fetches a rebuilt `tailwind.css` at once.
-`runserver` without `--nostatic` serves them through Daphne's handler, without that header.
+`runserver` without `--nostatic` serves them through Django's own handler, without that header.
 `GRANIAN_*` environment variables configure granian, such as `GRANIAN_WORKERS`.
 granian waits for open responses when it stops, and a server-sent event stream stays open.
-`manage.py serve` therefore kills a worker that has not stopped after 5 seconds, or 1 with `--reload`.
+`runprodserver` therefore kills a worker that has not stopped after 5 seconds.
 `GRANIAN_WORKERS_KILL_TIMEOUT` overrides that.
 Every open stream is one request, and granian handles `GRANIAN_BACKPRESSURE` requests per worker at once.
 granian's default is its backlog of 1024 divided by the workers.
-`manage.py serve` sets 8192 per worker instead; `GRANIAN_BACKPRESSURE` overrides it.
+`runprodserver` sets 8192 per worker instead; `GRANIAN_BACKPRESSURE` overrides it.
 The argument `worker` starts the task worker from the same image.
 Only the web process migrates, so start the worker after it.
 On the first SIGTERM the worker finishes its current task, then exits.

@@ -35,7 +35,7 @@ description = "Create database migrations"
 run = "uv run python manage.py makemigrations"
 
 [tasks.runserver]
-description = "Start Daphne (ASGI), Tailwind and the task worker; Ctrl-C stops all"
+description = "Start granian (ASGI), Tailwind and the task worker; Ctrl-C stops all"
 # raw keeps the terminal on stdin, so breakpoint() stops there.
 # --nostatic leaves /static/ to serve_static, which adds Cache-Control: no-cache.
 raw = true

@@ -72,7 +72,7 @@ async def serve_static(request: HttpRequest, path: str) -> HttpResponseBase:
     response = await sync_to_async(serve)(request, path)
     # serve() sends Last-Modified without Cache-Control, so a browser may reuse a file
     # heuristically, such as tailwind.css after a rebuild. A 304 keeps revalidation cheap.
-    # mise run runserver passes --nostatic, so Daphne's runserver leaves /static/ to this view.
+    # mise run runserver passes --nostatic, so runserver leaves /static/ to this view.
     patch_cache_control(response, no_cache=True)
     if isinstance(response, StreamingHttpResponse):
         content = response.streaming_content

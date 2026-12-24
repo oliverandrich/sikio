@@ -21,6 +21,12 @@ Its own section becomes the version's release notes.
 
 - The link to the source code moved from every page to **About Sikio**.
 - The account menu groups its entries: library and account, help, signing out.
+- `manage.py runprodserver` replaces `manage.py serve`; it comes from `django-granian-asgi`.
+  In development, `mise run runserver` runs granian instead of Daphne.
+
+### Upgrading
+
+- The image needs no change. A setup that calls `manage.py serve` itself calls `manage.py runprodserver` now.
 
 ## [0.15.1] - 2026-12-23
 

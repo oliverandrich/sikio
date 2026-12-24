@@ -18,7 +18,8 @@ dependencies = [
   "dj-email-url>=1.0.6",
   "django-tailwind-cli>=4.12.0",
   "psycopg[binary,pool]>=3.3.10",
-  "granian[pname]>=2.8.10",
+  # runserver and runprodserver on granian.
+  "django-granian-asgi>=0.1.1",
   # Serves static files and media, and bundles the JavaScript modules in collectstatic.
   "django-static-bundle>=0.1.0",
   "django-tasks-db>=0.13.0",
@@ -39,10 +40,8 @@ build = [
 ]
 dev = [
   { include-group = "build" },
-  # Daphne's runserver, for mise run runserver.
-  "daphne>=4.2.3",
-  # manage.py serve --reload.
-  "granian[reload]>=2.8.10",
+  # tests/asgi_server.py imports it directly.
+  "granian>=2.8.10",
   "django-stubs>=6.0.2",
   "faker>=40.83.0",
   "ipdb>=0.13.13",
