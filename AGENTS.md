@@ -411,6 +411,8 @@ A passkey sign-in counts as that confirmation; a recovery code sign-in does not.
 Add a new admin model there; without a group it appears under More.
 `app_list.html` is Django's template without links in the group headings; compare it after a Django upgrade.
 `index.html` hides the start page's heading, which would repeat the header.
+The user page has no password: `sikio/admin.py` drops the field and answers its form with 404.
+Each model field has a translated `verbose_name`; `tests/test_admin.py` checks the models of the admin.
 Models whose rows Sikio creates itself extend `SikioCreates`, which offers no Add.
 Views that change an account's security use `ithibati.confirmation.confirmation_required`.
 Tests sign an administrator in with `tests.utils.sign_in_as_admin`, which adds that confirmation.

@@ -23,6 +23,7 @@ Its own section becomes the version's release notes.
 - The admin carries Sikio's name and colours, in light and dark.
 - The admin groups its models by task: accounts, sources, libraries and system.
   It no longer shows Django's groups and single permissions.
+  It no longer offers passwords, and its field names are translated.
   It no longer adds feeds, items, blocks, subscriptions, tags or playback states by hand.
 - The link to the source code moved from every page to **About Sikio**.
 - The account menu groups its entries: library and account, help, signing out.

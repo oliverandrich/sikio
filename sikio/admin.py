@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+from typing import NoReturn
+
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import Group
 from django.db.models import QuerySet
-from django.http import HttpRequest
+from django.http import Http404, HttpRequest
 from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
@@ -21,9 +23,10 @@ from sikio.models import (
     User,
 )
 
-# An administrator is a superuser, so groups and single permissions change nothing.
+# An administrator is a superuser, so groups and single permissions change nothing. Accounts sign
+# in with passkeys, so a password would be of no use.
 admin.site.unregister(Group)
-UNUSED = {"groups", "user_permissions"}
+UNUSED = {"groups", "password", "user_permissions"}
 
 
 class SikioCreates(admin.ModelAdmin):
@@ -58,6 +61,9 @@ class SikioUserAdmin(UserAdmin):
     # A select of every tag or entry would load the whole table.
     raw_id_fields = ("start_tag", "favourites", "saved")
     list_filter = ("is_staff", "is_superuser", "is_active")
+
+    def user_change_password(self, *args, **kwargs) -> NoReturn:
+        raise Http404
 
     def has_add_permission(self, request) -> bool:
         # Accounts join through an invitation; an account added here would have no passkey.

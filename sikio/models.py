@@ -104,24 +104,41 @@ class User(AbstractUser):
     )
 
     play_on = models.BooleanField(
-        default=True, help_text=_("Plays the next queued item when one ends.")
+        _("play on"), default=True, help_text=_("Plays the next queued item when one ends.")
     )
-    start_view = models.CharField(max_length=8, choices=StartView.choices, default=StartView.QUEUE)
+    start_view = models.CharField(
+        _("start page"), max_length=8, choices=StartView.choices, default=StartView.QUEUE
+    )
     # Opens the library on this tag instead of start_view.
     start_tag = models.ForeignKey(
-        "Tag", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+        "Tag",
+        verbose_name=_("start tag"),
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
     )
     # Empty follows the browser's language.
-    locale = models.CharField(max_length=8, choices=settings.LANGUAGES, blank=True)
+    locale = models.CharField(_("language"), max_length=8, choices=settings.LANGUAGES, blank=True)
     subscriptions_shown = models.CharField(
-        max_length=8, choices=SubscriptionsShown.choices, default=SubscriptionsShown.ALL
+        _("subscriptions shown"),
+        max_length=8,
+        choices=SubscriptionsShown.choices,
+        default=SubscriptionsShown.ALL,
     )
     subscriptions_order = models.CharField(
-        max_length=8, choices=SubscriptionOrder.choices, default=SubscriptionOrder.NAME
+        _("order of subscriptions"),
+        max_length=8,
+        choices=SubscriptionOrder.choices,
+        default=SubscriptionOrder.NAME,
     )
-    favourites = models.ManyToManyField("Entry", blank=True, related_name="favoured_by")
+    favourites = models.ManyToManyField(
+        "Entry", verbose_name=_("starred entries"), blank=True, related_name="favoured_by"
+    )
     # Single items kept without a subscription to their feed.
-    saved = models.ManyToManyField("Entry", blank=True, related_name="saved_by")
+    saved = models.ManyToManyField(
+        "Entry", verbose_name=_("saved entries"), blank=True, related_name="saved_by"
+    )
 
     class Meta(AbstractUser.Meta):
         constraints = [
@@ -193,29 +210,29 @@ class User(AbstractUser):
 class Feed(models.Model):
     """A source that Sikio polls. Shared by every account that subscribes to it."""
 
-    url = models.URLField(max_length=URL_LENGTH, unique=True)
-    title = models.CharField(max_length=512)
-    kind = models.CharField(max_length=16, choices=FeedKind.choices)
-    page_url = models.URLField(max_length=URL_LENGTH, blank=True)
-    icon_url = models.URLField(max_length=URL_LENGTH, blank=True)
+    url = models.URLField(_("URL"), max_length=URL_LENGTH, unique=True)
+    title = models.CharField(_("title"), max_length=512)
+    kind = models.CharField(_("kind"), max_length=16, choices=FeedKind.choices)
+    page_url = models.URLField(_("website"), max_length=URL_LENGTH, blank=True)
+    icon_url = models.URLField(_("icon URL"), max_length=URL_LENGTH, blank=True)
     # Validators for a conditional GET, as the server sent them.
-    etag = models.TextField(blank=True)
-    last_modified = models.TextField(blank=True)
-    last_checked_at = models.DateTimeField(null=True, blank=True)
-    last_error = models.CharField(max_length=255, blank=True)
-    next_check_at = models.DateTimeField(null=True, blank=True)
+    etag = models.TextField(_("ETag"), blank=True)
+    last_modified = models.TextField(_("Last-Modified"), blank=True)
+    last_checked_at = models.DateTimeField(_("last checked"), null=True, blank=True)
+    last_error = models.CharField(_("last error"), max_length=255, blank=True)
+    next_check_at = models.DateTimeField(_("next check"), null=True, blank=True)
     # Set while a refresh task owns the feed, so no second refresh starts.
-    refresh_claimed_at = models.DateTimeField(null=True, blank=True)
-    artwork_checked_at = models.DateTimeField(null=True, blank=True)
+    refresh_claimed_at = models.DateTimeField(_("refresh started"), null=True, blank=True)
+    artwork_checked_at = models.DateTimeField(_("artwork checked"), null=True, blank=True)
     # Set while a fetch_artwork task owns the feed, so no store enqueues a second one.
     # After an unreachable directory it stays until it expires, as the retry delay.
-    artwork_claimed_at = models.DateTimeField(null=True, blank=True)
+    artwork_claimed_at = models.DateTimeField(_("artwork search started"), null=True, blank=True)
     # Set while items of a DjangoTV import may be missing, which its feed left out: items newer
     # than `overflow_after`, noticed at `overflow_at`. See sikio.feeds.overflow.
-    overflow_after = models.DateTimeField(null=True, blank=True)
-    overflow_at = models.DateTimeField(null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    overflow_after = models.DateTimeField(_("items missing since"), null=True, blank=True)
+    overflow_at = models.DateTimeField(_("missing items noticed"), null=True, blank=True)
+    created_at = models.DateTimeField(_("created"), auto_now_add=True)
+    updated_at = models.DateTimeField(_("updated"), auto_now=True)
 
     class Meta:
         verbose_name = _("feed")
@@ -238,9 +255,11 @@ class Feed(models.Model):
 class FeedAlias(models.Model):
     """Another URL under which a feed was fetched, such as before a redirect."""
 
-    feed = models.ForeignKey(Feed, on_delete=models.CASCADE, related_name="aliases")
-    url = models.URLField(max_length=URL_LENGTH, unique=True)
-    created_at = models.DateTimeField(auto_now_add=True)
+    feed = models.ForeignKey(
+        Feed, verbose_name=_("feed"), on_delete=models.CASCADE, related_name="aliases"
+    )
+    url = models.URLField(_("URL"), max_length=URL_LENGTH, unique=True)
+    created_at = models.DateTimeField(_("created"), auto_now_add=True)
 
     class Meta:
         verbose_name = _("feed alias")
@@ -253,33 +272,40 @@ class FeedAlias(models.Model):
 class Entry(models.Model):
     """An episode or video of a feed. Holds no per-account state."""
 
-    feed = models.ForeignKey(Feed, on_delete=models.CASCADE, related_name="entries")
+    feed = models.ForeignKey(
+        Feed, verbose_name=_("feed"), on_delete=models.CASCADE, related_name="entries"
+    )
     # The feed's guid, "yt:video:<id>" for YouTube, or page URL and title for the Mediathek.
     # DjangoTV's guid is the video's page.
-    external_id = models.TextField()
-    title = models.CharField(max_length=512)
-    published_at = models.DateTimeField(null=True, blank=True)
-    duration = models.PositiveIntegerField(null=True, blank=True, help_text=_("In seconds."))
-    media_url = models.URLField(max_length=URL_LENGTH, blank=True)
-    audio_url = models.URLField(max_length=URL_LENGTH, blank=True)
-    video_id = models.CharField(max_length=32, blank=True)
-    embed_url = models.URLField(max_length=URL_LENGTH, blank=True)
-    page_url = models.URLField(max_length=URL_LENGTH, blank=True)
-    image_url = models.URLField(max_length=URL_LENGTH, blank=True)
-    # Stored as the publisher sent it; sanitised when rendered.
-    description = models.TextField(blank=True)
-    description_format = models.CharField(
-        max_length=8, choices=DescriptionFormat.choices, default=DescriptionFormat.HTML
+    external_id = models.TextField(_("external ID"))
+    title = models.CharField(_("title"), max_length=512)
+    published_at = models.DateTimeField(_("published"), null=True, blank=True)
+    duration = models.PositiveIntegerField(
+        _("duration"), null=True, blank=True, help_text=_("In seconds.")
     )
-    excerpt = models.TextField(blank=True)
+    media_url = models.URLField(_("media URL"), max_length=URL_LENGTH, blank=True)
+    audio_url = models.URLField(_("audio URL"), max_length=URL_LENGTH, blank=True)
+    video_id = models.CharField(_("video ID"), max_length=32, blank=True)
+    embed_url = models.URLField(_("embed URL"), max_length=URL_LENGTH, blank=True)
+    page_url = models.URLField(_("page URL"), max_length=URL_LENGTH, blank=True)
+    image_url = models.URLField(_("image URL"), max_length=URL_LENGTH, blank=True)
+    # Stored as the publisher sent it; sanitised when rendered.
+    description = models.TextField(_("description"), blank=True)
+    description_format = models.CharField(
+        _("description format"),
+        max_length=8,
+        choices=DescriptionFormat.choices,
+        default=DescriptionFormat.HTML,
+    )
+    excerpt = models.TextField(_("excerpt"), blank=True)
     # A list of {"at": seconds, "title": text}. None until loaded; [] when the file had none.
-    chapters = models.JSONField(null=True, blank=True)
-    chapters_url = models.URLField(max_length=URL_LENGTH, blank=True)
+    chapters = models.JSONField(_("chapters"), null=True, blank=True)
+    chapters_url = models.URLField(_("chapters URL"), max_length=URL_LENGTH, blank=True)
     # Title, excerpt and plain notes in lower case, for substring search.
-    search_text = models.TextField(blank=True)
-    short = models.BooleanField(default=False, help_text=_("A YouTube Short."))
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    search_text = models.TextField(_("search text"), blank=True)
+    short = models.BooleanField(_("Short"), default=False, help_text=_("A YouTube Short."))
+    created_at = models.DateTimeField(_("created"), auto_now_add=True)
+    updated_at = models.DateTimeField(_("updated"), auto_now=True)
 
     # Per account, annotated by sikio.library.visible(); declarations for the type checker only.
     source_name: str
@@ -348,9 +374,11 @@ class Entry(models.Model):
 class BlockedEntry(models.Model):
     """An entry an administrator removed. A refresh does not bring it back."""
 
-    feed = models.ForeignKey(Feed, on_delete=models.CASCADE, related_name="blocked_entries")
-    external_id = models.TextField()
-    created_at = models.DateTimeField(auto_now_add=True)
+    feed = models.ForeignKey(
+        Feed, verbose_name=_("feed"), on_delete=models.CASCADE, related_name="blocked_entries"
+    )
+    external_id = models.TextField(_("external ID"))
+    created_at = models.DateTimeField(_("blocked"), auto_now_add=True)
 
     class Meta:
         verbose_name = _("blocked entry")
@@ -369,9 +397,11 @@ TAG_NAME_LENGTH = 40
 class Tag(models.Model):
     """An account's label for its subscriptions."""
 
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="tags")
-    name = models.CharField(max_length=TAG_NAME_LENGTH)
-    created_at = models.DateTimeField(auto_now_add=True)
+    user = models.ForeignKey(
+        User, verbose_name=_("account"), on_delete=models.CASCADE, related_name="tags"
+    )
+    name = models.CharField(_("name"), max_length=TAG_NAME_LENGTH)
+    created_at = models.DateTimeField(_("created"), auto_now_add=True)
 
     class Meta:
         verbose_name = _("tag")
@@ -387,18 +417,26 @@ class Tag(models.Model):
 class Subscription(models.Model):
     """An account following a feed."""
 
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="subscriptions")
-    feed = models.ForeignKey(Feed, on_delete=models.CASCADE, related_name="subscriptions")
+    user = models.ForeignKey(
+        User, verbose_name=_("account"), on_delete=models.CASCADE, related_name="subscriptions"
+    )
+    feed = models.ForeignKey(
+        Feed, verbose_name=_("feed"), on_delete=models.CASCADE, related_name="subscriptions"
+    )
     # django-types knows a foreign key's column only from an annotation.
     feed_id: int
     # The account's own name for the feed; empty uses the feed's title.
-    name = models.CharField(max_length=512, blank=True)
-    paused = models.BooleanField(default=False)
-    delivery = models.CharField(max_length=8, choices=Delivery.choices, default=Delivery.INBOX)
-    shorts = models.BooleanField(default=False, help_text=_("Shows YouTube Shorts."))
-    tags = models.ManyToManyField(Tag, blank=True, related_name="subscriptions")
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    name = models.CharField(_("name"), max_length=512, blank=True)
+    paused = models.BooleanField(_("paused"), default=False)
+    delivery = models.CharField(
+        _("delivery"), max_length=8, choices=Delivery.choices, default=Delivery.INBOX
+    )
+    shorts = models.BooleanField(_("Shorts"), default=False, help_text=_("Shows YouTube Shorts."))
+    tags = models.ManyToManyField(
+        Tag, verbose_name=_("tags"), blank=True, related_name="subscriptions"
+    )
+    created_at = models.DateTimeField(_("created"), auto_now_add=True)
+    updated_at = models.DateTimeField(_("updated"), auto_now=True)
 
     class Meta:
         verbose_name = _("subscription")
@@ -417,25 +455,29 @@ class Subscription(models.Model):
 class PlaybackState(models.Model):
     """An account's progress on an entry. No row means the entry is new to the account."""
 
-    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="playback_states")
-    entry = models.ForeignKey(Entry, on_delete=models.CASCADE, related_name="playback_states")
+    user = models.ForeignKey(
+        User, verbose_name=_("account"), on_delete=models.CASCADE, related_name="playback_states"
+    )
+    entry = models.ForeignKey(
+        Entry, verbose_name=_("entry"), on_delete=models.CASCADE, related_name="playback_states"
+    )
     # django-types knows a foreign key's column only from an annotation.
     user_id: int
     entry_id: int
     status = models.CharField(
-        max_length=16, choices=PlaybackStatus.choices, default=PlaybackStatus.NEW
+        _("status"), max_length=16, choices=PlaybackStatus.choices, default=PlaybackStatus.NEW
     )
-    position = models.FloatField(default=0)
-    duration = models.FloatField(null=True, blank=True)
-    completed_at = models.DateTimeField(null=True, blank=True)
+    position = models.FloatField(_("position"), default=0)
+    duration = models.FloatField(_("duration"), null=True, blank=True)
+    completed_at = models.DateTimeField(_("completed"), null=True, blank=True)
     # The player that may save progress; a save from another session is stale.
-    session_id = models.UUIDField(null=True, blank=True)
+    session_id = models.UUIDField(_("session ID"), null=True, blank=True)
     # Increases with every save of the session, so a late save cannot overwrite a newer one.
-    sequence = models.PositiveBigIntegerField(default=0)
+    sequence = models.PositiveBigIntegerField(_("sequence number"), default=0)
     # Position in the account's queue; None is not queued.
-    queue_rank = models.FloatField(null=True, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
+    queue_rank = models.FloatField(_("queue rank"), null=True, blank=True)
+    created_at = models.DateTimeField(_("created"), auto_now_add=True)
+    updated_at = models.DateTimeField(_("updated"), auto_now=True)
 
     class Meta:
         verbose_name = _("playback state")

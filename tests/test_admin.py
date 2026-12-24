@@ -5,6 +5,7 @@ from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.test import TestCase
 from django.urls import reverse
+from django.utils.functional import Promise
 from model_bakery import baker
 
 from tests.utils import addressed, sign_in_as_admin
@@ -12,6 +13,7 @@ from sikio.models import (
     BlockedEntry,
     Entry,
     Feed,
+    FeedAlias,
     HubSubscription,
     PlaybackState,
     Platforms,
@@ -133,6 +135,28 @@ class AdminPagesTest(TestCase):
         for field in ("groups", "user_permissions"):
             self.assertNotContains(page, f'name="{field}"')
         self.assertEqual(self.client.get("/admin/auth/group/").status_code, 404)
+
+    def test_the_admin_sets_no_passwords(self):
+        # Like every account of Sikio; the header offers a usable password's owner a change.
+        user = baker.prepare(User, username="ada", is_staff=True, is_superuser=True)
+        user.set_unusable_password()
+        user.save()
+        sign_in_as_admin(self.client, user)
+        change = reverse("admin:sikio_user_change", args=[user.pk])
+        self.assertNotContains(self.client.get(change), "password")
+        form = {"usable_password": "true", "password1": "7Kq-long-one", "password2": "7Kq-long-one"}
+        page = reverse("admin:auth_user_password_change", args=[user.pk])
+        self.assertEqual(self.client.get(page).status_code, 404)
+        self.assertEqual(self.client.post(page, form).status_code, 404)
+        user.refresh_from_db()
+        self.assertFalse(user.has_usable_password())
+
+    def test_every_field_has_a_translatable_name(self):
+        for model in (*MODELS, FeedAlias, User):
+            for field in (*model._meta.fields, *model._meta.many_to_many):
+                if not field.auto_created:
+                    with self.subTest(field=str(field)):
+                        self.assertIsInstance(field.verbose_name, Promise)
 
     def test_the_admin_adds_no_accounts(self):
         # Accounts join through an invitation; an account added here would have no passkey.
