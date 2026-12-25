@@ -617,6 +617,7 @@ An entry's id joins its page and title, since MediathekViewWeb's guid changes be
 `refresh.poll()` asks such a feed at `MEDIATHEK_URL` and parses the answer under the public address.
 A feed at `https://media.ccc.de/c/<conference>/podcast/mp4-hq.xml` is a conference, marked by its address.
 Links to its page, its other video formats and its talks lead to that feed; its audio feeds stay podcasts.
+A folder's page, `/b/…`, leads to its conference if it links exactly one.
 A description with known tags counts as HTML; its plain line breaks become `<br>`.
 A talk's id is its `dc:identifier`, since the guid names the file and its upload time.
 A conference without talks and an unknown one get the same answer; `refresh.answered()` asks the API which it is.
