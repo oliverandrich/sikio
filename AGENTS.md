@@ -238,9 +238,12 @@ It extends `member.html` for a signed-in account and `base.html` otherwise, such
 Each control posts itself on change, and the server saves the field `HX-Source` names.
 `/add/` adds a source from a pasted link or a search; see `sikio.sources`. `?url=` looks a link up at once.
 Discovery runs inside the request; the page keeps nothing on the server.
-A term searches Apple Podcasts, YouTube's and PeerTube's channels and videos and the Mediathek at once, for at most five seconds.
+A term searches Apple Podcasts, YouTube's and PeerTube's channels and videos, the Mediathek and media.ccc.de at once, for at most five seconds.
 Kinds that share a search function ask it once; `discovery.mediathek_search()` returns series and programmes.
 A Mediathek series hit names the series feed, `!channel #topic,words` with 20 programmes.
+media.ccc.de's API searches talks; `ccc_conference_search()` filters its list of conferences by title and acronym.
+That list leaves out a conference without talks, so the search asks for a term such as `40c3` by its address.
+A talk's row saves it through its page, which `discovery.item()` resolves.
 Subscribing with every present item runs `discovery.fetch(whole=True)`: one page of `MEDIATHEK_WHOLE` programmes.
 A programme's row saves it alone; its token carries the programme, since the search cannot find it again.
 `discovery.mediathek_item()` turns it into an entry of its series without a fetch, a `preview`.
@@ -378,6 +381,9 @@ The dock then shows a notice instead of the player.
 `assets/js/video.mjs` sets the source: a film or Safari's HLS directly, other HLS through hls.js.
 hls.js loads on first use by `import()`, without a worker, and caps its levels at 1080p.
 Native controls show in full screen only; `player_keys.mjs` then leaves the keys to them.
+A media.ccc.de talk's files come from the API on every dock render, through `discovery.ccc_stream()`.
+The feed names a translation for some talks; the API names the original, which plays with the MP3 file of its language.
+Without an answer the stored file plays, without the sound button.
 `SoundSwitch` in `video.mjs` acts as the dock's media element and switches to the audio-only file and back.
 It carries position, rate, mute and play state.
 iOS keeps audio, not video, playing in the background.

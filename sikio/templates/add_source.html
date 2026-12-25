@@ -153,7 +153,7 @@
                                     <p class="truncate font-semibold text-ink">{{ row.offer.title }}</p>
                                     <p class="truncate text-meta text-muted">{{ row.offer.detail }}</p>
                                 </div>
-                                {% if row.offer.programme %}
+                                {% if row.offer.saves %}
                                     {% with token=row.token in_row=True %}
                                         {% partial save-form %}
                                     {% endwith %}

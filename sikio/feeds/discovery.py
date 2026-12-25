@@ -21,9 +21,10 @@ from urllib.parse import parse_qs, parse_qsl, quote, unquote, urlencode, urlspli
 from django.conf import settings
 from django.utils.translation import gettext as _
 
-from sikio.feeds import http, refresh
+from sikio.feeds import http, refresh, search_rank
 from sikio.feeds.parser import (
     CCC_HOST,
+    CCC_PUBLIC,
     DJANGOTV_HOSTS,
     YOUTUBE_CHANNEL,
     YOUTUBE_HOSTS,
@@ -77,6 +78,8 @@ APPLE_ID = re.compile(r"/id(\d+)(?:/|\Z)")
 # Link discovery fetches at most this many candidates, to bound requests to a third party.
 MAX_CANDIDATES = 5
 SEARCH_HITS = 50
+# Seconds to look up a conference the list of media.ccc.de leaves out.
+CCC_LOOKUP_SECONDS = 2
 YOUTUBE_HITS = 20
 # YouTube's result filters for channels and for videos.
 YOUTUBE_CHANNELS = "EgIQAg=="
@@ -150,6 +153,8 @@ class SearchResult:
         "peertube-video",
         "mediathek-series",
         "mediathek-programme",
+        "ccc-conference",
+        "ccc-talk",
     ] = "podcast"
     link: str = ""
     # A Mediathek programme, which is saved on its own; see mediathek_item().
@@ -540,13 +545,19 @@ def _ccc_talk(slug: str) -> Found:
     except DiscoveryError as error:
         raise DiscoveryError("not_found") from error
 
-    conference = _string(talk.get("conference_url")).rpartition("/")[2]
+    conference = _ccc_acronym(talk)
     if not conference:
         raise DiscoveryError("not_found")
 
-    found = fetch(ccc_feed(unquote(conference)))
+    found = fetch(ccc_feed(conference))
     held = external_id(_string(talk.get("guid")))
     return replace(found, episode=held) if held in _external_ids(found.feed) else found
+
+
+def _ccc_acronym(talk: dict) -> str:
+    """The acronym of a talk's conference, which the API names by its address."""
+
+    return unquote(_string(talk.get("conference_url")).rpartition("/")[2])
 
 
 def _start_page(url: str, linked: list[Found]) -> bool:
@@ -799,7 +810,7 @@ def peertube_stream(embed_url: str, audio: str = "") -> Stream:
 def _https(url: str) -> bool:
     """Whether a media URL is HTTPS, the only scheme the content security policy admits."""
 
-    return urlsplit(url).scheme == "https"
+    return split_link(url).scheme == "https"
 
 
 def _web_video(origin: str, video: dict) -> str | None:
@@ -1195,6 +1206,150 @@ def mediathek_search(term: str) -> list[SearchResult]:
         )
 
     return [*series.values(), *hits]
+
+
+def ccc_conference_search(term: str) -> list[SearchResult]:
+    """Conferences on media.ccc.de with every word of `term` in their title or acronym.
+
+    The API lists every conference with talks and has no search for them. One without talks
+    is asked for by its acronym.
+    """
+
+    term = term_of(term)
+    words = search_rank.normalized(term).split()
+    if not words:
+        return []
+
+    hits = []
+    for hit in filter(None, map(_ccc_conference_hit, _ccc_list("conferences", "conferences"))):
+        text = search_rank.normalized(f"{hit.title} {hit.author}")
+        if all(word in text for word in words):
+            hits.append(hit)
+
+    # An acronym such as 40c3 or gpn22 holds a digit; other words are not asked for.
+    listed = any(hit.author.lower() == term.lower() for hit in hits)
+    if not listed and re.fullmatch(r"(?=.*\d)[\w-]+", term, re.ASCII):
+        hits += _ccc_unlisted(term)
+
+    hits.sort(key=lambda hit: -search_rank.score(term, hit.title, hit.author))
+    return hits[:SEARCH_HITS]
+
+
+def _ccc_unlisted(acronym: str) -> list[SearchResult]:
+    """The conference with this acronym, asked for as typed and then in lower case.
+
+    The API tells the cases apart. A failure finds nothing, so the listed ones still count.
+    """
+
+    with http.deadline(CCC_LOOKUP_SECONDS):
+        for name in dict.fromkeys((acronym, acronym.lower())):
+            try:
+                hit = _ccc_conference_hit(_json(f"{refresh.CCC_API}/conferences/{name}"))
+            except DiscoveryError:
+                continue
+            if hit:
+                return [hit]
+
+    return []
+
+
+def _ccc_conference_hit(conference: dict) -> SearchResult | None:
+    acronym, title = _string(conference.get("acronym")), _string(conference.get("title"))
+    if not acronym or not title:
+        return None
+
+    logo = http.resolve(_string(conference.get("logo_url")), CCC_PUBLIC) or ""
+    return SearchResult(
+        url=ccc_feed(acronym),
+        title=title[:MAX_VALUE],
+        author=acronym,
+        # The picture cache takes no SVG.
+        icon_url="" if logo.endswith(".svg") else logo,
+        kind="ccc-conference",
+    )
+
+
+def ccc_talk_search(term: str) -> list[SearchResult]:
+    """Talks on media.ccc.de that match `term` and have an MP4 file, best match first."""
+
+    query = urlencode({"q": term_of(term)})
+    return list(filter(None, map(_ccc_talk_hit, _ccc_list(f"events/search?{query}", "events"))))
+
+
+def _ccc_talk_hit(talk: dict) -> SearchResult | None:
+    slug, title = _string(talk.get("slug")), _string(talk.get("title")).strip()
+    conference = _ccc_acronym(talk)
+    if not slug or not title or not conference or not _ccc_files(talk, "video/mp4"):
+        return None
+
+    return SearchResult(
+        url=ccc_feed(conference),
+        title=title[:MAX_VALUE],
+        author=_string(talk.get("conference_title")),
+        icon_url=http.resolve(_string(talk.get("thumb_url")), CCC_PUBLIC) or "",
+        kind="ccc-talk",
+        link=f"{CCC_PUBLIC}/v/{quote(slug, safe='')}",
+    )
+
+
+def _ccc_list(path: str, name: str) -> list[dict]:
+    """The objects in the list `name` of the API's answer to `path`."""
+
+    try:
+        found = _json(f"{refresh.CCC_API}/{path}").get(name)
+    except DiscoveryError as error:
+        raise DiscoveryError("ccc_unavailable") from error
+
+    if not isinstance(found, list):
+        raise DiscoveryError("ccc_unavailable")
+    return _dicts(found)
+
+
+def _ccc_files(talk: dict, kind: str) -> dict[str, str]:
+    """The https files of a talk with the MIME type `kind`, each with its first language.
+
+    Files of high quality come first. Recordings of the slides alone are left out.
+    """
+
+    recordings = _dicts(talk.get("recordings"))
+    files = {}
+    for each in sorted(recordings, key=lambda each: each.get("high_quality") is not True):
+        url = _string(each.get("recording_url"))
+        slides = _string(each.get("folder")).startswith("slides")
+        if each.get("mime_type") == kind and _https(url) and not slides:
+            files[url] = _string(each.get("language")).split("-")[0]
+
+    return files
+
+
+def ccc_stream(talk_id: str, stored: str) -> Stream:
+    """The MP4 file of a talk in its original language, and the MP3 file in the same one.
+
+    A conference's feeds name a translation for some talks, so the API is asked. `stored`, the
+    feed's file, plays when it is an original, or when the API names none or fails.
+    """
+
+    try:
+        talk = _json(f"{refresh.CCC_API}/events/{quote(talk_id, safe='')}")
+    except DiscoveryError:
+        return Stream(stored)
+
+    original = _string(talk.get("original_language"))
+    videos = _ccc_files(talk, "video/mp4")
+    video = stored if videos.get(stored) == original else _spoken(videos, original) or stored
+    return Stream(video, _spoken(_ccc_files(talk, "audio/mpeg"), videos.get(video, "")))
+
+
+def _spoken(files: dict[str, str], language: str) -> str:
+    """The first of the files in `language`; "" without one or without a language."""
+
+    return next((url for url, spoken in files.items() if language and spoken == language), "")
+
+
+def _dicts(value: object) -> list[dict]:
+    """The objects in a list of an API's answer; none for any other value."""
+
+    return [each for each in value if isinstance(each, dict)] if isinstance(value, list) else []
 
 
 def _programme(hit: object) -> Programme | None:

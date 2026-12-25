@@ -33,10 +33,11 @@ A link is looked up at once:
 - A link to one episode or video also offers that item alone.
   **To the inbox** or **To the queue** saves it without a subscription.
 
-Other input of 2 to 120 characters searches Apple Podcasts, YouTube, PeerTube and the Mediathek at once.
+Other input of 2 to 120 characters searches Apple Podcasts, YouTube, PeerTube, the Mediathek and media.ccc.de at once.
 YouTube is searched through its results page, without an API key.
 PeerTube is searched through an index of many instances, Sepia Search by default.
 The Mediathek is searched through MediathekViewWeb, in titles and topics.
+On media.ccc.de the search finds talks, and conferences by their title or acronym, such as `39c3`.
 It finds series, which you subscribe to, and single programmes, which you save to the inbox or the queue.
 A series subscribed with all its items takes its newest 100 programmes; later checks see the newest 20.
 The requests come from the server, so these services see the term and the server's address, not yours.
@@ -127,7 +128,7 @@ The player sits beside the item it plays, or in a corner, or as a capsule on a p
 - PeerTube videos and Mediathek programmes play as video above Sikio's own controls.
   Safari plays their streams itself; other browsers play them through hls.js, up to 1080p.
   **Full screen** or `x` shows the video full screen with the browser's controls.
-- **Sound only** plays a PeerTube video's audio-only file from the same place.
+- **Sound only** plays the audio-only file of a PeerTube video or a media.ccc.de talk from the same place.
   On iOS it keeps playing in the background.
   The player reports views to the PeerTube instance, as PeerTube's own player does, without cookies.
 - An item counts as finished in its last minute, or at 90 % when it is under ten minutes long.

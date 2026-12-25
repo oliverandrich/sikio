@@ -159,6 +159,24 @@ class AddSourceBrowserTest(LibraryBrowserTestCase):
 
         self.assertTrue(Subscription.objects.filter(user=self.user, feed__url=feed).exists())
 
+    def test_the_kinds_of_media_ccc_de_filter_the_hits(self):
+        from tests.feed_fixtures import CCC_API, ccc_conference, ccc_event
+        from tests.test_feeds_discovery import serve
+
+        answers = {
+            f"{CCC_API}/events/search": {"events": [ccc_event("opening")]},
+            f"{CCC_API}/conferences": {"conferences": [ccc_conference()]},
+        }
+        with serve(answers):
+            self.page.goto(self.url("/add/"))
+            self.page.fill("#add-q", "40c3")
+            self.page.click("#add-form button")
+            for kind in ("ccc-conference", "ccc-talk"):
+                self.page.click(f"label[for=kind-{kind}]")
+                shown = self.page.locator("#add-found > li:visible")
+                expect(shown).to_have_count(1)
+                expect(shown).to_have_attribute("data-kind", kind)
+
     def test_a_peertube_channel_hit_filters_and_subscribes_through_its_page(self):
         from tests.feed_fixtures import PEERTUBE_FEED_URL
         from tests.test_feeds_discovery import CHANNEL_HIT, INDEX, VIDEO_HIT, instance, serve

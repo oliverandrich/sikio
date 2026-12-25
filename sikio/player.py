@@ -36,6 +36,8 @@ def _gone() -> str:
 
 # Seconds a start waits for a PeerTube instance to name a video's stream.
 STREAM_SECONDS = 5
+# The same for the files of a media.ccc.de talk, whose stored file plays otherwise.
+TALK_SECONDS = 2
 
 
 def _unreachable() -> str:
@@ -123,8 +125,12 @@ def stream(entry: Entry) -> Stream:
     """What a <video> plays; an empty stream for entries without one.
 
     A PeerTube entry's stream comes from its instance's API on every call. Raises
-    DiscoveryError.
+    DiscoveryError. A talk of media.ccc.de plays its stored file if the API fails.
     """
+
+    if entry.feed.kind == FeedKind.CCC:
+        with http.deadline(TALK_SECONDS):
+            return discovery.ccc_stream(entry.external_id, entry.media_url)
 
     if entry.feed.kind != FeedKind.PEERTUBE:
         return Stream(entry.media_url if entry.native_video else "")
