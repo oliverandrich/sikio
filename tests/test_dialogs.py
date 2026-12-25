@@ -67,6 +67,7 @@ class ArchiveAllTest(DialogTestCase):
 
     def test_archiving_takes_the_lists_unfinished_items(self):
         response = self.submit(self.place, action="archive-all", in_progress="on")
+
         self.assertEqual(self.location(response), f"/feeds/{self.feed.pk}-small-hours/")
         self.assertEqual(
             self.statuses(),
@@ -79,6 +80,7 @@ class ArchiveAllTest(DialogTestCase):
 
     def playing(self, entry: Entry) -> dict[str, str]:
         """The headers of a tab whose dock plays `entry`; see assets/js/player.mjs."""
+
         return HTMX | {"X-Playing-Entry": str(entry.pk)}
 
     def test_the_item_in_the_player_stays(self):
@@ -96,6 +98,7 @@ class ArchiveAllTest(DialogTestCase):
         page = self.client.get(f"{self.place}?dialog=archive-all", headers=self.playing(self.new))
         content = page.content.decode()
         counts = dict(re.findall(r'id="(archive-all-[a-z-]+)"[^>]*>\s*(\d+) item', content))
+
         self.assertEqual(
             counts,
             {
@@ -126,6 +129,7 @@ class ArchiveAllTest(DialogTestCase):
 
     def test_the_head_offers_it_where_it_archives_something(self):
         self.assertContains(self.get("/inbox/"), 'id="archive-all"')
+
         Entry.objects.all().delete()
         self.assertNotContains(self.get("/inbox/"), 'id="archive-all"')
         for path in ("/queue/", "/history/", "/favourites/"):
@@ -139,8 +143,10 @@ class TagDialogTest(DialogTestCase):
     def test_renaming_moves_to_the_tags_new_address(self):
         content = self.dialog(f"/tags/{self.tag.pk}/?dialog=rename-tag")
         self.assertRegex(content, r'name="name"[^>]*value="Talk"')
+
         response = self.submit(f"/tags/{self.tag.pk}/", action="rename-tag", name="Talks")
         self.assertEqual(self.location(response), f"/tags/{self.tag.pk}-talks/")
+
         self.tag.refresh_from_db()
         self.assertEqual(self.tag.name, "Talks")
 
@@ -157,6 +163,7 @@ class TagDialogTest(DialogTestCase):
             f"/tags/{self.tag.pk}/", htmx=False, action="rename-tag", name="news"
         )
         self.assertEqual(response.status_code, 422)
+
         content = response.content.decode()
         self.assertIn('id="list-head"', content)
         self.assertRegex(content, r'<dialog id="rename-tag-dialog"[^>]*\bopen\b')
@@ -174,6 +181,7 @@ class TagDialogTest(DialogTestCase):
         self.assertIn('id="rename-tag"', page)
         self.assertIn('id="delete-tag"', page)
         self.assertNotIn('id="rename-tag"', self.get("/inbox/").content.decode())
+
         response = self.client.get("/inbox/?dialog=rename-tag", headers=HTMX)
         self.assertEqual(response.status_code, 404)
         self.assertEqual(self.submit("/inbox/", action="delete-tag").status_code, 400)
@@ -195,6 +203,7 @@ class DialogMarkupTest(DialogTestCase):
         content = self.dialog("/inbox/?q=x&dialog=archive-all")
         form = re.search(r"<form[^>]*>", content)
         assert form
+
         self.assertIn('hx-post="/inbox/?q=x"', form.group())
         self.assertRegex(
             content,
@@ -241,6 +250,7 @@ class SubscriptionDialogTest(DialogTestCase):
             self.place, action="subscription", delivery="inbox", tags=["news"], new="talk, Late"
         )
         names = sorted(self.subscription.tags.values_list("name", flat=True))
+
         # "talk" is the existing tag Talk; Late is new.
         self.assertEqual(names, ["Late", "Talk", "news"])
         self.assertEqual(Tag.objects.filter(user=self.alice).count(), 3)
@@ -255,6 +265,7 @@ class SubscriptionDialogTest(DialogTestCase):
         self.assertIn(
             "Unsubscribe from Small Hours?", self.dialog(f"{self.place}?dialog=unsubscribe")
         )
+
         response = self.submit(self.place, action="unsubscribe")
         self.assertEqual(self.location(response), "/")
         self.assertFalse(Subscription.objects.filter(pk=self.subscription.pk).exists())

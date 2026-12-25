@@ -32,6 +32,7 @@ class CalendarTest(LibraryTestCase):
         # 1 October 2026 is a Thursday.
         self.assertEqual(len(month.blanks), 3)
         self.assertEqual(len(month.days), 31)
+
         heard = {d.date.day: (d.count, len(d.dots), d.url) for d in month.days if d.count}
         self.assertEqual(
             heard,
@@ -54,9 +55,11 @@ class CalendarTest(LibraryTestCase):
         october = self.month(read(status="heard"), date(2026, 10, 1))
         self.assertEqual(october.previous, "2026-09")
         self.assertEqual(october.next, "2026-11")
+
         november = self.month(read(status="heard"))
         self.assertEqual(november.first, date(2026, 11, 1))
         self.assertIsNone(november.next)
+
         future = self.month(read(status="heard"), date(2027, 3, 1))
         self.assertEqual(future.first, date(2026, 11, 1))
 
@@ -75,6 +78,7 @@ class SegmentsTest(LibraryTestCase):
         Feed.objects.filter(pk=self.feed.pk).update(kind=FeedKind.PODCAST)
         self.subscribe(self.alice)
         feed = self.feed.pk
+
         self.assertEqual(
             self.labels(read(feed=str(feed), status="heard")),
             [
@@ -88,6 +92,7 @@ class SegmentsTest(LibraryTestCase):
         Feed.objects.filter(pk=self.feed.pk).update(kind=FeedKind.YOUTUBE)
         tube = self.subscribe(self.alice)
         self.assertEqual(self.labels(read(feed=str(self.feed.pk)))[1][0], "Watched")
+
         tag = baker.make(Tag, user=self.alice, name="Talk")
         tube.tags.add(tag)
         pod = baker.make(Feed, kind=FeedKind.PODCAST, url="https://example.org/p.xml")

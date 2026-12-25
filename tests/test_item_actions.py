@@ -28,17 +28,20 @@ class ActionTestCase(TestCase):
             Feed, title="Small Hours", kind=FeedKind.PODCAST, url="https://example.org/feed.xml"
         )
         baker.make(Subscription, user=self.alice, feed=self.feed)
+
         # Newest first: a, b, c.
         self.a, self.b, self.c = (
             baker.make(Entry, feed=self.feed, title=title, published_at=START - timedelta(n))
             for n, title in enumerate("abc")
         )
+
         # The entries come from baker, not from store(); this gives them their states.
         give_states()
         self.client.force_login(self.alice)
 
     def act(self, entry: Entry, action: str, listed: str = "/inbox/", *, htmx: bool = True, **data):
         """Posts `action` to the entry's URL within the list `listed`."""
+
         path, _, query = listed.partition("?")
         url = f"{path}{entry.pk}/" + (f"?{query}" if query else "")
         headers = {"HX-Request": "true"} if htmx else {}
@@ -57,6 +60,7 @@ class ActionTest(ActionTestCase):
         self.act(self.a, "queue")
         state = self.state(self.a)
         self.assertIsNotNone(state and state.queue_rank)
+
         self.act(self.a, "dequeue", listed="/queue/")
         state = self.state(self.a)
         self.assertIsNone(state and state.queue_rank)
@@ -64,8 +68,10 @@ class ActionTest(ActionTestCase):
     def test_mark_takes_new_heard_or_archived(self):
         self.act(self.a, "mark", status="heard")
         self.assertEqual(self.status(self.a), PlaybackStatus.HEARD)
+
         self.act(self.a, "mark", status="new")
         self.assertEqual(self.status(self.a), PlaybackStatus.NEW)
+
         response = self.act(self.a, "mark", status="in_progress")
         self.assertEqual(response.status_code, 400)
 
@@ -86,6 +92,7 @@ class ActionTest(ActionTestCase):
         private = baker.make(Feed, url="https://example.org/p.xml")
         baker.make(Subscription, user=baker.make(User, username="bob"), feed=private)
         theirs = baker.make(Entry, feed=private)
+
         for entry, action in [(theirs, "queue"), (self.a, "remove")]:
             with self.subTest(action):
                 response = self.act(entry, action)
@@ -93,6 +100,7 @@ class ActionTest(ActionTestCase):
                 self.assertContains(
                     response, "This item is no longer in your library.", status_code=404
                 )
+
         self.assertFalse(PlaybackState.objects.filter(entry=theirs).exists())
 
     def test_unknown_actions_and_lists_without_an_item_are_refused(self):
@@ -107,6 +115,7 @@ class ActionTest(ActionTestCase):
 class OnwardTest(ActionTestCase):
     def test_an_item_leaving_the_list_gives_way_to_the_one_below(self):
         response = self.act(self.a, "mark", status="archived")
+
         self.assertEqual(response["HX-Push-Url"], f"/inbox/{self.b.pk}-b/")
         self.assertContains(response, f'data-entry-id="{self.b.pk}"')
         self.assertRegex(
@@ -126,6 +135,7 @@ class OnwardTest(ActionTestCase):
 
     def test_an_item_that_stays_is_shown_again_with_its_row(self):
         response = self.act(self.a, "mark", listed="/all/", status="heard")
+
         self.assertFalse(response.has_header("HX-Push-Url"))
         self.assertContains(response, f'data-entry-id="{self.a.pk}"')
         self.assertRegex(
@@ -136,6 +146,7 @@ class OnwardTest(ActionTestCase):
     def test_the_counts_follow(self):
         response = self.act(self.a, "queue")
         content = response.content.decode()
+
         self.assertRegex(content, r'id="list-total"[^>]*hx-swap-oob="true"')
         self.assertRegex(content, r'id="sidebar"[^>]*hx-swap-oob="true"')
         self.assertRegex(content, r'id="view-inbox-count"[^>]*>2<')
@@ -175,6 +186,7 @@ class HeaderTest(ActionTestCase):
         PlaybackState.objects.update_or_create(
             user=self.alice, entry=self.a, defaults={"queue_rank": 1}
         )
+
         self.assertEqual(
             self.ids(self.a, "/queue/"), ["archive", "dequeue", "favourite", "mark-completed"]
         )
@@ -184,6 +196,7 @@ class HeaderTest(ActionTestCase):
             user=self.alice, entry=self.a, defaults={"status": PlaybackStatus.HEARD}
         )
         self.assertEqual(self.ids(self.a, "/history/"), ["favourite", "mark-new", "queue"])
+
         page = self.get(f"/history/{self.a.pk}/")
         self.assertContains(page, "Queue again")
         self.assertContains(page, "Mark as unlistened")
@@ -203,6 +216,7 @@ class HeaderTest(ActionTestCase):
         other = baker.make(Feed, title="Elsewhere", url="https://example.org/e.xml")
         saved = baker.make(Entry, feed=other, title="saved", page_url="https://example.org/s")
         self.alice.saved.add(saved)
+
         self.assertEqual(
             self.ids(saved, "/all/"),
             [
@@ -265,6 +279,7 @@ class MoveTest(ActionTestCase):
         tag = baker.make(Tag, user=self.alice, name="Talk")
         Subscription.objects.get(user=self.alice).tags.add(tag)
         Entry.objects.update(search_text="a")
+
         for path in (f"/tags/{tag.pk}/queue/", f"/feeds/{self.feed.pk}/queue/", "/queue/?q=a"):
             with self.subTest(path.strip("/")):
                 page = self.get(path)

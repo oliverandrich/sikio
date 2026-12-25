@@ -25,6 +25,7 @@ class WindowTestCase(LibraryTestCase):
 
     def at(self, n: int) -> Entry:
         """The n-th entry with the account's annotations, as a view reads a cursor."""
+
         found = library.entry(self.alice, self.items[n].pk)
         assert found
         return found
@@ -54,6 +55,7 @@ class BatchTest(WindowTestCase):
         self.assertEqual(self.loaded(window), self.names(*range(rows.BATCH, 2 * rows.BATCH)))
         self.assertEqual(window.above, cursor)
         self.assertEqual((window.earlier, window.later), (False, True))
+
         last = rows.following(self.alice, INBOX, self.at(2 * rows.BATCH - 1))
         self.assertFalse(last.later)
 
@@ -62,6 +64,7 @@ class BatchTest(WindowTestCase):
         self.assertEqual(self.loaded(window), self.names(*range(3, rows.BATCH + 3)))
         self.assertEqual(window.above, self.items[2])
         self.assertTrue(window.earlier)
+
         top = rows.preceding(self.alice, INBOX, self.at(rows.BATCH))
         self.assertEqual(self.loaded(top), self.names(*range(rows.BATCH)))
         self.assertEqual((top.above, top.earlier, top.later), (None, False, False))
@@ -72,6 +75,7 @@ class AroundTest(WindowTestCase):
         item = self.at(2 * rows.BATCH)
         window = rows.around(self.alice, INBOX, item)
         expected = range(rows.BATCH, 3 * rows.BATCH)
+
         self.assertEqual(self.loaded(window), self.names(*expected))
         self.assertEqual(window.above, self.items[rows.BATCH - 1])
         self.assertEqual((window.earlier, window.later), (True, False))
@@ -91,9 +95,11 @@ class AroundTest(WindowTestCase):
     def test_the_queue_loads_every_item_above(self):
         for rank, entry in enumerate(self.items):
             self.state(self.alice, entry, queue_rank=rank)
+
         queue = read(status="queue")
         item = self.at(2 * rows.BATCH)
         window = rows.around(self.alice, queue, item)
+
         self.assertEqual(window.entries[0], self.items[0])
         self.assertEqual(len(window.entries), 3 * rows.BATCH)
         self.assertEqual((window.earlier, window.later), (False, False))
@@ -130,6 +136,7 @@ class HeadingTest(RowsTestCase):
         self.episode("d", days=None)
         entries = rows.first(self.alice, read()).entries
         built = self.build(read(), *entries)
+
         self.assertEqual(self.kinds(built), ["today", "a", "yesterday", "c", "b", "undated", "d"])
         self.assertEqual(built[0].id, "group-today")
 
@@ -145,6 +152,7 @@ class HeadingTest(RowsTestCase):
         self.state(self.alice, entry, queue_rank=1)
         queued = rows.first(self.alice, read(status="queue")).entries
         self.assertEqual(self.kinds(self.build(read(status="queue"), *queued)), ["a"])
+
         day = read(status="heard", day="2026-09-01")
         self.assertEqual(self.kinds(self.build(day, *queued)), ["a"])
 
@@ -154,6 +162,7 @@ class HeadingTest(RowsTestCase):
             self.alice, entry, status=PlaybackStatus.HEARD, completed_at=START + timedelta(days=1)
         )
         heard = rows.first(self.alice, read(status="heard")).entries
+
         self.assertEqual(self.kinds(self.build(read(status="heard"), *heard)), ["today", "a"])
 
     def test_the_groups_follow_the_readers_time_zone(self):
@@ -175,6 +184,7 @@ class ItemTest(RowsTestCase):
         entry = self.episode("a", days=0)
         feed_list = read(status="open", feed=str(self.feed.pk))
         item = self.item(feed_list, name="Small Hours")
+
         self.assertEqual(item.url, f"/feeds/{self.feed.pk}-small-hours/{entry.pk}-a/")
         self.assertFalse(item.selected)
         self.assertTrue(self.item(selected=entry.pk).selected)
@@ -183,6 +193,7 @@ class ItemTest(RowsTestCase):
     def test_a_new_item_shows_its_length(self):
         self.episode("a", duration=3725)
         item = self.item()
+
         self.assertEqual(item.status, PlaybackStatus.NEW)
         self.assertEqual(item.status_label, "New")
         self.assertEqual(item.runtime, "1:02:05")
@@ -195,6 +206,7 @@ class ItemTest(RowsTestCase):
             self.alice, entry, status=PlaybackStatus.IN_PROGRESS, position=241, duration=1200
         )
         item = self.item()
+
         self.assertEqual(item.runtime, "20:00")
         self.assertEqual(item.time_left, "16 min left")
         self.assertEqual(item.percent, 20)
@@ -210,6 +222,7 @@ class ItemTest(RowsTestCase):
         entry = self.episode("a", duration=None)
         self.state(self.alice, entry, status=PlaybackStatus.IN_PROGRESS, position=90)
         item = self.item()
+
         self.assertIsNone(item.runtime)
         self.assertEqual(item.time_left, "In progress")
         self.assertIsNone(item.percent)
@@ -219,6 +232,7 @@ class ItemTest(RowsTestCase):
         self.subscribe(self.alice, tube)
         self.episode("a", days=0, feed=tube, video_id="abc")
         item = self.item()
+
         self.assertEqual(item.medium, "YouTube")
         self.assertEqual(item.date, "September 1")
         self.assertIn("/pictures/", item.picture)

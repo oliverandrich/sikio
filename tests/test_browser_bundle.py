@@ -39,11 +39,14 @@ class BundleBrowserTest(LibraryBrowserTestCase):
         self.page.goto(self.url("/inbox/"))
         # list.mjs loads the first row's detail, and live.mjs passes on the stream's events.
         expect(self.page.locator("#item-detail h2")).to_be_visible()
+
         self.wait_for_stream(self.user.pk)
         count = self.page.locator("#view-inbox-count")
         expect(count).to_have_text("2")
+
         playback.mark(self.user, entry.pk, "heard")
         expect(count).to_have_text("1")
         self.assertEqual([path for path in requested if path.endswith(".mjs")], [])
+
         (script,) = [path for path in requested if path.startswith("/static/js/")]
         self.assertRegex(script, r"^/static/js/app\.[0-9a-f]{12}\.js$")

@@ -43,6 +43,7 @@ class RefreshTest(SubscriptionsTestCase):
             with self.captureOnCommitCallbacks(execute=True):
                 self.assertFalse(library.refresh(self.alice, self.first.pk))
                 self.assertFalse(library.refresh(self.alice, self.second.pk))
+
         task.enqueue.assert_not_called()
 
     def test_another_accounts_subscription_cannot_be_refreshed(self):
@@ -59,6 +60,7 @@ class RefreshTest(SubscriptionsTestCase):
         with mock.patch.object(tasks, "refresh_feed") as task:
             with self.captureOnCommitCallbacks(execute=True):
                 self.assertEqual(library.refresh_all(self.alice), 1)
+
         task.enqueue.assert_called_once_with(self.small.pk, self.alice.pk)
 
     def test_the_task_tells_the_account_that_asked(self):
@@ -67,6 +69,7 @@ class RefreshTest(SubscriptionsTestCase):
         with mock.patch.object(refresh, "poll", return_value=polled):
             with self.captureOnCommitCallbacks(execute=True):
                 tasks.refresh_feed.call(self.small.pk, self.alice.pk)
+
         told = StreamEvent.objects.filter(topic=f"user:{self.alice.pk}", event="library-changed")
         self.assertEqual(told.count(), 1)
         self.assertIsNone(Feed.objects.get(pk=self.small.pk).refresh_claimed_at)
@@ -75,6 +78,7 @@ class RefreshTest(SubscriptionsTestCase):
 class PageTest(SubscriptionsTestCase):
     def listed(self) -> str:
         """The list's part of the page; the sidebar names the subscriptions too."""
+
         page = self.client.get(PAGE).content.decode()
         return page[page.index('id="subscriptions"') :]
 
@@ -82,6 +86,7 @@ class PageTest(SubscriptionsTestCase):
         self.client.post(PAGE, {"action": "order", "order": "name"})
         listed = self.listed()
         self.assertLess(listed.index("Late Hours"), listed.index("Small Hours"))
+
         self.client.post(PAGE, {"action": "order", "order": "added"})
         listed = self.listed()
         self.assertLess(listed.index("Small Hours"), listed.index("Late Hours"))
@@ -106,6 +111,7 @@ class PageTest(SubscriptionsTestCase):
                 {"action": "refresh", "subscription": self.second.pk},
                 headers={"HX-Request": "true"},
             )
+
         self.assertContains(page, "Checking…")
 
     def test_a_refresh_just_after_the_last_says_so(self):
@@ -128,6 +134,7 @@ class PageTest(SubscriptionsTestCase):
 
     def test_the_sidebar_and_the_menu_lead_here(self):
         content = self.client.get("/inbox/").content.decode()
+
         self.assertRegex(content, r'id="subscriptions-heading"[^>]*>\s*<a href="/subscriptions/"')
         self.assertRegex(content, r'id="sidebar-subscriptions-edit"\s+href="/subscriptions/"')
         self.assertRegex(content, r'aria-label="Manage subscriptions"')
@@ -145,6 +152,7 @@ class PageTest(SubscriptionsTestCase):
 class SearchTest(SubscriptionsTestCase):
     def found(self, q: str) -> str:
         """The names of the listed subscriptions, in their order."""
+
         page = self.client.get(PAGE, {"q": q}).content.decode()
         return " | ".join(re.findall(r'class="subscription-name[^"]*">([^<]+)</a>', page))
 
@@ -154,6 +162,7 @@ class SearchTest(SubscriptionsTestCase):
             kind=FeedKind.PEERTUBE, page_url="https://small.example.net/"
         )
         self.second.tags.add(baker.make(Tag, user=self.alice, name="Science"))
+
         for q, names in (
             ("night", "Night Talk"),
             ("LATE hours", "Night Talk"),
@@ -173,6 +182,7 @@ class SearchTest(SubscriptionsTestCase):
         page = self.client.get(PAGE, {"q": "small"})
         self.assertContains(page, "1 of 2 sources")
         self.assertContains(page, 'value="small"')
+
         page = self.client.get(PAGE, {"q": "nothing"})
         self.assertContains(page, "No subscription matches “nothing”.")
         self.assertNotContains(page, 'id="subscriptions-empty"')
@@ -184,6 +194,7 @@ class SearchTest(SubscriptionsTestCase):
             headers={"HX-Request": "true", "HX-Target": "div#subscription-rows"},
         )
         content = page.content.decode()
+
         self.assertTrue(content.lstrip().startswith('<div id="subscription-rows"'))
         self.assertNotIn("<h1", content)
         self.assertIn("Small Hours", content)
@@ -196,10 +207,12 @@ class SearchTest(SubscriptionsTestCase):
         # Check all, the order and each row's form.
         self.assertEqual(page.count('hx-include="#subscriptions-q"'), 4)
         self.assertNotIn('action="/subscriptions/?q=hours"', page)
+
         data = {"action": "pause", "subscription": self.second.pk, "q": "small"}
         page = self.client.post(PAGE, data, headers={"HX-Request": "true"})
         self.assertContains(page, "1 of 2 sources")
         self.assertEqual(page["HX-Replace-Url"], "/subscriptions/?q=small")
+
         page = self.client.post(PAGE, data | {"q": ""}, headers={"HX-Request": "true"})
         self.assertEqual(page["HX-Replace-Url"], "/subscriptions/")
 
@@ -216,4 +229,5 @@ class ExplainTest(TestCase):
         baker.make(Subscription, user=user, feed=feed)
         self.client.force_login(user)
         page = self.client.get("/inbox/")
+
         self.assertContains(page, 'title="The address no longer exists on its server."')

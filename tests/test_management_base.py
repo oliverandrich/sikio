@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import logging
 import tempfile
-from importlib import import_module
 from pathlib import Path
 from unittest import mock
 
@@ -9,7 +8,8 @@ from django.core import checks
 from django.core.management import CommandError, call_command
 from django.core.management.base import SystemCheckError
 from django.test import SimpleTestCase, modify_settings, override_settings
-from tests.utils import PACKAGE
+
+from sikio.management import base
 
 
 @modify_settings(INSTALLED_APPS={"append": "tests"})
@@ -70,13 +70,13 @@ class LoggingCommandTest(SimpleTestCase):
         self.addCleanup(checks.registry.registry.registered_checks.discard, failing_check)
 
         call_command("probe", "World")
+
         with self.assertRaises(SystemCheckError):
             call_command("probe", "World", skip_checks=False)
 
     def test_the_logger_lives_in_the_context_meta(self):
         # click.Context declares no logger attribute; meta is its place for per-run values.
         seen = {}
-        base = import_module(f"{PACKAGE}.management.base")
         prepared = base._Prepared
         invoke = prepared.invoke
 
@@ -88,6 +88,7 @@ class LoggingCommandTest(SimpleTestCase):
 
         with mock.patch.object(prepared, "invoke", spy):
             call_command("probe", "Ada")
+
         self.assertIsInstance(seen["meta"], logging.Logger)
         self.assertFalse(seen["attribute"])
 

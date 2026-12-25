@@ -51,6 +51,7 @@ def serve(routes: dict, requested: list | None = None):
         url = str(request.url)
         if requested is not None:
             requested.append(url)
+
         answer = routes.get(url) or routes.get(url.split("?")[0])
         if answer is None:
             return httpx2.Response(404)
@@ -87,6 +88,7 @@ class IntentTest(SimpleTestCase):
             "version 1.2": ("search", "version 1.2"),
             "   ": None,
         }
+
         for text, expected in cases.items():
             with self.subTest(text):
                 self.assertEqual(discovery.intent(text), expected)
@@ -97,6 +99,7 @@ class FeedTest(TestCase):
         answer = httpx2.Response(200, text=podcast(), headers={"etag": '"v1"'})
         with serve({"https://example.org/feed.xml": answer}):
             [found] = discovery.discover("example.org/feed.xml")
+
         self.assertEqual(found.feed.title, "Small Hours")
         self.assertEqual(found.feed.url, "https://example.org/feed.xml")
         self.assertEqual(found.etag, '"v1"')
@@ -108,6 +111,7 @@ class FeedTest(TestCase):
             {"https://example.org/old.xml": moved, "https://example.org/new.xml": podcast()}
         ):
             [found] = discovery.discover("https://example.org/old.xml")
+
         self.assertEqual(found.feed.url, "https://example.org/new.xml")
         self.assertEqual(found.aliases, ("https://example.org/old.xml",))
 
@@ -122,6 +126,7 @@ class FeedTest(TestCase):
             self.assertRaises(DiscoveryError) as raised,
         ):
             discovery.discover("example.org")
+
         self.assertEqual(raised.exception.reason, "unavailable")
 
 
@@ -165,6 +170,7 @@ class SelfURLTest(TestCase):
             }
         ):
             [found] = discovery.discover(self.OTHER)
+
         self.assertEqual(found.feed.url, self.OTHER)
 
     def test_keeps_the_url_when_the_self_url_fails(self):
@@ -186,6 +192,7 @@ class LinkDiscoveryTest(TestCase):
         requested = []
         with serve(routes, requested):
             found = discovery.discover("https://example.org")
+
         self.assertEqual(sorted(f.feed.title for f in found), ["Other Hours", "Small Hours"])
         self.assertNotIn("https://example.org/comments.xml", requested)
         self.assertNotIn("https://example.org/about", requested)
@@ -197,6 +204,7 @@ class LinkDiscoveryTest(TestCase):
         requested = []
         with serve(routes, requested):
             found = discovery.discover("https://example.org")
+
         self.assertEqual(len([url for url in requested if "/feed" in url]), 5)
         self.assertEqual(len(found), 5)
 
@@ -209,6 +217,7 @@ class LinkDiscoveryTest(TestCase):
         }
         with serve(routes):
             found = discovery.discover("https://example.org")
+
         # The first link in the page wins, so the redirecting one leaves no alias.
         self.assertEqual(
             [(f.feed.url, f.aliases) for f in found], [("https://example.org/feed.xml", ())]
@@ -220,6 +229,7 @@ class LinkDiscoveryTest(TestCase):
             self.assertRaises(DiscoveryError) as raised,
         ):
             discovery.discover("https://example.org")
+
         self.assertEqual(raised.exception.reason, "not_found")
 
 
@@ -279,9 +289,11 @@ class YouTubeTest(TestCase):
                     feed = self.discover(
                         url, {f"https://www.youtube.com{path}": html, CHANNEL_FEED: youtube()}
                     )
+
                     self.assertEqual(feed.url, CHANNEL_FEED)
                     if source == "metadata":
                         self.assertEqual(feed.icon_url, AVATAR)
+
         feed = self.discover(
             "https://www.youtube.com/@goodchannel",
             {"https://www.youtube.com/@goodchannel": sources["feed link"], CHANNEL_FEED: youtube()},
@@ -299,6 +311,7 @@ class YouTubeTest(TestCase):
 
         with feed_server(handler):
             discovery.discover("https://www.youtube.com/@goodchannel")
+
         self.assertEqual(cookies["https://www.youtube.com/@goodchannel"], "SOCS=CAI")
         self.assertIsNone(cookies[CHANNEL_FEED])
 
@@ -308,6 +321,7 @@ class YouTubeTest(TestCase):
             self.assertRaises(DiscoveryError) as raised,
         ):
             discovery.discover("https://www.youtube.com/@nobody")
+
         self.assertEqual(raised.exception.reason, "youtube_unavailable")
 
     def test_a_video_url_gives_the_channel_that_published_it(self):
@@ -318,6 +332,7 @@ class YouTubeTest(TestCase):
                 "https://www.youtube.com/@goodchannel": channel_page(alternate(CHANNEL_FEED)),
             }
         )
+
         for url in (
             "https://www.youtube.com/watch?v=abcdefghijk&t=10",
             "https://youtu.be/abcdefghijk",
@@ -330,6 +345,7 @@ class YouTubeTest(TestCase):
                 with serve(routes, requested):
                     [found] = discovery.discover(url)
                 self.assertEqual(found.feed.url, CHANNEL_FEED)
+
                 oembed_url = next(u for u in requested if u.startswith(OEMBED))
                 self.assertEqual(
                     parse_qs(urlsplit(oembed_url).query)["url"],
@@ -347,6 +363,7 @@ class YouTubeTest(TestCase):
                 self.assertRaises(DiscoveryError) as raised,
             ):
                 discovery.discover("https://youtu.be/abcdefghijk")
+
             self.assertEqual(raised.exception.reason, "youtube_unavailable")
 
     def test_another_youtube_page_is_not_found(self):
@@ -388,6 +405,7 @@ def video(**fields) -> dict:
 
 def instance(**routes) -> dict:
     """A PeerTube instance: NodeInfo, a page that links its comment feed, the channel feed."""
+
     return {
         **nodeinfo(),
         f"{PEERTUBE_ORIGIN}/api/v1/videos/{SHORT_ID}": video(),
@@ -413,6 +431,7 @@ class MediathekTest(TestCase):
 
         with feed_server(handler):
             [found] = discovery.discover(MEDIATHEK_FEED_URL)
+
         self.assertEqual(requested, ["mvw.example.org"])
         self.assertEqual(found.feed.url, MEDIATHEK_FEED_URL)
         self.assertEqual(found.feed.kind, FeedKind.MEDIATHEK)
@@ -441,6 +460,7 @@ class PagePictureTest(SimpleTestCase):
                 self.assertRaises(DiscoveryError) as raised,
             ):
                 discovery.page_picture(self.PAGE)
+
             self.assertEqual(raised.exception.reason, reason)
 
     def test_a_site_names_its_largest_touch_icon(self):
@@ -492,6 +512,7 @@ class MediathekSearchTest(TestCase):
         requested: list = []
         self.search(mediathek_results(), requested)
         [(url, query)] = requested
+
         self.assertEqual(url, f"{MEDIATHEK_PUBLIC}/api/query")
         self.assertEqual(query["queries"], [{"fields": ["title", "topic"], "query": "maus"}])
         self.assertEqual((query["sortBy"], query["sortOrder"]), ("timestamp", "desc"))
@@ -514,6 +535,7 @@ class MediathekSearchTest(TestCase):
         self.assertEqual(found.url, MAUS_SERIES)
         self.assertEqual(found.title, "Sachgeschichte: Immer geradeaus")
         self.assertEqual(found.author, "Die Sendung mit der Maus · ARD")
+
         assert found.programme is not None
         self.assertEqual(found.programme.media_url, "https://ard.example.org/maus/1-hd.mp4")
 
@@ -524,6 +546,7 @@ class MediathekSearchTest(TestCase):
             programme(id="3", channel="WDR", topic="Quarks", title="Quarks", url_website=""),
         )
         found = self.search(hits)
+
         self.assertEqual(
             [(hit.kind, hit.title) for hit in found],
             [
@@ -537,6 +560,7 @@ class MediathekSearchTest(TestCase):
 
     def test_a_programme_without_topic_belongs_to_its_channel_alone(self):
         [found] = self.search(mediathek_results(programme(topic="")))
+
         self.assertEqual(found.kind, "mediathek-programme")
         self.assertEqual(
             found.url, f"{MEDIATHEK_PUBLIC}/feed?everywhere=false&future=false&query=%21ARD&size=20"
@@ -556,6 +580,7 @@ class MediathekSearchTest(TestCase):
         )
         found = [hit for hit in self.search(hits) if hit.kind == "mediathek-programme"]
         self.assertEqual([hit.title for hit in found], ["Sachgeschichte: Immer geradeaus"])
+
         assert found[0].programme is not None
         self.assertEqual(found[0].programme.media_url, "https://ard.example.org/maus/1-hd.mp4")
 
@@ -572,6 +597,7 @@ class MediathekSearchTest(TestCase):
         self.assertEqual(item.found.feed.url, MAUS_SERIES)
         self.assertEqual(item.found.feed.kind, FeedKind.MEDIATHEK)
         self.assertEqual(item.found.feed.title, "Die Sendung mit der Maus · ARD")
+
         entry = item.entry
         # The id the series' feed gives the same programme.
         self.assertEqual(
@@ -587,6 +613,7 @@ class MediathekSearchTest(TestCase):
         requested: list = []
         with serve({MAUS_SERIES.split("?")[0]: mediathek()}, requested):
             found = discovery.fetch(MAUS_SERIES, whole=True)
+
         self.assertEqual(parse_qs(urlsplit(requested[0]).query)["size"], ["100"])
         # Its refreshes ask for the stored page, without the validators of this one.
         self.assertEqual(found.feed.url, MAUS_SERIES)
@@ -701,6 +728,7 @@ class PeerTubeItemTest(TestCase):
             f"{PEERTUBE_ORIGIN}/w/older", {f"{PEERTUBE_ORIGIN}/api/v1/videos/older": older}
         )
         entry = found.entry
+
         self.assertEqual(found.external_id, f"{PEERTUBE_ORIGIN}/w/older1234567890abcdefg")
         self.assertEqual(entry.title, "An older talk")
         self.assertEqual(entry.embed_url, f"{PEERTUBE_ORIGIN}/videos/embed/older")
@@ -743,6 +771,7 @@ class PeerTubeItemTest(TestCase):
         }
         with serve(routes):
             found = discovery.item(blog)
+
         self.assertEqual(found.found.feed.url, podcast_feed)
 
     def test_a_channel_link_is_no_item(self):
@@ -804,6 +833,7 @@ class PeerTubeStreamTest(SimpleTestCase):
 
     def test_names_the_audio_only_file_for_sound_only(self):
         answer = video(files=self.files(720, 0))
+
         self.assertEqual(
             self.both(answer),
             discovery.Stream(
@@ -819,6 +849,7 @@ class PeerTubeStreamTest(SimpleTestCase):
         self.assertEqual(self.both(answer, feeds).audio, feeds)
         # The content security policy admits media from HTTPS only.
         self.assertEqual(self.both(answer, "http://video.example.org/0.m4a").audio, "")
+
         plain = [{"resolution": {"id": 0}, "fileUrl": "http://video.example.org/0.mp4"}]
         self.assertEqual(self.both(video(files=self.files(720) + plain)).audio, "")
 
@@ -853,6 +884,7 @@ class PeerTubeSearchTest(SimpleTestCase):
 
     def test_finds_channels_by_their_page(self):
         [found] = self.search("video-channels", {"data": [CHANNEL_HIT]})
+
         self.assertEqual(found.url, f"{PEERTUBE_ORIGIN}/video-channels/talks")
         self.assertEqual((found.title, found.author), ("Talks", "video.example.org"))
         self.assertEqual(found.kind, "peertube-channel")
@@ -861,6 +893,7 @@ class PeerTubeSearchTest(SimpleTestCase):
 
     def test_finds_videos_with_their_channel(self):
         [found] = self.search("videos", {"data": [VIDEO_HIT]})
+
         self.assertEqual(found.url, f"{PEERTUBE_ORIGIN}/video-channels/talks")
         self.assertEqual(found.link, f"{PEERTUBE_ORIGIN}/videos/watch/{LONG_ID}")
         self.assertEqual(
@@ -872,6 +905,7 @@ class PeerTubeSearchTest(SimpleTestCase):
         requested: list[str] = []
         self.search("videos", {"data": []}, requested)
         query = parse_qs(urlsplit(requested[0]).query)
+
         self.assertEqual(query["search"], ["talks"])
         self.assertEqual(query["count"], ["50"])
         self.assertEqual((query["nsfw"], query["isLive"]), (["false"], ["false"]))
@@ -885,6 +919,7 @@ class PeerTubeSearchTest(SimpleTestCase):
         ]
         found = self.search("video-channels", {"data": broken})
         self.assertEqual([hit.icon_url for hit in found], [""])
+
         videos = [{**VIDEO_HIT, "channel": None}, {**VIDEO_HIT, "channel": {"displayName": "T"}}]
         self.assertEqual(self.search("videos", {"data": videos}), [])
 
@@ -920,6 +955,7 @@ class AppleTest(TestCase):
         routes = {LOOKUP: {"results": [hit()]}, "https://example.org/feed.xml": podcast()}
         with serve(routes, requested):
             [found] = discovery.discover(APPLE_SHOW + "?i=1000")
+
         self.assertEqual(found.feed.url, "https://example.org/feed.xml")
         self.assertIn(f"{LOOKUP}?id=123456789", requested)
 
@@ -957,6 +993,7 @@ class AppleTest(TestCase):
                 discovery.SearchResult("https://other.example.org/feed", "Other", "", ""),
             ],
         )
+
         query = parse_qs(urlsplit(requested[0]).query)
         self.assertEqual(
             (query["term"], query["country"], query["limit"]), (["small hours"], ["DE"], ["50"])
@@ -984,6 +1021,7 @@ class AppleTest(TestCase):
                 discovery.directory_artwork("Small Hours", "https://example.org/feed.xml"),
                 "https://is1-ssl.mzstatic.com/600.jpg",
             )
+
         with serve({SEARCH: {"results": results[:2]}}):
             self.assertEqual(
                 discovery.directory_artwork("Small Hours", "https://example.org/feed.xml"), ""
@@ -1007,6 +1045,7 @@ class ArtworkTaskTest(TestCase):
 
     def stores(self, times: int = 1) -> int:
         """Stores the bare podcast `times` times; returns how many tasks were enqueued."""
+
         bare = ParsedFeed(url=self.URL, title="Small Hours", kind=FeedKind.PODCAST)
         with self.captureOnCommitCallbacks() as callbacks:
             for _ in range(times):
@@ -1017,6 +1056,7 @@ class ArtworkTaskTest(TestCase):
         feed = self.feed(artwork_claimed_at=timezone.now())
         with serve({SEARCH: {"results": [hit()]}}):
             tasks.fetch_artwork.call(feed.pk)
+
         feed.refresh_from_db()
         self.assertEqual(feed.icon_url, "https://is1-ssl.mzstatic.com/600.jpg")
         self.assertIsNotNone(feed.artwork_checked_at)
@@ -1026,23 +1066,29 @@ class ArtworkTaskTest(TestCase):
         feed = self.feed()
         with serve({SEARCH: {"results": []}}):
             tasks.fetch_artwork.call(feed.pk)
+
         feed.refresh_from_db()
         self.assertEqual(feed.icon_url, "")
         self.assertFalse(self.due(feed))
+
         Feed.objects.update(artwork_checked_at=timezone.now() - timedelta(days=30))
         self.assertTrue(self.due(feed))
 
     def test_an_unavailable_directory_is_asked_again_after_an_hour(self):
         self.assertEqual(self.stores(), 1)
+
         feed = Feed.objects.get()
         with serve({SEARCH: httpx2.Response(503)}):
             tasks.fetch_artwork.call(feed.pk)
+
         feed.refresh_from_db()
         self.assertIsNone(feed.artwork_checked_at)
         # The claim stays, so the next stores within the hour enqueue nothing.
         self.assertEqual(self.stores(), 0)
+
         Feed.objects.update(artwork_claimed_at=timezone.now() - timedelta(minutes=59))
         self.assertEqual(self.stores(), 0)
+
         Feed.objects.update(artwork_claimed_at=timezone.now() - timedelta(minutes=61))
         self.assertEqual(self.stores(), 1)
 
@@ -1056,6 +1102,7 @@ class ArtworkTaskTest(TestCase):
 
         with feed_server(poll_meanwhile):
             tasks.fetch_artwork.call(feed.pk)
+
         feed.refresh_from_db()
         self.assertEqual(feed.icon_url, own)
 
@@ -1084,12 +1131,14 @@ class ArtworkTaskTest(TestCase):
                 )
             )
             store.store(ParsedFeed(url=CHANNEL_FEED, title="Good Channel", kind=FeedKind.YOUTUBE))
+
         self.assertEqual(callbacks, [])
 
     def test_the_stored_artwork_survives_the_next_poll(self):
         feed = self.feed()
         with serve({SEARCH: {"results": [hit()]}}):
             tasks.fetch_artwork.call(feed.pk)
+
         self.stores()
         feed.refresh_from_db()
         self.assertEqual(feed.icon_url, "https://is1-ssl.mzstatic.com/600.jpg")

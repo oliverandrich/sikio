@@ -93,6 +93,7 @@ class FeedAdmin(SikioCreates):
     @admin.display(description=_("Blocked entries"))
     def blocked(self, feed: Feed) -> str:
         """A link to the entries removed from this feed; deleting a block lets a refresh add it."""
+
         if feed.pk is None:
             return "-"
         url = reverse("admin:sikio_blockedentry_changelist")

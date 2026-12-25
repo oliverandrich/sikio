@@ -1,15 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-from importlib import import_module
-
 from django.apps.registry import Apps
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django_periodic_tasks.models import ScheduledTask
 
-from tests.utils import PACKAGE
-
-schedules = import_module(f"{PACKAGE}.schedules")
-project_tasks = import_module(f"{PACKAGE}.tasks")
+from sikio import schedules
+from sikio import tasks as project_tasks
 
 
 class NoMigrations:
@@ -40,6 +36,7 @@ class DefaultSchedulesTest(TestCase):
             # FEED_POLL_MINUTES may not be shorter; see sikio.E002.
             project_tasks.claim_due_feeds: "*/5 * * * *",
         }
+
         for task, cron_expression in expected.items():
             with self.subTest(task=task.name):
                 self.assertEqual(self.cron(task), cron_expression)
@@ -67,6 +64,7 @@ class DefaultSchedulesTest(TestCase):
         schedule.save()
         call_command("migrate", verbosity=0)
         schedule.refresh_from_db()
+
         self.assertEqual(schedule.cron_expression, "30 4 * * *")
         self.assertFalse(schedule.enabled)
 
@@ -83,6 +81,7 @@ class DefaultSchedulesTest(TestCase):
         other.name = project_tasks.sync_hub.module_path
         other.save()
         schedules.create_default_schedules(using="default")
+
         self.assertFalse(
             ScheduledTask.objects.filter(task_path=project_tasks.sync_hub.module_path).exists()
         )

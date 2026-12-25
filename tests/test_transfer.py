@@ -109,6 +109,7 @@ class ExportTest(TestCase):
         self.assertEqual((exported["format"], exported["version"]), ("sikio-account", 1))
         self.assertEqual(exported["preferences"]["start_view"], "inbox")
         self.assertEqual(exported["preferences"]["locale"], "de")
+
         [subscription] = exported["subscriptions"]
         self.assertEqual(
             (
@@ -119,6 +120,7 @@ class ExportTest(TestCase):
             ),
             (FEED, "Mine", "queue", ["Talk"]),
         )
+
         by_id = {entry["external_id"]: entry for entry in exported["entries"]}
         # An archived entry leaves unless starred; the queue counts from 1 in its order.
         self.assertEqual(sorted(by_id), ["e0", "e1", "e3"])
@@ -184,14 +186,17 @@ class RestoreTest(TestCase):
         baker.make(Subscription, user=self.bob, feed=mine)
         give_states()
         PlaybackState.objects.filter(user=self.bob, entry=queued).update(queue_rank=1)
+
         content = document(
             [subscription_record(name="Mine", delivery="queue", tags=["Talk"])],
             [entry_record(queue=1)],
         )
+
         summary = self.restore(content, {FEED: podcast()})
         subscription = Subscription.objects.get(user=self.bob, feed__url=FEED)
         self.assertEqual((subscription.name, subscription.delivery), ("Mine", "queue"))
         self.assertEqual([tag.name for tag in subscription.tags.all()], ["Talk"])
+
         state = self.state()
         self.assertEqual((state.status, state.position, state.duration), ("in_progress", 120, 3723))
         # The imported queue joins the end of the account's queue.
@@ -207,7 +212,9 @@ class RestoreTest(TestCase):
             [subscription_record()],
             [entry_record(external_id="sha256:" + hashed.removeprefix("sha256:").upper())],
         )
+
         summary = self.restore(content, {FEED: podcast().replace("episode-1", guid)})
+
         self.assertEqual(summary["entries"], {"restored": 1, "kept": 0, "missing": 0})
 
     def test_an_entry_id_too_long_to_index_finds_its_entry(self):
@@ -220,7 +227,9 @@ class RestoreTest(TestCase):
             [subscription_record(url=MEDIATHEK_FEED_URL, kind="mediathek", title="Maus")],
             [entry_record(feed_url=MEDIATHEK_FEED_URL, external_id=long_id, page_url=page)],
         )
+
         summary = self.restore(content, {MEDIATHEK_FEED_URL: mediathek(programme)})
+
         self.assertEqual(summary["entries"], {"restored": 1, "kept": 0, "missing": 0})
 
     def test_a_peertube_channel_moves_with_its_videos(self):
@@ -233,6 +242,7 @@ class RestoreTest(TestCase):
                 shortUUID="older1234567890abcdefg", name="An older talk"
             ),
         }
+
         content = document(
             [subscription_record(url=PEERTUBE_FEED_URL, kind="peertube", title="Talks")],
             [
@@ -244,7 +254,9 @@ class RestoreTest(TestCase):
                 ),
             ],
         )
+
         summary = self.restore(content, routes)
+
         self.assertTrue(
             Subscription.objects.filter(user=self.bob, feed__url=PEERTUBE_FEED_URL).exists()
         )
@@ -263,6 +275,7 @@ class RestoreTest(TestCase):
             PEERTUBE_FEED_URL: peertube(),
             mediathek_url: mediathek(),
         }
+
         summary = self.restore(content, routes)
         self.assertEqual(
             dict(Subscription.objects.filter(user=self.bob).values_list("feed__kind", "feed__url")),
@@ -277,11 +290,14 @@ class RestoreTest(TestCase):
         self.assertEqual(summary["entries"], {"restored": 4, "kept": 0, "missing": 1})
         self.assertFalse(PlaybackState.objects.filter(entry__external_id="yt:video:gonegonegon"))
         self.assertEqual(self.state().status, "heard")
+
         talk = self.state(PEERTUBE_WATCH)
         self.assertEqual((talk.status, talk.position), ("heard", 1126.1165656063015))
         self.assertIsNotNone(talk.completed_at)
+
         programme = self.state(f"{MEDIATHEK_PAGE} Sachgeschichte: Immer geradeaus")
         self.assertEqual(programme.status, "heard")
+
         video = self.state("yt:video:abcdefghijk")
         self.assertEqual((video.status, video.position), ("new", 0))
         self.assertIsNotNone(video.queue_rank)
@@ -294,6 +310,7 @@ class RestoreTest(TestCase):
         content = document([subscription_record(tags=["Talk"])], [entry_record()])
         summary = self.restore(content, {FEED: podcast()})
         subscription.refresh_from_db()
+
         self.assertTrue(subscription.paused)
         self.assertEqual([tag.name for tag in subscription.tags.all()], ["Talk"])
         self.assertEqual(self.state().status, PlaybackStatus.HEARD)
@@ -304,12 +321,14 @@ class RestoreTest(TestCase):
         baker.make(Subscription, user=self.bob, feed=stored.feed)
         give_states()
         summary = self.restore(document([subscription_record()], [entry_record()]), {})
+
         self.assertEqual((self.state().status, self.state().position), ("in_progress", 120))
         self.assertEqual(summary["entries"]["restored"], 1)
 
     def test_a_starred_entry_of_a_source_nobody_follows_is_stored_and_starred(self):
         content = document([], [entry_record(favourite=True, status="heard")])
         summary = self.restore(content, {FEED: podcast()})
+
         self.assertEqual(
             list(self.bob.favourites.values_list("external_id", flat=True)), ["episode-1"]
         )
@@ -346,8 +365,10 @@ class RestoreTest(TestCase):
                 ),
             ],
         )
+
         summary = self.restore(content, youtube_routes(**{WATCH: "<html></html>"}))
         self.assertEqual(summary["entries"], {"restored": 1, "kept": 0, "missing": 1})
+
         state = self.state(f"yt:video:{OTHER_VIDEO}")
         self.assertEqual((state.status, state.position), ("in_progress", 30))
         self.assertIsNotNone(state.queue_rank)
@@ -367,9 +388,11 @@ class RestoreTest(TestCase):
             position=30.0,
             duration=600.0,
         )
+
         routes = youtube_routes(**{DJANGOTV_VIDEO: djangotv_page("abcdefghijk")})
         content = document([subscription_record(feed_url=DJANGOTV_FEED_URL)], [record])
         summary = self.restore(content, routes | {DJANGOTV_FEED_URL: djangotv()})
+
         self.assertEqual(summary["entries"], {"restored": 1, "kept": 0, "missing": 0})
         self.assertEqual(self.state("yt:video:abcdefghijk").position, 30)
 
@@ -387,6 +410,7 @@ class RestoreTest(TestCase):
             ],
         )
         summary = self.restore(content, youtube_routes(**{WATCH: "<html></html>"}))
+
         self.assertEqual(summary["entries"]["missing"], 1)
         self.assertTrue(self.bob.saved.filter(external_id=f"yt:video:{OTHER_VIDEO}").exists())
 
@@ -396,6 +420,7 @@ class RestoreTest(TestCase):
         self.assertEqual(
             (self.bob.start_view, self.bob.locale, self.bob.play_on), ("inbox", "de", False)
         )
+
         User.objects.filter(pk=self.bob.pk).update(locale="en")
         self.restore(document(start_view="queue", locale="de"), {})
         self.bob.refresh_from_db()
@@ -449,6 +474,7 @@ class PageTest(TestCase):
             mock.patch.object(tasks, "import_library") as task,
         ):
             page = self.upload(document())
+
         self.assertContains(page, "already running")
         task.enqueue.assert_not_called()
 
@@ -459,6 +485,7 @@ class PageTest(TestCase):
 
         with serve({}), self.captureOnCommitCallbacks(execute=True):
             tasks.import_library.call(self.alice.pk, document().decode(), "de")
+
         html = StreamEvent.objects.filter(
             topic=f"user:{self.alice.pk}", data__contains="transfer-result"
         ).values_list("data", flat=True)

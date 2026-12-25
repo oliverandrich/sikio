@@ -4,13 +4,12 @@ from unittest import mock
 
 from django.db import OperationalError
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
-from django.utils.module_loading import import_string
-from tests.utils import PACKAGE
+
+from sikio.health import HealthMiddleware
 
 # A container health check connects to the loopback, which is not a public host name.
 LOOPBACK = {"host": "127.0.0.1:8000"}
-HEALTH = f"{PACKAGE}.health"
-HealthMiddleware = import_string(f"{HEALTH}.HealthMiddleware")
+HEALTH = "sikio.health"
 
 
 @override_settings(ALLOWED_HOSTS=["example.com"])
@@ -39,6 +38,7 @@ class LivenessTest(TestCase):
 class ReadinessTest(TestCase):
     def test_answers_ok_when_database_and_cache_work(self):
         response = self.client.get("/health/ready", headers=LOOPBACK)
+
         self.assertEqual(response.status_code, 200)
         self.assertEqual(
             response.json(), {"status": "ok", "checks": {"database": "ok", "cache": "ok"}}
@@ -88,6 +88,7 @@ class AsyncChainTest(SimpleTestCase):
         middleware = HealthMiddleware(get_response)
         with mock.patch("asgiref.sync.SyncToAsync.__call__") as to_thread:
             result = await middleware(RequestFactory().get("/"))
+
         self.assertIs(result, response)
         to_thread.assert_not_called()
 
@@ -97,6 +98,7 @@ class AsyncChainTest(SimpleTestCase):
 
         middleware = HealthMiddleware(get_response)
         response = await middleware(RequestFactory().get("/health"))
+
         self.assertEqual(response.status_code, 200)
 
 

@@ -38,20 +38,25 @@ def create_default_schedules(
     `apps` holds the migrated state, so the model matches the table. A historical model
     skips ScheduledTask.save(), so next_run_at is computed here.
     """
+
     if not router.allow_migrate_model(using, ScheduledTask):
         return
+
     # `migrate django_periodic_tasks zero` leaves no model in the migrated state.
     try:
         model = apps.get_model(ScheduledTask._meta.label)
     except LookupError:
         return
+
     objects = model._default_manager.using(using)
     for task, cron_expression in DEFAULT_SCHEDULES:
         task_path = task.module_path
+
         # Any schedule of the task counts, so a renamed or a second schedule adds no default.
         # The name is unique, and a schedule of another task may hold it.
         if objects.filter(Q(task_path=task_path) | Q(name=task_path)).exists():
             continue
+
         objects.create(
             name=task_path,
             task_path=task_path,

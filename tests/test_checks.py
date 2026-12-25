@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import io
+from collections.abc import Sequence
 from contextlib import contextmanager
 from unittest import mock
 
@@ -7,15 +8,11 @@ from django.core import checks
 from django.core.management import call_command
 from django.core.signals import setting_changed
 from django.test import SimpleTestCase, override_settings
-from django.utils.module_loading import import_string
 
-from tests.utils import PACKAGE
-
-check_secret_key = import_string(f"{PACKAGE}.checks.check_secret_key")
-check_allowed_hosts = import_string(f"{PACKAGE}.checks.check_allowed_hosts")
+from sikio.checks import check_allowed_hosts, check_secret_key
 
 
-def ids(messages: list[checks.CheckMessage]) -> list[str | None]:
+def ids(messages: Sequence[checks.CheckMessage]) -> list[str | None]:
     return [message.id for message in messages]
 
 

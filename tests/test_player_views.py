@@ -45,6 +45,7 @@ class PlayerViewTestCase(PlaybackTestCase):
 class StartViewTest(PlayerViewTestCase):
     def test_a_start_answers_with_the_dock_of_the_new_session(self):
         page = self.start(position="45")
+
         self.assertEqual(page.status_code, 200)
         self.assertTemplateUsed(page, "_player.html")
         self.assertContains(page, f'data-session="{self.session()}"')
@@ -73,6 +74,7 @@ class DockContentTest(PlayerViewTestCase):
         state = playback.start(self.alice, self.one.pk)
         playback.dequeue(self.alice, self.one.pk)
         page = self.client.get("/player/", {"entry": self.one.pk, "session": str(state.session_id)})
+
         self.assertContains(
             page, f'href="/feeds/{self.feed.pk}-small-hours/{self.one.pk}-episode-1/"'
         )
@@ -81,6 +83,7 @@ class DockContentTest(PlayerViewTestCase):
         Entry.objects.filter(pk=self.one.pk).update(duration=3700)
         self.state(self.alice, self.one, position=65.4)
         page = self.start()
+
         self.assertContains(page, 'max="3700"')
         self.assertContains(page, 'value="65"')
         self.assertContains(page, "1:05")
@@ -148,6 +151,7 @@ class VideoDockTest(PlayerViewTestCase):
             (url.scheme, url.netloc, url.path),
             ("https", "www.youtube-nocookie.com", "/embed/abc_DEF-123"),
         )
+
         query = parse_qs(url.query)
         self.assertEqual(query["start"], ["95"])
         self.assertEqual(query["enablejsapi"], ["1"])
@@ -206,6 +210,7 @@ class MediathekVideoTest(NativeVideoTestCase):
 
     def test_the_dock_plays_the_film_in_a_video_with_sikios_controls(self):
         page = self.start()
+
         self.assertContains(page, f'data-src="{self.FILM}"')
         self.assertContains(page, "<video")
         self.assertContains(page, "playsinline")
@@ -252,6 +257,7 @@ class PeerTubeVideoTest(NativeVideoTestCase):
     def test_sound_only_plays_the_instances_audio_file_and_views_are_reported(self):
         with self.instance():
             page = self.start()
+
         self.assertContains(page, f'data-audio-src="{self.INSTANCE_AUDIO}"')
         self.assertContains(page, "data-audio-only")
         self.assertContains(page, 'aria-pressed="false"')
@@ -275,6 +281,7 @@ class PeerTubeVideoTest(NativeVideoTestCase):
             page = self.client.get(
                 "/player/", {"entry": self.one.pk, "session": str(state.session_id)}
             )
+
         self.assertContains(page, f'data-src="{self.PLAYLIST}"')
 
     def test_an_unreachable_instance_answers_with_a_notice_and_starts_nothing(self):
@@ -282,6 +289,7 @@ class PeerTubeVideoTest(NativeVideoTestCase):
             page = self.start()
         self.assertContains(page, "This video&#x27;s instance could not be reached.")
         self.assertNotContains(page, 'id="player"')
+
         # Another device's player of the entry keeps its session.
         started = PlaybackState.objects.filter(entry=self.one, session_id__isnull=False)
         self.assertFalse(started.exists())
@@ -297,9 +305,11 @@ class PeerTubeVideoTest(NativeVideoTestCase):
         self.ranked(self.one, self.two)
         with self.instance():
             self.start()
+
         fields = {"entry": self.one.pk, "session": self.session()}
         with self.instance(httpx2.Response(503)):
             page = self.client.post("/player/next/", fields)
+
         self.assertContains(page, "This video&#x27;s instance could not be reached.")
         self.assertIsNone(self.stored(self.one).session_id)
         self.assertIsNone(self.stored(self.two).session_id)
@@ -364,6 +374,7 @@ class ProgressViewTest(PlayerViewTestCase):
         token = client.cookies["csrftoken"].value
         sample = {"entry": self.one.pk, "session": self.session(), "sequence": 1, "position": 9}
         self.assertEqual(client.post("/player/progress/", sample).status_code, 403)
+
         answer = client.post("/player/progress/", sample | {"csrfmiddlewaretoken": token})
         self.assertEqual(answer.status_code, 204)
 
@@ -391,6 +402,7 @@ class NextViewTest(PlayerViewTestCase):
     def test_the_next_queued_entry_starts_when_play_on_is_set(self):
         session = self.session()
         page = self.next()
+
         self.assertContains(page, "Episode 2")
         self.assertIsNone(self.stored(self.one).session_id)
         self.assertNotEqual(self.session(self.two), session)
@@ -418,6 +430,7 @@ class NextViewTest(PlayerViewTestCase):
         ended = self.session()
         playback.mark(self.alice, self.one.pk, PlaybackStatus.NEW)
         page = self.next(ended)
+
         self.assertNotContains(page, "data-session")
         self.assertNotContains(page, 'id="player-notice"')
         self.assertIsNone(self.stored(self.two).session_id)
@@ -452,6 +465,7 @@ class CloseViewTest(PlayerViewTestCase):
         stale = self.session()
         self.start()
         page = self.close(stale)
+
         self.assertEqual(page.status_code, 200)
         self.assertNotEqual(self.session(), stale)
         self.assertIsNotNone(self.stored(self.one).session_id)
@@ -465,6 +479,7 @@ class RejoinViewTest(PlayerViewTestCase):
         self.start()
         self.state(self.alice, self.one, position=80)
         page = self.rejoin(self.session())
+
         self.assertContains(page, f'data-session="{self.session()}"')
         self.assertContains(page, 'data-position="80.0"')
         self.assertContains(page, 'data-sequence="0"')
@@ -486,6 +501,7 @@ class RejoinViewTest(PlayerViewTestCase):
         session = self.session()
         Subscription.objects.filter(user=self.alice).delete()
         page = self.rejoin(session)
+
         self.assertNotContains(page, "data-session")
         self.assertNotContains(page, "changed in another player")
 

@@ -14,8 +14,10 @@ from django.utils.translation import gettext as _
 
 def group(at: datetime | None, now: datetime, zone: ZoneInfo) -> tuple[str, str]:
     """The key and heading of the group that holds `at`, seen at `now`."""
+
     if at is None:
         return "undated", _("No date")
+
     day = timezone.localdate(at, zone)
     today = timezone.localdate(now, zone)
     monday = today - timedelta(days=today.weekday())

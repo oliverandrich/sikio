@@ -69,11 +69,13 @@ class Sample:
 
 def valid_position(value: float) -> bool:
     """Whether `value` fits the database's bounds for a position. NaN fails both comparisons."""
+
     return 0 <= value <= LONGEST
 
 
 def _reachable(user: User) -> Q:
     """Entries the account follows or chose. Unlike the lists, hidden Shorts count."""
+
     return Q(
         Exists(Subscription.objects.filter(user=user, feed=OuterRef("feed")))
         | Exists(User.saved.through.objects.filter(user=user, entry=OuterRef("pk")))
@@ -83,6 +85,7 @@ def _reachable(user: User) -> Q:
 
 def reachable(user: User, entry_id: int) -> bool:
     """Whether the account still follows or chose the entry, which a player needs."""
+
     return Entry.objects.filter(_reachable(user), pk=entry_id).exists()
 
 
@@ -91,6 +94,7 @@ def reachable_entry(user: User, entry_id: int) -> Entry:
 
     Raises Entry.DoesNotExist otherwise.
     """
+
     return Entry.objects.select_related("feed").get(_reachable(user), pk=entry_id)
 
 
@@ -100,9 +104,11 @@ def _locked(user: User, entry_id: int) -> PlaybackState:
 
     Raises Entry.DoesNotExist for an entry the account cannot reach.
     """
+
     PlaybackState.objects.bulk_create(
         [PlaybackState(user=user, entry_id=entry_id)], ignore_conflicts=True
     )
+
     # The check sits in the locking query, so an unsubscribe cannot slip in before it. For an
     # entry out of reach, the exception rolls back the state created above.
     return _reachable_state(user, entry_id, PlaybackState.objects.select_for_update(of=("self",)))
@@ -115,6 +121,7 @@ def _reachable_state(
 
     Raises Entry.DoesNotExist for an entry out of reach or without a state.
     """
+
     reachable = Entry.objects.filter(_reachable(user)).values("pk")
     state = (
         (PlaybackState.objects.all() if states is None else states)
@@ -133,20 +140,25 @@ def mark(user: User, entry_id: int, status: str) -> PlaybackState:
     `heard` keeps the position, `archived` sets the entry aside unheard, `new` returns it to the
     start.
     """
+
     if status not in (PlaybackStatus.NEW, PlaybackStatus.HEARD, PlaybackStatus.ARCHIVED):
         raise ValueError(status)
+
     new = status == PlaybackStatus.NEW
     with transaction.atomic():
         state = _locked(user, entry_id)
         ended, before = state.session_id is not None, _seen(state)
+
         state.status, state.queue_rank = status, None
         state.session_id, state.sequence = None, 0
         state.position = 0 if new else state.position
         state.completed_at = None if new else timezone.now()
         state.save()
+
         # Only a dock with a session follows a mark.
         if ended:
             live.playback(state)
+
         _tell(user, state, before)
         return state
 
@@ -158,17 +170,21 @@ def start(user: User, entry_id: int, at: float | None = None) -> PlaybackState:
     at the saved position; a heard entry starts again at 0 and stays heard. As in Castro, a
     started entry goes to the head of the queue unless it is queued already.
     """
+
     with transaction.atomic():
         store.lock_queue(user.pk)
         state = _locked(user, entry_id)
         before = _seen(state)
+
         if at is not None:
             state.position = at if valid_position(at) else 0
         else:
             state.position = resume_at(state.status, state.position)
+
         state.session_id, state.sequence = uuid.uuid4(), 0
         if state.queue_rank is None:
             state.queue_rank = _rank(user, "first")
+
         state.save()
         live.playback(state)
         _tell(user, state, before)
@@ -177,6 +193,7 @@ def start(user: User, entry_id: int, at: float | None = None) -> PlaybackState:
 
 def resume_at(status: str, position: float | None) -> float:
     """Where playback resumes: the saved position, or 0 for a heard entry, which plays again."""
+
     return 0 if status == PlaybackStatus.HEARD else position or 0
 
 
@@ -186,10 +203,12 @@ def save(user: User, entry_id: int, session: uuid.UUID | None, sample: Sample) -
     Raises StaleSessionError when another session owns the entry or the sample is not newer than
     the stored one. Heard leaves the queue; only `mark()` takes heard back.
     """
+
     with transaction.atomic():
         state = _owned(user, entry_id, session)
         if sample.sequence <= state.sequence:
             raise StaleSessionError
+
         before = _seen(state)
         _apply(state, sample)
         state.save()
@@ -199,6 +218,7 @@ def save(user: User, entry_id: int, session: uuid.UUID | None, sample: Sample) -
 
 def _apply(state: PlaybackState, sample: Sample) -> None:
     state.duration = sample.duration or state.duration
+
     status = _status(state, sample)
     if status == PlaybackStatus.HEARD:
         state.queue_rank = None
@@ -206,11 +226,13 @@ def _apply(state: PlaybackState, sample: Sample) -> None:
             state.completed_at = timezone.now()
     else:
         state.completed_at = None
+
     state.position, state.sequence, state.status = sample.position, sample.sequence, status
 
 
 def _seen(state: PlaybackState) -> tuple[tuple, tuple]:
     """What places the entry in the account's lists, and what its row shows."""
+
     shown = rows.from_state(state)
     return (state.status, state.queue_rank), (shown.status, shown.percent, shown.time_left)
 
@@ -221,6 +243,7 @@ def _tell(user: User, state: PlaybackState, before: tuple[tuple, tuple]) -> None
 
     The player saves every few seconds; the row changes about once a minute, the lists rarely.
     """
+
     lists, row = _seen(state)
     if row != before[1]:
         live.progressed(user, rows.from_state(state))
@@ -230,8 +253,10 @@ def _tell(user: User, state: PlaybackState, before: tuple[tuple, tuple]) -> None
 
 def _status(state: PlaybackState, sample: Sample) -> str:
     """Samples never lower heard; the end, or the last minute, is heard."""
+
     if state.status == PlaybackStatus.HEARD or sample.ended:
         return PlaybackStatus.HEARD
+
     duration = state.duration
     if duration and sample.position >= max(duration - CREDITS, HEARD_SHARE * duration):
         return PlaybackStatus.HEARD
@@ -248,11 +273,13 @@ def stop(
     One request carries both, so the sample cannot arrive after the stop. Raises
     StaleSessionError when another session owns the entry.
     """
+
     with transaction.atomic():
         state = _owned(user, entry_id, session)
         before = _seen(state)
         if sample is not None and sample.sequence > state.sequence:
             _apply(state, sample)
+
         state.session_id = None
         state.save()
         _tell(user, state, before)
@@ -265,6 +292,7 @@ def _owned(user: User, entry_id: int, session: uuid.UUID | None) -> PlaybackStat
     A stopped entry has no session, which a missing `session` must not match; it raises
     EndedSessionError.
     """
+
     state = _locked(user, entry_id)
     if session is not None and state.session_id is None:
         raise EndedSessionError(state)
@@ -279,6 +307,7 @@ def rejoin(user: User, entry_id: int, session: uuid.UUID) -> PlaybackState:
     Raises Entry.DoesNotExist for an entry out of reach and StaleSessionError when another
     session took over meanwhile.
     """
+
     state = _reachable_state(user, entry_id)
     if state.session_id != session:
         raise StaleSessionError
@@ -287,6 +316,7 @@ def rejoin(user: User, entry_id: int, session: uuid.UUID) -> PlaybackState:
 
 def following(user: User, entry_id: int) -> int | None:
     """The entry after this one in the visible queue; for an entry outside it, its head."""
+
     rank = _queued(user).filter(entry=entry_id).values_list("queue_rank", flat=True).first()
     later = _queue(user)
     if rank is not None:
@@ -299,6 +329,7 @@ def following(user: User, entry_id: int) -> int | None:
 
 def enqueue(user: User, entry_id: int, at: Literal["first", "last"]) -> PlaybackState:
     """Adds the entry to the queue, at its head or its end."""
+
     with transaction.atomic():
         store.lock_queue(user.pk)
         state = _locked(user, entry_id)
@@ -310,6 +341,7 @@ def enqueue(user: User, entry_id: int, at: Literal["first", "last"]) -> Playback
 
 def dequeue(user: User, entry_id: int) -> PlaybackState:
     """Takes the entry out of the queue."""
+
     with transaction.atomic():
         state = _locked(user, entry_id)
         state.queue_rank = None
@@ -320,6 +352,7 @@ def dequeue(user: User, entry_id: int) -> PlaybackState:
 
 def _queued(user: User) -> QuerySet[PlaybackState]:
     """The account's queued states, including those its lists hide."""
+
     return PlaybackState.objects.filter(user=user, queue_rank__isnull=False)
 
 
@@ -333,11 +366,13 @@ def _rank(user: User, at: Literal["first", "last"]) -> float:
 
 def _queue(user: User) -> QuerySet[Entry]:
     """The queue list of the library, in its order."""
+
     return library.filtered(user, Filters(status="queue")).order_by("state_queue_rank", "pk")
 
 
 def queue(user: User) -> list[int]:
     """The ids of the entries in the account's visible queue, in playback order."""
+
     return list(_queue(user).values_list("pk", flat=True))
 
 
@@ -348,19 +383,23 @@ def move(user: User, entry_id: int, index: int) -> PlaybackState:
     fits between them, the queue is renumbered first. Raises NotQueuedError for an entry
     outside the queue.
     """
+
     if index < 0:
         raise ValueError(index)
+
     others = _queue(user).exclude(pk=entry_id).values_list("state_queue_rank", flat=True)
     with transaction.atomic():
         store.lock_queue(user.pk)
         state = _locked(user, entry_id)
         if state.queue_rank is None:
             raise NotQueuedError
+
         # Each list() reads the ranks anew; the renumbering changes them.
         rank = _between(list(others.all()), index)
         if rank is None:
             _renumber(user)
             rank = _between(list(others.all()), index)
+
         state.queue_rank = rank
         state.save(update_fields=["queue_rank", "updated_at"])
         live.changed([user.pk])
@@ -369,6 +408,7 @@ def move(user: User, entry_id: int, index: int) -> PlaybackState:
 
 def _between(ranks: Sequence[float], index: int) -> float | None:
     """A rank at `index` among `ranks`, or None when no float fits between the neighbours."""
+
     index = min(index, len(ranks))
     before = ranks[index - 1] if index else None
     after = ranks[index] if index < len(ranks) else None
@@ -376,6 +416,7 @@ def _between(ranks: Sequence[float], index: int) -> float | None:
         return 0.0 if after is None else after - 1.0
     if after is None:
         return before + 1.0
+
     rank = (before + after) / 2
     return rank if before < rank < after else None
 
@@ -386,6 +427,7 @@ def _renumber(user: User) -> None:
     Hidden states keep their places. A dequeue takes no queue lock, so a state dequeued since
     the read stays out.
     """
+
     ordered = _queued(user).order_by("queue_rank", "entry").values_list("pk", flat=True)
     for rank, pk in enumerate(list(ordered), 1):
         PlaybackState.objects.filter(pk=pk, queue_rank__isnull=False).update(queue_rank=rank)
@@ -408,12 +450,14 @@ def markable(
     user: User, filters: Filters, *, in_progress: bool = True, keep: int | None = None
 ) -> int:
     """How many entries `mark_all()` would archive with the same arguments."""
+
     return _markable(user, filters, in_progress=in_progress, keep=keep).count()
 
 
 def markable_counts(user: User, filters: Filters, *, keep: int | None) -> dict[str, int]:
     """markable() four ways in one query: with and without entries in progress, and with and
     without sparing `keep`, as `count`, `unstarted` and their `_playing` forms with `keep`."""
+
     kept = ~Q(pk=keep) if keep is not None else Q()
     unstarted = ~Q(state_status=PlaybackStatus.IN_PROGRESS)
     return _markable(user, filters, in_progress=True, keep=None).aggregate(
@@ -432,6 +476,7 @@ def mark_all(
     Heard and archived entries stay. `in_progress=False` spares started entries, and `keep`
     spares one entry, such as the one in the reader's player.
     """
+
     now = timezone.now()
     entries = _markable(user, filters, in_progress=in_progress, keep=keep)
     with transaction.atomic():
@@ -456,15 +501,19 @@ def mark_all(
                 "updated_at",
             ],
         )
+
         if ids:
             live.changed([user.pk])
+
         return len(ids)
 
 
 def favourite(user: User, entry_id: int, *, starred: bool) -> None:
     """Stars the entry or takes the star off. Raises Entry.DoesNotExist when out of reach."""
+
     if not Entry.objects.filter(_reachable(user), pk=entry_id).exists():
         raise Entry.DoesNotExist
+
     # add() fires m2m_changed, whose receiver gives the starred entry a state.
     if starred:
         user.favourites.add(entry_id)
@@ -478,6 +527,7 @@ def remove_entry(user: User, entry_id: int) -> None:
     The star stays when the account follows the feed, which lists the entry anyway. Raises
     Entry.DoesNotExist when nothing was taken out.
     """
+
     with transaction.atomic():
         saved, _ = User.saved.through.objects.filter(user=user, entry=entry_id).delete()
         followed = Subscription.objects.filter(user=user, feed__entries=entry_id).exists()
@@ -485,6 +535,7 @@ def remove_entry(user: User, entry_id: int) -> None:
         if not followed:
             stars = User.favourites.through.objects.filter(user=user, entry=entry_id)
             starred, _ = stars.delete()
+
         if saved + starred == 0:
             raise Entry.DoesNotExist
 
@@ -512,6 +563,7 @@ def restore(user: User, restored: list[Restored]) -> int:
     A state counts as unused while it is new, at the start and not queued. Queued entries join
     the end of the queue in their exported order. No player session survives.
     """
+
     with transaction.atomic():
         store.lock_queue(user.pk)
         held = {
@@ -525,9 +577,11 @@ def restore(user: User, restored: list[Restored]) -> int:
             for each in restored
             if each.replace or each.entry_id not in held or _unused(held[each.entry_id])
         ]
+
         last = _rank(user, "last")
         queued = sorted((each for each in written if each.queue), key=lambda each: each.queue or 0)
         ranks = {each.entry_id: last + n for n, each in enumerate(queued)}
+
         PlaybackState.objects.bulk_create(
             [
                 PlaybackState(
@@ -556,8 +610,10 @@ def restore(user: User, restored: list[Restored]) -> int:
                 "updated_at",
             ],
         )
+
         if written:
             live.changed([user.pk])
+
         return len(written)
 
 

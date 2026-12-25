@@ -31,12 +31,15 @@ ADDRESS_SETTINGS = ("SERVER_EMAIL", "DEFAULT_FROM_EMAIL")
 
 def settings(url: str) -> dict[str, Any]:
     """Return MAILERS, plus SERVER_EMAIL and DEFAULT_FROM_EMAIL when the URL sets them."""
+
     if not url:
         raise ValueError("EMAIL_URL is empty.")
+
     try:
         config = dj_email_url.parse(url)
     except ValueError as error:
         raise ValueError(f"EMAIL_URL is invalid: {error}") from error
+
     if "EMAIL_BACKEND" not in config:
         raise ValueError(f"EMAIL_URL has an unknown scheme: {url.partition(':')[0]}")
 
@@ -50,6 +53,7 @@ def settings(url: str) -> dict[str, Any]:
         options["port"] = urlparse(url).port
     if backend == FILE and not options["file_path"]:
         raise ValueError("EMAIL_URL needs a path for the file backend, such as file:////var/mail.")
+
     # None means the backend's own default.
     options = {arg: value for arg, value in options.items() if value is not None}
 

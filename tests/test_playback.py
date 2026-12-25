@@ -21,6 +21,7 @@ class PlaybackTestCase(LibraryTestCase):
 
     def elsewhere(self, **fields) -> Entry:
         """An entry of a feed the account does not follow."""
+
         feed = baker.make(Feed, url=f"https://example.org/{uuid.uuid4()}.xml")
         return baker.make(Entry, feed=feed, **fields)
 
@@ -40,7 +41,9 @@ class MarkTest(PlaybackTestCase):
             sequence=7,
             status=PlaybackStatus.IN_PROGRESS,
         )
+
         state = playback.mark(self.alice, self.one.pk, PlaybackStatus.HEARD)
+
         self.assertEqual(state, self.stored(self.one))
         self.assertEqual(
             (state.status, state.position, state.queue_rank, state.session_id, state.sequence),
@@ -58,6 +61,7 @@ class MarkTest(PlaybackTestCase):
             self.alice, self.one, status=PlaybackStatus.HEARD, position=40, completed_at=START
         )
         state = playback.mark(self.alice, self.one.pk, PlaybackStatus.NEW)
+
         self.assertEqual(
             (state.status, state.position, state.completed_at), (PlaybackStatus.NEW, 0, None)
         )
@@ -66,9 +70,11 @@ class MarkTest(PlaybackTestCase):
         foreign = self.elsewhere()
         # Another account's subscription reaches nothing for this one.
         self.subscribe(self.bob, foreign.feed)
+
         for pk in (foreign.pk, 2**62):
             with self.subTest(pk), self.assertRaises(Entry.DoesNotExist):
                 playback.mark(self.alice, pk, PlaybackStatus.HEARD)
+
         self.assertFalse(PlaybackState.objects.exists())
 
     def test_a_chosen_entry_or_a_hidden_short_is_reached(self):
@@ -76,6 +82,7 @@ class MarkTest(PlaybackTestCase):
         self.alice.saved.add(saved)
         self.alice.favourites.add(starred)
         short = self.episode("Short", 4, short=True)
+
         for entry in (saved, starred, short):
             with self.subTest(entry.title):
                 playback.mark(self.alice, entry.pk, PlaybackStatus.HEARD)
@@ -126,10 +133,13 @@ class QueueTest(PlaybackTestCase):
         self.ranked(self.one, self.two, self.three)
         playback.move(self.alice, self.three.pk, 0)
         self.assertEqual(playback.queue(self.alice), [self.three.pk, self.one.pk, self.two.pk])
+
         playback.move(self.alice, self.three.pk, 1)
         self.assertEqual(playback.queue(self.alice), [self.one.pk, self.three.pk, self.two.pk])
+
         playback.move(self.alice, self.one.pk, 99)
         self.assertEqual(playback.queue(self.alice), [self.three.pk, self.two.pk, self.one.pk])
+
         ranks = PlaybackState.objects.filter(entry__in=[self.two, self.three])
         # Only the moved entries changed rank.
         self.assertEqual(sorted(ranks.values_list("queue_rank", flat=True)), [1.5, 2])
@@ -141,7 +151,9 @@ class QueueTest(PlaybackTestCase):
         self.state(self.alice, self.one, queue_rank=1.0)
         self.state(self.alice, self.two, queue_rank=math.nextafter(1.0, 2.0))
         self.state(self.alice, self.three, queue_rank=5.0)
+
         playback.move(self.alice, self.three.pk, 1)
+
         self.assertEqual(playback.queue(self.alice), [self.one.pk, self.three.pk, self.two.pk])
         # The renumbering kept the hidden Short behind the first entry.
         self.assertEqual(self.stored(short).queue_rank, 2)
@@ -186,7 +198,9 @@ class FavouriteTest(PlaybackTestCase):
         self.alice.saved.add(entry)
         self.alice.favourites.add(entry, self.one)
         self.state(self.alice, entry, position=20)
+
         playback.remove_entry(self.alice, entry.pk)
+
         self.assertFalse(self.alice.saved.exists())
         self.assertEqual(list(self.alice.favourites.all()), [self.one])
         self.assertEqual(self.stored(entry).position, 20)
@@ -200,8 +214,10 @@ class FavouriteTest(PlaybackTestCase):
 
     def test_remove_refuses_an_entry_neither_saved_nor_starred(self):
         self.alice.favourites.add(self.one)
+
         with self.assertRaises(Entry.DoesNotExist):
             playback.remove_entry(self.alice, self.two.pk)
+
         with self.assertRaises(Entry.DoesNotExist):
             playback.remove_entry(self.alice, self.one.pk)
         self.assertEqual(list(self.alice.favourites.all()), [self.one])
@@ -220,6 +236,7 @@ class MarkAllTest(PlaybackTestCase):
         )
         self.state(self.alice, self.two, status=PlaybackStatus.HEARD, completed_at=START)
         self.subscribe(self.bob)
+
         # Another account's state leaves this account's entry without one.
         self.state(self.bob, self.one, status=PlaybackStatus.IN_PROGRESS)
         self.everything = Filters(feed=self.feed.pk, status="open")
@@ -231,6 +248,7 @@ class MarkAllTest(PlaybackTestCase):
     def test_mark_all_archives_the_unfinished_entries_of_a_list(self):
         self.assertEqual(playback.markable(self.alice, self.everything), 3)
         self.assertEqual(playback.mark_all(self.alice, self.everything), 3)
+
         archived = PlaybackStatus.ARCHIVED
         self.assertEqual(
             self.statuses(),
@@ -248,6 +266,7 @@ class MarkAllTest(PlaybackTestCase):
 
     def test_mark_all_can_spare_entries_in_progress_and_one_kept_entry(self):
         options = {"in_progress": False, "keep": self.three.pk}
+
         self.assertEqual(playback.markable(self.alice, self.everything, **options), 1)
         self.assertEqual(playback.mark_all(self.alice, self.everything, **options), 1)
         self.assertEqual(
@@ -273,6 +292,7 @@ class MarkAllTest(PlaybackTestCase):
                         self.alice, self.everything, in_progress=False
                     ),
                 }
+
                 self.assertEqual(counts, expected)
 
     def test_mark_all_leaves_heard_and_archived_entries(self):

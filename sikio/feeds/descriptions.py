@@ -22,6 +22,7 @@ def pending(entry: Entry) -> bool:
 
     After an attempt it is not, until RETRY_AFTER or EMPTY_AFTER has passed.
     """
+
     if entry.description and entry.published_at:
         return False
     if not entry.video_id or entry.feed.kind != FeedKind.YOUTUBE:
@@ -34,14 +35,18 @@ def load(entry: Entry) -> None:
 
     A failed page is not asked again before RETRY_AFTER, a read one before EMPTY_AFTER.
     """
+
     if not pending(entry):
         return
+
     try:
         page = discovery.video_page(entry.video_id)
     except discovery.DiscoveryError:
         cache.add(_tried(entry), True, RETRY_AFTER)
         return
+
     cache.add(_tried(entry), True, EMPTY_AFTER)
+
     if page.description and not entry.description:
         entry.description = page.description
         entry.description_format = DescriptionFormat.TEXT
@@ -56,6 +61,7 @@ def load(entry: Entry) -> None:
 
 def _write_unset(entry: Entry, fields: tuple[str, ...], **unset) -> None:
     """Stores `fields` while the row matches `unset`; a value a refresh wrote meanwhile stays."""
+
     written = Entry.objects.filter(pk=entry.pk, **unset).update(
         **{field: getattr(entry, field) for field in fields}
     )

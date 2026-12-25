@@ -23,7 +23,9 @@ class AboutTest(TestCase):
             with self.subTest(signed_in=signed_in):
                 if signed_in:
                     self.sign_in()
+
                 page = self.client.get("/about/")
+
                 self.assertContains(page, f'href="{SOURCE}"', count=1)
                 self.assertContains(page, "Copyright")
                 self.assertContains(page, "without any warranty")

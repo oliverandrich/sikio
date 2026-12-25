@@ -31,12 +31,14 @@ class StaleTaskError(Exception):
 
 def uses_database_backend() -> bool:
     """django-tasks-db's commands and models serve only its own backend."""
+
     return isinstance(task_backends[DEFAULT_TASK_BACKEND_ALIAS], DatabaseBackend)
 
 
 @task
 def prune_task_results() -> None:
     """Delete finished task results older than two weeks from every queue."""
+
     if uses_database_backend():
         call_command("prune_db_task_results", queue_name="*", min_age_days=14, verbosity=0)
 
@@ -49,19 +51,23 @@ def fail_stale_tasks() -> None:
     This task does not requeue it either.
     A task that is still alive overwrites FAILED when it ends.
     """
+
     if not uses_database_backend():
         return
+
     limit = settings.TASKS_STALE_AFTER_MINUTES
     stale = DBTaskResult.objects.filter(
         backend_name=DEFAULT_TASK_BACKEND_ALIAS,
         status=TaskResultStatus.RUNNING,
         started_at__lt=timezone.now() - timedelta(minutes=limit),
     )
+
     # The row locks keep a worker from saving its result between the read and set_failed().
     with transaction.atomic():
         rows = list(stale.select_for_update(skip_locked=True))
         for row in rows:
             row.set_failed(StaleTaskError(f"RUNNING for more than {limit} minutes"))
+
     for row in rows:
         logger.warning("stale_task_failed", task_id=str(row.id), task_path=row.task_path)
 
@@ -69,18 +75,21 @@ def fail_stale_tasks() -> None:
 @task
 def prune_stream_events() -> None:
     """Delete server-sent events older than PG_SSE["RETENTION_HOURS"], the reach of replay."""
+
     call_command("prune_stream_events", verbosity=0)
 
 
 @task
 def prune_extension_grants() -> None:
     """Delete connection codes of browser extensions that expired unused."""
+
     extensions.delete_expired()
 
 
 @task
 def prune_account_links() -> None:
     """Delete invitations nobody accepted in time and address requests nobody confirmed."""
+
     Invitation.objects.all().expired().delete()
     AddressRequest.objects.all().expired().delete()
 
@@ -88,11 +97,13 @@ def prune_account_links() -> None:
 @task
 def sync_hub() -> None:
     """Bring the WebSub subscriptions in line with the followed YouTube channels."""
+
     hub.sync(timezone.now())
 
 
 def active_feeds():
     """Feeds with at least one unpaused subscription; only these are fetched."""
+
     return Feed.objects.filter(
         Exists(Subscription.objects.filter(feed=OuterRef("pk"), paused=False))
     )
@@ -101,6 +112,7 @@ def active_feeds():
 @task
 def prune_pictures() -> None:
     """Delete cached pictures not served for pictures.MAX_AGE."""
+
     pictures.prune()
 
 
@@ -110,6 +122,7 @@ def claim_due_feeds() -> None:
 
     A feed is stored once, so it is fetched once, however many accounts subscribe to it.
     """
+
     now = timezone.now()
     # Due within the next minute, so a check is not put off by a full interval.
     claim(
@@ -125,6 +138,7 @@ def claim(feeds: QuerySet[Feed], asked_by: int | None = None) -> list[int]:
     Another claim of a feed, such as by a second scheduler run, skips it. `asked_by` is the
     account that asked for the checks.
     """
+
     now = timezone.now()
     with transaction.atomic():
         due = list(
@@ -133,9 +147,11 @@ def claim(feeds: QuerySet[Feed], asked_by: int | None = None) -> list[int]:
             .values_list("pk", flat=True)
         )
         Feed.objects.filter(pk__in=due).update(refresh_claimed_at=now)
+
         # After the commit, so an immediate task backend does not run inside the row locks.
         for feed_id in due:
             transaction.on_commit(partial(refresh_feed.enqueue, feed_id, asked_by))
+
     return due
 
 
@@ -147,6 +163,7 @@ def refresh_feed(feed_id: int, asked_by: int | None = None) -> None:
     A failed fetch sets the feed's next check, so the task itself is never retried. `asked_by`
     is the account that asked for the check; its pages load again when the check ends.
     """
+
     try:
         if feed := active_feeds().filter(pk=feed_id).first():
             refresh.refresh(feed)
@@ -159,6 +176,7 @@ def refresh_feed(feed_id: int, asked_by: int | None = None) -> None:
 @task
 def read_overflow(feed_id: int) -> None:
     """Reads the items of an import that a DjangoTV feed left out, from the feeds of its years."""
+
     if feed := Feed.objects.filter(pk=feed_id).first():
         overflow.search(feed)
 
@@ -171,14 +189,17 @@ def fetch_artwork(feed_id: int) -> None:
     replaces this one on the next poll. After an unreachable directory the claim stays, so the
     first store after store.CLAIM_TIMEOUT asks again.
     """
+
     now = timezone.now()
     feed = Feed.objects.filter(store.artwork_due(now), pk=feed_id).first()
     if not feed:
         return
+
     try:
         artwork = discovery.directory_artwork(feed.title, feed.url)
     except discovery.DiscoveryError:
         return
+
     Feed.objects.filter(pk=feed_id).update(
         # A poll may have stored the feed's own artwork meanwhile; that artwork stays.
         icon_url=Case(
@@ -192,16 +213,20 @@ def fetch_artwork(feed_id: int) -> None:
 def _reported(user_id: int, language: str, template: str, run: Callable[[], dict]) -> dict:
     """Runs an import and sends its result to the account's pages out of band, a failure too,
     since the page waits for one. Renders in `language`, the starting request's."""
+
     report, failure = None, None
     with translation.override(language):
         try:
             report = run()
         except Exception as error:
             failure = error
+
         context = {"report": report, "stopped": failure is not None, "live": True}
         broadcast(live.topic(user_id), render_to_string(f"{template}#result", context))
+
     if failure is not None:
         raise failure
+
     assert report is not None
     return report
 
@@ -209,6 +234,7 @@ def _reported(user_id: int, language: str, template: str, run: Callable[[], dict
 @task
 def import_opml(user_id: int, sources: list[dict], language: str) -> dict:
     """Imports an OPML file's sources for the account; see library.import_sources()."""
+
     user = User.objects.get(pk=user_id)
     listed = [library.Source.from_dict(each) for each in sources]
 
@@ -222,6 +248,7 @@ def import_opml(user_id: int, sources: list[dict], language: str) -> dict:
 @task
 def import_library(user_id: int, data: str, language: str) -> dict:
     """Restores a library document for the account; see sikio.transfer."""
+
     user = User.objects.get(pk=user_id)
     return _reported(
         user_id,
@@ -236,8 +263,10 @@ def importing(user_id: int) -> bool:
 
     Only the database backend keeps tasks to ask; another runs each at once.
     """
+
     if not uses_database_backend():
         return False
+
     return DBTaskResult.objects.filter(
         task_path=import_library.module_path,
         status__in=[TaskResultStatus.READY, TaskResultStatus.RUNNING],

@@ -78,6 +78,7 @@ class Response:
 
 def public_address(address: IPv4Address | IPv6Address) -> bool:
     """A globally routable unicast address, after the IANA special-purpose registries."""
+
     if not address.is_global or address.is_multicast:
         return False
     return isinstance(address, IPv4Address) or address in GLOBAL_UNICAST_V6
@@ -85,17 +86,21 @@ def public_address(address: IPv4Address | IPv6Address) -> bool:
 
 def normalize(url: str) -> str:
     """Parses a pasted URL into one this application may fetch. A bare host gets https."""
+
     url = url.strip()
     if len(url.encode()) > MAX_URL_LENGTH:
         raise UnsafeURLError(url[:100])
+
     if "://" not in url:
         url = f"https://{url}"
+
     try:
         parts = urlsplit(url)
         default = default_port(parts.scheme)
         port = parts.port or default
     except ValueError as error:
         raise UnsafeURLError(url) from error
+
     host = parts.hostname or ""
     if (
         parts.scheme not in ("http", "https")
@@ -104,9 +109,11 @@ def normalize(url: str) -> str:
         or port not in PORTS
     ):
         raise UnsafeURLError(url)
+
     netloc = f"[{host}]" if ":" in host else host
     if port != default:
         netloc = f"{netloc}:{port}"
+
     return urlunsplit((parts.scheme, netloc, parts.path or "/", parts.query, ""))
 
 
@@ -119,9 +126,11 @@ def resolve(href: str, base: str) -> str | None:
 
     Unlike normalize(), a relative href stays relative: `art/1.jpg` is a file next to the feed.
     """
+
     href = href.strip()
     if not href:
         return None
+
     try:
         return normalize(urljoin(base, href))
     # urljoin() refuses a malformed address, such as an unclosed IPv6 bracket.
@@ -131,6 +140,7 @@ def resolve(href: str, base: str) -> str | None:
 
 def transient(result: Response | Exception) -> bool:
     """A result that may pass on its own: 408, 429, a 5xx or UnavailableError."""
+
     if isinstance(result, Response):
         return result.status in (408, 429) or result.status >= 500
     return isinstance(result, UnavailableError)
@@ -138,10 +148,12 @@ def transient(result: Response | Exception) -> bool:
 
 def system_addresses(host: str, port: int) -> list[str]:
     """The addresses of `host`, IPv4 first, in the order a connection tries them."""
+
     try:
         found = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except OSError:
         return []
+
     ips = [str(info[4][0]) for info in found]
     return sorted(dict.fromkeys(ips), key=lambda ip: ":" in ip)
 
@@ -160,12 +172,15 @@ class PublicBackend(httpcore2.NetworkBackend):
     def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
         if port not in PORTS:
             raise UnsafeURLError(f"port {port}")
+
         addresses = self.resolver(host, port)
         if not addresses:
             raise httpcore2.ConnectError(f"no address for {host}")
+
         # Every address must be public, not only the one used: a mix is a DNS rebinding pattern.
         if not all(public_address(ip_address(address)) for address in addresses):
             raise UnsafeURLError(host)
+
         *others, last = addresses
         for address in others:
             # Only a refused or unreachable address tries the next one. A ConnectTimeout is no
@@ -176,6 +191,7 @@ class PublicBackend(httpcore2.NetworkBackend):
                 )
             except httpcore2.ConnectError:
                 continue
+
         return self.connector.connect_tcp(last, port, timeout, socket_options=socket_options)
 
 
@@ -200,6 +216,7 @@ class PublicTransport(httpx2.HTTPTransport):
 @functools.cache
 def client() -> httpx2.Client:
     """The client every request goes through. Tests replace it with tests.utils.feed_server."""
+
     return httpx2.Client(transport=PublicTransport(), trust_env=False)
 
 
@@ -213,6 +230,7 @@ def deadline(seconds: float) -> Generator[None]:
 
     A thread started inside inherits it only through in_context().
     """
+
     token = _DEADLINE.set(min(_DEADLINE.get(), time.monotonic() + seconds))
     try:
         yield
@@ -223,6 +241,7 @@ def deadline(seconds: float) -> Generator[None]:
 def in_context[**P, T](function: Callable[P, T]) -> Callable[P, T]:
     """`function` run in a copy of the caller's context, for a pool's thread: it keeps the
     deadline."""
+
     context = contextvars.copy_context()
 
     @functools.wraps(function)
@@ -244,6 +263,7 @@ def get(
 
     `timeout` bounds the whole fetch in seconds, every redirect included.
     """
+
     deadline = time.monotonic() + (math.inf if timeout is None else timeout)
     deadline = min(deadline, _DEADLINE.get())
     for _ in range(MAX_REDIRECTS + 1):
@@ -251,10 +271,12 @@ def get(
         response = _fetch(url, headers or {}, max_bytes, deadline)
         if response.status not in REDIRECTS:
             return response
+
         locations = response.headers.get_list("location")
         if len(locations) != 1:
             raise UnavailableError(f"redirect without one location: {response.status}")
         url = urljoin(url, locations[0])
+
     raise TooManyRedirectsError(url)
 
 
@@ -270,6 +292,7 @@ def post(
 
     A redirect is returned, not followed: a redirected POST would arrive without its body.
     """
+
     deadline = time.monotonic() + (math.inf if timeout is None else timeout)
     deadline = min(deadline, _DEADLINE.get())
     return _fetch(normalize(url), {}, max_bytes, deadline, form=form, json=json, post=True)
@@ -290,6 +313,7 @@ class _Gunzip:
 
     def read(self, data: bytes, room: int) -> bytes:
         """What `data` adds to the body. One byte more than `room` shows that it is too large."""
+
         parts = []
         while data and room >= 0:
             if self._member is None:
@@ -298,8 +322,10 @@ class _Gunzip:
                     if not data.startswith(GZIP_MAGIC):
                         self._after = data[: len(GZIP_MAGIC)]
                         break
+
                 # 16 selects the gzip format, with its checksum.
                 self._member = zlib.decompressobj(16 + zlib.MAX_WBITS)
+
             part = self._member.decompress(data, room + 1)
             parts.append(part)
             room -= len(part)
@@ -307,10 +333,12 @@ class _Gunzip:
             if self._member.eof:
                 data = self._member.unused_data
                 self._member, self._after = None, b""
+
         return b"".join(parts)
 
     def close(self) -> None:
         """Raises zlib.error when the body ended inside a member."""
+
         if self._member:
             raise zlib.error("incomplete gzip body")
 
@@ -330,6 +358,7 @@ def _fetch(
     left = deadline - started
     if left <= 0:
         raise UnavailableError("timeout")
+
     try:
         with client().stream(
             "POST" if post else "GET",
@@ -342,9 +371,11 @@ def _fetch(
             # A redirect's body is never read.
             if answer.status_code in REDIRECTS:
                 return Response(answer.status_code, answer.headers, b"", url)
+
             encoding = answer.headers.get("content-encoding", "identity").lower()
             if encoding not in ("identity", "gzip", "x-gzip"):
                 raise UnsupportedEncodingError(encoding)
+
             # iter_bytes() would decompress a whole chunk before its size is known.
             gunzip = None if encoding == "identity" else _Gunzip()
             chunks, size, received = [], 0, 0
@@ -352,14 +383,17 @@ def _fetch(
                 received += len(chunk)
                 if gunzip:
                     chunk = gunzip.read(chunk, max_bytes - size)
+
                 chunks.append(chunk)
                 size += len(chunk)
                 if size > max_bytes or received > max_bytes + GZIP_OVERHEAD:
                     raise TooLargeError(url)
                 if time.monotonic() > deadline:
                     raise UnavailableError("timeout")
+
             if gunzip:
                 gunzip.close()
+
             return Response(answer.status_code, answer.headers, b"".join(chunks), url)
     except httpx2.InvalidURL as error:
         raise UnsafeURLError(url) from error

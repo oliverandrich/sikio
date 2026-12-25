@@ -7,18 +7,20 @@ from environs import Env
 
 # manage.py sets it. settings.SETTINGS_MODULE is None under the test runner's override_settings.
 SETTINGS_MODULE = os.environ["DJANGO_SETTINGS_MODULE"]
-# The project package, such as acme_shop. Tests import its modules by this name.
+# The project package, such as acme_shop.
 PACKAGE = SETTINGS_MODULE.rpartition(".")[0]
 
 
 def evaluate_settings(**environ: str) -> dict:
     """Evaluate the settings module against `environ` alone, without reading `.env`."""
+
     with mock.patch.dict(os.environ, environ, clear=True), mock.patch.object(Env, "read_env"):
         return runpy.run_module(SETTINGS_MODULE)
 
 
 def sign_in_as_admin(client, user) -> None:
     """Signs `user` in with the fresh passkey confirmation that the admin site requires."""
+
     from ithibati.testing import sign_in_confirmed
 
     sign_in_confirmed(client, user)
@@ -26,6 +28,7 @@ def sign_in_as_admin(client, user) -> None:
 
 def feed_server(handler):
     """Answers every request of `sikio.feeds.http` with `handler`, through httpx2.MockTransport."""
+
     import httpx2
 
     from sikio.feeds import http
@@ -45,6 +48,7 @@ def give_states() -> None:
 
     Every entry an account sees has a state; see migration 0009, whose backfill this runs.
     """
+
     from importlib import import_module
     from types import SimpleNamespace
 
@@ -65,6 +69,7 @@ VERIFIER = "v" * 64
 
 def challenge(verifier: str = VERIFIER) -> str:
     """The PKCE S256 challenge of `verifier`."""
+
     import base64
     import hashlib
 
@@ -74,6 +79,7 @@ def challenge(verifier: str = VERIFIER) -> str:
 
 def connect_url(**changes: str) -> str:
     """The connect page as the extension opens it."""
+
     from urllib.parse import urlencode
 
     params = {
@@ -87,6 +93,7 @@ def connect_url(**changes: str) -> str:
 
 def query(url: str) -> dict[str, str]:
     """The single values of a URL's query."""
+
     from urllib.parse import parse_qs, urlsplit
 
     return {key: values[0] for key, values in parse_qs(urlsplit(url).query).items()}
@@ -94,6 +101,7 @@ def query(url: str) -> dict[str, str]:
 
 def fragment(url: str) -> dict[str, str]:
     """The single values of a URL's fragment, written like a query."""
+
     from urllib.parse import parse_qs, urlsplit
 
     return {key: values[0] for key, values in parse_qs(urlsplit(url).fragment).items()}
@@ -105,6 +113,7 @@ def addressed():
     User.USERNAME_FIELD is set when the model loads, so a test switches it on the class.
     The patch works as a context manager and as a decorator of a method or a class.
     """
+
     from sikio.models import User
 
     return mock.patch.object(User, "USERNAME_FIELD", "email")

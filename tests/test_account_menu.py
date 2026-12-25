@@ -10,6 +10,7 @@ from sikio.models import User
 class AccountMenuTest(TestCase):
     def groups(self, **account) -> list[list[str]]:
         """The menu's entries by id, split at its rules; the sign-out form counts by its URL."""
+
         self.client.force_login(baker.make(User, username="alice", **account))
         page = self.get("/inbox/").content.decode()
         menu = page.split('id="user-menu"')[1].split("</details>")[0]

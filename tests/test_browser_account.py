@@ -30,9 +30,11 @@ class SettingsBrowserTest(LibraryBrowserTestCase):
         self.page.click("#user-menu summary")
         self.page.click("#menu-settings")
         expect(self.page).to_have_url(self.url("/account/settings/"))
+
         self.page.select_option("#settings-start", "inbox")
         expect(self.page.locator("#settings-saved")).to_have_text("Saved.")
         self.assertEqual(self.stored().start_view, "inbox")
+
         with self.page.expect_response(lambda response: response.request.method == "POST"):
             self.page.click("#settings-play_on")
         self.assertFalse(self.stored().play_on)
@@ -45,12 +47,14 @@ class SettingsBrowserTest(LibraryBrowserTestCase):
             " const v = getComputedStyle(p).color; p.remove();"
             " return [getComputedStyle(e).accentColor, v] }"
         )
+
         self.assertEqual(accent, expected)
 
     def test_a_new_language_shows_the_page_in_it(self):
         self.page.goto(self.url("/account/settings/"))
         self.page.locator("#player-dock").evaluate("e => (e.dataset.probe = 'kept')")
         self.page.select_option("#settings-locale", "de")
+
         expect(self.page.locator("h1")).to_have_text("Einstellungen")
         expect(self.page.locator("#settings-locale")).to_have_value("de")
         expect(self.page.locator("#player-dock[data-probe=kept]")).to_be_attached()
@@ -60,6 +64,7 @@ class SettingsBrowserTest(LibraryBrowserTestCase):
         sidebar = self.page.locator("#sidebar").bounding_box()
         content = self.page.locator("#member-content").bounding_box()
         assert sidebar and content
+
         self.assertLess(sidebar["x"] + sidebar["width"], content["x"] + 1)
         expect(self.page.locator("#member-content h1")).to_be_visible()
 
@@ -71,6 +76,7 @@ class AddSourceBrowserTest(LibraryBrowserTestCase):
         button = self.page.locator("#sidebar-add")
         expect(button).to_be_visible()
         expect(self.page.locator("#add-button")).to_be_hidden()
+
         lists = self.page.locator("#sidebar nav").first.bounding_box()
         box = button.bounding_box()
         assert box and lists
@@ -78,10 +84,13 @@ class AddSourceBrowserTest(LibraryBrowserTestCase):
         # The full width of the sidebar, with a frame.
         self.assertGreater(box["width"], 200)
         self.assertNotEqual(button.evaluate("e => getComputedStyle(e).borderTopWidth"), "0px")
+
         self.page.set_viewport_size(PHONE)
         expect(button).to_be_hidden()
+
         floating = self.page.locator("#add-button")
         expect(floating).to_be_visible()
+
         floating.click()
         expect(self.page.locator("#add-q")).to_be_visible()
 
@@ -100,12 +109,15 @@ class AddSourceBrowserTest(LibraryBrowserTestCase):
             self.page.fill("#add-q", feed)
             self.page.click("#add-form button")
             expect(self.page.locator("#found-1")).to_contain_text("Late Hours")
+
             self.page.click("#found-1 button[command=show-modal]")
             dialog = self.page.locator("#subscribe")
             expect(dialog).to_be_visible()
+
             dialog.get_by_label("Queue").check()
             dialog.locator("button:not([type])").click()
             expect(self.page.locator("#page-content h1")).to_contain_text("Late Hours")
+
         subscription = Subscription.objects.get(user=self.user, feed__url=feed)
         self.assertEqual(subscription.delivery, "queue")
         expect(self.page.locator(f"#source-{subscription.feed.pk}")).to_be_visible()
@@ -132,16 +144,19 @@ class AddSourceBrowserTest(LibraryBrowserTestCase):
             rows = self.page.locator("#add-found > li")
             expect(rows).to_have_count(3)
             self.assertEqual(rows.first.locator("p").first.inner_text(), "Late Hours")
+
             self.page.click("label[for=kind-video]")
             expect(self.page.locator("#add-found > li:visible")).to_have_count(1)
             expect(self.page.locator("#add-found > li:visible")).to_have_attribute(
                 "data-kind", "video"
             )
+
             self.page.click("label[for=kind-podcast]")
             row = self.page.locator("#add-found > li:visible")
             row.locator("button[command=show-modal]").click()
             self.page.locator("dialog[open] button:not([type])").click()
             expect(self.page.locator("#page-content h1")).to_contain_text("Late Hours")
+
         self.assertTrue(Subscription.objects.filter(user=self.user, feed__url=feed).exists())
 
     def test_a_peertube_channel_hit_filters_and_subscribes_through_its_page(self):
@@ -160,15 +175,19 @@ class AddSourceBrowserTest(LibraryBrowserTestCase):
             self.page.fill("#add-q", "talks")
             self.page.click("#add-form button")
             expect(self.page.locator("#add-found > li")).to_have_count(2)
+
             self.page.click("label[for=kind-peertube-channel]")
             visible = self.page.locator("#add-found > li:visible")
             expect(visible).to_have_count(1)
             expect(visible).to_have_attribute("data-kind", "peertube-channel")
+
             video = self.page.locator('#add-found > li[data-kind="peertube-video"]')
             self.assertEqual(video.evaluate("row => getComputedStyle(row).display"), "none")
+
             visible.locator("button[command=show-modal]").click()
             self.page.locator("dialog[open] button:not([type])").click()
             expect(self.page.locator("#page-content h1")).to_contain_text("Talks")
+
         feed = Subscription.objects.get(user=self.user, feed__url=PEERTUBE_FEED_URL).feed
         self.assertEqual(feed.kind, "peertube")
 
@@ -191,13 +210,16 @@ class AddSourceBrowserTest(LibraryBrowserTestCase):
             self.page.fill("#add-q", "maus")
             self.page.click("#add-form button")
             expect(self.page.locator("#add-found > li")).to_have_count(2)
+
             self.page.click("label[for=kind-mediathek-programme]")
             visible = self.page.locator("#add-found > li:visible")
             expect(visible).to_have_count(1)
+
             visible.get_by_role("button", name="To the queue").click()
             expect(visible.get_by_role("status")).to_contain_text("to the queue")
             # The list stays, so another programme or the series can follow.
             expect(self.page.locator("#add-found > li")).to_have_count(2)
+
             self.page.click("label[for=kind-mediathek-series]")
             series = self.page.locator('#add-found > li[data-kind="mediathek-series"]')
             series.locator("button[command=show-modal]").click()
@@ -205,6 +227,7 @@ class AddSourceBrowserTest(LibraryBrowserTestCase):
             expect(self.page.locator("#page-content h1")).to_contain_text(
                 "Die Sendung mit der Maus"
             )
+
         self.assertEqual(self.user.saved.get().title, "Sachgeschichte: Immer geradeaus")
         self.assertTrue(Subscription.objects.filter(user=self.user, feed__url=MAUS_SERIES).exists())
 
@@ -218,7 +241,9 @@ class AddSourceBrowserTest(LibraryBrowserTestCase):
             self.page.click("#add-form button")
             row = self.page.locator('#add-found > li[data-kind="mediathek-programme"]')
             self.page.click("label[for=kind-mediathek-programme]")
+
             expect(row.get_by_role("button", name="To the queue")).to_be_visible()
+
         fits = row.evaluate("row => row.scrollWidth <= row.clientWidth")
         self.assertTrue(fits)
         self.assertLessEqual(
@@ -240,6 +265,7 @@ class SubscriptionsBrowserTest(LibraryBrowserTestCase):
             expect(self.row).to_contain_text("no longer exists")
             self.row.get_by_role("button", name="Check now").click()
             expect(self.row).not_to_contain_text("no longer exists")
+
         self.assertEqual(Feed.objects.get(pk=self.feed.pk).last_error, "")
 
     def haken(self) -> Subscription:
@@ -256,6 +282,7 @@ class SubscriptionsBrowserTest(LibraryBrowserTestCase):
         self.page.goto(self.url("/subscriptions/"))
         width = self.page.locator("#subscriptions").evaluate("e => e.getBoundingClientRect().width")
         self.assertGreater(width, 900)
+
         # The address truncates first.
         name = self.page.locator(f"#subscription-{haken.pk} .subscription-name")
         self.assertLessEqual(*name.evaluate("e => [e.scrollWidth, e.clientWidth]"))
@@ -267,6 +294,7 @@ class SubscriptionsBrowserTest(LibraryBrowserTestCase):
         self.page.fill("#subscriptions-q", "peertube")
         expect(self.row).to_be_hidden()
         expect(self.page).to_have_url(re.compile(r"\?q=peertube$"))
+
         # The order form loaded before the search and still keeps it.
         self.page.get_by_role("button", name="By date added").click()
         expect(self.page.locator("#subscriptions-order [aria-pressed=true]")).to_have_text(
@@ -274,6 +302,7 @@ class SubscriptionsBrowserTest(LibraryBrowserTestCase):
         )
         expect(self.row).to_be_hidden()
         expect(self.page).to_have_url(re.compile(r"\?q=peertube$"))
+
         # A focused field holds a live reload back.
         self.page.locator("#subscriptions-q").blur()
         library.pause(self.user, self.subscription.pk, paused=True)
@@ -291,8 +320,10 @@ class SubscriptionsBrowserTest(LibraryBrowserTestCase):
             box["y"] + box["height"] / 2, heading["y"] + heading["height"] / 2, delta=2
         )
         self.assertLessEqual(box["x"] + box["width"], 256)
+
         self.page.click("#user-menu summary")
         expect(self.page.locator("#menu-subscriptions")).to_be_visible()
+
         self.page.keyboard.press("Escape")
         pencil.click()
         expect(self.page.locator("#page-content h1")).to_have_text("Your subscriptions")
@@ -315,9 +346,11 @@ class PlacesBrowserTest(LibraryBrowserTestCase):
         self.page.goto(self.url("/inbox/"))
         self.page.click("#list-back")
         expect(self.page).to_have_url(self.url("/library/"))
+
         # A finger needs 44 pixels; the sidebar's rows are lower elsewhere.
         link = self.page.locator(f"#source-{self.feed.pk}")
         self.assertGreaterEqual(link.evaluate("e => e.getBoundingClientRect().height"), 44)
+
         self.page.click(f"#source-{self.feed.pk}")
         expect(self.page.locator("#page-content h1")).to_contain_text("Small Hours")
 
@@ -326,6 +359,7 @@ class PlacesBrowserTest(LibraryBrowserTestCase):
         self.wait_for_stream(self.user.pk)
         place = self.page.locator(f"#source-{self.feed.pk}-count")
         expect(place).to_contain_text("2")
+
         playback.mark(self.user, self.entries[0].pk, "heard")
         expect(place).to_contain_text("1")
 
@@ -346,8 +380,10 @@ class OPMLBrowserTest(LibraryBrowserTestCase):
             self.page.click("#opml-form button")
             expect(self.page.locator("#opml-sources")).to_contain_text("Late Hours")
             self.assertFalse(Subscription.objects.filter(feed__url=feed).exists())
+
             self.page.click("#opml-import")
             expect(self.page.locator("#opml-summary")).to_contain_text("1 imported")
+
         self.assertTrue(Subscription.objects.filter(user=self.user, feed__url=feed).exists())
 
 
@@ -368,20 +404,24 @@ class TransferBrowserTest(LibraryBrowserTestCase):
         PlaybackState.objects.filter(user=other).update(
             status="in_progress", position=600, queue_rank=1
         )
+
         content = json.dumps(transfer.export(other)).encode()
         with serve({feed: podcast("Late Hours")}):
             self.page.goto(self.url("/subscriptions/library/"))
             with self.page.expect_download() as download:
                 self.page.click("#transfer-export")
             self.assertEqual(download.value.suggested_filename, "sikio-library.json")
+
             self.page.set_input_files(
                 "#transfer-file",
                 {"name": "library.json", "mimeType": "application/json", "buffer": content},
             )
             self.page.click("#transfer-form button")
             expect(self.page.locator("#transfer-result")).to_contain_text("1 item restored")
+
         self.page.goto(self.url("/queue/"))
         row = self.page.locator("#page-content article").first
+
         expect(row).to_contain_text("One & two")
         expect(row.locator("[role=progressbar]")).to_be_visible()
 
@@ -396,9 +436,12 @@ class SaveItemBrowserTest(LibraryBrowserTestCase):
             self.page.fill("#add-q", "https://youtu.be/abcdefghijk")
             self.page.click("#add-form button")
             expect(self.page.locator("#add-item")).to_contain_text("A good video")
+
             self.page.click("#add-item button[value=queue]")
             expect(self.page.locator("#add-saved")).to_contain_text("to the queue")
+
             self.page.click("#add-saved a")
+
         expect(self.page.locator("#page-content article").first).to_contain_text("A good video")
         self.assertFalse(
             Subscription.objects.filter(user=self.user, feed__url__contains="youtube").exists()

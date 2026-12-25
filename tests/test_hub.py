@@ -55,6 +55,7 @@ class SyncTest(TestCase):
         subscription = HubSubscription.objects.get(feed=feed)
         self.assertEqual((asked.pk, subscription.state), (subscription.pk, "pending"))
         self.assertIsNotNone(subscription.requested_at)
+
         [form] = server.forms
         self.assertEqual(form["hub.mode"], "subscribe")
         self.assertEqual(form["hub.topic"], TOPIC)
@@ -68,6 +69,7 @@ class SyncTest(TestCase):
         followed(baker.make(Feed, kind="youtube", url=playlist))
         followed(channel(), paused=True)
         self.sync()
+
         self.assertFalse(HubSubscription.objects.exists())
 
     def test_an_unfollowed_feed_loses_its_subscription(self):
@@ -81,8 +83,10 @@ class SyncTest(TestCase):
         feed = followed(channel())
         pending = baker.make(HubSubscription, feed=feed, requested_at=now - DAY / 2)
         self.assertEqual(self.sync(now=now), [])
+
         HubSubscription.objects.filter(pk=pending.pk).update(requested_at=now - DAY)
         self.assertEqual(len(self.sync(now=now)), 1)
+
         HubSubscription.objects.filter(pk=pending.pk).update(
             state="active",
             requested_at=now - DAY * 9,
@@ -90,6 +94,7 @@ class SyncTest(TestCase):
             renew_at=now - timedelta(seconds=1),
         )
         self.assertEqual(len(self.sync(now=now)), 1)
+
         HubSubscription.objects.filter(pk=pending.pk).update(state="denied", requested_at=None)
         self.assertEqual(self.sync(now=now), [])
 
@@ -104,7 +109,9 @@ class SyncTest(TestCase):
             lease_expires_at=now - timedelta(seconds=1),
             renew_at=now + DAY,
         )
+
         self.sync(now=now)
+
         self.assertEqual(HubSubscription.objects.get().state, "pending")
 
     def test_an_unreachable_hub_leaves_the_subscription_unasked(self):
@@ -133,6 +140,7 @@ class VerifyTest(TestCase):
         now = timezone.now()
         hub.verify(self.subscription.token, TOPIC, 1000, now)
         self.subscription.refresh_from_db()
+
         self.assertEqual(self.subscription.state, "active")
         self.assertEqual(self.subscription.lease_expires_at, now + timedelta(seconds=1000))
         self.assertEqual(self.subscription.renew_at, now + timedelta(seconds=800))
@@ -154,8 +162,10 @@ class VerifyTest(TestCase):
     def test_another_topic_a_denied_subscription_or_an_unknown_token_is_refused(self):
         self.assertIsNone(hub.verify(self.subscription.token, TOPIC + "x", None))
         self.assertIsNone(hub.verify("unknown", TOPIC, None))
+
         hub.deny(self.subscription.token, TOPIC)
         self.assertIsNone(hub.verify(self.subscription.token, TOPIC, None))
+
         self.subscription.refresh_from_db()
         self.assertEqual(self.subscription.state, "denied")
 
@@ -169,6 +179,7 @@ class AuthenticTest(TestCase):
             with self.subTest(name=name):
                 self.assertTrue(hub.authentic(subscription, f"{name}={digest.hexdigest()}", body))
                 self.assertFalse(hub.authentic(subscription, f"{name}={digest.hexdigest()}", b"x"))
+
         for header in (None, "", "md5=00", "sha1", "sha1=zz", "sha1=\xe9\xe9"):
             with self.subTest(header=header):
                 self.assertFalse(hub.authentic(subscription, header, body))
@@ -188,11 +199,13 @@ class PaceTest(TestCase):
 
     def test_an_announced_video_is_awaited_until_the_feed_holds_it(self):
         self.assertEqual(hub.pace(self.feed), "live")
+
         hub.announce(self.subscription, "abcdefghijk")
         self.feed.refresh_from_db()
         assert self.feed.next_check_at
         self.assertLessEqual(self.feed.next_check_at, timezone.now())
         self.assertEqual(hub.pace(self.feed), "awaiting")
+
         baker.make(Entry, feed=self.feed, external_id="yt:video:abcdefghijk")
         self.assertEqual(hub.pace(self.feed), "live")
 
@@ -210,6 +223,7 @@ class PaceTest(TestCase):
 
         with mock.patch.object(refresh, "poll", side_effect=pushed_while_fetching):
             refresh.refresh(self.feed)
+
         self.feed.refresh_from_db()
         assert self.feed.next_check_at
         self.assertLessEqual(self.feed.next_check_at, timezone.now())
@@ -225,6 +239,7 @@ class PaceTest(TestCase):
         baker.make(Entry, feed=self.feed, published_at=now - timedelta(minutes=5))
         live = store.next_check_at(self.feed, now, None)
         self.assertGreaterEqual(live - now, timedelta(hours=24))
+
         hub.announce(self.subscription, "abcdefghijk")
         awaiting = store.next_check_at(self.feed, now, None)
         self.assertLess(awaiting - now, timedelta(hours=2))
@@ -257,6 +272,7 @@ class CallbackTest(TestCase):
 
     def test_a_denial_is_recorded_and_anything_else_is_not_ours(self):
         self.assertEqual(self.verification(mode="denied").status_code, 200)
+
         self.subscription.refresh_from_db()
         self.assertEqual(self.subscription.state, "denied")
         self.assertEqual(self.verification(mode="unsubscribe").status_code, 404)
@@ -268,14 +284,17 @@ class CallbackTest(TestCase):
         body = b"<feed><entry><yt:videoId>abcdefghijk</yt:videoId></entry></feed>"
         answer = self.push(body, self.signed(body))
         self.assertEqual(answer.status_code, 204)
+
         self.subscription.refresh_from_db()
         self.assertEqual(self.subscription.awaiting, "abcdefghijk")
 
     def test_an_unsigned_push_or_one_to_a_pending_subscription_is_ignored(self):
         body = b"<yt:videoId>abcdefghijk</yt:videoId>"
         self.assertEqual(self.push(body, self.signed(body)).status_code, 204)
+
         self.verification()
         self.assertEqual(self.push(body, "sha1=00").status_code, 204)
+
         self.subscription.refresh_from_db()
         self.assertEqual(self.subscription.awaiting, "")
 
@@ -298,5 +317,6 @@ class SubscriptionsPageTest(TestCase):
         followed(baker.make(Feed, url=other, kind="youtube", title="Polled"), user=alice)
         followed(baker.make(Feed, url="https://example.org/f.xml", kind="podcast"), user=alice)
         page = self.client.get("/subscriptions/").content.decode()
+
         self.assertEqual(page.count('data-hub="live"'), 1)
         self.assertEqual(page.count('data-hub="polling"'), 1)

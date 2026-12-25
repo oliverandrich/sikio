@@ -62,9 +62,11 @@ def render(description: str, kind: str) -> SafeString | None:
 
     `kind` is "html" or "text". Text keeps each non-blank line as a paragraph, with links.
     """
+
     if kind == "text":
         lines = (line.strip() for line in description.splitlines())
         description = "".join(f"<p>{urlize(line, autoescape=True)}</p>" for line in lines if line)
+
     cleaned = SOURCELESS_IMAGE.sub("", CLEANER.clean(description))
     if not parser.plain_text(cleaned).strip() and "<img" not in cleaned:
         return None

@@ -42,6 +42,7 @@ class AdminColoursTest(BrowserTestCase):
                 self.page.emulate_media(color_scheme=scheme)
                 ours = self.colours("/about/", SHARED)
                 admin = self.colours("/admin/", SHARED.values())
+
                 self.assertEqual(
                     dict(zip(SHARED, admin, strict=True)), dict(zip(SHARED, ours, strict=True))
                 )
@@ -52,6 +53,7 @@ class AdminColoursTest(BrowserTestCase):
         self.page.goto(self.url("/admin/sikio/feed/"))
         link = self.page.get_by_role("link", name="Small Hours")
         colour = link.evaluate("element => getComputedStyle(element).textDecorationColor")
+
         self.assertEqual(colour, signal)
 
     def test_the_admins_theme_switch_overrides_the_system(self):
@@ -60,6 +62,7 @@ class AdminColoursTest(BrowserTestCase):
         self.page.emulate_media(color_scheme="light")
         light = self.colours("/about/", ["--color-ground"])
         self.assertNotEqual(light, dark)
+
         self.page.goto(self.url("/admin/"))
         for theme, system, expected in (("dark", "light", dark), ("light", "dark", light)):
             with self.subTest(theme):

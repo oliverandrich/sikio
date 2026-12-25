@@ -9,8 +9,10 @@ from django.db import connections, router
 
 def create_cache_tables(using: str, **kwargs: object) -> None:
     """A pre_migrate receiver: data migrations may read or write the cache."""
+
     call_command("createcachetable", database=using, verbosity=0)
     connection = connections[using]
+
     # The same selection createcachetable makes: subclasses of DatabaseCache, router included.
     tables = [
         cache._table  # ty: ignore[missing-attribute]
@@ -26,6 +28,7 @@ def create_cache_tables(using: str, **kwargs: object) -> None:
                 "SELECT relpersistence FROM pg_class WHERE oid = to_regclass(%s)", [name]
             )
             row = cursor.fetchone()
+
             # A cache holds nothing that must survive a crash. UNLOGGED skips the WAL on writes.
             if row and row[0] != "u":
                 cursor.execute(f"ALTER TABLE {name} SET UNLOGGED")

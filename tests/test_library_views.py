@@ -46,6 +46,7 @@ class LibraryViewTestCase(TestCase):
 class LibraryPageTest(LibraryViewTestCase):
     def test_signing_in_is_required(self):
         self.client.logout()
+
         for path in ("/", "/inbox/", "/feeds/1/"):
             with self.subTest(path):
                 self.assertRedirects(
@@ -55,8 +56,10 @@ class LibraryPageTest(LibraryViewTestCase):
     def test_the_start_page_follows_the_preferences(self):
         page = self.get("/")
         self.assertEqual(page.context["filters"].status, "inbox")
+
         User.objects.filter(pk=self.alice.pk).update(start_view=StartView.QUEUE)
         self.assertEqual(self.get("/").context["filters"].status, "queue")
+
         User.objects.filter(pk=self.alice.pk).update(start_tag=self.tag)
         filters = self.get("/").context["filters"]
         self.assertEqual((filters.tag, filters.status), (self.tag.pk, "open"))
@@ -81,6 +84,7 @@ class LibraryPageTest(LibraryViewTestCase):
         baker.make(Entry, feed=private)
         theirs = baker.make(Tag, user=bob, name="Secret")
         places = {"feed": private.pk, "tag": theirs.pk, "unknown": 999999}
+
         for name, pk in places.items():
             path = f"/{'tags' if name == 'tag' else 'feeds'}/{pk}/"
             with self.subTest(name):
@@ -98,6 +102,7 @@ class LibraryPageTest(LibraryViewTestCase):
         state.save()
         path = "/history/?day=2026-10-07"
         self.assertEqual(self.get(path).context["total"], 0)
+
         self.client.cookies["tz"] = "Europe/Berlin"
         self.assertEqual(self.get(path).context["total"], 1)
 
@@ -121,9 +126,11 @@ class SidebarTest(LibraryViewTestCase):
         self.assertContains(page, 'id="view-queue-count"')
         # A live update needs every count in the page, so a list without one hides it.
         self.assertRegex(page.content.decode(), r'id="view-heard-count"\s+hidden')
+
         # A feed's history is no list of the whole library.
         within = self.get(f"/feeds/{self.feed.pk}/history/")
         self.assertNotIn('aria-current="page"', within.content.decode().split('id="view-all"')[0])
+
         views = {view["status"]: view["count"] for view in page.context["sidebar"]["views"]}
         self.assertEqual(views["inbox"], 1)
         self.assertEqual(views["queue"], 1)
@@ -135,6 +142,7 @@ class SidebarTest(LibraryViewTestCase):
             page.content.decode(),
             rf'href="/feeds/{self.feed.pk}-small-hours/"\s+aria-current="page"',
         )
+
         names = [row["label"] for row in page.context["sidebar"]["subscriptions"]]
         self.assertEqual(names, ["a calm one", "Small Hours"])
 
@@ -142,8 +150,10 @@ class SidebarTest(LibraryViewTestCase):
         User.objects.filter(pk=self.alice.pk).update(subscriptions_shown=SubscriptionsShown.NEW)
         names = lambda page: [row["label"] for row in page.context["sidebar"]["subscriptions"]]  # noqa: E731
         self.assertEqual(names(self.get("/inbox/")), ["Small Hours"])
+
         Feed.objects.filter(pk=self.quiet.pk).update(last_error="gone")
         self.assertEqual(names(self.get("/inbox/")), ["a calm one", "Small Hours"])
+
         Feed.objects.filter(pk=self.quiet.pk).update(last_error="")
         # The open feed stays listed.
         self.assertEqual(names(self.get(f"/feeds/{self.quiet.pk}/")), ["a calm one", "Small Hours"])
@@ -153,6 +163,7 @@ class SidebarTest(LibraryViewTestCase):
             "library:subscriptions-shown", data={"shown": "new", "next": "/queue/"}
         )
         self.assertRedirects(response, "/queue/", fetch_redirect_response=False)
+
         self.alice.refresh_from_db()
         self.assertEqual(self.alice.subscriptions_shown, SubscriptionsShown.NEW)
 
@@ -161,6 +172,7 @@ class SidebarTest(LibraryViewTestCase):
             "library:subscriptions-shown", data={"shown": "some", "next": "https://evil.example/"}
         )
         self.assertRedirects(response, "/", fetch_redirect_response=False)
+
         self.alice.refresh_from_db()
         self.assertEqual(self.alice.subscriptions_shown, SubscriptionsShown.ALL)
         self.assertEqual(self.client.get("/subscriptions/shown/").status_code, 405)
@@ -178,6 +190,7 @@ class ListRowsTest(LibraryViewTestCase):
         self.assertContains(page, f'id="entries-{self.items[rows.BATCH - 1].pk}"')
         self.assertNotContains(page, f'id="entries-{self.items[rows.BATCH].pk}"')
         self.assertContains(page, 'id="group-')
+
         last = self.items[rows.BATCH - 1].pk
         self.assertContains(page, f'hx-get="?after={last}"')
         self.assertNotContains(page, 'id="rows-earlier"')
@@ -189,12 +202,14 @@ class ListRowsTest(LibraryViewTestCase):
         self.assertContains(page, f'id="entries-{self.items[rows.BATCH].pk}"')
         self.assertNotContains(page, f'id="entries-{last}"')
         self.assertContains(page, f'hx-get="?after={self.items[2 * rows.BATCH - 1].pk}"')
+
         end = self.get(f"/inbox/?after={self.items[2 * rows.BATCH - 1].pk}")
         self.assertNotContains(end, 'id="rows-later"')
 
     def test_the_sentinel_above_loads_the_batch_above(self):
         first = self.items[rows.BATCH + 3].pk
         page = self.get(f"/inbox/?before={first}")
+
         self.assertNotContains(page, "<html")
         self.assertContains(page, f'id="entries-{self.items[3].pk}"')
         self.assertNotContains(page, f'id="entries-{self.items[2].pk}"')
@@ -226,6 +241,7 @@ class ListRowsTest(LibraryViewTestCase):
         private = baker.make(Feed, title="Private", url="https://example.org/p.xml")
         baker.make(Subscription, user=bob, feed=private)
         theirs = baker.make(Entry, feed=private)
+
         self.assertEqual(self.client.get(f"/inbox/{theirs.pk}/").status_code, 404)
         self.assertEqual(self.client.get("/inbox/999999/").status_code, 404)
 
@@ -233,6 +249,7 @@ class ListRowsTest(LibraryViewTestCase):
         gone = f"/inbox/{self.items[0].pk}/"
         self.items[0].delete()
         page = self.client.get(gone, headers={"HX-Request": "true", "X-Live-Reload": "true"})
+
         self.assertEqual(page.status_code, 200)
         self.assertEqual(page["HX-Replace-Url"], "/inbox/")
         self.assertContains(page, f'id="entries-{self.items[1].pk}"')
@@ -248,6 +265,7 @@ class ListRowsTest(LibraryViewTestCase):
 class EmptyListTest(LibraryViewTestCase):
     def test_an_empty_list_says_what_it_would_hold(self):
         Entry.objects.all().delete()
+
         for path, text in [
             ("/inbox/", "Nothing new."),
             ("/queue/", "Nothing in the queue."),
@@ -270,6 +288,7 @@ class DetailViewTest(LibraryViewTestCase):
     def test_an_item_page_shows_the_list_and_the_detail(self):
         Entry.objects.filter(pk=self.new.pk).update(description="<p>Some notes</p>")
         page = self.get(f"/inbox/{self.new.pk}-new-one/")
+
         self.assertContains(page, f'data-entry-id="{self.new.pk}"')
         self.assertContains(page, 'id="item-notes"')
         self.assertContains(page, "Some notes")
@@ -298,6 +317,7 @@ class DetailViewTest(LibraryViewTestCase):
             headers={"HX-Request": "true", "HX-Target": "section#item-detail"},
         )
         content = page.content.decode()
+
         self.assertTrue(content.lstrip().startswith("<title>New one · Sikio</title>"))
         self.assertIn(f'data-entry-id="{self.new.pk}"', content)
         self.assertNotIn('id="list"', content)
@@ -337,6 +357,7 @@ class DetailViewTest(LibraryViewTestCase):
 
 def opening_tag(page: str, start: str) -> str:
     """The opening tag that begins with `start`."""
+
     tag = page[page.index(start) :]
     return tag[: tag.index(">")]
 
@@ -357,6 +378,7 @@ class SearchViewTest(LibraryViewTestCase):
         closed = self.get("/all/").content.decode()
         self.assertRegex(closed, r'id="toggle-search"[^>]*aria-expanded="false"')
         self.assertRegex(closed, r'<form id="search-form"[^>]*hidden')
+
         opened = self.get("/all/?q=new").content.decode()
         self.assertRegex(opened, r'id="toggle-search"[^>]*aria-expanded="true"')
         self.assertNotRegex(opened, r'<form id="search-form"[^>]*hidden')
@@ -371,6 +393,7 @@ class SearchViewTest(LibraryViewTestCase):
 
     def test_a_search_renders_the_list_alone(self):
         content = self.search("/all/?q=new")
+
         self.assertIn('id="list-scroll"', content)
         self.assertIn(f'id="entries-{self.new.pk}"', content)
         self.assertNotIn(f'id="entries-{self.queued.pk}"', content)
@@ -384,6 +407,7 @@ class SearchViewTest(LibraryViewTestCase):
     def test_a_search_keeps_the_shown_item_and_the_day(self):
         page = self.get(f"/history/{self.new.pk}/?day=2026-10-07").content.decode()
         form = opening_tag(page, '<form id="search-form"')
+
         self.assertIn(f'hx-get="/history/{self.new.pk}-new-one/"', form)
         self.assertRegex(page, r'name="day"\s+value="2026-10-07"')
         # The calendar's month belongs to the search form as well.
@@ -406,6 +430,7 @@ class ListHeadTest(LibraryViewTestCase):
 
     def test_a_day_opens_the_calendar_on_its_month(self):
         content = self.get("/history/?day=2026-10-07").content.decode()
+
         self.assertNotRegex(content, r'<div id="history-calendar"\s+hidden')
         self.assertRegex(content, r'id="calendar-month"[^>]*>\s*October 2026')
         self.assertRegex(
@@ -419,6 +444,7 @@ class ListHeadTest(LibraryViewTestCase):
             headers={"HX-Request": "true", "HX-Target": "div#history-calendar"},
         )
         content = page.content.decode()
+
         self.assertIn('<div id="history-calendar"', content)
         self.assertNotIn('id="list-head"', content)
         self.assertIn('href="/history/?day=2026-10-07"', content)
@@ -432,6 +458,7 @@ class ListHeadTest(LibraryViewTestCase):
 
     def test_a_feed_offers_its_lists(self):
         content = self.get(f"/feeds/{self.feed.pk}/").content.decode()
+
         self.assertRegex(
             content, rf'href="/feeds/{self.feed.pk}-small-hours/"\s+aria-current="page"'
         )
@@ -444,6 +471,7 @@ class ListHeadTest(LibraryViewTestCase):
             headers={"HX-Request": "true", "HX-Target": "div#list-scroll"},
         )
         content = page.content.decode()
+
         self.assertRegex(content, r'id="history-calendar"[^>]*hx-swap-oob="innerHTML"')
         self.assertNotIn("calendar-day-2026-10-07", content)
         self.assertNotIn('id="list-scroll" hx-swap-oob', content)
@@ -455,6 +483,7 @@ class TotalTest(LibraryViewTestCase):
             page = self.get("/queue/")
             action = {"action": "star", "starred": "true"}
             self.client.post(f"/inbox/{self.new.pk}/", action, headers={"HX-Request": "true"})
+
         count.assert_not_called()
         self.assertEqual(page.context["total"], 1)
 
@@ -489,6 +518,7 @@ class ReadingTest(LibraryViewTestCase):
         body = b'{"chapters": [{"startTime": 0, "title": "A"}, {"startTime": 75, "title": "B"}]}'
         with feed_server(lambda request: httpx2.Response(200, content=body)):
             part = self.get(f"/inbox/{self.new.pk}/?part=reading")
+
         content = part.content.decode()
         self.assertTrue(content.lstrip().startswith('<section id="item-reading"'))
         self.assertIn('id="item-chapters"', content)
@@ -501,6 +531,7 @@ class VideoReadingTest(LibraryViewTestCase):
         Entry.objects.filter(pk=self.new.pk).update(video_id="abcdefghijk", description="")
         content = self.get(f"/inbox/{self.new.pk}/").content.decode()
         self.assertRegex(content, r'id="item-reading"\s+hx-get="[^"]+"[^>]*hx-trigger="load"')
+
         with feed_server(lambda request: httpx2.Response(200, text=described("About the video."))):
             part = self.get(f"/inbox/{self.new.pk}/?part=reading")
         self.assertContains(part, "About the video.")

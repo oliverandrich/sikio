@@ -28,12 +28,15 @@ SECONDS = 50
 
 def search(feed: Feed) -> None:
     """Stores the items newer than the feed's `overflow_after`, if a search is open."""
+
     if feed.overflow_after is None or feed.overflow_at is None:
         return
+
     # The threads only fetch; the database is used here.
     with http.deadline(SECONDS), ThreadPoolExecutor(max_workers=AT_ONCE) as pool:
         years = _year_feeds(feed, feed.overflow_after)
         answers = list(pool.map(http.in_context(refresh.poll), years))
+
     found = [
         entry
         for polled in answers
@@ -49,8 +52,10 @@ def search(feed: Feed) -> None:
 
 def _year_feeds(feed: Feed, after: datetime) -> list[str]:
     """The feeds of every year since `after`, of each channel the feed's items belong to."""
+
     pages = Entry.objects.filter(feed=feed).values_list("page_url", flat=True)
     named = {(match[1], int(match[2])) for page in pages if (match := VIDEO_PAGE.match(page))}
+
     # A talk of one year can be published in the next. An import can also bring an older year,
     # which only the listed items' pages name.
     years = range(after.year - 1, timezone.now().year + 1)

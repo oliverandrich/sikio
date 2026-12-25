@@ -22,5 +22,6 @@ class ReloadStreamTest(TransactionTestCase):
         await client.aforce_login(self.user)
         response = await client.get("/__reload__/events/", headers={"accept": "text/event-stream"})
         assert isinstance(response, StreamingHttpResponse)
+
         self.assertEqual(response.headers["Content-Type"], "text/event-stream")
         self.assertIsNone(await sync_to_async(lambda: connection.connection)())

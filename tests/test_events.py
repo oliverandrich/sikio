@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-from importlib import import_module
 from typing import Any
 
 from django.conf import settings
@@ -7,10 +6,8 @@ from django.contrib.auth.models import AnonymousUser, User
 from django.test import RequestFactory, SimpleTestCase
 from django.urls import reverse
 from django.utils.module_loading import import_string
-from tests.utils import PACKAGE
 
-# A string, so the template repository stays valid Python before startproject renders it.
-events = import_module(f"{PACKAGE}.events")
+from sikio import events
 
 
 class CanSubscribeTest(SimpleTestCase):

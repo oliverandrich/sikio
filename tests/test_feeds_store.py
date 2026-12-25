@@ -62,6 +62,7 @@ def stored_entry(external_id: str = "episode-1") -> Entry:
 class FeedTest(TestCase):
     def test_stores_a_new_feed(self):
         stored = store.store(feed())
+
         self.assertEqual(stored.feed, Feed.objects.get(url=URL))
         self.assertEqual(stored.feed.title, "Small Hours")
         self.assertEqual(stored.feed.kind, FeedKind.PODCAST)
@@ -72,6 +73,7 @@ class FeedTest(TestCase):
         first = store.store(feed()).feed
         Feed.objects.filter(pk=first.pk).update(last_error="timeout")
         again = store.store(feed(title="Late Hours")).feed
+
         self.assertEqual(again.pk, first.pk)
         self.assertEqual(again.title, "Late Hours")
         self.assertEqual(again.last_error, "")
@@ -83,6 +85,7 @@ class FeedTest(TestCase):
         self.assertEqual(
             (stored.etag, stored.last_modified), ('"v1"', "Fri, 18 Sep 2026 09:00:00 GMT")
         )
+
         store.store(feed(), etag='"v2"')
         stored = Feed.objects.get()
         self.assertEqual((stored.etag, stored.last_modified), ('"v2"', ""))
@@ -107,6 +110,7 @@ class FeedTest(TestCase):
             feed(), aliases=["http://example.org/feed.xml", "http://other.example.org/feed"]
         ).feed
         store.store(feed(), aliases=["http://example.org/feed.xml"])
+
         self.assertEqual(
             list(FeedAlias.objects.order_by("url").values_list("feed", "url")),
             [
@@ -152,6 +156,7 @@ class EntryTest(TestCase):
             [Entry.objects.get(pk=pk).external_id for pk in stored.new],
             ["early", "late", "undated"],
         )
+
         late = stored_entry("late")
         self.assertEqual(late.feed, stored.feed)
         self.assertEqual(late.duration, 3723)
@@ -180,6 +185,7 @@ class EntryTest(TestCase):
                 entry(title="Two", media_url="https://audio.example.org/2.mp3", published_at=later)
             )
         )
+
         stored = stored_entry()
         self.assertEqual(
             (stored.title, stored.media_url, stored.published_at),
@@ -193,6 +199,7 @@ class EntryTest(TestCase):
         self.assertEqual(
             (stored.embed_url, stored.audio_url), (embed, "https://video.example.org/1.m4a")
         )
+
         # An instance that stops offering the audio file no longer serves the old one.
         store.store(feed(entry(embed_url=embed, audio_url="")))
         self.assertEqual(stored_entry().audio_url, "")
@@ -210,6 +217,7 @@ class EntryTest(TestCase):
             "excerpt": "",
             "duration": None,
         }
+
         for name, empty in omitted.items():
             with self.subTest(name):
                 Entry.objects.all().delete()
@@ -227,6 +235,7 @@ class EntryTest(TestCase):
             "duration": 60,
             "video_id": "abcdefghijk",
         }
+
         for name, value in changed.items():
             with self.subTest(name):
                 Entry.objects.all().delete()
@@ -240,6 +249,7 @@ class EntryTest(TestCase):
         stored = stored_entry()
         self.assertEqual(stored.description, "<p>Notes with a <a href='/'>link</a>.</p>")
         self.assertEqual(stored.description_format, DescriptionFormat.HTML)
+
         store.store(feed(entry(description="Plain", description_format=DescriptionFormat.TEXT)))
         stored = stored_entry()
         self.assertEqual(
@@ -257,8 +267,10 @@ class EntryTest(TestCase):
         Entry.objects.update(chapters=[{"at": 0, "title": "Start"}])
         store.store(feed(entry(chapters_url="")))
         self.assertEqual(stored_entry().chapters, [{"at": 0, "title": "Start"}])
+
         store.store(feed(entry()))
         self.assertEqual(stored_entry().chapters, [{"at": 0, "title": "Start"}])
+
         store.store(feed(entry(chapters_url="https://example.org/one.json")))
         self.assertIsNone(stored_entry().chapters)
 
@@ -273,6 +285,7 @@ class EntryTest(TestCase):
         Entry.objects.update(updated_at=PUBLISHED)
         store.store(feed(entry()))
         self.assertEqual(stored_entry().updated_at, PUBLISHED)
+
         store.store(feed(entry(title="Two")))
         self.assertGreater(stored_entry().updated_at, PUBLISHED)
 
@@ -281,8 +294,10 @@ class EntryTest(TestCase):
             feed(entry(title="One  TWO", excerpt="Three.", description="<p>Four\n<b>Five</b></p>"))
         )
         self.assertEqual(stored_entry().search_text, "one two three. four five")
+
         store.store(feed(entry(title="Six", excerpt="", description="")))
         self.assertEqual(stored_entry().search_text, "six three. four five")
+
         store.store(
             feed(entry(description="<b>Seven</b>", description_format=DescriptionFormat.TEXT))
         )
@@ -316,6 +331,7 @@ class DeliveryTest(TestCase):
         queued = baker.make(Entry, feed=self.stored, external_id="queued")
         baker.make(PlaybackState, user=self.user, entry=queued, queue_rank=4.0)
         store.store(feed(entry("b"), entry("a", published_at=PUBLISHED - timedelta(days=1))))
+
         self.assertEqual(
             self.states(),
             [
@@ -337,6 +353,7 @@ class DeliveryTest(TestCase):
         self.subscribe(Delivery.QUEUE)
         self.subscribe(Delivery.QUEUE, shorts=True, user=fan)
         store.store(feed(entry("short", short=True), entry("long")))
+
         # A hidden Short gets no state until its subscription shows Shorts.
         self.assertEqual([s[0] for s in self.states()], ["long"])
         self.assertEqual([s[0] for s in self.states(fan)], ["long", "short"])
@@ -345,6 +362,7 @@ class DeliveryTest(TestCase):
         self.subscribe(Delivery.QUEUE)
         with CaptureQueriesContext(connection) as queries:
             store.store(feed(entry()))
+
         locks = [q["sql"] for q in queries if "FOR NO KEY UPDATE" in q["sql"]]
         self.assertEqual(len(locks), 1)
         self.assertIn('"sikio_user"', locks[0])
@@ -383,6 +401,7 @@ class BackfillTest(TestCase):
         later = entry("newer", published_at=PUBLISHED + timedelta(days=1))
         store.store(feed(later, title="From a search"), preview=True)
         after = Feed.objects.get(pk=self.stored.pk)
+
         self.assertEqual(
             (after.title, after.etag, after.last_checked_at, after.next_check_at),
             (before.title, '"v1"', before.last_checked_at, before.next_check_at),

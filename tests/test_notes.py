@@ -20,6 +20,7 @@ class HtmlNotesTest(SimpleTestCase):
             '<p onclick="x()">a <a href="javascript:alert(1)">b</a></p>', "html"
         )
         assert rendered
+
         self.assertNotIn("onclick", rendered)
         self.assertNotIn("javascript", rendered)
 
@@ -63,6 +64,7 @@ class TextNotesTest(SimpleTestCase):
 
     def test_addresses_become_links_without_trailing_punctuation(self):
         rendered = notes.render("See https://example.org/a?b=1&c=2.", "text")
+
         self.assertEqual(
             rendered,
             '<p>See <a href="https://example.org/a?b=1&amp;c=2" target="_blank"'

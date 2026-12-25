@@ -24,9 +24,11 @@ class HubStateBrowserTest(BrowserTestCase):
             lease_expires_at=now + timedelta(days=1),
             renew_at=now,
         )
+
         self.sign_in(alice)
         self.page.goto(self.url("/subscriptions/"))
         state = self.page.locator("[data-hub]")
+
         expect(state).to_have_text("Live")
         self.assertIn("once a day", state.get_attribute("title") or "")
         self.assertTrue(state.is_visible())

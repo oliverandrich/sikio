@@ -50,6 +50,7 @@ class DatabaseSettingTest(SimpleTestCase):
     def test_database_url_selects_the_database(self):
         url = "postgres://app:secret@db.example.com:5433/shop"
         database = evaluate_settings(DATABASE_URL=url)["DATABASES"]["default"]
+
         self.assertEqual(
             (database["HOST"], database["PORT"], database["NAME"], database["USER"]),
             ("db.example.com", 5433, "shop", "app"),
@@ -189,6 +190,7 @@ class PeerTubeSearchUrlTest(SimpleTestCase):
 
     def test_must_be_an_https_origin_on_the_default_port(self):
         self.assertEqual(self.errors("https://index.example.org"), [])
+
         invalid = (
             "",
             "http://index.example.org",
@@ -200,6 +202,7 @@ class PeerTubeSearchUrlTest(SimpleTestCase):
             "https://index.example.org#top",
             "https://user:secret@index.example.org",
         )
+
         for url in invalid:
             with self.subTest(url=url):
                 self.assertEqual(self.errors(url), ["sikio.E008"])
@@ -240,6 +243,7 @@ class BehindProxyTest(SimpleTestCase):
         self.assertTrue(production["SESSION_COOKIE_SECURE"])
         self.assertTrue(production["CSRF_COOKIE_SECURE"])
         self.assertTrue(production["SECURE_SSL_REDIRECT"])
+
         development = evaluate_settings(DEBUG="true")
         self.assertIsNone(development.get("SECURE_PROXY_SSL_HEADER"))
         self.assertFalse(development["SESSION_COOKIE_SECURE"])
@@ -270,6 +274,7 @@ class ProxiedPostTest(TestCase):
                     "X-CSRFToken": token,
                 },
             )
+
         self.assertEqual(answer.status_code, 200)
 
 

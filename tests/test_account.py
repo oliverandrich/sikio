@@ -20,6 +20,7 @@ class AccountLayoutTest(TestCase):
             reverse("transfer"): "/subscriptions/",
             SETTINGS: "/library/",
         }
+
         for path, parent in parents.items():
             with self.subTest(page=path):
                 page = self.client.get(path)
@@ -87,6 +88,7 @@ class SettingsTest(TestCase):
                 page = self.post(source, **fields)
                 self.assertContains(page, "could not be saved", status_code=400)
                 self.assertContains(page, 'id="settings-saved"', status_code=400)
+
         self.assertEqual(self.stored().start_view, StartView.QUEUE)
 
     def test_without_htmx_the_form_saves_every_field(self):
@@ -98,6 +100,7 @@ class SettingsTest(TestCase):
         User.objects.filter(pk=self.alice.pk).update(locale="de")
         page = self.client.get(SETTINGS, headers={"Accept-Language": "en"})
         self.assertContains(page, "Einstellungen")
+
         User.objects.filter(pk=self.alice.pk).update(locale="")
         page = self.client.get(SETTINGS, headers={"Accept-Language": "de"})
         self.assertContains(page, "Einstellungen")
@@ -106,15 +109,18 @@ class SettingsTest(TestCase):
         baker.make(Passkey, user=self.alice, _quantity=2)
         baker.make(RecoveryCode, user=self.alice, _quantity=3)
         page = self.client.get(SETTINGS)
+
         self.assertContains(page, f'href="{reverse("ithibati:passkeys")}"')
         self.assertContains(page, "3 left")
         self.assertNotContains(page, 'id="settings-admin"')
 
     def test_administrators_see_the_link_to_the_admin(self):
         self.assertNotContains(self.client.get("/inbox/"), 'id="menu-admin"')
+
         # Staff alone is no administrator.
         User.objects.filter(pk=self.alice.pk).update(is_staff=True)
         self.assertNotContains(self.client.get("/inbox/"), 'id="menu-admin"')
+
         User.objects.filter(pk=self.alice.pk).update(is_staff=True, is_superuser=True)
         self.assertContains(self.client.get(SETTINGS), 'id="settings-admin"')
         # The account menu leads there too, outside the boosted swap.

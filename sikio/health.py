@@ -88,5 +88,6 @@ class HealthMiddleware:
         if endpoint is None:
             # Other requests reach the rest of the chain without a hop into a thread.
             return await self.get_response(request)  # ty: ignore[invalid-await]
+
         # The readiness probes query the database, which needs sync code.
         return await sync_to_async(endpoint)()

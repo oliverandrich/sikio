@@ -93,6 +93,7 @@ class MainTest(SimpleTestCase):
             code = release_notes.main(
                 [*args, "--repository", "owner/repo", "--changelog", str(changelog)]
             )
+
         return code, stdout.getvalue(), stderr.getvalue()
 
     def test_prints_the_notes_of_a_tag(self):

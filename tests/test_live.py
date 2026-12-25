@@ -39,6 +39,7 @@ class PlaybackEventTest(PlaybackTestCase):
     def test_a_start_tells_the_accounts_docks_of_its_session(self):
         with self.captureOnCommitCallbacks(execute=True):
             state = playback.start(self.alice, self.one.pk)
+
         self.assertEqual(
             self.events(),
             [
@@ -55,6 +56,7 @@ class PlaybackEventTest(PlaybackTestCase):
         playback.start(self.alice, self.one.pk)
         with self.captureOnCommitCallbacks(execute=True):
             state = playback.mark(self.alice, self.one.pk, "heard")
+
         [event] = self.events()
         self.assertEqual(
             (event["session"], event["status"], event["updated"]),
@@ -77,6 +79,7 @@ class StreamTest(PlaybackTestCase):
 
     def stream_url(self) -> str:
         """The URL of the `#live` stream on Alice's inbox."""
+
         self.async_client.force_login(self.alice)
         page = async_to_sync(self.async_client.get)("/inbox/", headers={"accept": "text/html"})
         match = re.search(r'<div id="live"[^>]* hx-sse:connect="([^"]+)"', page.content.decode())
@@ -91,6 +94,7 @@ class StreamTest(PlaybackTestCase):
     def test_the_stream_replays_from_the_position_before_the_views_queries(self):
         with self.captureOnCommitCallbacks(execute=True):
             playback.start(self.alice, self.one.pk)
+
         before = stream_position()
         tally = library.tally
 
@@ -101,6 +105,7 @@ class StreamTest(PlaybackTestCase):
 
         with mock.patch.object(library, "tally", tally_while_an_event_commits):
             since = query(self.stream_url())["since"]
+
         owner = Owner.of(user=str(self.alice.pk), session=self.async_client.session.session_key)
         ids = EventIds(owner, [live.topic(self.alice.pk)])
         self.assertEqual(ids.unsign_position(since), before)
@@ -148,6 +153,7 @@ class ProgressEventTest(PlaybackTestCase):
     def test_a_save_sends_the_rows_bar_and_time_left_out_of_band(self):
         self.save(1, 600)
         [html] = self.sent(f"progress:{self.one.pk}")
+
         self.assertRegex(html, rf'id="progress-{self.one.pk}"[^>]*hx-swap-oob="true"')
         self.assertIn('aria-valuenow="17"', html)
         self.assertRegex(html, rf'id="left-{self.one.pk}"[^>]*hx-swap-oob="true"')
@@ -176,8 +182,10 @@ class CountsEventTest(PlaybackTestCase):
     def test_a_mark_sends_every_count_and_hides_those_at_zero(self):
         for entry in (self.two, self.three):
             playback.mark(self.alice, entry.pk, "heard")
+
         with self.captureOnCommitCallbacks(execute=True):
             playback.mark(self.alice, self.one.pk, "heard")
+
         html = self.counts()
         for place in ("view-inbox", "view-queue", f"source-{self.one.feed_id}"):
             with self.subTest(place):
@@ -202,9 +210,11 @@ class LibraryChangedTest(PlaybackTestCase):
         with self.captureOnCommitCallbacks(execute=True):
             playback.save(self.alice, self.one.pk, session, Sample(1, 600, 3600))
         self.assertEqual(self.told(), 1)
+
         with self.captureOnCommitCallbacks(execute=True):
             playback.save(self.alice, self.one.pk, session, Sample(2, 700, 3600))
         self.assertEqual(self.told(), 1)
+
         for change in (
             lambda: playback.mark(self.alice, self.two.pk, "heard"),
             lambda: playback.enqueue(self.alice, self.three.pk, "last"),
@@ -222,8 +232,10 @@ class LibraryChangedTest(PlaybackTestCase):
         url = f"/inbox/{self.one.pk}/"
         with self.captureOnCommitCallbacks(execute=True):
             self.client.post(url, {"action": "mark", "status": "heard"}, headers={"X-Tab": "t1"})
+
         with self.captureOnCommitCallbacks(execute=True):
             playback.mark(self.alice, self.two.pk, "heard")
+
         events = StreamEvent.objects.filter(event="library-changed").order_by("id")
         self.assertEqual(
             [json.loads(data) for data in events.values_list("data", flat=True)],
@@ -249,6 +261,7 @@ class LibraryChangedTest(PlaybackTestCase):
                 tags=["Talk", "News"],
             )
         self.assertEqual(self.told(), 1)
+
         counts = StreamEvent.objects.filter(topic=f"user:{self.alice.pk}", latest="counts")
         self.assertEqual(counts.count(), 1)
 
@@ -270,6 +283,7 @@ class LibraryChangedTest(PlaybackTestCase):
             with self.captureOnCommitCallbacks(execute=True):
                 change()
             self.assertGreater(self.told(), before)
+
         self.assertEqual(self.told(self.bob), 0)
 
 
@@ -279,10 +293,12 @@ class FeedChangedTest(TestCase):
         alice, bob = baker.make(User, _quantity=2)
         for user in (alice, bob):
             baker.make(Subscription, user=user, feed=stored.feed)
+
         events = StreamEvent.objects.filter(event="library-changed")
         with self.captureOnCommitCallbacks(execute=True):
             store.store(parsed_feed(parsed_entry("one")))
         self.assertEqual(events.count(), 0)
+
         with self.captureOnCommitCallbacks(execute=True):
             store.store(parsed_feed(parsed_entry("one"), parsed_entry("two")))
         self.assertEqual(
@@ -295,6 +311,7 @@ class FeedChangedTest(TestCase):
         PlaybackState.objects.create(user=alice, entry=Entry.objects.get(feed=stored.feed))
         with self.captureOnCommitCallbacks(execute=True):
             store.remove_entries(Entry.objects.filter(feed=stored.feed))
+
         self.assertEqual(
             list(
                 StreamEvent.objects.filter(event="library-changed").values_list("topic", flat=True)

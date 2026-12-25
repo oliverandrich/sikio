@@ -66,6 +66,7 @@ class ExchangeTest(TestCase):
         assert token
         self.assertEqual(extensions.authenticate(token), self.alice)
         self.assertIsNone(extensions.exchange(code, VERIFIER, FIREFOX))
+
         connected = ExtensionToken.objects.get()
         self.assertEqual(connected.label, "Sikio for Firefox")
         # The database holds digests only.
@@ -79,10 +80,12 @@ class ExchangeTest(TestCase):
 
     def test_another_redirect_uri_or_an_old_code_gives_nothing(self):
         self.assertIsNone(extensions.exchange(self.authorize(), VERIFIER, CHROME))
+
         code = self.authorize()
         later = timezone.now() + timedelta(seconds=61)
         with mock.patch.object(timezone, "now", return_value=later):
             self.assertIsNone(extensions.exchange(code, VERIFIER, FIREFOX))
+
         self.assertIsNone(extensions.exchange("unknown", VERIFIER, FIREFOX))
 
     def test_authorize_refuses_what_the_page_refuses(self):
@@ -97,6 +100,7 @@ class ExchangeTest(TestCase):
         self.authorize()
         tasks.prune_extension_grants.call()
         self.assertTrue(ExtensionGrant.objects.exists())
+
         later = timezone.now() + timedelta(seconds=61)
         with mock.patch.object(timezone, "now", return_value=later):
             tasks.prune_extension_grants.call()
@@ -118,6 +122,7 @@ class TokenTest(TestCase):
         with mock.patch.object(timezone, "now", return_value=first + timedelta(minutes=59)):
             extensions.authenticate(self.token)
         self.assertEqual(ExtensionToken.objects.get().last_used_at, first)
+
         later = first + timedelta(minutes=61)
         with mock.patch.object(timezone, "now", return_value=later):
             extensions.authenticate(self.token)

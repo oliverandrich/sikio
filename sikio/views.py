@@ -44,12 +44,14 @@ def reload_events(request: HttpRequest) -> HttpResponseBase:
     Under ASGI a request keeps its connection until the response ends, and this one ends with
     its page. Ten open pages would otherwise use up the pool. close() returns it to the pool.
     """
+
     connection.close()
     return browser_reload_events(request)
 
 
 def about(request: HttpRequest) -> HttpResponse:
     """Names the running version and its license, and links its source; see about.html."""
+
     context = {"version": sikio.__version__, "source_url": settings.SOURCE_URL}
     return render(request, "about.html", context)
 
@@ -60,6 +62,7 @@ def favicon(request: HttpRequest) -> HttpResponseRedirect:
     Temporary, not permanent: the hashed name changes with the icon. Resolved per request,
     since the manifest storage needs its manifest to name the file.
     """
+
     return HttpResponseRedirect(static("images/favicon.ico"))
 
 
@@ -69,15 +72,19 @@ async def serve_static(request: HttpRequest, path: str) -> HttpResponseBase:
     serve() answers with a FileResponse over a synchronous file iterator, and the handler warns
     about every such response. asgi.py serves STATIC_ROOT outside DEBUG.
     """
+
     response = await sync_to_async(serve)(request, path)
+
     # serve() sends Last-Modified without Cache-Control, so a browser may reuse a file
     # heuristically, such as tailwind.css after a rebuild. A 304 keeps revalidation cheap.
     # mise run runserver passes --nostatic, so runserver leaves /static/ to this view.
     patch_cache_control(response, no_cache=True)
+
     if isinstance(response, StreamingHttpResponse):
         content = response.streaming_content
         if isinstance(content, Iterable):
             response.streaming_content = _read(iter(content))
+
     return response
 
 
@@ -94,15 +101,19 @@ def _next(chunks: Iterator[bytes]) -> bytes | None:
 @login_required
 def picture(request: HttpRequest, reference: str) -> HttpResponse:
     """The first picture of a signed reference that loads, else a redirect to its fallback."""
+
     signed = pictures.verify(reference)
     if not signed:
         raise Http404
+
     urls, fallback = signed
     found = pictures.fetch(urls)
     if not found:
         return HttpResponseRedirect(static(fallback))
+
     # The body stays under pictures.MAX_BYTES, so no streaming response is needed.
     response = HttpResponse(found.body, content_type=found.type)
+
     # The picture behind a signed reference does not change after the first fetch.
     patch_cache_control(response, private=True, max_age=pictures.BROWSER_MAX_AGE)
     return response
@@ -116,6 +127,7 @@ CALENDAR_TARGET = "#history-calendar"
 
 def _start(user: User) -> dict[str, str]:
     """The filters of the account's start page, which `/` shows."""
+
     # The foreign key's value, without fetching the tag.
     if tag := concrete_field(User, "start_tag").value_from_object(user):
         return {"tag": str(tag), "status": "inbox"}
@@ -135,12 +147,14 @@ def _place(
 
     Raises Http404 for a feed or tag out of the account's reach.
     """
+
     if status is None and feed is None and tag is None:
         params = _start(user)
     else:
         # Within a feed or tag, no list segment means its unfinished items.
         params = {"status": "inbox" if status is None else status}
         params |= {"feed": str(feed or ""), "tag": str(tag or "")}
+
     params |= {key: query.get(key, "") for key in ("q", "day")}
     filters = Filters.read(params, zone)
     if filters.feed is None and filters.tag is None:
@@ -171,6 +185,7 @@ def library(
 
     A POST to an item's URL runs an action on it; see `_act()`.
     """
+
     user = cast(User, request.user)
     zone = request.COOKIES.get("tz", "")
     filters, place = _place(user, request.GET, zone, status=status, feed=feed, tag=tag)
@@ -180,6 +195,7 @@ def library(
         "title": title,
         "sortable": rows.sortable(filters),
     }
+
     code = 200
     shown, bound = None, {}
     if request.method == "POST":
@@ -189,26 +205,31 @@ def library(
             return _act(request, user, filters, title, item)
         if (shown := dialogs.offered(place, filters, request.POST.get("action", ""))) is None:
             return HttpResponseBadRequest()
+
         bound = _bind(request, shown, user, place, request.POST)
         if (target := shown.run(user, filters, place, bound)) is not None:
             return load_page(request, target)
+
         # The form is invalid; the dialog shows again with its errors.
         code = 422
     elif name := request.GET.get("dialog"):
         if (shown := dialogs.offered(place, filters, name)) is None:
             raise Http404
         bound = _bind(request, shown, user, place, None)
+
     if shown:
         context |= bound | shown.show(user, filters, bound)
         context |= {"dialog": shown, "form_url": paths.library_path(filters, name=title)}
         if request.htmx:
             return render(request, shown.template, context, status=code)
+
     if "after" in request.GET or "before" in request.GET:
         # A sentinel loads the batch past one end of the list; an unknown cursor ends it.
         after, before = request.GET.get("after"), request.GET.get("before")
         window = rows.batch(user, filters, after=after, before=before)
         context |= {"window": window, "rows": rows.rows(window, filters, name=title, selected=item)}
         return render(request, "library.html#rows", context)
+
     selected, left = None, False
     if item is not None and (selected := library_queries.entry(user, item)) is None:
         # assets/js/live.mjs loads the page again after a change elsewhere; an item that left
@@ -216,10 +237,12 @@ def library(
         if not request.headers.get("X-Live-Reload"):
             raise Http404
         item, left = None, True
+
     if selected and request.GET.get("part") == "reading":
         # The detail came without a chapters file or description; this request waits for it.
         reading = {"detail": detail.read(selected, filters, fetch=True)}
         return render(request, "_detail.html#reading", context | reading)
+
     target = request.htmx.target or ""
     links = {
         "list_url": paths.library_path(filters, name=title),
@@ -229,6 +252,7 @@ def library(
         # A row loads its detail beside the list, which stays as it is.
         shown = {"detail": selected and detail.read(selected, filters)}
         return render(request, "item_detail.html", context | links | shown)
+
     if filters.status == "heard":
         today = timezone.localdate(timezone.now(), filters.zone)
         month = _month(request.GET.get("month", ""))
@@ -236,16 +260,19 @@ def library(
         context |= {"month": calendar, "calendar_open": bool(month or filters.day)}
         if target.endswith(CALENDAR_TARGET):
             return render(request, "_calendar.html", context)
+
     window = rows.around(user, filters, selected) if selected else rows.first(user, filters)
     context |= {
         "window": window,
         "rows": rows.rows(window, filters, name=title, selected=item),
         "empty": None if window.entries else rows.nothing(filters),
     }
+
     if target.endswith(LIST_TARGET):
         # The search field reads the list as one types, beside the shown item.
         context["total"] = library_queries.count(user, filters)
         return render(request, "list_scroll.html", context)
+
     counts = library_queries.tally(user)
     total = _total(user, filters, counts)
     context |= links | {
@@ -261,9 +288,11 @@ def library(
         "total": total,
         "sidebar": sidebar.sidebar(user, filters, counts),
     }
+
     response = render(request, "library.html", context, status=code)
     if left:
         response["HX-Replace-Url"] = links["list_url"]
+
     return response
 
 
@@ -276,6 +305,7 @@ def _bind(
 ) -> dict[str, Any]:
     """The dialog's bound objects and `playing`, the entry in this tab's player, which Archive
     all spares; see assets/js/player.mjs."""
+
     playing = request.headers.get("X-Playing-Entry", "")
     entry = int(playing) if playing.isascii() and playing.isdigit() else None
     return dialog.bind(user, place, data) | {"playing": entry}
@@ -283,6 +313,7 @@ def _bind(
 
 def _total(user: User, filters: Filters, counts: library_queries.Tally) -> int:
     """How many entries the list holds; the sidebar's tally knows an unfinished list's count."""
+
     if filters.status in library_queries.COUNTED and not (filters.q or filters.day):
         return counts.total(filters)
     return library_queries.count(user, filters)
@@ -290,13 +321,16 @@ def _total(user: User, filters: Filters, counts: library_queries.Tally) -> int:
 
 def _month(value: str) -> date | None:
     """The first day of a month written as YYYY-MM, or None."""
+
     return library_queries.parse_day(f"{value}-01") if len(value) == 7 else None
 
 
 def load_page(request: HtmxHttpRequest, path: str) -> HttpResponse:
     """Loads the page at `path` after a form; without htmx, a redirect to it."""
+
     if not request.htmx:
         return HttpResponseRedirect(path, status=303)
+
     # The boosted swap keeps the player and #live beside #page-content. Without a target, htmx
     # would replace the body.
     return HttpResponseLocation(
@@ -319,15 +353,18 @@ MARKS = (PlaybackStatus.NEW, PlaybackStatus.HEARD, PlaybackStatus.ARCHIVED)
 
 def _move(request: HttpRequest, user: User, pk: int) -> HttpResponse:
     """Moves a queued item to a 0-based index; the page has moved its row already."""
+
     index = request.POST.get("index", "")
     if not (index.isascii() and index.isdigit()):
         return HttpResponseBadRequest()
+
     try:
         playback.move(user, pk, int(index))
     except Entry.DoesNotExist:
         raise Http404 from None
     except playback.NotQueuedError:
         return HttpResponse(status=409)
+
     return HttpResponse(status=204)
 
 
@@ -339,9 +376,11 @@ def _act(
     An item that leaves the list gives way to its neighbour. Without htmx the answer
     redirects to the list.
     """
+
     action = request.POST.get("action", "")
     if action not in ACTIONS or (action == "mark" and request.POST.get("status") not in MARKS):
         return HttpResponseBadRequest()
+
     list_url = paths.library_path(filters, name=title)
     context: dict[str, Any] = {
         "filters": filters,
@@ -349,14 +388,17 @@ def _act(
         "list_url": list_url,
         "sortable": rows.sortable(filters),
     }
+
     # The neighbour is found by the item's place in the list before the action.
     before = library_queries.entry(user, pk) if request.htmx else None
     try:
         ACTIONS[action](user, pk, request.POST)
     except Entry.DoesNotExist:
         return render(request, "item_action.html", context | {"missing": True}, status=404)
+
     if not request.htmx:
         return HttpResponseRedirect(list_url, status=303)
+
     after = library_queries.filtered(user, filters).filter(pk=pk).first()
     shown = after or (before and rows.neighbour(user, filters, before))
     counts = library_queries.tally(user)
@@ -369,9 +411,11 @@ def _act(
         "total": _total(user, filters, counts),
         "sidebar": sidebar.sidebar(user, filters, counts),
     }
+
     response = render(request, "item_action.html", context)
     if after is None:
         response["HX-Push-Url"] = item_url
+
     return response
 
 
@@ -379,11 +423,13 @@ def _act(
 @login_required
 def subscriptions_shown(request: HttpRequest) -> HttpResponseRedirect:
     """Saves which subscriptions the sidebar lists, then returns to the page."""
+
     user = cast(User, request.user)
     shown = request.POST.get("shown", "")
     if shown in SubscriptionsShown.values:
         user.subscriptions_shown = shown
         user.save(update_fields=["subscriptions_shown"])
+
     target = request.POST.get("next", "")
     safe = url_has_allowed_host_and_scheme(
         target, allowed_hosts={request.get_host()}, require_https=request.is_secure()
@@ -397,5 +443,6 @@ def places(request: HttpRequest) -> HttpResponse:
 
     The sidebar context processor supplies them, so the page holds no query of its own.
     """
+
     search_url = paths.library_path(library_queries.Filters())
     return render(request, "places.html", {"places": True, "search_url": search_url})

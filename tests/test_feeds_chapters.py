@@ -38,6 +38,7 @@ class SplitTest(SimpleTestCase):
             "<br />4:51 Solarpanels<br />18:40 Outro</p><p>Mehr auf ct.de</p>\n"
         )
         found, rest = chapters.split(notes, HTML, 1121)
+
         self.assertEqual(
             found,
             [
@@ -59,6 +60,7 @@ class SplitTest(SimpleTestCase):
             "Mehr: https://ct.de\n"
         )
         found, rest = chapters.split(notes, TEXT, 3600)
+
         self.assertEqual([chapter["at"] for chapter in found], [8, 42, 576])
         self.assertEqual(found[0]["title"], "Hallo Nora!")
         self.assertNotIn("00:00", rest)
@@ -71,6 +73,7 @@ class SplitTest(SimpleTestCase):
             "00:00:02 - Hallo!\n00:00:47 - 80er-Ästhetik 00:05:03 - Metas Muse\n00:09:51 - Abgang"
         )
         found, _ = chapters.split(notes, TEXT, None)
+
         self.assertEqual(
             at_and_title(found),
             [(2, "Hallo!"), (47, "80er-Ästhetik"), (303, "Metas Muse"), (591, "Abgang")],
@@ -128,9 +131,11 @@ class SplitTest(SimpleTestCase):
             "too long": "0:00 Intro\n5:00 Mitte\n90:00 Outro",
             "a sentence": "Wir treffen uns\n18:30 Uhr am Bahnhof\nund gehen essen.",
         }
+
         for name, notes in unclear.items():
             with self.subTest(name):
                 self.assertEqual(chapters.split(notes, TEXT, 3600), ([], notes))
+
         self.assertEqual(chapters.split("", HTML, None), ([], ""))
 
 
@@ -148,6 +153,7 @@ class FromJsonTest(SimpleTestCase):
                 ],
             }
         ).encode()
+
         self.assertEqual(
             chapters.from_json(body),
             [
@@ -174,6 +180,7 @@ class FromJsonTest(SimpleTestCase):
             "not an object",
         ]
         body = json.dumps({"chapters": [*invalid, {"startTime": 7, "title": "kept"}]})
+
         self.assertEqual(chapters.from_json(body.encode()), [{"at": 7, "title": "kept"}])
 
     def test_infinity_and_nan_are_skipped(self):
@@ -224,6 +231,7 @@ class LoadTest(TestCase):
 
         with feed_server(handler):
             found = chapters.load(entry)
+
         return found, requests
 
     def ok(self, _request):
@@ -237,8 +245,10 @@ class LoadTest(TestCase):
         self.assertEqual(requests, [CHAPTERS_URL])
 
         self.assertEqual(entry.chapters, expected)
+
         stored = Entry.objects.get(pk=entry.pk)
         self.assertEqual(stored.chapters, expected)
+
         found, requests = self.serve(stored, self.ok)
         self.assertEqual(found, expected)
         self.assertEqual(requests, [])

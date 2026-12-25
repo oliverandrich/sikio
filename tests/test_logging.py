@@ -8,12 +8,10 @@ from unittest import mock
 import structlog
 from django.http import HttpResponse
 from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
-from django.utils.module_loading import import_string
 from structlog.testing import capture_logs
 
+from sikio.log_config import RequestMiddleware
 from tests.utils import evaluate_settings
-
-RequestMiddleware = import_string("sikio.log_config.RequestMiddleware")
 
 
 class LoggingSettingTest(SimpleTestCase):
@@ -89,14 +87,17 @@ class RequestLoggingTest(TestCase):
         with capture_logs() as logs:
             self.client.get("/health/other")  # a 404 to compare with below
             self.client.get("/login/?next=/admin/")
+
         finished = [log for log in logs if log["event"] == "request_finished"]
         levels = {log["code"]: log["log_level"] for log in finished}
+
         self.assertEqual(levels[200], "debug")
         self.assertEqual(levels[404], "warning")
 
     def test_request_line_has_no_query_string_or_user_agent(self):
         with capture_logs() as logs:
             self.client.get("/missing/?token=secret", headers={"user-agent": "Probe/1.0"})
+
         lines = [log for log in logs if log["event"] in ("request_started", "request_finished")]
         self.assertEqual(len(lines), 2)
         for log in lines:
@@ -116,6 +117,7 @@ class RequestLoggingTest(TestCase):
         request = RequestFactory().get("/boom/?token=secret")
         with capture_logs() as logs:
             middleware._process_exception(request, ValueError("boom"))
+
         failed = [log for log in logs if log["event"] == "request_failed"]
         self.assertEqual([log["request"] for log in failed], ["GET /boom/"])
 
@@ -123,6 +125,7 @@ class RequestLoggingTest(TestCase):
 class JsonOutputTest(SimpleTestCase):
     def last_json_line(self, emit) -> dict:
         """The JSON line that `emit` writes under the production LOGGING."""
+
         config = evaluate_settings(DEBUG="false")["LOGGING"]
         stream = io.StringIO()
         config["handlers"]["console"]["stream"] = stream
@@ -133,6 +136,7 @@ class JsonOutputTest(SimpleTestCase):
         finally:
             structlog.contextvars.clear_contextvars()
             logging.getLogger().handlers[:] = previous
+
         return json.loads(stream.getvalue().strip().splitlines()[-1])
 
     def test_a_standard_library_record_carries_the_bound_request_id(self):
@@ -141,6 +145,7 @@ class JsonOutputTest(SimpleTestCase):
             logging.getLogger("sikio.probe").warning("feed refresh failed")
 
         line = self.last_json_line(emit)
+
         self.assertEqual(line["event"], "feed refresh failed")
         self.assertEqual(line["level"], "warning")
         self.assertEqual(line["request_id"], "r-1")
@@ -155,6 +160,7 @@ class JsonOutputTest(SimpleTestCase):
                 "Forbidden", extra={"request": request}
             )
         )
+
         self.assertEqual(line["request"], "GET /missing/")
 
     def test_django_s_error_line_hides_a_websub_token(self):
@@ -163,4 +169,5 @@ class JsonOutputTest(SimpleTestCase):
                 "Internal Server Error: %s", "/websub/secret-token"
             )
         )
+
         self.assertEqual(line["event"], "Internal Server Error: /websub/…")

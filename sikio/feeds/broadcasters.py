@@ -33,5 +33,6 @@ SITES = {
 
 def site(feed_url: str) -> str | None:
     """The website of the first channel a series' feed URL searches, or None."""
+
     channel = next((word[1:] for word in search_words(feed_url) if word.startswith("!")), "")
     return SITES.get(channel.lower())

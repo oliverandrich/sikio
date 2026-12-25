@@ -38,6 +38,7 @@ class MediathekPollTest(TestCase):
 
         with feed_server(handler):
             polled = refresh.poll(url)
+
         return requested, polled
 
     def test_asks_the_public_instance_by_default(self):
@@ -52,6 +53,7 @@ class MediathekPollTest(TestCase):
         requested, polled = self.asked()
         query = MEDIATHEK_FEED_URL.partition("?")[2]
         self.assertEqual(requested, [f"https://mvw.example.org/feed?{query}"])
+
         assert polled.feed is not None
         self.assertEqual(polled.feed.url, MEDIATHEK_FEED_URL)
         self.assertEqual(polled.feed.kind, FeedKind.MEDIATHEK)
@@ -75,6 +77,7 @@ class MediathekPollTest(TestCase):
 
         with feed_server(handler):
             polled = refresh.poll(MEDIATHEK_FEED_URL)
+
         assert polled.feed is not None
         self.assertEqual(polled.feed.url, MEDIATHEK_FEED_URL)
 
@@ -88,6 +91,7 @@ class PollTest(TestCase):
             200, podcast(), etag='"v1"', **{"last-modified": "Fri, 18 Sep 2026 09:00:00 GMT"}
         ):
             polled = refresh.poll(URL)
+
         assert isinstance(polled.feed, ParsedFeed)
         self.assertEqual(polled.feed.title, "Small Hours")
         self.assertEqual(
@@ -105,6 +109,7 @@ class PollTest(TestCase):
 
         with feed_server(handler):
             feed = refresh.poll(URL).feed
+
         assert feed is not None
         self.assertEqual(feed.url, "https://cdn.example.net/show/feed")
         self.assertEqual(feed.entries[0].media_url, "https://cdn.example.net/show/1.mp3")
@@ -118,6 +123,7 @@ class PollTest(TestCase):
 
         with feed_server(handler):
             polled = refresh.poll(URL, etag='"v1"', last_modified="yesterday")
+
         self.assertEqual(sent[0]["if-none-match"], '"v1"')
         self.assertEqual(sent[0]["if-modified-since"], "yesterday")
         self.assertTrue(polled.not_modified)
@@ -144,6 +150,7 @@ class PollTest(TestCase):
 
         with feed_server(handler):
             refresh.poll(URL)
+
         self.assertNotIn("if-none-match", sent[0])
         self.assertNotIn("if-modified-since", sent[0])
 
@@ -182,6 +189,7 @@ class PollTest(TestCase):
         ]:
             with self.subTest(retry_after), answering(status, **{"retry-after": retry_after}):
                 polled = refresh.poll(URL)
+
                 self.assertEqual(polled.error, "unavailable")
                 if bounds is None:
                     self.assertIsNone(polled.wait)
@@ -213,6 +221,7 @@ class PollTest(TestCase):
                     .replace("<title>Good Channel</title>", "<title>Shorts</title>")
                 )
                 return httpx2.Response(200, text=shorts)
+
             both = youtube().replace(
                 "</feed>",
                 "<entry><id>yt:video:shortshort1</id><yt:videoId>shortshort1</yt:videoId>"
@@ -222,6 +231,7 @@ class PollTest(TestCase):
 
         with feed_server(handler):
             feed = refresh.poll(YOUTUBE_FEED_URL).feed
+
         assert feed is not None
         self.assertEqual(
             {e.video_id: e.short for e in feed.entries}, {"abcdefghijk": False, "shortshort1": True}
@@ -235,6 +245,7 @@ class PollTest(TestCase):
 
         with feed_server(handler):
             feed = refresh.poll(YOUTUBE_FEED_URL).feed
+
         assert feed is not None
         self.assertEqual([e.short for e in feed.entries], [False])
 
@@ -254,6 +265,7 @@ class RefreshTest(TestCase):
 
         with feed_server(handler):
             refresh.refresh(self.feed)
+
         self.feed.refresh_from_db()
         self.assertEqual(
             (self.feed.url, self.feed.title, self.feed.etag), (URL, "Small Hours", '"v2"')
@@ -267,10 +279,12 @@ class RefreshTest(TestCase):
         self.feed.refresh_from_db()
         with answering(304, **{"cache-control": "max-age=10800"}):
             refresh.refresh(self.feed)
+
         self.feed.refresh_from_db()
         self.assertEqual(
             (self.feed.title, self.feed.etag, self.feed.last_error), ("Old", '"v1"', "")
         )
+
         assert self.feed.last_checked_at and self.feed.next_check_at
         wait = self.feed.next_check_at - self.feed.last_checked_at
         self.assertTrue(timedelta(hours=3) <= wait <= timedelta(hours=3, minutes=10), wait)
@@ -278,11 +292,14 @@ class RefreshTest(TestCase):
     def test_a_failure_records_its_reason_and_retries_at_the_base_interval(self):
         with answering(500), capture_logs() as logs:
             refresh.refresh(self.feed)
+
         self.feed.refresh_from_db()
         self.assertEqual((self.feed.title, self.feed.last_error), ("Old", "unavailable"))
+
         assert self.feed.last_checked_at and self.feed.next_check_at
         wait = self.feed.next_check_at - self.feed.last_checked_at
         self.assertTrue(timedelta(hours=1) <= wait <= timedelta(hours=1, minutes=7), wait)
+
         [log] = logs
         self.assertEqual(log["event"], "feed refresh failed")
         self.assertEqual(log["log_level"], "warning")
@@ -296,6 +313,7 @@ class RefreshTest(TestCase):
         baker.make(Entry, feed=self.feed, published_at=timezone.now() - timedelta(days=30))
         with answering(500), capture_logs():
             refresh.refresh(self.feed)
+
         self.feed.refresh_from_db()
         assert self.feed.last_checked_at and self.feed.next_check_at
         self.assertLess(self.feed.next_check_at - self.feed.last_checked_at, timedelta(hours=2))
@@ -303,6 +321,7 @@ class RefreshTest(TestCase):
     def test_a_failure_waits_as_long_as_the_server_asks(self):
         with answering(429, **{"retry-after": "7200"}), capture_logs():
             refresh.refresh(self.feed)
+
         self.feed.refresh_from_db()
         assert self.feed.last_checked_at and self.feed.next_check_at
         self.assertGreaterEqual(

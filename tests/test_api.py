@@ -20,6 +20,7 @@ SHOW = "https://example.org/show"
 
 def picture_path(*urls: str) -> str:
     """The API's path to the first of `urls` that loads."""
+
     return f"/api/v1/pictures/{pictures.reference(list(urls))}"
 
 
@@ -52,6 +53,7 @@ class SubscriptionsTest(ApiTestCase):
         FeedAlias.objects.create(feed=feed, url="https://example.org/old.xml")
         baker.make(Subscription, user=self.alice, feed=feed)
         baker.make(Subscription, feed=baker.make(Feed, url="https://example.org/theirs.xml"))
+
         self.assertEqual(
             self.get("subscriptions").json(),
             {
@@ -75,7 +77,9 @@ class SubscriptionsTest(ApiTestCase):
         FeedAlias.objects.create(feed=newer, url="https://example.org/y.xml")
         baker.make(Subscription, user=self.alice, feed=older)
         baker.make(Subscription, user=self.alice, feed=newer)
+
         listed = self.get("subscriptions").json()["subscriptions"]
+
         self.assertEqual([each["title"] for each in listed], ["B", "A"])
         self.assertEqual(
             listed[0]["aliases"], ["https://example.org/y.xml", "https://example.org/z.xml"]
@@ -88,6 +92,7 @@ class SubscriptionsTest(ApiTestCase):
 
     def test_every_endpoint_wants_a_token(self):
         self.headers = {}
+
         for method, path in (
             ("get", "subscriptions"),
             ("post", "subscriptions/match"),
@@ -123,6 +128,7 @@ class MatchTest(ApiTestCase):
         answer = self.post(
             "subscriptions/match", {"feed_urls": sent, "channel_ids": [CHANNEL, "UCother"]}
         )
+
         self.assertEqual(
             answer.json(),
             {"feed_urls": sent[:2], "channel_ids": [CHANNEL]},
@@ -148,6 +154,7 @@ class LookupTest(ApiTestCase):
         routes = {SHOW: page(alternate(FEED)), FEED: podcast()}
         with serve(routes):
             answer = self.post("lookup", {"url": SHOW})
+
         self.assertEqual(
             answer.json(),
             {
@@ -182,6 +189,7 @@ class LookupTest(ApiTestCase):
                 "place": None,
             },
         )
+
         with serve(routes):
             self.post("subscriptions", {"feed_url": FEED})
             second = self.post("lookup", {"url": PODCAST_PAGE}).json()
@@ -193,12 +201,14 @@ class LookupTest(ApiTestCase):
         bare = bare.replace("<itunes:duration>01:02:03</itunes:duration>", "")
         with serve({PODCAST_PAGE: page(alternate(FEED)), FEED: bare}):
             item = self.post("lookup", {"url": PODCAST_PAGE}).json()["item"]
+
         self.assertEqual(item["picture_url"], picture_path("https://img.example.org/show.jpg"))
         self.assertIsNone(item["duration"])
 
     def test_a_video_shows_its_widescreen_thumbnails_first(self):
         with serve(youtube_routes()):
             item = self.post("lookup", {"url": "https://youtu.be/abcdefghijk"}).json()["item"]
+
         reference = item["picture_url"].removeprefix("/api/v1/pictures/")
         signed = pictures.verify(reference)
         assert signed
@@ -219,8 +229,10 @@ class LookupTest(ApiTestCase):
         moved = "https://example.org/moved.xml"
         baker.make(Subscription, user=self.alice, feed=baker.make(Feed, url=moved, kind="podcast"))
         redirect = httpx2.Response(301, headers={"Location": FEED})
+
         with serve({moved: redirect, FEED: podcast()}):
             [source] = self.post("lookup", {"url": moved}).json()["sources"]
+
         self.assertEqual(source["feed_url"], FEED)
         self.assertTrue(source["subscribed"])
 
@@ -246,6 +258,7 @@ class PictureTest(ApiTestCase):
             answer = self.client.get(
                 picture_path("https://img.example.org/1.jpg"), headers=self.headers
             )
+
         fetch.assert_called_once_with(["https://img.example.org/1.jpg"])
         self.assertEqual((answer.status_code, answer["Content-Type"]), (200, "image/png"))
         self.assertEqual(answer.content, b"png")
@@ -255,6 +268,7 @@ class PictureTest(ApiTestCase):
             missing = self.client.get(
                 picture_path("https://img.example.org/1.jpg"), headers=self.headers
             )
+
         forged = self.get("pictures/forged")
         for answer in (missing, forged):
             self.assertEqual((answer.status_code, answer.json()), (404, {"error": "not_found"}))
@@ -265,6 +279,7 @@ class SubscribeTest(ApiTestCase):
         with serve({FEED: podcast()}):
             created = self.post("subscriptions", {"feed_url": FEED})
             again = self.post("subscriptions", {"feed_url": FEED})
+
         self.assertEqual(created.status_code, 201)
         self.assertEqual(created.json()["subscription"]["feed_url"], FEED)
         self.assertEqual(again.status_code, 200)
@@ -275,6 +290,7 @@ class SubscribeTest(ApiTestCase):
         # The feed names FEED as its self URL, so it is stored there with `moved` as an alias.
         with serve({moved: podcast_naming(FEED), FEED: podcast_naming(FEED)}):
             answer = self.post("subscriptions", {"feed_url": moved})
+
         subscription = answer.json()["subscription"]
         self.assertEqual((subscription["feed_url"], subscription["aliases"]), (FEED, [moved]))
         self.assertEqual(Subscription.objects.get(user=self.alice).feed.url, FEED)
@@ -307,6 +323,7 @@ class ItemsTest(ApiTestCase):
             answer = self.post("items", {"url": "https://youtu.be/abcdefghijk", "at": "queue"})
         self.assertEqual(answer.status_code, 201)
         self.assertEqual(answer.json(), {"item": {"title": "A good video", "place": "queue"}})
+
         state = PlaybackState.objects.get(user=self.alice)
         self.assertIsNotNone(state.queue_rank)
         self.assertFalse(Subscription.objects.exists())

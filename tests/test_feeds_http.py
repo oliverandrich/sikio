@@ -192,6 +192,7 @@ class GetTest(SimpleTestCase):
 
         with feed_server(handler):
             response = http.get("example.com/feed", headers={"If-None-Match": '"v1"'})
+
         self.assertEqual(
             (response.status, response.headers["etag"], response.body, response.url),
             (200, '"v2"', b"<rss/>", "https://example.com/feed"),
@@ -205,6 +206,7 @@ class GetTest(SimpleTestCase):
 
         with feed_server(handler):
             response = http.get("https://example.com/old")
+
         self.assertEqual(response.url, "https://example.com/new")
 
     def test_checks_every_redirect_destination(self):
@@ -228,6 +230,7 @@ class GetTest(SimpleTestCase):
 
         with feed_server(chain(4)):
             self.assertEqual(http.get("https://example.com/").url, "https://example.com/4")
+
         with feed_server(chain(5)), self.assertRaises(http.TooManyRedirectsError):
             http.get("https://example.com/")
 
@@ -302,6 +305,7 @@ class GetTest(SimpleTestCase):
             self.assertRaises(http.TooLargeError),
         ):
             http.get("https://example.com/", max_bytes=1000)
+
         self.assertLessEqual(sum(produced), 1001)
 
     def test_a_flood_of_empty_gzip_members_stops_at_the_limit(self):
@@ -353,6 +357,7 @@ class GetTest(SimpleTestCase):
         started = time.monotonic()
         with feed_server(handler), self.assertRaises(http.UnavailableError):
             http.get("https://example.com/", timeout=0.05)
+
         self.assertLess(time.monotonic() - started, 0.2)
 
     def test_a_deadline_bounds_every_fetch_inside_it(self):
@@ -364,6 +369,7 @@ class GetTest(SimpleTestCase):
             self.assertEqual(http.get("https://example.com/a").body, b"ok")
             with self.assertRaises(http.UnavailableError):
                 http.get("https://example.com/b")
+
         with feed_server(handler):
             self.assertEqual(http.get("https://example.com/c").body, b"ok")
 
@@ -383,6 +389,7 @@ class PostTest(SimpleTestCase):
 
         with feed_server(handler):
             answer = http.post("https://hub.example/subscribe", {"hub.mode": "subscribe"})
+
         self.assertEqual(answer.status, 302)
         self.assertEqual(
             seen, [("POST", "application/x-www-form-urlencoded", b"hub.mode=subscribe")]
@@ -403,6 +410,7 @@ class PostTest(SimpleTestCase):
             answer = http.post("https://api.example/query", json={"size": 1}, max_bytes=11)
             with self.assertRaises(http.TooLargeError):
                 http.post("https://api.example/query", json={"size": 1}, max_bytes=10)
+
         self.assertEqual(answer.body, b"x" * 11)
         self.assertEqual(seen[0], ("application/json", b'{"size":1}'))
 

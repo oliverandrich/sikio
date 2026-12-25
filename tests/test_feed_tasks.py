@@ -26,14 +26,17 @@ def subscribed_feed(*, paused: bool = False, **fields) -> Feed:
 class ClaimDueFeedsTest(TestCase):
     def claim(self) -> list[int]:
         """Runs the cron task and returns the feeds it enqueued."""
+
         with self.captureOnCommitCallbacks() as callbacks:
             tasks.claim_due_feeds.call()
+
         # Each callback is a partial of refresh_feed.enqueue with the feed's id.
         enqueued = []
         for callback in callbacks:
             assert isinstance(callback, partial)
             self.assertEqual(callback.func, tasks.refresh_feed.enqueue)
             enqueued.append(callback.args[0])
+
         return enqueued
 
     def test_claims_due_and_new_feeds(self):
@@ -43,6 +46,7 @@ class ClaimDueFeedsTest(TestCase):
         nearly = subscribed_feed(next_check_at=now + timedelta(seconds=30))
         subscribed_feed(next_check_at=now + timedelta(hours=1))
         self.assertEqual(sorted(self.claim()), sorted([new.pk, due.pk, nearly.pk]))
+
         claimed = Feed.objects.filter(refresh_claimed_at__isnull=False)
         self.assertEqual(
             sorted(claimed.values_list("pk", flat=True)), sorted([new.pk, due.pk, nearly.pk])
@@ -78,6 +82,7 @@ class ClaimDueFeedsTest(TestCase):
             self.captureOnCommitCallbacks(execute=True),
         ):
             tasks.claim_due_feeds.call()
+
         feed.refresh_from_db()
         self.assertEqual(feed.title, "Small Hours")
         self.assertIsNone(feed.refresh_claimed_at)
@@ -90,6 +95,7 @@ class RefreshFeedTest(TestCase):
         )
         with feed_server(lambda request: httpx2.Response(200, text=podcast())):
             tasks.refresh_feed.call(feed.pk)
+
         feed.refresh_from_db()
         self.assertEqual(feed.title, "Small Hours")
         self.assertIsNone(feed.refresh_claimed_at)
@@ -101,6 +107,7 @@ class RefreshFeedTest(TestCase):
             self.assertRaises(RuntimeError),
         ):
             tasks.refresh_feed.call(feed.pk)
+
         feed.refresh_from_db()
         self.assertIsNone(feed.refresh_claimed_at)
 
@@ -109,6 +116,7 @@ class RefreshFeedTest(TestCase):
         with mock.patch.object(refresh, "refresh") as refreshed:
             tasks.refresh_feed.call(feed.pk)
         refreshed.assert_not_called()
+
         feed.refresh_from_db()
         self.assertIsNone(feed.refresh_claimed_at)
 

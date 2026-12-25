@@ -38,9 +38,11 @@ class ConnectPageTest(TestCase):
         page = self.client.get(connect_url())
         self.assertContains(page, "Sikio for Firefox")
         self.assertContains(page, 'id="extension-connect"')
+
         answer = self.post(connect_url(), "connect")
         target = answer["HX-Redirect"]
         self.assertTrue(target.startswith(FIREFOX + "?"))
+
         sent = query(target)
         self.assertEqual(sent["state"], "s1")
         self.assertEqual(
@@ -54,8 +56,10 @@ class ConnectPageTest(TestCase):
         url = connect_url(redirect_uri=TAB)
         target = self.post(url, "connect")["HX-Redirect"]
         self.assertTrue(target.startswith(TAB + "#"))
+
         sent = fragment(target)
         self.assertEqual(sent["state"], "s1")
+
         token = extensions.exchange(sent["code"], VERIFIER, TAB)
         self.assertEqual(extensions.authenticate(token or ""), self.alice)
         self.assertEqual(
@@ -66,6 +70,7 @@ class ConnectPageTest(TestCase):
     def test_a_tab_on_an_instance_under_a_path_gets_the_code_there(self):
         self.confirm()
         tab = "https://testserver/sikio/extension/connected"
+
         # The server's handler sets the prefix from SCRIPT_NAME; the test client does not.
         set_script_prefix("/sikio/")
         self.addCleanup(set_script_prefix, "/")
@@ -75,6 +80,7 @@ class ConnectPageTest(TestCase):
             headers={"HX-Request": "true"},
             SCRIPT_NAME="/sikio",
         )
+
         self.assertTrue(answer["HX-Redirect"].startswith(tab + "#"))
 
     # Outside DEBUG, Sikio reads the scheme from the proxy; in DEBUG it sees http.
@@ -102,6 +108,7 @@ class ConnectPageTest(TestCase):
         page = self.client.get(connect_url())
         self.assertContains(page, confirmation.confirm_url(connect_url()).replace("&", "&amp;"))
         self.assertNotContains(page, 'id="extension-connect"')
+
         answer = self.post(connect_url(), "connect")
         self.assertNotIn("HX-Redirect", answer)
         self.assertContains(answer, 'id="extension-confirm"')
@@ -115,6 +122,7 @@ class ConnectPageTest(TestCase):
     def test_a_foreign_redirect_uri_gets_no_redirect_at_all(self):
         self.confirm()
         url = connect_url(redirect_uri="https://example.org/")
+
         self.assertContains(self.client.get(url), "Its sign-in address is not an extension")
         for action in ("connect", "decline"):
             with self.subTest(action=action):
@@ -123,6 +131,7 @@ class ConnectPageTest(TestCase):
     def test_a_bad_challenge_goes_back_with_invalid_request(self):
         self.confirm()
         url = connect_url(code_challenge="short")
+
         self.assertContains(self.client.get(url), "Its request is incomplete")
         self.assertNotIn("HX-Redirect", self.post(url, "connect"))
         self.assertEqual(
@@ -143,6 +152,7 @@ class SignInReturnTest(TestCase):
         self.assertRedirects(
             answer, "/login/?" + urlencode({"next": connect_url()}), fetch_redirect_response=False
         )
+
         self.client.force_login(self.alice)
         self.assertContains(self.client.get(connect_url()), 'id="extension-connect"')
 
@@ -156,7 +166,9 @@ class SignInReturnTest(TestCase):
     def test_a_sign_in_before_the_click_or_long_after_it_does_not_count(self):
         self.client.force_login(self.alice)
         self.remember()
+
         self.assertNotContains(self.client.get(connect_url()), 'id="extension-connect"')
+
         self.client.logout()
         self.remember()
         later = timezone.now() + timedelta(minutes=11)
@@ -179,6 +191,7 @@ class SignInReturnTest(TestCase):
             "at": timezone.now().timestamp(),
         }
         session.save()
+
         self.assertNotContains(self.client.get(connect_url()), 'id="extension-connect"')
 
     def test_only_the_connect_page_is_remembered(self):
@@ -211,6 +224,7 @@ class ExtensionsPageTest(TestCase):
         page = self.client.get(self.PAGE)
         self.assertContains(page, "Sikio for Firefox")
         self.assertNotContains(page, "Theirs")
+
         page = self.client.post(f"{self.PAGE}{mine.pk}/disconnect/", follow=True)
         self.assertContains(page, "No browser extension is connected.")
         self.assertFalse(ExtensionToken.objects.filter(pk=mine.pk).exists())

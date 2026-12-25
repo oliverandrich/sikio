@@ -13,9 +13,11 @@ class DebugStaticFilesTest(TestCase):
         response = await AsyncClient().get("/static/vendor/htmx/htmx.min.js")
         assert isinstance(response, StreamingHttpResponse)
         content = response.streaming_content
+
         # Django's ASGI handler warns about every response that streams a synchronous iterator.
         assert isinstance(content, AsyncIterable)
         body = b"".join([chunk async for chunk in content])
+
         self.assertIn(b"htmx", body)
 
     @override_settings(DEBUG=True)

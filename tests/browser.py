@@ -50,9 +50,11 @@ class BrowserTestCase(StaticLiveServerTestCase):
         self.page.set_default_timeout(10_000)
         self.page_errors = []
         self.page.on("pageerror", lambda error: self.page_errors.append(str(error)))
+
         # Requests in flight besides the event stream, which stays open; see settle().
         self.pending = set()
         self.stream = self.url(reverse("pg_sse:stream"))
+
         # See wait_for_stream().
         self.page.add_init_script(
             "document.addEventListener('probe', () => (window.probed = true))"
@@ -73,6 +75,7 @@ class BrowserTestCase(StaticLiveServerTestCase):
         htmx reports the connection with the response headers, before the server subscribes the
         stream. A probe event that arrives proves the subscription.
         """
+
         deadline = time.monotonic() + 10
         while not self.page.evaluate("window.probed"):
             self.assertLess(time.monotonic(), deadline, "the stream never received an event")
@@ -91,6 +94,7 @@ class BrowserTestCase(StaticLiveServerTestCase):
 
         Playwright's "networkidle" never comes while the page's event stream is open.
         """
+
         deadline = time.monotonic() + 10
         idle_since = None
         while True:
@@ -102,10 +106,12 @@ class BrowserTestCase(StaticLiveServerTestCase):
                 idle_since = now
             elif now - idle_since >= quiet:
                 return
+
             self.page.wait_for_timeout(50)
 
     def eventually(self, check, seconds: float = 8) -> None:
         """Waits until `check()` holds, as the browser's requests reach the database."""
+
         deadline = time.monotonic() + seconds
         while not check():
             self.assertLess(time.monotonic(), deadline, "the condition never held")
@@ -116,6 +122,7 @@ class BrowserTestCase(StaticLiveServerTestCase):
 
     def sign_in(self, user, *, confirmed: bool = False) -> None:
         """Gives the browser a session of `user`, with a fresh passkey confirmation if asked."""
+
         from django.conf import settings
         from django.test import Client
 
@@ -126,6 +133,7 @@ class BrowserTestCase(StaticLiveServerTestCase):
             sign_in_confirmed(client, user)
         else:
             client.force_login(user)
+
         cookie = client.cookies[settings.SESSION_COOKIE_NAME].value
         self.context.add_cookies(
             [{"name": settings.SESSION_COOKIE_NAME, "value": cookie, "url": self.live_server_url}]

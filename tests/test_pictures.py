@@ -36,6 +36,7 @@ def image(body: bytes = JPEG, content_type: str | None = "image/jpeg", status: i
 
 def cache_dir(test: SimpleTestCase) -> Path:
     """Points PICTURE_CACHE_DIR at a fresh temporary directory for the rest of `test`."""
+
     directory = Path(test.enterContext(tempfile.TemporaryDirectory()))
     test.enterContext(override_settings(PICTURE_CACHE_DIR=directory))
     return directory
@@ -49,6 +50,7 @@ class CandidatesTest(SimpleTestCase):
     def test_a_video_tries_the_widescreen_thumbnails_then_the_feed_icon(self):
         feed = Feed(icon_url="https://example.com/icon.png")
         entry = Entry(feed=feed, video_id="abc", image_url="https://i.ytimg.com/vi/abc/hq.jpg")
+
         self.assertEqual(
             pictures.candidates(entry),
             [
@@ -61,6 +63,7 @@ class CandidatesTest(SimpleTestCase):
     def test_an_episode_tries_its_image_then_the_feed_icon(self):
         feed = Feed(icon_url="https://example.com/icon.png")
         entry = Entry(feed=feed, image_url="https://example.com/episode.jpg")
+
         self.assertEqual(
             pictures.candidates(entry),
             ["https://example.com/episode.jpg", "https://example.com/icon.png"],
@@ -69,6 +72,7 @@ class CandidatesTest(SimpleTestCase):
     def test_a_mediathek_programme_tries_its_page_then_its_broadcaster(self):
         feed = Feed(kind=FeedKind.MEDIATHEK, url=MAUS_SERIES)
         entry = Entry(feed=feed, page_url="https://www.ardmediathek.de/video/maus-1")
+
         self.assertEqual(
             pictures.candidates(entry),
             [
@@ -105,6 +109,7 @@ class FetchTest(SimpleTestCase):
 
         with feed_server(handler):
             picture = pictures.fetch(list(urls))
+
         return picture, requests
 
     def test_downloads_and_caches_a_picture(self):
@@ -158,6 +163,7 @@ class FetchTest(SimpleTestCase):
             (SVG, None),
             (b"<html></html>", "image/jpeg"),
         ]
+
         for n, (body, content_type) in enumerate(refused):
             with self.subTest(content_type=content_type, body=body[:5]):
                 url = f"https://example.com/{n}"
@@ -171,6 +177,7 @@ class FetchTest(SimpleTestCase):
         picture, requests = self.fetch(
             "https://example.com/missing.jpg", "https://example.com/b.jpg", answer=answer
         )
+
         self.assertIsNotNone(picture)
         self.assertEqual(requests, ["https://example.com/missing.jpg", "https://example.com/b.jpg"])
 
@@ -199,6 +206,7 @@ class FetchTest(SimpleTestCase):
         os.utime(marker, (time.time() - 1, time.time() - 1))
 
         picture, requests = self.fetch("https://example.com/a")
+
         self.assertIsNotNone(picture)
         self.assertEqual(len(requests), 1)
 
@@ -208,6 +216,7 @@ class FetchTest(SimpleTestCase):
         path.write_bytes(b"garbage")
         picture, requests = self.fetch("https://example.com/a.jpg")
         assert picture
+
         self.assertEqual(picture.body, JPEG)
         self.assertEqual(len(requests), 1)
         self.assertEqual(path.read_bytes(), JPEG)
@@ -234,6 +243,7 @@ class FetchTest(SimpleTestCase):
         blocked.write_bytes(b"")
         with self.settings(PICTURE_CACHE_DIR=blocked / "pictures"):
             picture, _ = self.fetch("https://example.com/a.jpg")
+
         self.assertIsNone(picture)
         self.assertEqual(list(self.dir.iterdir()), [blocked])
 
@@ -260,6 +270,7 @@ class PageFetchTest(SimpleTestCase):
         self.assertEqual(picture.body, JPEG)
         self.assertEqual(requested, [self.PAGE, "https://img.example.org/m.jpg"])
         self.assertTrue(cached(self.dir, f"page {self.PAGE}").exists())
+
         _again, requested = self.fetch(f"page {self.PAGE}", routes)
         self.assertEqual(requested, [])
 
@@ -271,6 +282,7 @@ class PageFetchTest(SimpleTestCase):
         }
         picture, _ = self.fetch("icon https://www.zdf.de", routes)
         assert picture
+
         self.assertEqual(picture.type, "image/png")
 
     def test_a_page_without_a_picture_waits_a_day_and_a_busy_one_ten_minutes(self):
@@ -278,8 +290,10 @@ class PageFetchTest(SimpleTestCase):
             with self.subTest(wait=wait):
                 for marker in self.dir.glob("*.failed"):
                     marker.unlink()
+
                 picture, _ = self.fetch(f"page {self.PAGE}", {self.PAGE: answer})
                 self.assertIsNone(picture)
+
                 marker = next(self.dir.glob("*.failed"))
                 self.assertAlmostEqual(marker.stat().st_mtime, time.time() + wait, delta=60)
 
@@ -292,6 +306,7 @@ class PageFetchTest(SimpleTestCase):
             mock.patch.object(pictures, "PAGE_WAIT", 0.01),
         ):
             picture, requested = self.fetch(f"page {self.PAGE}", {})
+
         self.assertEqual((picture, requested), (None, []))
         self.assertEqual(list(self.dir.glob("*.failed")), [])
 
@@ -302,14 +317,17 @@ class PageFetchTest(SimpleTestCase):
             with lock:
                 active[0] += 1
                 most[0] = max(most[0], active[0])
+
             time.sleep(0.05)
             with lock:
                 active[0] -= 1
+
             return httpx2.Response(200, text=page())
 
         with feed_server(handler), ThreadPoolExecutor(8) as pool:
             fetch = http.in_context(pictures.fetch)
             list(pool.map(lambda n: fetch([f"page https://example.org/{n}"]), range(8)))
+
         self.assertEqual(most[0], pictures.PAGE_SLOTS)
 
 
@@ -336,9 +354,12 @@ class PruneTest(TestCase):
             self.file("README", 31),
             self.file(f"{digest}.txt", 31),
         ]
+
         tasks.prune_pictures.enqueue()
+
         for path in old:
             self.assertFalse(path.exists(), path.name)
+
         for path in kept:
             self.assertTrue(path.exists(), path.name)
 
@@ -373,6 +394,7 @@ class PictureViewTest(TestCase):
         url = pictures.url(["https://example.com/a.png"])
         with feed_server(lambda _: image(PNG, "image/png")):
             response = self.client.get(url)
+
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "image/png")
         self.assertEqual(response["Cache-Control"], "private, max-age=604800")
@@ -392,6 +414,7 @@ class PictureViewTest(TestCase):
             mock.patch.object(pictures, "fetch", pruned),
         ):
             response = self.client.get(url)
+
         self.assertEqual(response.content, PNG)
 
     def test_redirects_to_the_fallback_without_a_picture(self):

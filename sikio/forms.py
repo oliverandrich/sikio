@@ -116,8 +116,10 @@ class SubscriptionForm(forms.ModelForm):
         tags.choices = [(name, name) for name in names.values_list("name", flat=True)]
         if not self.is_bound:
             self.initial["tags"] = list(subscription.tags.values_list("name", flat=True))
+
         # A blank name shows the feed's title.
         self.fields["name"].widget.attrs["placeholder"] = subscription.feed.title
+
         delivery = cast(forms.ChoiceField, self.fields["delivery"])
         delivery.choices = DELIVERIES
         if subscription.feed.kind != FeedKind.YOUTUBE:
@@ -161,16 +163,19 @@ class SampleForm(SessionForm):
 
     def clean(self) -> dict[str, Any]:
         """Adds the `sample` the fields describe, or None without a sequence and position."""
+
         super().clean()
         data = self.cleaned_data
         data["sample"] = None
         if self.errors or data.get("sequence") is None or data.get("position") is None:
             return data
+
         fields = (data["sequence"], data["position"], data["duration"], data["ended"])
         try:
             data["sample"] = Sample(*fields)
         except ValueError:
             raise forms.ValidationError(_("The sample lies outside the bounds.")) from None
+
         return data
 
 
@@ -220,6 +225,7 @@ class SettingsForm(forms.Form):
         }
         super().__init__(data, initial=initial, auto_id="settings-%s")
         self.user = user
+
         tags = Tag.objects.filter(user=user).order_by(Lower("name"))
         start = cast(forms.ChoiceField, self.fields["start"])
         start.choices = [
@@ -227,15 +233,18 @@ class SettingsForm(forms.Form):
             (StartView.INBOX, _("Inbox")),
             *((f"tag-{tag.pk}", tag.name) for tag in tags),
         ]
+
         # Each control posts itself on change; settings.html gives them a target to inherit.
         for field in self.fields.values():
             field.widget.attrs["hx-post"] = reverse("settings")
+
         if only is not None:
             for name in [name for name in self.fields if name not in only]:
                 del self.fields[name]
 
     def save(self) -> None:
         """Saves the fields the form holds."""
+
         data, fields = self.cleaned_data, []
         if "start" in data:
             chosen = data["start"]
@@ -244,10 +253,12 @@ class SettingsForm(forms.Form):
             else:
                 self.user.start_view, self.user.start_tag = chosen, None
             fields += ["start_view", "start_tag"]
+
         for name in ("locale", "play_on"):
             if name in data:
                 setattr(self.user, name, data[name])
                 fields.append(name)
+
         self.user.save(update_fields=fields)
 
 

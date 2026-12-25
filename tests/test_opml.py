@@ -26,6 +26,7 @@ class ParseTest(SimpleTestCase):
                 + "</outline></outline>"
             )
         )
+
         self.assertEqual(
             [(source.url, source.title, source.tags) for source in sources],
             [
@@ -41,6 +42,7 @@ class ParseTest(SimpleTestCase):
             '<outline text="News">' + outline("https://example.org/a.xml") + "</outline>"
         )
         [source] = opml.parse(document(body))
+
         self.assertEqual(source.tags, ("Talk", "News"))
 
     def test_the_limits_refuse_a_document(self):
@@ -74,6 +76,7 @@ class ExportTest(TestCase):
         tagged.tags.add(baker.make(Tag, user=alice, name="Talk"))
         baker.make(Subscription, feed=baker.make(Feed, url="https://example.org/theirs.xml"))
         sources = opml.parse(opml.export(alice))
+
         self.assertEqual(
             sorted((source.url, source.title, source.tags) for source in sources),
             [
@@ -109,9 +112,11 @@ class ImportTest(TestCase):
                 ("https://example.org/new.xml", "imported", ""),
             ],
         )
+
         existing = Subscription.objects.get(user=self.alice, feed=known)
         self.assertTrue(existing.paused)
         self.assertEqual([tag.name for tag in existing.tags.all()], ["Talk"])
+
         new = Subscription.objects.get(user=self.alice, feed__url="https://example.org/new.xml")
         self.assertEqual(sorted(tag.name for tag in new.tags.all()), ["News", "Talk"])
 
@@ -126,6 +131,7 @@ class ImportTest(TestCase):
             [result] = library.import_sources(
                 self.alice, [library.Source("https://example.org/new.xml", "New")]
             )
+
         self.assertEqual((result.status, result.reason), ("failed", "platform_off"))
 
 
@@ -165,9 +171,11 @@ class PageTest(TestCase):
         found = re.search(r'name="token" value="([^"]+)"', page.content.decode())
         assert found, "the preview carries no token"
         token = found[1]
+
         with serve({"https://example.org/new.xml": podcast("New")}):
             with self.captureOnCommitCallbacks(execute=True):
                 page = self.client.post(self.PAGE, {"action": "import", "token": token})
+
         self.assertContains(page, "1 imported · 0 already subscribed · 1 failed")
         self.assertContains(page, "no longer exists")
         self.assertTrue(Subscription.objects.filter(user=self.alice).exists())
@@ -177,6 +185,7 @@ class PageTest(TestCase):
 
         forged = signing.dumps([{"url": "https://example.org/x", "title": "X", "tags": []}])
         page = self.client.post(self.PAGE, {"action": "import", "token": forged})
+
         self.assertEqual(page.status_code, 400)
         self.assertFalse(Subscription.objects.exists())
 
@@ -184,6 +193,7 @@ class PageTest(TestCase):
         baker.make(Subscription, user=self.alice, feed=baker.make(Feed, url="https://a.example/f"))
         baker.make(Subscription, feed=baker.make(Feed, url="https://b.example/f"))
         answer = self.client.get("/subscriptions.opml")
+
         self.assertEqual(answer["Cache-Control"], "no-store")
         self.assertIn("attachment", answer["Content-Disposition"])
         self.assertIn(b"https://a.example/f", answer.content)
@@ -211,6 +221,7 @@ class LiveResultTest(TestCase):
         source = {"url": "https://example.org/gone.xml", "title": "Gone", "tags": []}
         with serve({}), self.captureOnCommitCallbacks(execute=True):
             tasks.import_opml.call(self.alice.pk, [source], "de")
+
         [html] = StreamEvent.objects.filter(topic=f"user:{self.alice.pk}").values_list(
             "data", flat=True
         )
@@ -231,6 +242,7 @@ class LiveResultTest(TestCase):
             task.enqueue.return_value = mock.Mock(status=TaskResultStatus.READY)
             page = self.client.post("/subscriptions/import/", {"action": "import", "token": token})
         self.assertContains(page, "Importing")
+
         user_id, sources, language = task.enqueue.call_args.args
         self.assertEqual((user_id, sources), (self.alice.pk, listed))
         self.assertTrue(language.startswith("en"))
@@ -246,6 +258,7 @@ class LiveResultTest(TestCase):
         with mock.patch.object(library, "import_sources", side_effect=RuntimeError("down")):
             with self.captureOnCommitCallbacks(execute=True), self.assertRaises(RuntimeError):
                 tasks.import_opml.call(self.alice.pk, [source], "en")
+
         [html] = StreamEvent.objects.filter(topic=f"user:{self.alice.pk}").values_list(
             "data", flat=True
         )
