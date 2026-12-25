@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-24 09:54+0000\n"
+"POT-Creation-Date: 2026-12-25 11:12+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,15 +18,15 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#: admin.py:45
+#: admin.py:47
 msgid "Preferences"
 msgstr "Einstellungen"
 
-#: admin.py:57
+#: admin.py:59
 msgid "Starred and saved"
 msgstr "Favoriten und gespeicherte Einträge"
 
-#: admin.py:91
+#: admin.py:93
 msgid "Blocked entries"
 msgstr "Gesperrte Einträge"
 
@@ -62,27 +62,27 @@ msgstr "Ergebnisse"
 msgid "Sikio administration"
 msgstr "Sikio-Verwaltung"
 
-#: admin_site.py:46
+#: admin_site.py:49
 msgid "More"
 msgstr "Weitere"
 
-#: date_groups.py:18
+#: date_groups.py:19
 msgid "No date"
 msgstr "Ohne Datum"
 
-#: date_groups.py:23
+#: date_groups.py:25
 msgid "Today"
 msgstr "Heute"
 
-#: date_groups.py:25
+#: date_groups.py:27
 msgid "Yesterday"
 msgstr "Gestern"
 
-#: date_groups.py:27
+#: date_groups.py:29
 msgid "This week"
 msgstr "Diese Woche"
 
-#: date_groups.py:29
+#: date_groups.py:31
 msgid "Last week"
 msgstr "Letzte Woche"
 
@@ -106,70 +106,74 @@ msgstr "In der TV-Mediathek öffnen"
 msgid "Open on DjangoTV"
 msgstr "Auf DjangoTV öffnen"
 
-#: detail.py:61
+#: detail.py:24
+msgid "Open on media.ccc.de"
+msgstr "Auf media.ccc.de öffnen"
+
+#: detail.py:64
 msgid "Play again"
 msgstr "Erneut abspielen"
 
-#: detail.py:62
+#: detail.py:65
 msgid "Resume"
 msgstr "Fortsetzen"
 
-#: detail.py:62
+#: detail.py:65
 msgid "Play"
 msgstr "Abspielen"
 
-#: detail.py:76
+#: detail.py:80
 msgid "Queue again"
 msgstr "Nochmal in die Queue"
 
-#: detail.py:76
+#: detail.py:80
 msgid "Add to queue"
 msgstr "In die Queue"
 
-#: detail.py:84
+#: detail.py:88
 msgid "Mark as watched"
 msgstr "Als gesehen markieren"
 
-#: detail.py:84
+#: detail.py:88
 msgid "Mark as listened"
 msgstr "Als gehört markieren"
 
-#: detail.py:90
+#: detail.py:95
 msgid "Back to the inbox"
 msgstr "Zurück in die Inbox"
 
-#: detail.py:91
+#: detail.py:96
 msgid "Mark as unwatched"
 msgstr "Als ungesehen markieren"
 
-#: detail.py:91
+#: detail.py:96
 msgid "Mark as unlistened"
 msgstr "Als ungehört markieren"
 
-#: dialogs.py:52
+#: dialogs.py:55
 msgid "Archive all"
 msgstr "Alle archivieren"
 
-#: dialogs.py:88
+#: dialogs.py:93
 msgid "Rename tag"
 msgstr "Tag umbenennen"
 
-#: dialogs.py:100 templates/dialogs/delete-tag.html:12
+#: dialogs.py:105 templates/dialogs/delete-tag.html:12
 msgid "Delete tag"
 msgstr "Tag löschen"
 
-#: dialogs.py:120 templates/subscriptions.html:188
+#: dialogs.py:125 templates/subscriptions.html:188
 #: templates/subscriptions.html:189
 msgid "Edit subscription"
 msgstr "Abo bearbeiten"
 
-#: dialogs.py:148 templates/dialogs/subscription.html:63
+#: dialogs.py:155 templates/dialogs/subscription.html:63
 #: templates/dialogs/unsubscribe.html:12 templates/subscriptions.html:204
 #: templates/subscriptions.html:205
 msgid "Unsubscribe"
 msgstr "Abo entfernen"
 
-#: feeds/discovery.py:356
+#: feeds/discovery.py:405
 msgid ""
 "Please use a public http or https URL. Local and private addresses cannot be "
 "imported."
@@ -177,7 +181,7 @@ msgstr ""
 "Verwende eine öffentliche http- oder https-URL. Lokale und private Adressen "
 "können nicht importiert werden."
 
-#: feeds/discovery.py:361
+#: feeds/discovery.py:410
 msgid ""
 "No podcast, YouTube, PeerTube or Mediathek feed found. Try the show's RSS "
 "URL or the channel's URL."
@@ -185,7 +189,7 @@ msgstr ""
 "Kein Podcast-, YouTube-, PeerTube- oder Mediathek-Feed gefunden. Versuche "
 "die RSS-URL der Sendung oder die URL des Kanals."
 
-#: feeds/discovery.py:366
+#: feeds/discovery.py:415
 msgid ""
 "YouTube did not reveal this channel. Try its channel URL; private or "
 "unavailable videos cannot be resolved."
@@ -193,46 +197,46 @@ msgstr ""
 "YouTube hat diesen Kanal nicht preisgegeben. Versuche die Kanal-URL; private "
 "oder nicht verfügbare Videos lassen sich nicht auflösen."
 
-#: feeds/discovery.py:370
+#: feeds/discovery.py:419
 msgid ""
 "This source is not a supported podcast, YouTube, PeerTube or Mediathek feed."
 msgstr ""
 "Diese Quelle ist kein unterstützter Podcast-, YouTube-, PeerTube- oder "
 "Mediathek-Feed."
 
-#: feeds/discovery.py:372
+#: feeds/discovery.py:421
 msgid "This page or feed is too large to import. Try a direct feed URL."
 msgstr ""
 "Diese Seite oder dieser Feed ist zu groß für den Import. Versuche eine "
 "direkte Feed-URL."
 
-#: feeds/discovery.py:374
+#: feeds/discovery.py:423
 msgid "Could not read this source. Please check the link or try again later."
 msgstr ""
 "Diese Quelle konnte nicht gelesen werden. Prüfe den Link oder versuche es "
 "später erneut."
 
-#: feeds/refresh.py:185
+#: feeds/refresh.py:231
 msgid "The address no longer serves a feed Sikio can read."
 msgstr "Unter der Adresse liegt kein Feed mehr, den Sikio lesen kann."
 
-#: feeds/refresh.py:187
+#: feeds/refresh.py:233
 msgid "The address no longer exists on its server."
 msgstr "Die Adresse gibt es auf ihrem Server nicht mehr."
 
-#: feeds/refresh.py:189
+#: feeds/refresh.py:235
 msgid "The feed is larger than Sikio reads."
 msgstr "Der Feed ist größer, als Sikio liest."
 
-#: feeds/refresh.py:191
+#: feeds/refresh.py:237
 msgid "The address redirects too often."
 msgstr "Die Adresse leitet zu oft weiter."
 
-#: feeds/refresh.py:193
+#: feeds/refresh.py:239
 msgid "The address leads somewhere Sikio does not fetch from."
 msgstr "Die Adresse führt an einen Ort, von dem Sikio nichts abruft."
 
-#: feeds/refresh.py:195
+#: feeds/refresh.py:241
 msgid "The server could not be reached. Sikio will try again."
 msgstr "Der Server war nicht erreichbar. Sikio versucht es erneut."
 
@@ -280,7 +284,7 @@ msgstr "Neue Tags"
 msgid "Separate several tags with commas."
 msgstr "Trenne mehrere Tags durch Kommas."
 
-#: forms.py:105 forms.py:265
+#: forms.py:105 forms.py:276
 msgid "New items go to"
 msgstr "Neue Einträge landen"
 
@@ -288,79 +292,79 @@ msgstr "Neue Einträge landen"
 msgid "Show Shorts"
 msgstr "Shorts anzeigen"
 
-#: forms.py:130
+#: forms.py:132
 #, python-format
 msgid "A tag name has at most %(limit)d characters."
 msgstr "Ein Tag-Name hat höchstens %(limit)d Zeichen."
 
-#: forms.py:173
+#: forms.py:177
 msgid "The sample lies outside the bounds."
 msgstr "Die Position liegt außerhalb der Grenzen."
 
-#: forms.py:198
+#: forms.py:203
 msgid "Start page"
 msgstr "Startseite"
 
-#: forms.py:201
+#: forms.py:206
 msgid "Language"
 msgstr "Sprache"
 
-#: forms.py:202
+#: forms.py:207
 msgid "The browser's language"
 msgstr "Sprache des Browsers"
 
-#: forms.py:207
+#: forms.py:212
 msgid "Play on with the queue"
 msgstr "Mit der Queue weiterspielen"
 
-#: forms.py:226 models.py:41 models.py:57 sidebar.py:15
+#: forms.py:232 models.py:42 models.py:58 sidebar.py:15
 msgid "Queue"
 msgstr "Queue"
 
-#: forms.py:227 models.py:40 models.py:58 sidebar.py:14
+#: forms.py:233 models.py:41 models.py:59 sidebar.py:14
 msgid "Inbox"
 msgstr "Inbox"
 
-#: forms.py:259
+#: forms.py:270
 msgid "Items so far"
 msgstr "Bisherige Einträge"
 
-#: head.py:37
+#: head.py:39
 msgid "Watched"
 msgstr "Gesehen"
 
-#: head.py:39
+#: head.py:41
 msgid "Listened"
 msgstr "Gehört"
 
-#: head.py:41
+#: head.py:43
 msgid "Listened & watched"
 msgstr "Gehört & gesehen"
 
-#: head.py:42
+#: head.py:45
 msgid "Unfinished"
 msgstr "Offen"
 
-#: head.py:42 sidebar.py:18
+#: head.py:45 sidebar.py:18
 msgid "All items"
 msgstr "Alle Einträge"
 
-#: head.py:69
+#: head.py:73
 #, python-format
 msgid "%(day)s, %(count)d item"
 msgid_plural "%(day)s, %(count)d items"
 msgstr[0] "%(day)s, %(count)d Eintrag"
 msgstr[1] "%(day)s, %(count)d Einträge"
 
-#: library.py:65
+#: library.py:66
 msgid "Only the newest"
 msgstr "Nur den neuesten"
 
-#: library.py:66
+#: library.py:67
 msgid "All, oldest first"
 msgstr "Alle, älteste zuerst"
 
-#: library.py:67
+#: library.py:68
 msgid "None"
 msgstr "Keine"
 
@@ -368,382 +372,382 @@ msgstr "Keine"
 msgid "Podcast"
 msgstr "Podcast"
 
-#: models.py:26 models.py:530
+#: models.py:26 models.py:540
 msgid "Mediathek"
 msgstr "TV-Mediathek"
 
-#: models.py:36
+#: models.py:37
 msgid "Text"
 msgstr "Text"
 
-#: models.py:42
+#: models.py:43
 msgid "Skip"
 msgstr "Überspringen"
 
-#: models.py:46 sidebar.py:20
+#: models.py:47 sidebar.py:20
 msgid "New"
 msgstr "Neu"
 
-#: models.py:47
+#: models.py:48
 msgid "In progress"
 msgstr "Angefangen"
 
-#: models.py:48
+#: models.py:49
 msgid "Heard"
 msgstr "Gehört"
 
-#: models.py:49
+#: models.py:50
 msgid "Archived"
 msgstr "Archiviert"
 
-#: models.py:62 sidebar.py:20
+#: models.py:63 sidebar.py:20
 msgid "All"
 msgstr "Alle"
 
-#: models.py:63
+#: models.py:64
 msgid "With new items"
 msgstr "Mit neuen Einträgen"
 
-#: models.py:67
+#: models.py:68
 msgid "By name"
 msgstr "Nach Name"
 
-#: models.py:68
+#: models.py:69
 msgid "By date added"
 msgstr "Nach Datum hinzugefügt"
 
-#: models.py:89
+#: models.py:91
 msgid "username"
 msgstr "Benutzername"
 
-#: models.py:95 models.py:103
+#: models.py:97 models.py:105
 msgid "This account exists already."
 msgstr "Dieses Konto gibt es schon."
 
-#: models.py:98
+#: models.py:100
 msgid "email address"
 msgstr "E-Mail-Adresse"
 
-#: models.py:107
+#: models.py:109
 msgid "play on"
 msgstr "Weiterspielen"
 
-#: models.py:107
+#: models.py:109
 msgid "Plays the next queued item when one ends."
 msgstr "Spielt nach dem Ende eines Eintrags den nächsten aus der Queue."
 
-#: models.py:110
+#: models.py:112
 msgid "start page"
 msgstr "Startseite"
 
-#: models.py:115
+#: models.py:117
 msgid "start tag"
 msgstr "Tag als Startseite"
 
-#: models.py:122
+#: models.py:124
 msgid "language"
 msgstr "Sprache"
 
-#: models.py:124
+#: models.py:126
 msgid "subscriptions shown"
 msgstr "angezeigte Abos"
 
-#: models.py:130
+#: models.py:132
 msgid "order of subscriptions"
 msgstr "Reihenfolge der Abos"
 
-#: models.py:136
+#: models.py:138
 msgid "starred entries"
 msgstr "Favoriten"
 
-#: models.py:140
+#: models.py:142
 msgid "saved entries"
 msgstr "gespeicherte Einträge"
 
-#: models.py:193
+#: models.py:196
 msgid "This field is required."
 msgstr "Dieses Feld ist zwingend erforderlich."
 
-#: models.py:201
+#: models.py:205
 msgid "The last administrator keeps the role."
 msgstr "Der letzte Administrator behält die Rolle."
 
-#: models.py:213 models.py:261
+#: models.py:217 models.py:266
 msgid "URL"
 msgstr "URL"
 
-#: models.py:214 models.py:281
+#: models.py:218 models.py:286
 msgid "title"
 msgstr "Titel"
 
-#: models.py:215
+#: models.py:219
 msgid "kind"
 msgstr "Art"
 
-#: models.py:216
+#: models.py:220
 msgid "website"
 msgstr "Website"
 
-#: models.py:217
+#: models.py:221
 msgid "icon URL"
 msgstr "Icon-URL"
 
-#: models.py:219
+#: models.py:223
 msgid "ETag"
 msgstr "ETag"
 
-#: models.py:220
+#: models.py:224
 msgid "Last-Modified"
 msgstr "Last-Modified"
 
-#: models.py:221
+#: models.py:225
 msgid "last checked"
 msgstr "zuletzt geprüft"
 
-#: models.py:222
+#: models.py:226
 msgid "last error"
 msgstr "letzter Fehler"
 
-#: models.py:223
+#: models.py:227
 msgid "next check"
 msgstr "nächste Prüfung"
 
-#: models.py:225
+#: models.py:229
 msgid "refresh started"
 msgstr "Abruf gestartet"
 
-#: models.py:226
+#: models.py:230
 msgid "artwork checked"
 msgstr "Cover geprüft"
 
-#: models.py:229
+#: models.py:233
 msgid "artwork search started"
 msgstr "Cover-Suche gestartet"
 
-#: models.py:232
+#: models.py:236
 msgid "items missing since"
 msgstr "Einträge fehlen seit"
 
-#: models.py:233
+#: models.py:237
 msgid "missing items noticed"
 msgstr "fehlende Einträge bemerkt"
 
-#: models.py:234 models.py:262 models.py:307 models.py:404 models.py:438
-#: models.py:479
+#: models.py:238 models.py:267 models.py:312 models.py:414 models.py:448
+#: models.py:489
 msgid "created"
 msgstr "erstellt"
 
-#: models.py:235 models.py:308 models.py:439 models.py:480
+#: models.py:239 models.py:313 models.py:449 models.py:490
 msgid "updated"
 msgstr "geändert"
 
-#: models.py:238 models.py:259 models.py:276 models.py:378 models.py:424
+#: models.py:242 models.py:264 models.py:281 models.py:388 models.py:434
 msgid "feed"
 msgstr "Feed"
 
-#: models.py:239
+#: models.py:243
 msgid "feeds"
 msgstr "Feeds"
 
-#: models.py:265
+#: models.py:270
 msgid "feed alias"
 msgstr "Feed-Alias"
 
-#: models.py:266
+#: models.py:271
 msgid "feed aliases"
 msgstr "Feed-Aliasse"
 
-#: models.py:280 models.py:380
+#: models.py:285 models.py:390
 msgid "external ID"
 msgstr "externe ID"
 
-#: models.py:282
+#: models.py:287
 msgid "published"
 msgstr "veröffentlicht"
 
-#: models.py:284 models.py:471
+#: models.py:289 models.py:481
 msgid "duration"
 msgstr "Dauer"
 
-#: models.py:284
+#: models.py:289
 msgid "In seconds."
 msgstr "In Sekunden."
 
-#: models.py:286
+#: models.py:291
 msgid "media URL"
 msgstr "Medien-URL"
 
-#: models.py:287
+#: models.py:292
 msgid "audio URL"
 msgstr "Audio-URL"
 
-#: models.py:288
+#: models.py:293
 msgid "video ID"
 msgstr "Video-ID"
 
-#: models.py:289
+#: models.py:294
 msgid "embed URL"
 msgstr "Embed-URL"
 
-#: models.py:290
+#: models.py:295
 msgid "page URL"
 msgstr "Seiten-URL"
 
-#: models.py:291
+#: models.py:296
 msgid "image URL"
 msgstr "Bild-URL"
 
-#: models.py:293
+#: models.py:298
 msgid "description"
 msgstr "Beschreibung"
 
-#: models.py:295
+#: models.py:300
 msgid "description format"
 msgstr "Format der Beschreibung"
 
-#: models.py:300
+#: models.py:305
 msgid "excerpt"
 msgstr "Auszug"
 
-#: models.py:302
+#: models.py:307
 msgid "chapters"
 msgstr "Kapitel"
 
-#: models.py:303
+#: models.py:308
 msgid "chapters URL"
 msgstr "Kapitel-URL"
 
-#: models.py:305
+#: models.py:310
 msgid "search text"
 msgstr "Suchtext"
 
-#: models.py:306
+#: models.py:311
 msgid "Short"
 msgstr "Short"
 
-#: models.py:306
+#: models.py:311
 msgid "A YouTube Short."
 msgstr "Ein YouTube-Short."
 
-#: models.py:321 models.py:462
+#: models.py:326 models.py:472
 msgid "entry"
 msgstr "Eintrag"
 
-#: models.py:322
+#: models.py:327
 msgid "entries"
 msgstr "Einträge"
 
-#: models.py:381
+#: models.py:391
 msgid "blocked"
 msgstr "gesperrt"
 
-#: models.py:384
+#: models.py:394
 msgid "blocked entry"
 msgstr "gesperrter Eintrag"
 
-#: models.py:385
+#: models.py:395
 msgid "blocked entries"
 msgstr "gesperrte Einträge"
 
-#: models.py:401 models.py:421 models.py:459
+#: models.py:411 models.py:431 models.py:469
 msgid "account"
 msgstr "Konto"
 
-#: models.py:403 models.py:429
+#: models.py:413 models.py:439
 msgid "name"
 msgstr "Name"
 
-#: models.py:407
+#: models.py:417
 msgid "tag"
 msgstr "Tag"
 
-#: models.py:408 models.py:436
+#: models.py:418 models.py:446
 msgid "tags"
 msgstr "Tags"
 
-#: models.py:430
+#: models.py:440
 msgid "paused"
 msgstr "pausiert"
 
-#: models.py:432
+#: models.py:442
 msgid "delivery"
 msgstr "Zustellung"
 
-#: models.py:434
+#: models.py:444
 msgid "Shorts"
 msgstr "Shorts"
 
-#: models.py:434
+#: models.py:444
 msgid "Shows YouTube Shorts."
 msgstr "Zeigt YouTube-Shorts."
 
-#: models.py:442
+#: models.py:452
 msgid "subscription"
 msgstr "Abo"
 
-#: models.py:443
+#: models.py:453
 msgid "subscriptions"
 msgstr "Abos"
 
-#: models.py:468
+#: models.py:478
 msgid "status"
 msgstr "Status"
 
-#: models.py:470
+#: models.py:480
 msgid "position"
 msgstr "Position"
 
-#: models.py:472
+#: models.py:482
 msgid "completed"
 msgstr "abgeschlossen"
 
-#: models.py:474
+#: models.py:484
 msgid "session ID"
 msgstr "Sitzungs-ID"
 
-#: models.py:476
+#: models.py:486
 msgid "sequence number"
 msgstr "Sequenznummer"
 
-#: models.py:478
+#: models.py:488
 msgid "queue rank"
 msgstr "Rang in der Queue"
 
-#: models.py:483
+#: models.py:493
 msgid "playback state"
 msgstr "Wiedergabestand"
 
-#: models.py:484
+#: models.py:494
 msgid "playback states"
 msgstr "Wiedergabestände"
 
-#: models.py:518
+#: models.py:528
 msgid "This platform is switched off on this instance. Ask an administrator."
 msgstr ""
 "Diese Plattform ist auf dieser Instanz abgeschaltet. Frag einen "
 "Administrator."
 
-#: models.py:527
+#: models.py:537
 msgid "podcasts"
 msgstr "Podcasts"
 
-#: models.py:534
+#: models.py:545
 msgid "platforms"
 msgstr "Plattformen"
 
-#: models.py:538
+#: models.py:549
 msgid "Platforms"
 msgstr "Plattformen"
 
-#: opml.py:170
+#: opml.py:186
 msgid "Imported"
 msgstr "Importiert"
 
-#: opml.py:172
+#: opml.py:188
 msgid "Already subscribed, unchanged"
 msgstr "Bereits abonniert, unverändert"
 
-#: opml.py:182
+#: opml.py:200
 #, python-format
 msgid ""
 "%(imported)d imported · %(existing)d already subscribed · %(failed)d failed"
@@ -767,53 +771,53 @@ msgstr ""
 "Dein Fortschritt hat sich in einem anderen Player geändert. Öffne den "
 "Eintrag, um hier weiterzumachen."
 
-#: rows.py:166
+#: rows.py:178
 #, python-format
 msgid "%(minutes)d min left"
 msgstr "noch %(minutes)d min"
 
-#: rows.py:256
+#: rows.py:278
 #, python-format
 msgid "Nothing matches “%(query)s”."
 msgstr "Nichts passt zu „%(query)s“."
 
-#: rows.py:259
+#: rows.py:282
 msgid "Nothing new."
 msgstr "Nichts Neues."
 
-#: rows.py:259 rows.py:261
+#: rows.py:282 rows.py:284
 msgid "You’re all caught up."
 msgstr "Du bist auf dem neuesten Stand."
 
-#: rows.py:261
+#: rows.py:284
 msgid "Nothing unfinished."
 msgstr "Nichts mehr offen."
 
-#: rows.py:263
+#: rows.py:286
 msgid "Nothing in the queue."
 msgstr "Nichts in der Queue."
 
-#: rows.py:264
+#: rows.py:287
 msgid "What you play or queue waits here, in your order."
 msgstr "Was du abspielst oder einreihst, wartet hier in deiner Reihenfolge."
 
-#: rows.py:267
+#: rows.py:290
 msgid "Nothing heard yet."
 msgstr "Noch nichts gehört."
 
-#: rows.py:269
+#: rows.py:292
 msgid "No favourites yet."
 msgstr "Noch keine Favoriten."
 
-#: rows.py:269
+#: rows.py:292
 msgid "Star an item to keep it here."
 msgstr "Markiere einen Eintrag mit dem Stern, um ihn hier zu sammeln."
 
-#: rows.py:270
+#: rows.py:294
 msgid "No items yet."
 msgstr "Noch keine Einträge."
 
-#: rows.py:270
+#: rows.py:294
 msgid "New items arrive as your sources publish them."
 msgstr "Neue Einträge kommen, sobald deine Quellen sie veröffentlichen."
 
@@ -886,66 +890,66 @@ msgstr "Mediathek-Sendungen"
 msgid "Mediathek programme"
 msgstr "Mediathek-Sendung"
 
-#: sources.py:216
+#: sources.py:224
 #, python-format
 msgid "%(count)d item"
 msgid_plural "%(count)d items"
 msgstr[0] "%(count)d Eintrag"
 msgstr[1] "%(count)d Einträge"
 
-#: sources.py:244
+#: sources.py:254
 msgid "Enter between 2 and 120 characters to search."
 msgstr "Gib zum Suchen 2 bis 120 Zeichen ein."
 
-#: sources.py:280
+#: sources.py:298
 msgid ""
 "Apple Podcasts search is unavailable right now. You can still paste a link."
 msgstr ""
 "Die Suche von Apple Podcasts ist gerade nicht verfügbar. Du kannst weiterhin "
 "einen Link einfügen."
 
-#: sources.py:282
+#: sources.py:300
 msgid "YouTube search is unavailable right now."
 msgstr "Die YouTube-Suche ist gerade nicht verfügbar."
 
-#: sources.py:284
+#: sources.py:302
 msgid "The Mediathek search is unavailable right now. Try again later."
 msgstr ""
 "Die Suche der Mediathek ist gerade nicht verfügbar. Versuche es später "
 "erneut."
 
-#: sources.py:285
+#: sources.py:304
 msgid "PeerTube search is unavailable right now."
 msgstr "Die PeerTube-Suche ist gerade nicht verfügbar."
 
-#: sources.py:355
+#: sources.py:382
 msgid "This preview has expired. Look the link up again."
 msgstr "Diese Vorschau ist abgelaufen. Schlag den Link noch einmal nach."
 
-#: sources.py:418
+#: sources.py:453
 #, python-format
 msgid "Added %(title)s to the queue."
 msgstr "%(title)s steht in der Queue."
 
-#: sources.py:418
+#: sources.py:453
 #, python-format
 msgid "Added %(title)s to the inbox."
 msgstr "%(title)s liegt in der Inbox."
 
-#: subscriptions.py:160
+#: subscriptions.py:173
 msgid "Every active source was checked less than a minute ago."
 msgstr "Alle aktiven Quellen wurden vor weniger als einer Minute abgefragt."
 
-#: subscriptions.py:168
+#: subscriptions.py:183
 msgid "This source was checked less than a minute ago."
 msgstr "Diese Quelle wurde vor weniger als einer Minute abgefragt."
 
-#: subscriptions.py:185
+#: subscriptions.py:201
 #, python-format
 msgid "Choose an OPML file smaller than %(megabytes)d MB."
 msgstr "Wähle eine OPML-Datei kleiner als %(megabytes)d MB."
 
-#: subscriptions.py:190
+#: subscriptions.py:206
 #, python-format
 msgid ""
 "Import up to %(count)d unique sources at a time. Split larger lists into "
@@ -954,28 +958,28 @@ msgstr ""
 "Importiere bis zu %(count)d eindeutige Quellen auf einmal. Teile größere "
 "Listen in kleinere OPML-Dateien."
 
-#: subscriptions.py:194
+#: subscriptions.py:210
 msgid "This OPML file contains no feed URLs."
 msgstr "Diese OPML-Datei enthält keine Feed-URLs."
 
-#: subscriptions.py:196
+#: subscriptions.py:212
 msgid "This is not a valid OPML subscription list."
 msgstr "Das ist keine gültige OPML-Aboliste."
 
-#: subscriptions.py:226
+#: subscriptions.py:244
 msgid "This preview has expired. Choose the file again."
 msgstr "Diese Vorschau ist abgelaufen. Wähle die Datei noch einmal."
 
-#: subscriptions.py:266
+#: subscriptions.py:288
 #, python-format
 msgid "Choose a file smaller than %(megabytes)d MB."
 msgstr "Wähle eine Datei kleiner als %(megabytes)d MB."
 
-#: subscriptions.py:270
+#: subscriptions.py:292
 msgid "This file comes from a newer version of Sikio."
 msgstr "Diese Datei stammt aus einer neueren Version von Sikio."
 
-#: subscriptions.py:273
+#: subscriptions.py:295
 #, python-format
 msgid ""
 "This library is larger than one import takes: at most %(subscriptions)d "
@@ -984,11 +988,11 @@ msgstr ""
 "Diese Bibliothek ist größer, als ein Import fasst: höchstens "
 "%(subscriptions)d Abos und %(entries)d Einträge."
 
-#: subscriptions.py:277
+#: subscriptions.py:299
 msgid "This is not a Sikio library export."
 msgstr "Das ist kein Export einer Sikio-Bibliothek."
 
-#: subscriptions.py:299
+#: subscriptions.py:322
 msgid "An import of your library is already running."
 msgstr "Ein Import deiner Bibliothek läuft bereits."
 

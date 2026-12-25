@@ -266,6 +266,7 @@ A video's page on a host of `discovery.VIDEO_INDEX_HOSTS`, DjangoTV or PyVideo, 
 `Found.video_id` carries the id from `discover()` to `item_in()`; elsewhere an embedded video counts for nothing.
 A link to one item offers it alone on `/add/`; `library.save()` stores its feed without a subscription and saves it.
 It stores with `backfill`, so the feed's subscribers receive no item older than its newest.
+media.ccc.de is the exception: its feed lists every talk, and talks are released in any order.
 Subscribing fetches the feed again through it; the signature keeps a client from tying a link of its choice to a feed.
 Every row opens the one dialog through an invoker command, `command="show-modal"`.
 `assets/js/subscribe.mjs` gives the dialog the row's token and title from the `command` event's source.
@@ -369,8 +370,8 @@ A save that arrives before the event gets 410, and the dock moves on through `/p
 After each `library-changed`, its own tab's too, the dock asks `GET /player/check/` whether its entry is still in the library.
 The answer is 204, or the dock with the notice that replaces the player; `playback.reachable()` decides.
 It covers every way an entry leaves: an unsubscribe, a removal, a deletion in the admin.
-A PeerTube or Mediathek entry plays in a `<video>` above the audio face; `Entry.native_video` names them.
-A Mediathek entry plays its `media_url`; for PeerTube, `player.stream()` requests the instance's API on every dock render.
+A PeerTube, Mediathek or media.ccc.de entry plays in a `<video>` above the audio face; `Entry.native_video` names them.
+A Mediathek or media.ccc.de entry plays its `media_url`; for PeerTube, `player.stream()` requests the instance's API on every dock render.
 `discovery.peertube_stream()` returns the HLS playlist, else the tallest file up to 1080p or the smallest taller one.
 It stores nothing. A start requests it before `playback.start()`, so an unreachable instance starts no session.
 The dock then shows a notice instead of the player.
@@ -596,7 +597,7 @@ Only ports 80 and 443 pass; TLS verifies the host name.
 `http.get()` follows up to four redirects and checks each one like the first URL.
 It accepts gzip and refuses other encodings; the cap of 8 MB by default counts decompressed bytes.
 `http.deadline(seconds)` bounds every fetch inside its block together; `http.in_context()` carries it into a pool's thread.
-`sikio.feeds.parser` reads podcast RSS, PeerTube RSS, MediathekViewWeb RSS, DjangoTV RSS and YouTube Atom; it refuses any document with `DOCTYPE` or `ENTITY`.
+`sikio.feeds.parser` reads podcast RSS, PeerTube RSS, MediathekViewWeb RSS, DjangoTV RSS, media.ccc.de RSS and YouTube Atom; it refuses any document with `DOCTYPE` or `ENTITY`.
 It parses with expat without namespace processing, so elements keep prefixes such as `itunes:image`.
 Some feeds use a prefix without declaring it, which a namespace-aware parser refuses.
 A `<generator>` starting with PeerTube marks a PeerTube feed, which also declares the podcast namespace.
@@ -608,6 +609,11 @@ Its entries drop variants such as sign language and trailers, and keep one copy 
 A copy without geo-blocking replaces a blocked one.
 An entry's id joins its page and title, since MediathekViewWeb's guid changes between fetches.
 `refresh.poll()` asks such a feed at `MEDIATHEK_URL` and parses the answer under the public address.
+A feed at `https://media.ccc.de/c/<conference>/podcast/mp4-hq.xml` is a conference, marked by its address.
+Links to its page, its other video formats and its talks lead to that feed; its audio feeds stay podcasts.
+A description with known tags counts as HTML; its plain line breaks become `<br>`.
+A talk's id is its `dc:identifier`, since the guid names the file and its upload time.
+A conference without talks and an unknown one get the same answer; `refresh.answered()` asks the API which it is.
 `sikio.feeds.store.store()` upserts a parsed feed and its entries in one transaction.
 A feed at `https://djangotv.com/…/feed/` is a DjangoTV channel, marked by its address; `/feeds/` lists 10 items of all channels and is refused.
 Its items name the YouTube video and its length in `media:content`; an item without a YouTube video is left out.

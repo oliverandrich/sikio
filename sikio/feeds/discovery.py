@@ -2,8 +2,8 @@
 """Resolves a pasted link or a search term into feeds to subscribe to.
 
 A link may name a feed, a podcast's website, a page that embeds an episode of Podigee, a YouTube
-channel, handle or video, a video's page on DjangoTV or PyVideo, or a show in Apple Podcasts. No
-personal API key is required.
+channel, handle or video, a video's page on DjangoTV or PyVideo, a conference or talk on
+media.ccc.de, or a show in Apple Podcasts. No personal API key is required.
 """
 
 import json
@@ -16,13 +16,14 @@ from datetime import UTC, datetime
 from html.parser import HTMLParser
 from operator import itemgetter
 from typing import Any, Literal
-from urllib.parse import parse_qs, parse_qsl, quote, urlencode, urlsplit
+from urllib.parse import parse_qs, parse_qsl, quote, unquote, urlencode, urlsplit
 
 from django.conf import settings
 from django.utils.translation import gettext as _
 
 from sikio.feeds import http, refresh
 from sikio.feeds.parser import (
+    CCC_HOST,
     DJANGOTV_HOSTS,
     YOUTUBE_CHANNEL,
     YOUTUBE_HOSTS,
@@ -33,6 +34,8 @@ from sikio.feeds.parser import (
     ParsedEntry,
     MAX_NOTES,
     ParsedFeed,
+    ccc_feed,
+    ccc_page,
     duration,
     embedded_video,
     external_id,
@@ -59,6 +62,8 @@ YOUTUBE_LINK_HOSTS = (
 YOUTUBE_CONSENT = {"Cookie": "SOCS=CAI"}
 # Sites that index videos of YouTube channels. Any other page may embed a video beside its feed.
 VIDEO_INDEX_HOSTS = (*DJANGOTV_HOSTS, "pyvideo.org", "www.pyvideo.org")
+# The feeds of a conference on media.ccc.de in one of its video formats.
+CCC_VIDEO_FEED = re.compile(r"\A(?:mp4|webm|av1)(?:-[hl]q)?\.xml\Z")
 APPLE_HOSTS = ("podcasts.apple.com", "itunes.apple.com")
 APPLE_ORIGIN = "https://itunes.apple.com"
 # A link has a scheme, or is one word with a dot and two or more letters, like a host.
@@ -212,6 +217,8 @@ def discover(url: str) -> list[Found]:
         return [_youtube(url)]
     if host in APPLE_HOSTS:
         return [_apple_link(url)]
+    if host == CCC_HOST and (found := _ccc(url)) is not None:
+        return [found]
 
     # refresh.poll() asks the configured MediathekViewWeb instance.
     if mediathek_feed(url):
@@ -506,6 +513,40 @@ def _webpage(url: str) -> list[Found]:
     aliases = dict.fromkeys(alias for each in (embedded, *same) for alias in each.aliases)
     others = [each for each in linked if each not in same]
     return [replace(embedded, aliases=tuple(aliases)), *others]
+
+
+def _ccc(url: str) -> Found | None:
+    """The conference a link of media.ccc.de leads to; None for another page or an audio feed.
+
+    A talk's link names the talk as the episode, if the conference's feed lists it.
+    """
+
+    path = [unquote(part) for part in urlsplit(url).path.split("/") if part]
+    match path:
+        case ["v", slug, *_]:
+            return _ccc_talk(slug)
+        case ["c", conference, "podcast", name] if CCC_VIDEO_FEED.match(name):
+            return fetch(ccc_feed(conference))
+        case ["c", _, "podcast", *_]:
+            return None
+        case ["c", conference, *_]:
+            return fetch(ccc_feed(conference), (ccc_page(conference),))
+    return None
+
+
+def _ccc_talk(slug: str) -> Found:
+    try:
+        talk = _json(f"{refresh.CCC_API}/events/{quote(slug, safe='')}")
+    except DiscoveryError as error:
+        raise DiscoveryError("not_found") from error
+
+    conference = _string(talk.get("conference_url")).rpartition("/")[2]
+    if not conference:
+        raise DiscoveryError("not_found")
+
+    found = fetch(ccc_feed(unquote(conference)))
+    held = external_id(_string(talk.get("guid")))
+    return replace(found, episode=held) if held in _external_ids(found.feed) else found
 
 
 def _start_page(url: str, linked: list[Found]) -> bool:

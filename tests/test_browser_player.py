@@ -633,7 +633,7 @@ class YouTubeBrowserTest(PlayerBrowserTestCase):
 
 
 class NativeVideoBrowserTest(PlayerBrowserTestCase):
-    """PeerTube and Mediathek video in the dock's <video>, from VP9 files in tests/fixtures/video.
+    """Video of the kinds in NATIVE_VIDEO_KINDS, from VP9 files in tests/fixtures/video.
 
     Playwright's Chromium has no H.264 decoder. The routes answer the publishers' HTTPS hosts.
     """
@@ -686,7 +686,13 @@ class NativeVideoBrowserTest(PlayerBrowserTestCase):
         return self.page.locator("#player video").evaluate(script)
 
     def test_a_mediathek_film_plays_in_the_video_and_saves_its_position(self):
-        self.as_kind(FeedKind.MEDIATHEK, media_url=self.FILM)
+        self.plays_film(FeedKind.MEDIATHEK)
+
+    def test_a_talk_of_media_ccc_de_plays_in_the_video_and_saves_its_position(self):
+        self.plays_film(FeedKind.CCC)
+
+    def plays_film(self, kind: FeedKind) -> None:
+        self.as_kind(kind, media_url=self.FILM)
         self.play(self.one)
 
         self.assertEqual(self.video("video => video.currentSrc"), self.FILM)

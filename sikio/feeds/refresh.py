@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Fetches a stored feed again with a conditional GET and stores the result."""
 
+import json
 import re
 from dataclasses import dataclass
 from datetime import datetime
 from email.utils import parsedate_to_datetime
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import structlog
 from django.conf import settings
@@ -20,6 +21,7 @@ logger = structlog.get_logger(__name__)
 
 MAX_AGE = re.compile(r"(?:^|[,\s])max-age=(\d+)", re.IGNORECASE)
 SHORTS_PLAYLIST = "https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH"
+CCC_API = "https://api.media.ccc.de/public"
 
 
 @dataclass(frozen=True)
@@ -60,6 +62,26 @@ def poll(url: str, etag: str = "", last_modified: str = "") -> Polled:
     return answered(response, url if mediathek else None)
 
 
+def _without_talks(response: http.Response) -> Polled:
+    """The empty feed of a conference that has released no talk; "gone" for an unknown one.
+
+    The feed answers both alike, so the API of media.ccc.de decides.
+    """
+
+    conference = parser.ccc_conference(response.url)
+    try:
+        stated = http.get(f"{CCC_API}/conferences/{quote(conference, safe='')}")
+        if stated.status != 200:
+            return _refused(stated)
+        title = json.loads(stated.body)["title"]
+    except http.FetchError, ValueError, KeyError, TypeError:
+        title = None
+
+    if not isinstance(title, str) or not title.strip():
+        return Polled(error="unavailable")
+    return Polled(feed=parser.no_talks(response.url, title.strip()))
+
+
 def _mediathek_at(url: str) -> str:
     """The public instance's feed address, moved to the configured instance."""
 
@@ -70,24 +92,22 @@ def _mediathek_at(url: str) -> str:
 def answered(response: http.Response, stored_as: str | None = None) -> Polled:
     """Reads a response to a feed request.
 
-    `stored_as` names the feed when it was asked at another address.
+    `stored_as` names the feed when it was asked at another address. A conference on
+    media.ccc.de without talks is an empty feed.
     """
 
     if response.status == 304:
         return Polled(not_modified=True, wait=_max_age(response))
 
-    # 404 and 410 are permanent, unlike a temporary outage.
-    if response.status in (404, 410):
-        return Polled(error="gone")
-    if response.status in (429, 503):
-        return Polled(error="unavailable", wait=_retry_after(response))
     if response.status != 200:
-        return Polled(error="unavailable")
+        return _refused(response)
 
     try:
         # Relative links resolve against the URL that answered, after any redirect.
         # A feed asked at another address resolves against its stored one.
         parsed = parser.parse(response.body, stored_as or response.url)
+    except parser.NoTalksError:
+        return _without_talks(response)
     except parser.InvalidFeedError:
         return Polled(error="InvalidFeedError")
 
@@ -100,6 +120,17 @@ def answered(response: http.Response, stored_as: str | None = None) -> Polled:
         etag=response.headers.get("etag", ""),
         last_modified=response.headers.get("last-modified", ""),
     )
+
+
+def _refused(response: http.Response) -> Polled:
+    """The failure a status other than 200 or 304 stands for."""
+
+    # 404 and 410 are permanent, unlike a temporary outage.
+    if response.status in (404, 410):
+        return Polled(error="gone")
+    if response.status in (429, 503):
+        return Polled(error="unavailable", wait=_retry_after(response))
+    return Polled(error="unavailable")
 
 
 def refresh(feed: Feed) -> Polled:

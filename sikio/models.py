@@ -25,10 +25,11 @@ class FeedKind(models.TextChoices):
     PEERTUBE = "peertube", "PeerTube"
     MEDIATHEK = "mediathek", _("Mediathek")
     DJANGOTV = "djangotv", "DjangoTV"
+    CCC = "ccc", "media.ccc.de"
 
 
 # Kinds whose entries play in a <video> with Sikio's controls.
-NATIVE_VIDEO_KINDS = (FeedKind.PEERTUBE, FeedKind.MEDIATHEK)
+NATIVE_VIDEO_KINDS = (FeedKind.PEERTUBE, FeedKind.MEDIATHEK, FeedKind.CCC)
 
 
 class DescriptionFormat(models.TextChoices):
@@ -280,7 +281,7 @@ class Entry(models.Model):
         Feed, verbose_name=_("feed"), on_delete=models.CASCADE, related_name="entries"
     )
     # The feed's guid, "yt:video:<id>" for YouTube, or page URL and title for the Mediathek.
-    # DjangoTV's guid is the video's page.
+    # DjangoTV's guid is the video's page; media.ccc.de names a talk's id beside its guid.
     external_id = models.TextField(_("external ID"))
     title = models.CharField(_("title"), max_length=512)
     published_at = models.DateTimeField(_("published"), null=True, blank=True)
@@ -359,7 +360,7 @@ class Entry(models.Model):
 
     @property
     def native_video(self) -> bool:
-        """Whether a <video> plays the entry: a PeerTube or Mediathek entry; reads its feed."""
+        """Whether a <video> plays the entry: one of NATIVE_VIDEO_KINDS; reads its feed."""
 
         return self.feed.kind in NATIVE_VIDEO_KINDS
 
@@ -538,6 +539,7 @@ class Platforms(models.Model):
     peertube = models.BooleanField("PeerTube", default=True)
     mediathek = models.BooleanField(_("Mediathek"), default=True)
     djangotv = models.BooleanField("DjangoTV", default=True)
+    ccc = models.BooleanField("media.ccc.de", default=True)
 
     class Meta:
         verbose_name = verbose_name_plural = _("platforms")

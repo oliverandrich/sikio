@@ -32,7 +32,7 @@ from django.core import signing
 from django.urls import reverse
 
 from sikio.feeds import broadcasters, discovery, http
-from sikio.feeds.parser import ParsedEntry, ParsedFeed, mediathek_feed
+from sikio.feeds.parser import CCC_PUBLIC, ParsedEntry, ParsedFeed, ccc_conference, mediathek_feed
 from sikio.models import Entry, Feed, FeedKind
 
 MAX_BYTES = 2_000_000
@@ -51,6 +51,8 @@ OWN_FILE = re.compile(r"[A-Za-z0-9_-]{43}(\.failed|\.[^.]+\.partial)?")
 SALT = "picture reference"
 FALLBACK = "images/picture.svg"
 YOUTUBE_SIZES = ("maxresdefault", "mqdefault")
+# media.ccc.de keeps a large picture beside the small one its feeds name.
+CCC_SMALL = re.compile(r"(?<!_preview)\.jpg\Z")
 PAGE = "page "
 ICON = "icon "
 # Pages read for their pictures at once in this process. A list of new Mediathek programmes
@@ -83,6 +85,7 @@ def item_candidates(entry: Entry | ParsedEntry, feed: Feed | ParsedFeed) -> list
 
     YouTube serves every thumbnail size under the video id. The feed links the letterboxed 4:3
     size, so the widescreen sizes come first. Not every video has `maxresdefault`.
+    The feeds of media.ccc.de name a small picture; the large one lies beside it.
     MediathekViewWeb names no picture, so a programme tries its broadcaster's page.
     """
 
@@ -90,6 +93,8 @@ def item_candidates(entry: Entry | ParsedEntry, feed: Feed | ParsedFeed) -> list
         own = [f"https://i.ytimg.com/vi/{entry.video_id}/{size}.jpg" for size in YOUTUBE_SIZES]
     elif entry.image_url:
         own = [entry.image_url]
+        if feed.kind == FeedKind.CCC and CCC_SMALL.search(entry.image_url):
+            own.insert(0, CCC_SMALL.sub("_preview.jpg", entry.image_url))
     elif feed.kind == FeedKind.MEDIATHEK and entry.page_url:
         own = [PAGE + entry.page_url]
     else:
@@ -101,7 +106,20 @@ def item_candidates(entry: Entry | ParsedEntry, feed: Feed | ParsedFeed) -> list
 def source_icons(feed: Feed | ParsedFeed) -> list[str]:
     """The candidates for a feed's icon. An empty list means the feed shows its initial."""
 
-    return [feed.icon_url] if feed.icon_url else series_icons(feed.url)
+    return feed_icons(feed.url, feed.icon_url)
+
+
+def feed_icons(url: str, icon_url: str) -> list[str]:
+    """The candidates for the icon of the feed at `url`, which names `icon_url` or none.
+
+    The feeds of media.ccc.de name a logo.png even where the logo is an SVG, so the site's icon
+    follows it. A Mediathek series without an icon takes its broadcaster's.
+    """
+
+    own = [icon_url] if icon_url else []
+    if ccc_conference(url):
+        return [*own, ICON + CCC_PUBLIC]
+    return own or series_icons(url)
 
 
 def series_icons(feed_url: str) -> list[str]:

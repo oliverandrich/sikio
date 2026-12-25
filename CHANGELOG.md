@@ -13,9 +13,18 @@ Its own section becomes the version's release notes.
 
 ### Added
 
+- Sikio subscribes to the conferences of [media.ccc.de](https://media.ccc.de/), such as the Chaos Communication Congress.
+  Paste the address of a conference, even before its first talk is released.
+  The address of a talk also offers that talk alone.
+  Administrators switch media.ccc.de off under **Platforms** in the admin.
+- The extension API names these sources with the new `kind` `ccc`.
 - A page that embeds one episode in Podigee's player offers that episode and its podcast,
   on **Add a source** and in the browser extension.
   Before, a site that links an older feed offered that feed alone.
+
+### Upgrading
+
+- The migration `0018_ccc` adds the platform media.ccc.de, which is switched on.
 
 ## [0.16.0] - 2026-12-24
 
