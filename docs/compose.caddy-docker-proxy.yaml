@@ -5,7 +5,7 @@
 # reads the labels of the web service and reaches it on the `caddy` network, so no port is
 # published. The worker needs the database only.
 x-sikio: &sikio
-  image: ghcr.io/oliverandrich/sikio:0.16
+  image: ghcr.io/oliverandrich/sikio:0.17
   restart: unless-stopped
   env_file: sikio.env
   environment:

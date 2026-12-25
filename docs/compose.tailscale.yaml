@@ -5,7 +5,7 @@
 # sikio.env that holds SECRET_KEY, a .env that holds POSTGRES_PASSWORD, a ts.env that holds
 # TS_AUTHKEY, and ts-config/serve.json. Adjust the host name. See docs/install/tailscale.md.
 x-sikio: &sikio
-  image: ghcr.io/oliverandrich/sikio:0.16
+  image: ghcr.io/oliverandrich/sikio:0.17
   restart: unless-stopped
   env_file: sikio.env
   environment:
