@@ -37,9 +37,9 @@ Other input of 2 to 120 characters searches Apple Podcasts, YouTube, PeerTube, t
 YouTube is searched through its results page, without an API key.
 PeerTube is searched through an index of many instances, Sepia Search by default.
 The Mediathek is searched through MediathekViewWeb, in titles and topics.
-On media.ccc.de the search finds talks, and conferences by their title or acronym, such as `39c3`.
 It finds series, which you subscribe to, and single programmes, which you save to the inbox or the queue.
 A series subscribed with all its items takes its newest 100 programmes; later checks see the newest 20.
+On media.ccc.de the search finds talks, and conferences by their title or acronym, such as `39c3`.
 The requests come from the server, so these services see the term and the server's address, not yours.
 The hits appear in one list, best match first, after at most five seconds.
 Without a filter the list shows the best 20.
