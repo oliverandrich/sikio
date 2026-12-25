@@ -25,6 +25,7 @@ def suite_settings() -> override_settings:
     Without a development .env, as in CI, the settings name no picture directory and redirect
     to https; the test client and the live server speak plain HTTP.
     """
+
     staticfiles = {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}
     immediate = {"BACKEND": "django.tasks.backends.immediate.ImmediateBackend"}
     return override_settings(
@@ -56,9 +57,11 @@ class Baker(baker.Baker):
     def _identified(self, attrs: dict) -> dict:
         if not issubclass(self.model, User):
             return attrs
+
         field = self.model.USERNAME_FIELD
         if field in attrs:
             return attrs
+
         name = secrets.token_hex(8)
         return {field: f"{name}@example.org" if field == "email" else name, **attrs}
 

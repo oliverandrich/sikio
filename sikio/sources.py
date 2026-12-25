@@ -153,6 +153,7 @@ class Row:
     @property
     def picture(self) -> str:
         """The hit's icon, else a programme's page picture, then its series' broadcaster icon."""
+
         offer = self.offer
         if offer.icon_url:
             candidates = [offer.icon_url]
@@ -168,6 +169,7 @@ def _rows(user: User, offers: list[Offer], top: int | None = None) -> list[Row]:
 
     The first `top` rows are the best; without `top` every row is.
     """
+
     urls: dict[str, list[int]] = {}
     for n, offer in enumerate(offers):
         # A programme's row saves it, whether or not the account follows its series.
@@ -175,13 +177,16 @@ def _rows(user: User, offers: list[Offer], top: int | None = None) -> list[Row]:
             continue
         for url in (offer.url, *offer.aliases):
             urls.setdefault(url, []).append(n)
+
     following: dict[int, str] = {}
     # A search hit may name a page that became the feed's alias, such as a PeerTube channel's.
     aliased: dict[int, set[str]] = {}
+
     # A gone feed's page may name another feed now, such as a reused PeerTube channel name.
     current = FeedAlias.objects.filter(url__in=urls).exclude(feed__last_error="gone")
     for feed_id, url in current.values_list("feed_id", "url"):
         aliased.setdefault(feed_id, set()).add(url)
+
     subscriptions = Subscription.objects.filter(user=user).filter(
         Q(feed__url__in=urls) | Q(feed_id__in=aliased)
     )
@@ -190,6 +195,7 @@ def _rows(user: User, offers: list[Offer], top: int | None = None) -> list[Row]:
         for url in {feed.url, *aliased.get(feed.pk, ())} & urls.keys():
             for n in urls[url]:
                 following[n] = paths.source_path(feed.pk, str(subscription))
+
     rows = []
     for n, offer in enumerate(offers):
         if offer.programme:
@@ -198,6 +204,7 @@ def _rows(user: User, offers: list[Offer], top: int | None = None) -> list[Row]:
             signed = {"url": offer.url, "aliases": list(offer.aliases), "icon": offer.icon_url}
             if offer.page:
                 signed["page"] = True
+
         rows.append(
             Row(
                 offer=offer,
@@ -206,6 +213,7 @@ def _rows(user: User, offers: list[Offer], top: int | None = None) -> list[Row]:
                 token="" if n in following else signing.dumps(signed, salt=SALT),
             )
         )
+
     return rows
 
 
@@ -218,6 +226,7 @@ def _found(found: discovery.Found) -> Offer:
     ]
     if dates := [entry.published_at for entry in feed.entries if entry.published_at]:
         parts.append(date_format(max(dates), "SHORT_DATE_FORMAT"))
+
     return Offer(
         url=feed.url,
         aliases=found.aliases,
@@ -238,18 +247,22 @@ def _hit(hit: discovery.SearchResult) -> Offer:
 
 def _search(user: User, term: str) -> dict:
     """The hits of every search the platforms allow, best first, and the notices of failures."""
+
     try:
         term = discovery.term_of(term)
     except discovery.DiscoveryError:
         return {"notice": _("Enter between 2 and 120 characters to search.")}
+
     platforms = Platforms.load()
     # Kinds that share a search ask it once.
     searches: dict[Callable, list[str]] = {}
     for name, kind in KINDS.items():
         if getattr(platforms, kind.platform):
             searches.setdefault(kind.search, []).append(name)
+
     asked = {SEARCHES.submit(search, term): names for search, names in searches.items()}
     done, late = wait(asked, timeout=DEADLINE)
+
     hits: list[discovery.SearchResult] = []
     failed = {name for future in late for name in asked[future]}
     for future in done:
@@ -257,14 +270,18 @@ def _search(user: User, term: str) -> dict:
             hits += future.result()
         except discovery.DiscoveryError:
             failed.update(asked[future])
+
     hits.sort(
         key=lambda hit: -score(term, hit.title, hit.author if KINDS[hit.kind].names_channel else "")
     )
+
     # In the order of KINDS, one notice per platform.
     unavailable = (_unavailable(kind.platform) for name, kind in KINDS.items() if name in failed)
     notices = list(dict.fromkeys(unavailable))
+
     counts = {name: sum(hit.kind == name for hit in hits) for name in KINDS}
     filters = [(name, KINDS[name].filter, count) for name, count in counts.items() if count]
+
     return {
         "rows": _rows(user, [_hit(hit) for hit in hits], top=SHOWN),
         "filters": filters,
@@ -275,6 +292,7 @@ def _search(user: User, term: str) -> dict:
 
 def _unavailable(platform: str) -> str:
     """The notice for a platform whose search failed."""
+
     match platform:
         case "podcast":
             return _("Apple Podcasts search is unavailable right now. You can still paste a link.")
@@ -282,6 +300,7 @@ def _unavailable(platform: str) -> str:
             return _("YouTube search is unavailable right now.")
         case "mediathek":
             return _("The Mediathek search is unavailable right now. Try again later.")
+
     return _("PeerTube search is unavailable right now.")
 
 
@@ -298,10 +317,12 @@ class ItemOffer:
 
 def _item_offer(link: str, found: list[discovery.Found]) -> ItemOffer | None:
     """The single item a link leads to among the feeds it found, or None."""
+
     try:
         item = discovery.item_in(link, found)
     except discovery.DiscoveryError:
         return None
+
     return ItemOffer(
         title=item.entry.title,
         picture=pictures.url([item.entry.image_url]) if item.entry.image_url else "",
@@ -312,6 +333,7 @@ def _item_offer(link: str, found: list[discovery.Found]) -> ItemOffer | None:
 
 def _look_up(user: User, text: str) -> dict:
     """The page's result for an entered text: rows, or a notice."""
+
     match discovery.intent(text):
         case None:
             return {}
@@ -322,6 +344,7 @@ def _look_up(user: User, text: str) -> dict:
                 found = discovery.discover(link)
             except discovery.DiscoveryError as error:
                 return {"notice": discovery.explain(error.reason)}
+
             # A link to one video or episode offers it alone too, from the feeds it found.
             rows = _rows(user, [_found(each) for each in found])
             return {"rows": rows, "item": _item_offer(link, found)}
@@ -331,13 +354,16 @@ def _look_up(user: User, text: str) -> dict:
 @login_required
 def add_source(request: HtmxHttpRequest) -> HttpResponse:
     """The page to add a source. `?url=` looks a link up at once, for share sheets."""
+
     user = cast(User, request.user)
     if request.method == "POST" and request.POST.get("action") == "subscribe":
         return _subscribe(request, user)
     if request.method == "POST" and request.POST.get("action") == "save":
         return _save(request, user)
+
     text = request.POST.get("q", "") if request.method == "POST" else request.GET.get("url", "")
     context = {"q": text, "form": SubscribeForm(auto_id="subscribe-%s")} | _look_up(user, text)
+
     # A boosted GET swaps #page-content and needs the whole page.
     if request.htmx and request.method == "POST":
         return render(request, "add_source.html#result", context)
@@ -348,6 +374,7 @@ def _notice(
     request: HtmxHttpRequest, text: str, status: int = 200, *, partial: str | None = None
 ) -> HttpResponse:
     """The result area, or a row's answer, with a notice; htmx swaps a 400 into it too."""
+
     return render(request, partial or "add_source.html#result", {"notice": text}, status=status)
 
 
@@ -360,6 +387,7 @@ def _subscribe(request: HtmxHttpRequest, user: User) -> HttpResponse:
     form = SubscribeForm(request.POST)
     if not form.is_valid():
         return _expired(request)
+
     try:
         signed = signing.loads(form.cleaned_data["token"], salt=SALT, max_age=TOKEN_SECONDS)
         if signed.get("page"):
@@ -368,6 +396,7 @@ def _subscribe(request: HtmxHttpRequest, user: User) -> HttpResponse:
             # A Mediathek series holds one page; taking every item asks once for more.
             whole = form.cleaned_data["existing"] == "all"
             found = discovery.fetch(signed["url"], signed["aliases"], whole=whole)
+
         # A YouTube feed names no picture; the search's avatar stands in.
         if not found.feed.icon_url:
             found.feed.icon_url = signed.get("icon", "")
@@ -376,6 +405,7 @@ def _subscribe(request: HtmxHttpRequest, user: User) -> HttpResponse:
         return _expired(request)
     except discovery.DiscoveryError as error:
         return _notice(request, discovery.explain(error.reason))
+
     try:
         subscription, _created = library.subscribe(
             user,
@@ -385,6 +415,7 @@ def _subscribe(request: HtmxHttpRequest, user: User) -> HttpResponse:
         )
     except library.PlatformOffError:
         return _notice(request, str(PLATFORM_OFF))
+
     return load_page(request, paths.source_path(subscription.feed.pk, str(subscription)))
 
 
@@ -393,14 +424,17 @@ def _save(request: HtmxHttpRequest, user: User) -> HttpResponse:
 
     A search's row keeps the list: its answer replaces the row's form alone.
     """
+
     at = request.POST.get("at")
     partial = "add_source.html#saved-row" if request.POST.get("in") == "row" else None
     try:
         signed = signing.loads(request.POST.get("token", ""), salt=SALT, max_age=TOKEN_SECONDS)
     except signing.BadSignature:
         return _expired(request, partial)
+
     if at not in ("inbox", "queue"):
         return _expired(request, partial)
+
     try:
         if "programme" in signed:
             item = discovery.mediathek_item(discovery.Programme(**signed["programme"]))
@@ -414,6 +448,7 @@ def _save(request: HtmxHttpRequest, user: User) -> HttpResponse:
         return _notice(request, discovery.explain(error.reason), partial=partial)
     except library.PlatformOffError:
         return _notice(request, str(PLATFORM_OFF), partial=partial)
+
     message = (
         _("Added %(title)s to the queue.") if at == "queue" else _("Added %(title)s to the inbox.")
     )

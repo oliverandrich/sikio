@@ -6,6 +6,7 @@ from django.test import TestCase
 
 def policy(response) -> dict[str, list[str]]:
     """The Content-Security-Policy header as a directive → sources mapping."""
+
     directives = {}
     for part in response["Content-Security-Policy"].split(";"):
         name, *sources = part.split()
@@ -16,6 +17,7 @@ def policy(response) -> dict[str, list[str]]:
 class ContentSecurityPolicyTest(TestCase):
     def test_pages_send_the_policy(self):
         directives = policy(self.client.get("/login/"))
+
         self.assertEqual(directives["default-src"], ["'self'"])
         self.assertEqual(directives["object-src"], ["'none'"])
         self.assertEqual(directives["base-uri"], ["'self'"])
@@ -30,6 +32,7 @@ class ContentSecurityPolicyTest(TestCase):
 
     def test_the_player_may_load_media_from_any_https_server(self):
         directives = policy(self.client.get("/login/"))
+
         # Podcast audio, PeerTube video and broadcaster films live on any host; hls.js uses blob:.
         self.assertEqual(directives["media-src"], ["'self'", "https:", "blob:"])
         # hls.js fetches playlists and segments, and the player reports PeerTube views.

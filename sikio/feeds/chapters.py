@@ -45,18 +45,23 @@ def load(entry: Entry) -> list[dict] | None:
     The file is fetched on the first call and kept on the shared entry. A file without chapters
     is kept as an empty list. A failed fetch is not kept; the next attempt waits RETRY_AFTER.
     """
+
     if not pending(entry):
         return entry.chapters
+
     url = entry.chapters_url
     failed = _failed(entry)
     try:
         response = http.get(url, max_bytes=MAX_BYTES, timeout=FETCH_TIMEOUT)
     except http.FetchError:
         response = None
+
     if response is None or response.status != 200:
         cache.add(failed, True, RETRY_AFTER)
         return None
+
     entry.chapters = from_json(response.body)
+
     # A refresh may have changed the chapters file meanwhile; its chapters load on the next call.
     Entry.objects.filter(pk=entry.pk, chapters_url=url).update(chapters=entry.chapters)
     return entry.chapters
@@ -67,6 +72,7 @@ def pending(entry: Entry) -> bool:
 
     After a failed fetch it does not, until RETRY_AFTER has passed.
     """
+
     if entry.chapters is not None or not entry.chapters_url:
         return False
     return not cache.get(_failed(entry))
@@ -82,13 +88,16 @@ def from_json(body: bytes) -> list[dict]:
 
     Chapters marked `"toc": false` are hidden markers and skipped.
     """
+
     try:
         document = json.loads(body)
     except ValueError:
         return []
+
     listed = document.get("chapters") if isinstance(document, dict) else None
     if not isinstance(listed, list):
         return []
+
     found = sorted(
         (
             {"at": int(chapter["startTime"]), "title": chapter["title"].strip()}
@@ -103,7 +112,9 @@ def from_json(body: bytes) -> list[dict]:
 def _listed(chapter: object) -> bool:
     if not isinstance(chapter, dict) or chapter.get("toc") is False:
         return False
+
     at, title = chapter.get("startTime"), chapter.get("title")
+
     # json reads Infinity and NaN; the range check refuses both.
     return (
         isinstance(at, int | float)
@@ -120,6 +131,7 @@ def of(entry: Entry, duration: int | None) -> tuple[list[dict], str]:
     Chapters from the feed or its file are explicit, so two suffice and the notes stay whole.
     Otherwise chapters come from the notes, without their lines. `duration` is in seconds.
     """
+
     if len(listed := entry.chapters or []) >= 2:
         return listed, entry.description
     return split(entry.description, entry.description_format, duration)
@@ -131,7 +143,9 @@ def split(notes: str, kind: str, duration: int | None) -> tuple[list[dict], str]
     Only a clear list counts: at least three chapters, strictly ascending, none after `duration`.
     Otherwise the result is no chapters and the unchanged notes.
     """
+
     pieces = BREAKS.split(notes)
+
     # Odd pieces are the captured breaks.
     read = [_chapters_in(piece, kind) if n % 2 == 0 else [] for n, piece in enumerate(pieces)]
     found = [chapter for chapters in read for chapter in chapters]
@@ -149,10 +163,13 @@ def split(notes: str, kind: str, duration: int | None) -> tuple[list[dict], str]
 def _chapters_in(piece: str, kind: str) -> list[dict]:
     if not CLOCK.search(piece):
         return []
+
     text = parser.plain_text(piece, "") if kind == DescriptionFormat.HTML else piece
     if not (line := LINE.fullmatch(text)):
         return []
+
     stamp, title = line.groups()
+
     # A title holding further dash-separated stamps yields several chapters. Both patterns
     # consume the whitespace around each title.
     title, *rest = INLINE.split(title)
@@ -172,6 +189,7 @@ def _without(pieces: list[str], read: list[list[dict]], kind: str) -> str:
 
     In HTML, paragraphs, items and lists left empty are dropped.
     """
+
     html = kind == DescriptionFormat.HTML
     kept = []
     for before, piece, chapters in zip([[], *read[:-1]], pieces, read, strict=True):
@@ -179,5 +197,6 @@ def _without(pieces: list[str], read: list[list[dict]], kind: str) -> str:
             kept.extend(TAG.findall(piece) if html else [])
         elif not (before and LINE_BREAK.fullmatch(piece)):
             kept.append(piece)
+
     notes = "".join(kept)
     return EMPTY_LIST.sub("", EMPTY_ITEM.sub("", notes)) if html else notes

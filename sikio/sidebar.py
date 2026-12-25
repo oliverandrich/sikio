@@ -22,6 +22,7 @@ CHOICES = [(SubscriptionsShown.NEW, _("New")), (SubscriptionsShown.ALL, _("All")
 
 def list_title(filters: Filters) -> str:
     """The name of the list `filters` selects, outside a feed or tag."""
+
     return next(str(label) for status, label, _ in VIEWS if status == filters.status)
 
 
@@ -43,6 +44,7 @@ def counts(user: User, tally: library.Tally) -> list[dict]:
     It names every subscription, also those the sidebar leaves out; a page without the link
     ignores its count.
     """
+
     # The tally names every tag with a feed; one without stays at zero. It leaves out feeds
     # without unfinished entries, whose count may just have dropped to zero.
     feeds = Subscription.objects.filter(user=user).values_list("feed", flat=True)
@@ -60,11 +62,13 @@ def sidebar(user: User, filters: Filters | None, counts: library.Tally) -> dict:
     its items, a feed or tag its unfinished ones. Without `filters`, as on the settings, no
     link is the page's place.
     """
+
     if filters is None:
         # No list, feed or tag is "nothing"; an empty status would mark all items.
         filters, within = Filters(), False
     else:
         within = filters.feed is None and filters.tag is None
+
     views = [
         {
             "id": view_id(status),
@@ -88,10 +92,12 @@ def sidebar(user: User, filters: Filters | None, counts: library.Tally) -> dict:
         }
         for tag in Tag.objects.filter(user=user).order_by(Lower("name"))
     ]
+
     subscriptions = sorted(
         Subscription.objects.filter(user=user).select_related("feed"),
         key=lambda subscription: str(subscription).casefold(),
     )
+
     shown = user.subscriptions_shown
     rows = []
     for subscription in subscriptions:
@@ -100,6 +106,7 @@ def sidebar(user: User, filters: Filters | None, counts: library.Tally) -> dict:
         active = filters.feed == feed.pk
         if shown == SubscriptionsShown.NEW and not (count or feed.last_error or active):
             continue
+
         icons = pictures.source_icons(feed)
         rows.append(
             {
@@ -112,6 +119,7 @@ def sidebar(user: User, filters: Filters | None, counts: library.Tally) -> dict:
                 "problem": refresh.explain(feed.last_error),
             }
         )
+
     return {
         "views": views,
         "tags": tags,

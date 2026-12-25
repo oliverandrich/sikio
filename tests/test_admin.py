@@ -28,6 +28,7 @@ MODELS = (Feed, Entry, BlockedEntry, Subscription, Tag, PlaybackState)
 class AdminNameTest(TestCase):
     def test_the_admin_carries_sikios_name(self):
         sign_in_as_admin(self.client, baker.make(User, is_staff=True, is_superuser=True))
+
         for language, name in (("en", "Sikio administration"), ("de", "Sikio-Verwaltung")):
             with self.subTest(language):
                 page = self.client.get("/admin/", headers={"accept-language": language})
@@ -37,6 +38,7 @@ class AdminNameTest(TestCase):
 
     def test_the_other_pages_keep_their_headings(self):
         sign_in_as_admin(self.client, baker.make(User, is_staff=True, is_superuser=True))
+
         for path, title in (
             (reverse("admin:sikio_feed_changelist"), "Select feed to change"),
             (reverse("admin:app_list", args=["sikio"]), "Sikio administration"),
@@ -130,8 +132,10 @@ class AdminPagesTest(TestCase):
     def test_the_user_page_offers_the_role_without_groups_and_single_permissions(self):
         user = baker.make(User)
         page = self.client.get(reverse("admin:sikio_user_change", args=[user.pk]))
+
         for field in ("is_active", "is_staff", "is_superuser"):
             self.assertContains(page, f'name="{field}"')
+
         for field in ("groups", "user_permissions"):
             self.assertNotContains(page, f'name="{field}"')
         self.assertEqual(self.client.get("/admin/auth/group/").status_code, 404)
@@ -144,10 +148,12 @@ class AdminPagesTest(TestCase):
         sign_in_as_admin(self.client, user)
         change = reverse("admin:sikio_user_change", args=[user.pk])
         self.assertNotContains(self.client.get(change), "password")
+
         form = {"usable_password": "true", "password1": "7Kq-long-one", "password2": "7Kq-long-one"}
         page = reverse("admin:auth_user_password_change", args=[user.pk])
         self.assertEqual(self.client.get(page).status_code, 404)
         self.assertEqual(self.client.post(page, form).status_code, 404)
+
         user.refresh_from_db()
         self.assertFalse(user.has_usable_password())
 
@@ -177,6 +183,7 @@ class AdminPagesTest(TestCase):
         change = reverse("admin:sikio_platforms_change", args=[platforms.pk])
         self.assertEqual(self.client.get(change).status_code, 200)
         self.assertEqual(self.client.get(reverse("admin:sikio_platforms_add")).status_code, 403)
+
         delete = reverse("admin:sikio_platforms_delete", args=[platforms.pk])
         self.assertEqual(self.client.get(delete).status_code, 403)
 

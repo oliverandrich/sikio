@@ -63,11 +63,13 @@ class Dock:
     @property
     def updated(self) -> int:
         """When the state changed, to tell an older event from a newer one."""
+
         return live.stamp(self.state.updated_at)
 
     @cached_property
     def link(self) -> str:
         """The entry in the queue while it is queued, else in its feed."""
+
         feed = self.entry.feed
         if self.state.queue_rank is None:
             return paths.source_path(feed.pk, feed.title, item=self.entry)
@@ -80,8 +82,10 @@ class Dock:
         `enablejsapi` lets assets/js/youtube.mjs read the position, which YouTube allows only
         for the page's `origin`. `cc_load_policy=0` asks for no captions.
         """
+
         if not self.entry.video_id:
             return ""
+
         query = {
             "autoplay": 0 if self.paused else 1,
             "cc_load_policy": 0,
@@ -104,11 +108,13 @@ class Dock:
     @property
     def chapter_starts(self) -> str:
         """The chapters' starts in seconds as JSON, for the chapter keys."""
+
         return json.dumps([chapter["at"] for chapter in self.face.chapters])
 
     @cached_property
     def face(self) -> Face:
         """The audio face; chapters only from what is stored, so the start fetches nothing."""
+
         found, _notes = chapters.of(self.entry, self.length)
         return Face(int(self.state.position), self.length, found)
 
@@ -119,6 +125,7 @@ def stream(entry: Entry) -> Stream:
     A PeerTube entry's stream comes from its instance's API on every call. Raises
     DiscoveryError.
     """
+
     if entry.feed.kind != FeedKind.PEERTUBE:
         return Stream(entry.media_url if entry.native_video else "")
     if not entry.embed_url:
@@ -136,12 +143,14 @@ def _dock(
     found: Stream | None = None,
 ) -> HttpResponse:
     """The dock of `state`; without `found`, stream() looks the entry's video up first."""
+
     dock = None
     if state is not None:
         try:
             dock = Dock(state, paused, stream(state.entry) if found is None else found)
         except DiscoveryError:
             notice = _unreachable()
+
     context = {"dock": dock, "notice": notice, "stale": _interrupted()}
     return render(request, "_player.html", context)
 
@@ -153,6 +162,7 @@ def _start(
 
     A start ends any other player's session of the entry. Raises Entry.DoesNotExist.
     """
+
     try:
         found = stream(playback.reachable_entry(user, entry_id))
     except DiscoveryError:
@@ -164,9 +174,11 @@ def _start(
 @login_required
 def rejoin(request: HttpRequest) -> HttpResponse:
     """The dock after a reload: paused when its session still owns the entry."""
+
     form = SessionForm(request.GET)
     if not form.is_valid():
         return _dock(request)
+
     user = cast(User, request.user)
     try:
         state = playback.rejoin(user, form.cleaned_data["entry"], form.cleaned_data["session"])
@@ -174,6 +186,7 @@ def rejoin(request: HttpRequest) -> HttpResponse:
         return _dock(request)
     except StaleSessionError:
         return _dock(request, notice=_interrupted())
+
     return _dock(request, state, paused=True)
 
 
@@ -185,6 +198,7 @@ def check(request: HttpRequest) -> HttpResponse:
     assets/js/player.mjs asks after each change of the library. An unsubscribe, a removal or a
     deletion in the admin can take the entry away; the notice then replaces the player.
     """
+
     form = EntryForm(request.GET)
     if not form.is_valid():
         return HttpResponseBadRequest()
@@ -202,6 +216,7 @@ def start(request: HttpRequest) -> HttpResponse:
     entry_id = form.cleaned_data.get("entry")
     if entry_id is None:
         return _dock(request, notice=_gone())
+
     user = cast(User, request.user)
     try:
         return _start(request, user, entry_id, form.cleaned_data.get("position"))
@@ -215,6 +230,7 @@ def progress(request: HttpRequest) -> HttpResponse:
     form = ProgressForm(request.POST)
     if not form.is_valid():
         return HttpResponseBadRequest()
+
     data = form.cleaned_data
     try:
         playback.save(cast(User, request.user), data["entry"], data["session"], data["sample"])
@@ -224,6 +240,7 @@ def progress(request: HttpRequest) -> HttpResponse:
         return HttpResponse(status=409)
     except Entry.DoesNotExist:
         return HttpResponse(status=404)
+
     return HttpResponse(status=204)
 
 
@@ -231,9 +248,11 @@ def progress(request: HttpRequest) -> HttpResponse:
 @login_required
 def next_entry(request: HttpRequest) -> HttpResponse:
     """Ends the entry's session and, with play_on, starts the next queued entry."""
+
     data = _stopping(request)
     if data is None:
         return _dock(request)
+
     user = cast(User, request.user)
     entry_id = data["entry"]
     try:
@@ -246,9 +265,11 @@ def next_entry(request: HttpRequest) -> HttpResponse:
         return _dock(request, notice=_interrupted())
     except Entry.DoesNotExist:
         return _dock(request)
+
     following = playback.following(user, entry_id) if user.play_on else None
     if following is None:
         return _dock(request)
+
     try:
         return _start(request, user, following)
     except Entry.DoesNotExist:
@@ -259,6 +280,7 @@ def next_entry(request: HttpRequest) -> HttpResponse:
 @login_required
 def close(request: HttpRequest) -> HttpResponse:
     """Ends the session if it still owns the entry, and empties the dock either way."""
+
     data = _stopping(request)
     if data is not None:
         try:
@@ -266,14 +288,17 @@ def close(request: HttpRequest) -> HttpResponse:
             playback.stop(user, data["entry"], data["session"], data["sample"])
         except StaleSessionError, Entry.DoesNotExist:
             pass
+
     return _dock(request)
 
 
 def _stopping(request: HttpRequest) -> dict[str, Any] | None:
     """The session a stop names and its last sample; an invalid sample counts as none."""
+
     session = SessionForm(request.POST)
     if not session.is_valid():
         return None
+
     stop = StopForm(request.POST)
     return session.cleaned_data | {
         "sample": stop.cleaned_data["sample"] if stop.is_valid() else None

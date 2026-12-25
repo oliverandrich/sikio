@@ -74,6 +74,7 @@ class Picture:
 
 def candidates(entry: Entry) -> list[str]:
     """The URLs to try for a stored entry; see `item_candidates()`."""
+
     return item_candidates(entry, entry.feed)
 
 
@@ -84,6 +85,7 @@ def item_candidates(entry: Entry | ParsedEntry, feed: Feed | ParsedFeed) -> list
     size, so the widescreen sizes come first. Not every video has `maxresdefault`.
     MediathekViewWeb names no picture, so a programme tries its broadcaster's page.
     """
+
     if entry.video_id:
         own = [f"https://i.ytimg.com/vi/{entry.video_id}/{size}.jpg" for size in YOUTUBE_SIZES]
     elif entry.image_url:
@@ -92,16 +94,19 @@ def item_candidates(entry: Entry | ParsedEntry, feed: Feed | ParsedFeed) -> list
         own = [PAGE + entry.page_url]
     else:
         own = []
+
     return own + source_icons(feed)
 
 
 def source_icons(feed: Feed | ParsedFeed) -> list[str]:
     """The candidates for a feed's icon. An empty list means the feed shows its initial."""
+
     return [feed.icon_url] if feed.icon_url else series_icons(feed.url)
 
 
 def series_icons(feed_url: str) -> list[str]:
     """A Mediathek series' broadcaster icon, which stands in for its missing picture."""
+
     site = broadcasters.site(feed_url) if mediathek_feed(feed_url) else None
     return [ICON + site] if site else []
 
@@ -112,11 +117,13 @@ def reference(urls: list[str], fallback: str = FALLBACK) -> str:
     It carries no timestamp, so the same picture always gets the same URL and the browser can
     cache it. The fallback is a static name, resolved when served, since hashed names change.
     """
+
     return signing.Signer(salt=SALT).sign_object([urls, fallback], compress=True)
 
 
 def verify(value: str) -> tuple[list[str], str] | None:
     """The candidates and fallback of a valid reference, or None."""
+
     try:
         urls, fallback = signing.Signer(salt=SALT).unsign_object(value)
     except signing.BadSignature:
@@ -126,6 +133,7 @@ def verify(value: str) -> tuple[list[str], str] | None:
 
 def url(urls: list[str], fallback: str = FALLBACK) -> str:
     """The path of the picture view for `urls`."""
+
     return reverse("picture", args=[reference(urls, fallback)])
 
 
@@ -134,6 +142,7 @@ def fetch(urls: list[str]) -> Picture | None:
 
     A missing or invalid cache file is fetched again, unless that candidate failed recently.
     """
+
     directory = Path(settings.PICTURE_CACHE_DIR)
     for candidate in urls:
         path = directory / _digest(candidate)
@@ -147,12 +156,14 @@ def prune() -> None:
 
     Serving a picture renews its modification time, so the age counts from the last request.
     """
+
     directory = Path(settings.PICTURE_CACHE_DIR)
     cutoff = time.time() - MAX_AGE
     try:
         paths = list(directory.iterdir())
     except FileNotFoundError:
         return
+
     for path in paths:
         if OWN_FILE.fullmatch(path.name) and path.stat().st_mtime < cutoff:
             path.unlink(missing_ok=True)
@@ -167,40 +178,49 @@ def _cached(path: Path) -> Picture | None:
         body = path.read_bytes()
     except OSError:
         return None
+
     if not (kind := _type(body)):
         return None
+
     # A read-only cache still serves its pictures; only pruning loses the renewed age.
     with suppress(OSError):
         path.touch()
+
     return Picture(kind, body)
 
 
 def _download(candidate: str, path: Path) -> Picture | None:
     if _failed_recently(path):
         return None
+
     url = candidate
     prefix, _space, address = candidate.partition(" ")
     if locate := LOCATE.get(prefix + " "):
         if not _page_slots.acquire(timeout=PAGE_WAIT):
             return None
+
         try:
             url = locate(address)
         except discovery.DiscoveryError as error:
             return _missed(path, transient=error.reason == "unavailable")
         finally:
             _page_slots.release()
+
     try:
         response = http.get(url, max_bytes=MAX_BYTES, timeout=FETCH_TIMEOUT)
     except http.FetchError as error:
         return _missed(path, transient=http.transient(error))
+
     kind = _type(response.body)
     if response.status != 200 or not _claims_raster(response) or not kind:
         return _missed(path, transient=http.transient(response))
+
     try:
         _write(path, response.body)
     except OSError:
         # An unwritable cache loses the picture, not the page.
         return None
+
     return Picture(kind, response.body)
 
 

@@ -35,6 +35,7 @@ urlpatterns = [
 class ShellTest(TestCase):
     def test_page_content_is_the_swap_target_and_the_history_element(self):
         page = self.client.get("/login/")
+
         self.assertContains(page, '<main id="page-content" hx-history-elt')
         # Boosted requests alone swap it; other htmx requests keep their own target.
         self.assertContains(
@@ -78,6 +79,7 @@ class ManifestTest(TestCase):
     def test_manifest_names_the_app_and_hashed_icons(self):
         response = self.client.get("/manifest.webmanifest")
         self.assertEqual(response["Content-Type"], "application/manifest+json")
+
         manifest = response.json()
         self.assertEqual(manifest["name"], "Sikio")
         self.assertEqual(
@@ -129,6 +131,7 @@ class StylesTest(TestCase):
         base = Path(settings.BASE_DIR)
         source = (base / "sikio/styles/app.css").read_text()
         urls = re.findall(r"url\(([^)]+)\)", source)
+
         self.assertTrue(urls)
         for url in urls:
             self.assertTrue((base / "assets/css" / url.strip("\"'")).resolve().is_file(), url)

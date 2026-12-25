@@ -37,6 +37,7 @@ class Counted:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.application(scope, receive, send)
+
         self.active += 1
         try:
             return await self.application(scope, receive, send)
@@ -51,11 +52,13 @@ class AsgiLiveServerThread(LiveServerThread):
         if self.connections_override:
             for alias, conn in self.connections_override.items():
                 connections[alias] = conn
+
         try:
             # granian binds an IP address, not a host name such as localhost.
             address = socket.gethostbyname(self.host)
             if self.port == 0:
                 self.port = _free_port(address)
+
             self.application = Counted(self.static_handler(get_asgi_application()))
             self.server = Server(
                 self.application,
@@ -64,6 +67,7 @@ class AsgiLiveServerThread(LiveServerThread):
                 interface=Interfaces.ASGINL,
                 log_enabled=False,
             )
+
             # The hook runs once the socket is bound; connections wait in its backlog.
             self.server.on_startup(self.is_ready.set)
             self.loop = asyncio.new_event_loop()
@@ -78,6 +82,7 @@ class AsgiLiveServerThread(LiveServerThread):
 
     def wait_until_idle(self, seconds: float = 10) -> None:
         """Waits until no request runs; the event loop thread alone changes the count."""
+
         deadline = time.monotonic() + seconds
         while self.application.active:
             if time.monotonic() > deadline:

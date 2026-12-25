@@ -23,6 +23,7 @@ def next_check(
     Without a date, or with a future one, the delay is `base_minutes`. `wait` is the delay the
     server asked for, in seconds; it can lengthen the delay up to the cap, never shorten it.
     """
+
     age = max(int((now - newest) / timedelta(minutes=1)), 0) if newest else 0
     cap = max(DAY_MINUTES, base_minutes)
     # The day cap applies before the base minimum, so an operator interval above a day holds.
@@ -36,6 +37,7 @@ def spread(now: datetime, at: datetime) -> datetime:
 
     Without it, feeds imported together would stay due at the same time.
     """
+
     most = min((at - now) / 10, MAX_SPREAD)
     if most <= timedelta(0):
         return at

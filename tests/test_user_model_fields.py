@@ -9,6 +9,7 @@ from sikio.models import Entry, StartView, SubscriptionOrder, SubscriptionsShown
 class PreferenceTest(TestCase):
     def test_defaults(self):
         user = baker.make(User)
+
         self.assertEqual(
             (
                 user.play_on,
@@ -28,6 +29,7 @@ class PreferenceTest(TestCase):
         user.save()
         tag.delete()
         user.refresh_from_db()
+
         self.assertIsNone(user.start_tag)
 
     def test_choice_fields_refuse_other_values(self):

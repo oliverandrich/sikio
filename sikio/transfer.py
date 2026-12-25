@@ -95,6 +95,7 @@ def export(user: User) -> dict:
     entries are left out unless starred or saved, since a new subscription archives what its
     feed already holds. `queue` numbers the queue from 1.
     """
+
     start_tag = Tag.objects.filter(pk=user.start_tag_id).values_list("name", flat=True).first()
     subscriptions = Subscription.objects.filter(user=user).select_related("feed")
     saved = Exists(User.saved.through.objects.filter(user=user, entry=OuterRef("pk")))
@@ -106,11 +107,13 @@ def export(user: User) -> dict:
         .filter(~Q(state_status=PlaybackStatus.ARCHIVED) | Q(favourite=True) | Q(saved=True))
         .order_by("feed__url", "external_id")
     )
+
     queued = sorted(
         (entry for entry in entries if entry.state_queue_rank is not None),
         key=lambda entry: (entry.state_queue_rank, entry.pk),
     )
     places = {entry.pk: n for n, entry in enumerate(queued, 1)}
+
     return {
         "format": FORMAT,
         "version": VERSION,
@@ -155,28 +158,34 @@ def export(user: User) -> dict:
 
 def _label(text: str | None) -> str | None:
     """A title or name for the reader, cut to MAX_LABEL characters."""
+
     return text[:MAX_LABEL] if text else text
 
 
 def parse(data: bytes) -> Document:
     """Reads an exported document. Raises TransferError: too_large, invalid, version or
     too_many."""
+
     if len(data) > MAX_BYTES:
         raise TransferError("too_large")
+
     try:
         # UTF-8 alone, which an export writes; json.loads() would read UTF-16 too.
         document = json.loads(data.decode("utf-8"))
     except ValueError as error:
         raise TransferError("invalid") from error
+
     if not isinstance(document, dict) or document.get("format") != FORMAT:
         raise TransferError("invalid")
     if document.get("version") != VERSION:
         raise TransferError("version")
+
     subscriptions, entries = document.get("subscriptions"), document.get("entries")
     if not isinstance(subscriptions, list) or not isinstance(entries, list):
         raise TransferError("invalid")
     if len(subscriptions) > MAX_SUBSCRIPTIONS or len(entries) > MAX_ENTRIES:
         raise TransferError("too_many")
+
     try:
         return Document(
             _preferences(document.get("preferences")),
@@ -203,6 +212,7 @@ def _flag(value: Any) -> bool:
 
 def _number(value: Any, *, optional: bool = False, positive: bool = False) -> Any:
     """A position, or with `positive` a duration, within the bounds playback.Sample keeps."""
+
     if value is None and optional:
         return None
     if isinstance(value, bool) or not isinstance(value, int | float):
@@ -232,6 +242,7 @@ def _subscription(values: Any) -> Source:
     tags = values["tags"]
     if not isinstance(tags, list):
         raise ValueError(tags)
+
     return Source(
         url=_text(values["url"], URL_LENGTH),
         title=_text(values["title"], MAX_LABEL, empty=True, optional=True) or values["url"],
@@ -249,6 +260,7 @@ def _external_id(value: str) -> str:
     Sikio's Elixir version keeps Mediathek ids of page and title unhashed. It writes a digest in
     upper case.
     """
+
     if HASHED.match(value):
         return value.lower()
     return parser.external_id(value)
@@ -258,6 +270,7 @@ def _entry(values: Any) -> EntryRecord:
     queue = values["queue"]
     if queue is not None and (isinstance(queue, bool) or not isinstance(queue, int) or queue < 1):
         raise ValueError(queue)
+
     completed = _text(values["completed_at"], 64, optional=True)
     return EntryRecord(
         feed_url=_text(values["feed_url"], URL_LENGTH),
@@ -283,23 +296,28 @@ def restore(user: User, document: Document) -> dict:
     comes from its source, never from the document; one its feed no longer holds counts as
     missing. Preferences apply only to an account that still has the defaults.
     """
+
     results = library.import_sources(user, document.subscriptions, existing=Existing.NONE)
+
     # The account's followed feeds under their stored address and the addresses it listed.
     followed = {
         subscription.feed.url: subscription.feed_id
         for subscription in Subscription.objects.filter(user=user).select_related("feed")
     }
+
     fresh = set()
     for result in results:
         if result.subscription is not None:
             followed[result.source.url] = result.subscription.feed_id
             if result.status == "imported":
                 fresh.add(result.subscription.feed_id)
+
     feeds = _store_chosen(document.entries, followed) | followed
     found, absent = _resolve(document.entries, feeds)
     recovered = _recover(absent)
     found += recovered
     missing = len(absent) - len(recovered)
+
     following = set(followed.values())
     _choose(user, found, following)
     written = playback.restore(
@@ -317,6 +335,7 @@ def restore(user: User, document: Document) -> dict:
             for record, entry_id, feed_id in found
         ],
     )
+
     _apply(user, document.preferences)
     return {
         "subscriptions": {
@@ -333,6 +352,7 @@ def _store_chosen(entries: list[EntryRecord], followed: dict[str, int]) -> dict[
 
     A source whose platform is off stores nothing, so its entries count as missing.
     """
+
     urls = list(
         dict.fromkeys(
             entry.feed_url
@@ -347,11 +367,13 @@ def _resolve(
     entries: list[EntryRecord], feeds: dict[str, int]
 ) -> tuple[list[tuple[EntryRecord, int, int]], list[EntryRecord]]:
     """The entries found in their feeds, each with its id and its feed's, and the absent ones."""
+
     wanted = {
         (feed_id, entry.external_id)
         for entry in entries
         if (feed_id := feeds.get(entry.feed_url)) is not None
     }
+
     # Chunks by external id across every feed, matched to their feeds here.
     external_ids = sorted({external_id for _feed, external_id in wanted})
     present = {}
@@ -361,6 +383,7 @@ def _resolve(
             external_id__in=external_ids[start : start + 500],
         ).values_list("feed", "external_id", "pk")
         present |= {(feed, ext): pk for feed, ext, pk in rows if (feed, ext) in wanted}
+
     found, absent = [], []
     for entry in entries:
         feed_id = feeds.get(entry.feed_url)
@@ -368,17 +391,20 @@ def _resolve(
             found.append((entry, entry_id, feed_id))
         else:
             absent.append(entry)
+
     return found, absent
 
 
 def _recover(absent: list[EntryRecord]) -> list[tuple[EntryRecord, int, int]]:
     """Looks up, through its page, each absent entry the account wanted: queued, in progress,
     starred or saved. Its feed lists only the newest, or dropped it; the page still names it."""
+
     # Two entries may name one page; the page's own entry is the one with its external id.
     wanted: dict[str, list[EntryRecord]] = {}
     for entry in absent:
         if entry.page_url and _wanted(entry):
             wanted.setdefault(entry.page_url, []).append(entry)
+
     recovered = []
     for page, looked, feed in _stored(list(wanted), discovery.item):
         entry_id = (
@@ -386,10 +412,12 @@ def _recover(absent: list[EntryRecord]) -> list[tuple[EntryRecord, int, int]]:
             .values_list("pk", flat=True)
             .first()
         )
+
         matching = [each for each in wanted[page] if each.external_id == looked.external_id]
         if entry_id is not None:
             # An entry stored under another id keeps its page; the first naming it takes it.
             recovered.append(((matching or wanted[page])[0], entry_id, feed.pk))
+
     return recovered
 
 
@@ -398,9 +426,11 @@ def _stored[T: (discovery.Found, discovery.Item)](
 ) -> Iterator[tuple[str, T, Feed]]:
     """What `get` finds for each URL, with its feed stored; URLs that fail or whose platform is
     off are left out."""
+
     for url, got in library.fetched(urls, get=get):
         if isinstance(got, discovery.DiscoveryError):
             continue
+
         try:
             feed = library.store_found(got if isinstance(got, discovery.Found) else got.found)
         except library.PlatformOffError:
@@ -416,6 +446,7 @@ def _wanted(entry: EntryRecord) -> bool:
 def _choose(user: User, found: list[tuple[EntryRecord, int, int]], following: set[int]) -> None:
     """Stars and saves the found entries as the document says. An entry outside the followed
     feeds stays visible through its star or its save."""
+
     starred = [entry_id for record, entry_id, _ in found if record.favourite]
     kept = [
         entry_id
@@ -430,6 +461,7 @@ def _choose(user: User, found: list[tuple[EntryRecord, int, int]], following: se
 
 def _apply(user: User, preferences: Preferences) -> None:
     """Takes the document's preferences when the account still has the defaults."""
+
     defaults = {
         name: concrete_field(User, name).get_default()
         for name in ("play_on", "start_view", "locale")
@@ -437,6 +469,7 @@ def _apply(user: User, preferences: Preferences) -> None:
     current = {name: getattr(user, name) for name in defaults}
     if current != defaults or user.start_tag_id is not None:
         return
+
     user.play_on, user.start_view, user.locale = (
         preferences.play_on,
         preferences.start_view,
@@ -447,4 +480,5 @@ def _apply(user: User, preferences: Preferences) -> None:
         if preferences.start_tag
         else None
     )
+
     user.save(update_fields=["play_on", "start_view", "locale", "start_tag"])

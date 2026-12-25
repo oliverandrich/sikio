@@ -29,8 +29,10 @@ class PlacesTest(TestCase):
 
     def test_the_page_shows_the_lists_tags_and_subscriptions_of_the_sidebar(self):
         page = self.page()
+
         for path in ("/history/", "/favourites/", "/all/"):
             self.assertIn(f'href="{path}"', page)
+
         self.assertIn(f'href="/tags/{self.tag.pk}-talk/"', page)
         self.assertIn(f'href="/feeds/{self.small.pk}-small-hours/"', page)
         self.assertIn('href="/subscriptions/"', page)
@@ -59,6 +61,7 @@ class PlacesTest(TestCase):
         self.assertRegex(
             self.client.get("/inbox/").content.decode(), r'id="list-back"\s+href="/library/"'
         )
+
         content = self.client.get(PLACES).content.decode()
         self.assertNotIn('id="list-back"', content)
         self.assertNotIn('id="page-back"', content)

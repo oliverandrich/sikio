@@ -42,12 +42,14 @@ class YouTubeItemTest(TestCase):
         watch = page('<meta itemprop="datePublished" content="2025-03-04T10:00:00-08:00">')
         with serve(youtube_routes(**{WATCH: watch})):
             item = discovery.item(f"https://www.youtube.com/shorts/{OTHER_VIDEO}")
+
         entry = item.entry
         self.assertEqual(item.external_id, f"yt:video:{OTHER_VIDEO}")
         self.assertEqual(
             (entry.title, entry.video_id, entry.short), ("An older video", OTHER_VIDEO, True)
         )
         self.assertEqual(entry.image_url, "https://i.ytimg.example/older.jpg")
+
         assert entry.published_at
         self.assertEqual(entry.published_at.isoformat(), "2025-03-04T18:00:00+00:00")
 
@@ -55,6 +57,7 @@ class YouTubeItemTest(TestCase):
         watch = described("What the older video is about.\n\n00:00 Start")
         with serve(youtube_routes(**{WATCH: watch})):
             entry = discovery.item(f"https://www.youtube.com/watch?v={OTHER_VIDEO}").entry
+
         self.assertEqual(entry.description, "What the older video is about.\n\n00:00 Start")
         self.assertEqual(entry.description_format, DescriptionFormat.TEXT)
         self.assertEqual(entry.excerpt, "What the older video is about. 00:00 Start")
@@ -78,6 +81,7 @@ BLOG_FEED = "https://blog.example.org/feed/"
 
 def podigee_player(episode: str) -> str:
     """The script a site embeds an episode of Podigee with."""
+
     return (
         '<script class="podigee-podcast-player" src="https://player.podigee-cdn.net/player.js" '
         f'data-configuration="{episode}/embed?context=external"></script>'
@@ -98,7 +102,9 @@ class PodigeePlayerItemTest(TestCase):
     def test_the_embedded_episode_is_the_item_and_its_feed_comes_first(self):
         with serve(self.routes(podigee_player(PODCAST_PAGE))):
             found = discovery.discover(BLOG_POST)
+
         self.assertEqual([each.feed.url for each in found], [FEED, BLOG_FEED])
+
         item = discovery.item_in(BLOG_POST, found)
         self.assertEqual((item.found.feed.url, item.external_id), (FEED, "episode-1"))
         self.assertNotIn(BLOG_POST, item.found.aliases)
@@ -119,6 +125,7 @@ class PodigeePlayerItemTest(TestCase):
             found = discovery.discover(BLOG_POST)
         self.assertEqual([each.feed.url for each in found], [BLOG_FEED])
         self.assertNotIn(PODCAST_PAGE, requested)
+
         with self.assertRaises(DiscoveryError):
             discovery.item_in(BLOG_POST, found)
 
@@ -127,6 +134,7 @@ class PodigeePlayerItemTest(TestCase):
         requested: list[str] = []
         with serve(routes, requested):
             item = discovery.item(PODCAST_PAGE)
+
         self.assertEqual(item.found.feed.url, FEED)
         self.assertNotIn(BLOG_POST, requested)
 
@@ -135,6 +143,7 @@ class PodigeePlayerItemTest(TestCase):
         # A page that links a feed without an entry for it.
         unlisted = podigee_player("https://show.example.org/unlisted")
         extra = {"https://show.example.org/unlisted": page(alternate(FEED))}
+
         for player in (gone, unlisted):
             with self.subTest(player), serve(self.routes(player) | extra):
                 found = discovery.discover(BLOG_POST)
@@ -149,6 +158,7 @@ class PodigeePlayerItemTest(TestCase):
             with self.subTest(link), serve(self.routes() | {link: body, BLOG_FEED: linked}):
                 found = discovery.discover(link)
                 self.assertEqual([each.feed.url for each in found], [BLOG_FEED])
+
                 with self.assertRaises(DiscoveryError):
                     discovery.item_in(link, found)
 
@@ -157,6 +167,7 @@ class PodigeePlayerItemTest(TestCase):
         with serve(self.routes() | {start: page("", podigee_player(PODCAST_PAGE))}):
             found = discovery.discover(start)
         self.assertEqual([each.feed.url for each in found], [FEED])
+
         with self.assertRaises(DiscoveryError):
             discovery.item_in(start, found)
 
@@ -174,6 +185,7 @@ class PodigeePlayerItemTest(TestCase):
         requested: list[str] = []
         with serve(self.routes() | {old: redirect, PODCAST_PAGE: body}, requested):
             item = discovery.item(old)
+
         self.assertEqual((item.found.feed.url, item.external_id), (FEED, "episode-1"))
         self.assertNotIn(BLOG_POST, requested)
 
@@ -183,6 +195,7 @@ class PodigeePlayerItemTest(TestCase):
         routes = self.routes(podigee_player(PODCAST_PAGE), head=alternate(moved))
         with serve(routes | {moved: redirect}):
             [found] = discovery.discover(BLOG_POST)
+
         self.assertEqual(found.feed.url, FEED)
         self.assertIn(moved, found.aliases)
 
@@ -204,6 +217,7 @@ PYVIDEO_VIDEO = "https://pyvideo.org/north-bay-python-2026/a-good-talk.html"
 
 def djangotv_page(video_id: str) -> str:
     """A DjangoTV video page: its head names the embed, and it links no feed."""
+
     embed = f"https://www.youtube.com/embed/{video_id}"
     return page(
         f'<meta property="og:video" content="{embed}">'
@@ -215,6 +229,7 @@ def djangotv_page(video_id: str) -> str:
 
 def pyvideo_page(src: str) -> str:
     """A PyVideo video page: a player in a frame, and links to feeds without a file to play."""
+
     return page(
         alternate("https://pyvideo.org/feeds/all.rss.xml"), f'<iframe src="{src}"></iframe>'
     )
@@ -226,6 +241,7 @@ class VideoIndexItemTest(TestCase):
             DJANGOTV_VIDEO: djangotv_page("abcdefghijk"),
             PYVIDEO_VIDEO: pyvideo_page("https://www.youtube.com/embed/abcdefghijk"),
         }
+
         for link, body in pages.items():
             with self.subTest(link), serve(youtube_routes(**{link: body})):
                 item = discovery.item(link)
@@ -267,6 +283,7 @@ class VideoIndexItemTest(TestCase):
         )
         with serve(youtube_routes(**{PYVIDEO_VIDEO: page("", frames)})):
             item = discovery.item(PYVIDEO_VIDEO)
+
         self.assertEqual(item.external_id, f"yt:video:{OTHER_VIDEO}")
 
     def test_a_page_without_a_youtube_video_leads_nowhere(self):
@@ -276,6 +293,7 @@ class VideoIndexItemTest(TestCase):
             "https://pyvideo.org/a/b.html": pyvideo_page("https://www.youtube.com/embed/no"),
             "https://pyvideo.org/a/c.html": pyvideo_page("https://[broken/embed/abcdefghijk"),
         }
+
         for link, body in pages.items():
             with self.subTest(link), serve(youtube_routes(**{link: body})):
                 with self.assertRaises(DiscoveryError) as raised:
@@ -300,6 +318,7 @@ class AppleItemTest(TestCase):
         }
         with serve({"https://itunes.apple.com/lookup": lookup, FEED: podcast()}):
             item = discovery.item("https://podcasts.apple.com/de/podcast/small-hours/id123?i=456")
+
         self.assertEqual((item.found.feed.url, item.external_id), (FEED, "episode-1"))
 
     def test_a_show_link_is_no_item(self):
@@ -329,6 +348,7 @@ class PageItemTest(TestCase):
                 self.assertRaises(DiscoveryError) as raised,
             ):
                 discovery.item(link)
+
             self.assertEqual(raised.exception.reason, "not_an_item")
 
 
@@ -358,6 +378,7 @@ class SaveTest(TestCase):
         entry = library.save(self.alice, self.item(), "inbox")
         self.assertEqual(list(self.alice.saved.all()), [entry])
         self.assertFalse(Subscription.objects.exists())
+
         state = PlaybackState.objects.get(user=self.alice, entry=entry)
         self.assertEqual((state.status, state.queue_rank), ("new", None))
 
@@ -373,6 +394,7 @@ class SaveTest(TestCase):
         from sikio.models import Platforms
 
         Platforms.objects.update_or_create(pk=1, defaults={"youtube": False})
+
         with self.assertRaises(library.PlatformOffError):
             library.save(self.alice, self.item(), "inbox")
         self.assertFalse(self.alice.saved.exists())
@@ -412,5 +434,6 @@ class SavedOldItemTest(TestCase):
         baker.make("sikio.Subscription", user=bob, feed=feed, delivery=Delivery.QUEUE)
         item = discovery.Item(discovery.Found(parsed("old", 2020)), "old")
         library.save(alice, item, "inbox")
+
         self.assertTrue(alice.saved.filter(external_id="old").exists())
         self.assertFalse(PlaybackState.objects.filter(user=bob, entry__external_id="old").exists())

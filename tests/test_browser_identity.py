@@ -13,6 +13,7 @@ class AddressedSignInBrowserTest(BrowserTestCase):
     def test_the_sign_in_field_takes_an_address(self):
         self.page.goto(self.url("/login/"))
         field = self.page.locator("#username")
+
         expect(self.page.locator("label[for=username]")).to_have_text("Email address")
         self.assertEqual(field.evaluate("input => input.type"), "email")
         self.assertEqual(field.get_attribute("autocomplete"), "email webauthn")
@@ -44,11 +45,15 @@ class AddressLinkBrowserTest(BrowserTestCase):
         self.page.goto(self.url(link))
         self.assertNotIn("#", self.page.url)
         expect(self.page.locator("#address-confirm")).to_contain_text("ada@new.example")
+
         token = self.page.locator("#address-confirm [name=token]").input_value()
         self.assertTrue(token)
+
         self.page.locator("#address-confirm button").click()
         expect(self.page.locator("#address-changed")).to_contain_text("ada@new.example")
+
         stored = self.page.evaluate("sessionStorage.getItem('ithibati.address')")
         self.assertIsNone(stored)
+
         ada.refresh_from_db()
         self.assertEqual(ada.email, "ada@new.example")

@@ -8,6 +8,7 @@ import sys
 
 def main():
     """Run administrative tasks."""
+
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "sikio.settings")
     try:
         from django.core.management import execute_from_command_line
@@ -18,6 +19,7 @@ def main():
             "forget to activate a virtual environment?"
         )
         raise ImportError(msg) from exc
+
     execute_from_command_line(sys.argv)
 
 

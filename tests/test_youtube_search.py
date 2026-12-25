@@ -15,9 +15,11 @@ VIDEO = "abcdefghijk"
 
 def results(*items: dict, shelf: dict | None = None) -> str:
     """A results page whose ytInitialData lists `items` in its first section."""
+
     sections = [{"itemSectionRenderer": {"contents": list(items)}}]
     if shelf:
         sections.append(shelf)
+
     data = {
         "contents": {
             "twoColumnSearchResultsRenderer": {
@@ -59,6 +61,7 @@ def video(video_id: str = VIDEO, length: str | None = "12:34", owner: str = CHAN
     }
     if length is not None:
         hit["lengthText"] = {"simpleText": length}
+
     return {"videoRenderer": hit}
 
 
@@ -66,6 +69,7 @@ class YouTubeSearchTest(SimpleTestCase):
     def test_channels_name_their_feed_title_and_avatar(self):
         with serve({RESULTS: results(channel(), channel(OTHER, "Late Hours"))}):
             found = discovery.youtube_channel_search("small hours")
+
         self.assertEqual(
             [(hit.url, hit.title, hit.kind) for hit in found],
             [
@@ -89,6 +93,7 @@ class YouTubeSearchTest(SimpleTestCase):
         with serve({RESULTS: page}):
             found = discovery.youtube_video_search("episode")
         self.assertEqual(len(found), 1)
+
         hit = found[0]
         self.assertEqual((hit.title, hit.author, hit.kind), ("Episode one", "Small Hours", "video"))
         self.assertEqual(hit.url, f"https://www.youtube.com/feeds/videos.xml?channel_id={CHANNEL}")
@@ -96,6 +101,7 @@ class YouTubeSearchTest(SimpleTestCase):
     def test_two_videos_with_one_title_both_stay(self):
         with serve({RESULTS: results(video(), video("zyxwvutsrqp"), video())}):
             found = discovery.youtube_video_search("episode")
+
         self.assertEqual(
             [hit.link for hit in found],
             [

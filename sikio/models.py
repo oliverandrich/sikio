@@ -74,6 +74,7 @@ USERNAME_PATTERN = UsernameValidator.regex
 
 def concrete_field(model: type[models.Model], name: str) -> models.Field:
     """The model's field `name`, which a reverse relation cannot be."""
+
     field = model._meta.get_field(name)
     if not isinstance(field, models.Field):
         raise TypeError(f"{model.__name__}.{name} is a reverse relation, not a field.")
@@ -185,6 +186,7 @@ class User(AbstractUser):
 
     def clean(self) -> None:
         super().clean()
+
         # AbstractUser.clean() turns a missing address into "", which the unique field refuses.
         # django-stubs keeps AbstractUser's non-null type for the field.
         self.email = self.email or None  # ty: ignore[invalid-assignment]
@@ -193,6 +195,7 @@ class User(AbstractUser):
             raise ValidationError({self.USERNAME_FIELD: _("This field is required.")})
         if self.pk is None or self.is_administrator:
             return
+
         administrators = User.objects.filter(is_active=True, is_staff=True, is_superuser=True)
         if (
             administrators.filter(pk=self.pk).exists()
@@ -247,6 +250,7 @@ class Feed(models.Model):
     @property
     def channel_id(self) -> str | None:
         """The YouTube channel a feed follows whole, from its URL; None for any other feed."""
+
         if self.kind != FeedKind.YOUTUBE:
             return None
         return parse_qs(urlsplit(self.url).query).get("channel_id", [None])[0]
@@ -350,24 +354,29 @@ class Entry(models.Model):
     @property
     def audio_file(self) -> str:
         """The file Sikio's audio controls play: a podcast's, else a video's audio-only file."""
+
         return self.media_url or self.audio_url
 
     @property
     def native_video(self) -> bool:
         """Whether a <video> plays the entry: a PeerTube or Mediathek entry; reads its feed."""
+
         return self.feed.kind in NATIVE_VIDEO_KINDS
 
     @property
     def playable(self) -> bool:
         """Whether Sikio can play the entry; reads its feed."""
+
         if self.video_id:
             return True
+
         match self.feed.kind:
             case FeedKind.PEERTUBE:
                 # The instance names the stream at each start.
                 return bool(self.embed_url)
             case FeedKind.MEDIATHEK:
                 return bool(self.media_url)
+
         return bool(self.audio_file)
 
 
@@ -584,6 +593,7 @@ class HubState(models.TextChoices):
 class HubSubscriptionQuerySet(models.QuerySet):
     def live(self):
         """Subscriptions the hub verified, within their lease."""
+
         return self.filter(state=HubState.ACTIVE, lease_expires_at__gt=timezone.now())
 
 

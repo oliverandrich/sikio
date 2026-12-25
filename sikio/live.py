@@ -79,6 +79,7 @@ class PositionMiddleware:
 
 def position() -> int | None:
     """The stream position PositionMiddleware read for the page load that runs now."""
+
     return _position.get()
 
 
@@ -88,6 +89,7 @@ def topic(user_id: int) -> str:
 
 def stamp(moment: datetime) -> int:
     """Microseconds since the epoch, an integer JSON and JavaScript compare exactly."""
+
     return (moment - EPOCH) // timedelta(microseconds=1)
 
 
@@ -97,6 +99,7 @@ def playback(state: PlaybackState) -> None:
     assets/js/player.mjs decides by the session and the time of the change; see `follow()`.
     A replay sends only the newest state of each entry.
     """
+
     broadcast_json(
         topic(state.user_id),
         {
@@ -143,6 +146,7 @@ def changed(user_ids: list[int]) -> None:
     event names its own tab. One transaction tells each account once, however many receivers
     call this. A replay sends only the newest event.
     """
+
     pending = _pending()
     pending.users.update(user_ids)
     # Read now: the send may run after the request, as in tests.
@@ -171,6 +175,7 @@ def _pending() -> _Pending:
 
     Outside a transaction the send follows at once, so the block is None.
     """
+
     connection = transaction.get_connection()
     block = connection.atomic_blocks[0] if connection.in_atomic_block else None
     pending = getattr(connection, "_live_changed", None)

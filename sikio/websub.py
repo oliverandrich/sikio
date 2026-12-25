@@ -31,15 +31,18 @@ def _verification(request: HttpRequest, token: str) -> HttpResponse:
         subscription = hub.verify(token, topic, _lease(request.GET.get("hub.lease_seconds")))
         if subscription is None:
             return HttpResponse(status=404)
+
         logger.debug("websub_verified", feed_id=subscription.feed_id)
         return HttpResponse(request.GET.get("hub.challenge", ""), content_type="text/plain")
     if mode == "denied":
         subscription = hub.deny(token, topic)
         if subscription is None:
             return HttpResponse(status=404)
+
         # A denial is final, so an operator should see it.
         logger.warning("websub_denied", feed_id=subscription.feed_id)
         return HttpResponse()
+
     # Sikio never asks to unsubscribe, so such a request is not its own.
     return HttpResponse(status=404)
 
@@ -49,14 +52,17 @@ def _push(request: HttpRequest, token: str) -> HttpResponse:
     if subscription is None:
         # A dropped subscription's token; 410 may end it at the hub.
         return HttpResponse(status=410)
+
     body = request.body
     if len(body) > hub.MAX_PUSH:
         return HttpResponse(status=413)
+
     signature = request.headers.get("X-Hub-Signature")
     # A wrong signature or an unverified subscription is acknowledged and ignored, as the
     # spec allows.
     if subscription.state == HubState.ACTIVE and hub.authentic(subscription, signature, body):
         hub.announce(subscription, hub.video_id(body))
+
     return HttpResponse(status=204)
 
 

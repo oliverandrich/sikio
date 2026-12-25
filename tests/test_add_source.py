@@ -83,6 +83,7 @@ class LookupTest(AddSourceTestCase):
     def test_a_page_with_several_feeds_lists_each(self):
         routes = {SITE: linking(FEED, OTHER), FEED: podcast(), OTHER: podcast("Late Hours")}
         page = self.look_up(SITE, routes)
+
         self.assertContains(page, "Small Hours")
         self.assertContains(page, "Late Hours")
         self.assertContains(page, "data-token=", count=2)
@@ -102,6 +103,7 @@ class LookupTest(AddSourceTestCase):
         feed = baker.make(Feed, url=FEED, title="Small Hours")
         baker.make(Subscription, user=self.alice, feed=feed)
         page = self.look_up(FEED, {FEED: podcast()})
+
         self.assertContains(page, "Already subscribed")
         self.assertContains(page, f'href="/feeds/{feed.pk}-small-hours/"')
         self.assertNotContains(page, "data-token=")
@@ -114,8 +116,10 @@ class LookupTest(AddSourceTestCase):
 
     def test_the_sidebar_and_the_add_button_lead_here(self):
         content = self.client.get("/inbox/").content.decode()
+
         for link in ("sidebar-add", "add-button"):
             self.assertRegex(content, rf'id="{link}"\s+href="{ADD}"')
+
         self.assertNotIn('id="menu-add"', content)
         self.assertNotRegex(content, r'id="sidebar-add"[^>]*aria-current')
         self.assertRegex(
@@ -143,6 +147,7 @@ class SubscribeTest(AddSourceTestCase):
         subscription = Subscription.objects.get(user=self.alice)
         self.assertEqual(subscription.delivery, "queue")
         self.assertEqual(Entry.objects.filter(feed=subscription.feed).count(), 1)
+
         location = json.loads(page["HX-Location"])["path"]
         self.assertEqual(location, f"/feeds/{subscription.feed.pk}-small-hours/")
 
@@ -178,6 +183,7 @@ def page_without_feeds() -> str:
 
 def apple(*names: tuple[str, str]) -> dict:
     """Apple's search answer for podcasts with these titles and feed URLs."""
+
     return {
         "results": [
             {"collectionName": title, "feedUrl": url, "artistName": "Ann"} for title, url in names
@@ -213,6 +219,7 @@ class SearchTestCase(AddSourceTestCase):
             url = str(request.url)
             if asked is not None:
                 asked.append(url)
+
             answer = answers.get(url.split("?")[0])
             if isinstance(answer, httpx2.Response):
                 return answer
@@ -235,6 +242,7 @@ class SearchTest(SearchTestCase):
     def test_hits_of_every_source_rank_by_their_title(self):
         page = self.search("small hours")
         titles = self.titles(page)
+
         self.assertEqual(titles[0], "Small Hours")
         self.assertEqual(
             set(titles), {"Small Hours", "Late Hours", "Small Hours Live", "Episode one"}
@@ -280,8 +288,10 @@ class SearchTest(SearchTestCase):
         token = tokens[next(n for n, each in enumerate(signed) if each.get("icon"))]
         feed_url = f"https://www.youtube.com/feeds/videos.xml?channel_id={CHANNEL}"
         data = {"action": "subscribe", "token": token, "existing": "none", "delivery": "inbox"}
+
         with serve({feed_url: youtube()}):
             self.client.post(ADD, data, headers={"HX-Request": "true"})
+
         feed = Subscription.objects.get(user=self.alice).feed
         self.assertEqual(feed.icon_url, "https://yt3.ggpht.example/s176.jpg")
 
@@ -311,6 +321,7 @@ class SaveItemTest(AddSourceTestCase):
         routes = self.routes() | {DJANGOTV_VIDEO: djangotv_page("abcdefghijk")}
         offered = self.look_up(DJANGOTV_VIDEO, routes)
         self.assertContains(offered, 'id="add-item"')
+
         save = {"action": "save", "token": self.item_token(offered), "at": "inbox"}
         with serve(routes):
             saved = self.client.post(ADD, save, headers={"HX-Request": "true"})
@@ -330,6 +341,7 @@ class SaveItemTest(AddSourceTestCase):
                 headers={"HX-Request": "true"},
             )
         self.assertContains(page, "Added A good video to the queue.")
+
         entry = self.alice.saved.get()
         self.assertContains(page, f'href="/queue/{entry.pk}-')
         self.assertFalse(Subscription.objects.exists())
@@ -339,6 +351,7 @@ class SaveItemTest(AddSourceTestCase):
         page = self.client.post(
             ADD, {"action": "save", "token": forged, "at": "inbox"}, headers={"HX-Request": "true"}
         )
+
         self.assertEqual(page.status_code, 400)
         self.assertFalse(self.alice.saved.exists())
 
@@ -355,8 +368,10 @@ class PeerTubeAddTest(SearchTestCase):
 
     def test_channels_and_videos_are_hits_of_their_own(self):
         page = self.peertube_search()
+
         for kind in ("peertube-channel", "peertube-video"):
             self.assertContains(page, f'data-kind="{kind}"')
+
         self.assertContains(page, "PeerTube channels")
         self.assertContains(page, "PeerTube videos")
         self.assertContains(page, "YouTube channels")
@@ -366,8 +381,10 @@ class PeerTubeAddTest(SearchTestCase):
         signed = [signing.loads(token, salt=sources.SALT) for token in tokens]
         token = tokens[next(n for n, each in enumerate(signed) if each["url"] == self.CHANNEL)]
         data = {"action": "subscribe", "token": token, "existing": "none", "delivery": "inbox"}
+
         with serve({self.CHANNEL: page(), **instance()}):
             self.client.post(ADD, data, headers={"HX-Request": "true"})
+
         feed = Subscription.objects.get(user=self.alice).feed
         self.assertEqual(feed.url, PEERTUBE_FEED_URL)
         # The page stays known, so a later search marks the hit.
@@ -388,6 +405,7 @@ class PeerTubeAddTest(SearchTestCase):
         )
         token = next(t for t in tokens if signing.loads(t, salt=sources.SALT)["url"] == hit["url"])
         data = {"action": "subscribe", "token": token, "existing": "none", "delivery": "inbox"}
+
         with serve(routes):
             return self.client.post(ADD, data, headers={"HX-Request": "true"})
 
@@ -453,11 +471,13 @@ class MediathekAddTest(SearchTestCase):
 
     def test_a_programme_is_saved_to_the_queue_without_a_subscription(self):
         token = self.save_token(self.mediathek_search())
+
         # Saving fetches nothing: the signed row holds the programme.
         with serve({}):
             page = self.save(token)
         self.assertContains(page, "Added Sachgeschichte: Immer geradeaus to the queue.")
         self.assertNotContains(page, 'id="add-saved"')
+
         entry = self.alice.saved.get()
         self.assertEqual(entry.feed.url, MAUS_SERIES)
         self.assertEqual(entry.media_url, "https://ard.example.org/maus/1-hd.mp4")
@@ -480,8 +500,10 @@ class MediathekAddTest(SearchTestCase):
         token = next(t for t in tokens if signing.loads(t, salt=sources.SALT)["url"] == MAUS_SERIES)
         asked: list[str] = []
         data = {"action": "subscribe", "token": token, "existing": existing, "delivery": "inbox"}
+
         with serve({MAUS_SERIES.split("?")[0]: mediathek()}, asked):
             self.client.post(ADD, data, headers={"HX-Request": "true"})
+
         self.assertEqual(Subscription.objects.get(user=self.alice).feed.url, MAUS_SERIES)
         return asked
 
@@ -521,6 +543,7 @@ class MediathekAddTest(SearchTestCase):
 
     def follower(self) -> User:
         """Another account, which receives the series' new programmes in its queue."""
+
         bob = baker.make(User)
         with serve({MAUS_SERIES.split("?")[0]: mediathek()}):
             [found] = discovery.discover(MAUS_SERIES)
@@ -540,10 +563,12 @@ class MediathekAddTest(SearchTestCase):
         older = mediathek_programme("Alt", "https://ard.example.org/alt.mp4", guid="alt")
         tokens = re.findall(r'data-token="([^"]+)"', self.mediathek_search().content.decode())
         data = {"action": "subscribe", "token": tokens[0], "existing": "all", "delivery": "inbox"}
+
         with serve(
             {MAUS_SERIES.split("?")[0]: mediathek().replace("</channel>", older + "</channel>")}
         ):
             self.client.post(ADD, data, headers={"HX-Request": "true"})
+
         self.assertTrue(Entry.objects.filter(title="Alt").exists())
         self.assertEqual(PlaybackState.objects.filter(user=bob).count(), before)
 
@@ -553,8 +578,10 @@ class MediathekAddTest(SearchTestCase):
         body = self.mediathek_search().content.decode()
         icon = "icon https://www.daserste.de"
         page = f"page {programme()['url_website']}"
+
         self.assertIn(f'src="{pictures.url([page, icon])}"', body)
         self.assertIn(f'src="{pictures.url([icon])}"', body)
+
         # The token names no candidate as the feed's own icon.
         tokens = re.findall(r'data-token="([^"]+)"', body)
         self.assertEqual(signing.loads(tokens[0], salt=sources.SALT)["icon"], "")

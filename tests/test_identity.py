@@ -54,6 +54,7 @@ class AccountLinksTest(TestCase):
         kept = baker.make(Invitation, expires_at=past, accepted_at=past)
         baker.make(AddressRequest, expires_at=past)
         tasks.prune_account_links.call()
+
         self.assertEqual(list(Invitation.objects.all()), [kept])
         self.assertFalse(AddressRequest.objects.exists())
 
@@ -63,6 +64,7 @@ class SettingsAddressTest(TestCase):
         user = baker.make(User, username="grace_h")
         self.client.force_login(user)
         self.assertNotContains(self.client.get("/account/settings/"), 'href="/account/address/"')
+
         with addressed():
             User.objects.filter(pk=user.pk).update(username=None, email="grace@example.org")
             page = self.client.get("/account/settings/")

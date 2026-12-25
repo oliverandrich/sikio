@@ -42,6 +42,7 @@ class ParserTest(SimpleTestCase):
         feed = parser.parse(djangotv(), DJANGOTV_FEED_URL)
         self.assertEqual((feed.kind, feed.title), (FeedKind.DJANGOTV, "DjangoCon Europe"))
         self.assertEqual(feed.page_url, "https://djangotv.com/conferences/djangocon-europe/")
+
         [entry] = feed.entries
         self.assertEqual((entry.external_id, entry.page_url), (LINK, LINK))
         self.assertEqual((entry.title, entry.video_id), ("Talk a-good-talk", VIDEO))
@@ -88,6 +89,7 @@ class DiscoveryTest(TestCase):
         body = '<feed xmlns="http://www.w3.org/2005/Atom"><title>DjangoCon Europe</title></feed>'
         with serve({site: page(links), DJANGOTV_FEED_URL: djangotv(), atom: body}):
             [found] = discovery.discover(site)
+
         self.assertEqual((found.feed.url, found.feed.kind), (DJANGOTV_FEED_URL, "djangotv"))
 
     def test_the_platform_switched_off_takes_no_subscription(self):
@@ -121,6 +123,7 @@ class OverflowTest(DjangoTVTestCase):
 
     def run_with(self, routes: dict, action: Callable[[], object]) -> list[str]:
         """Runs `action` and the tasks it enqueues; returns the feeds they requested."""
+
         requested: list[str] = []
         with serve(routes, requested), self.captureOnCommitCallbacks(execute=True):
             action()
@@ -136,6 +139,7 @@ class OverflowTest(DjangoTVTestCase):
 
     def follow_since(self, day: datetime) -> Feed:
         """A subscription whose only item has the date `day`, before an import of October."""
+
         feed = self.subscribe("old")
         Entry.objects.update(published_at=day)
         return feed
@@ -145,10 +149,12 @@ class OverflowTest(DjangoTVTestCase):
 
     def test_an_import_brings_the_items_of_its_year_the_feed_leaves_out(self):
         feed = self.follow_since(JULY)
+
         # An item older than the oldest known one was left out before, so it stays out.
         earlier = self.items(djangotv("earlier").replace("26 Oct 2026", "11 Jul 2026"))
         year = djangotv("c", "b", "a").replace("</channel>", earlier + "</channel>")
         self.refresh(feed, {DJANGOTV_FEED_URL: djangotv("c", "b"), DJANGOTV_YEAR_FEED_URL: year})
+
         self.assertEqual(self.delivered(), {"Talk old", "Talk c", "Talk b", "Talk a"})
 
     def test_an_import_brings_the_items_of_years_the_feed_does_not_list(self):
@@ -159,8 +165,10 @@ class OverflowTest(DjangoTVTestCase):
             ).replace("26 Oct 2026", f"26 Oct {year}")
             for year in range(2019, 2026)
         }
+
         requested = self.refresh(feed, years | {DJANGOTV_FEED_URL: djangotv("c", "b")})
         expected = {"Talk old", "Talk c", "Talk b"} | {f"Talk talk-{y}" for y in range(2019, 2026)}
+
         self.assertEqual(self.delivered(), expected)
         # Each year once, from the one before the oldest item to the present one.
         self.assertEqual(len(requested), len(set(requested)))
@@ -170,9 +178,11 @@ class OverflowTest(DjangoTVTestCase):
         empty = empty.replace(self.items(empty), "")
         with serve({DJANGOTV_FEED_URL: empty}):
             [found] = discovery.discover(DJANGOTV_FEED_URL)
+
         feed = library.subscribe(self.alice, found)[0].feed
         year = djangotv("c", "b", "a")
         self.refresh(feed, {DJANGOTV_FEED_URL: djangotv("c", "b"), DJANGOTV_YEAR_FEED_URL: year})
+
         self.assertEqual(self.delivered(), {"Talk c", "Talk b", "Talk a"})
 
     def test_nothing_is_missing_without_a_new_item_or_below_a_full_feed(self):
@@ -181,6 +191,7 @@ class OverflowTest(DjangoTVTestCase):
         store.remove_entries(Entry.objects.filter(title="Talk older"))
         removed = self.refresh(feed, {DJANGOTV_FEED_URL: djangotv("old", "older")})
         short = self.refresh(feed, {DJANGOTV_FEED_URL: djangotv("new")})
+
         self.assertEqual([same, removed, short], [[DJANGOTV_FEED_URL]] * 3)
 
     def test_a_first_store_and_a_year_s_feed_ask_no_other_feed(self):
@@ -188,6 +199,7 @@ class OverflowTest(DjangoTVTestCase):
             with self.subTest(url):
                 parsed = parser.parse(djangotv("b", "a"), url)
                 self.assertEqual(self.run_with({}, lambda p=parsed: store.store(p)), [])
+
         parsed = parser.parse(djangotv("c", "b"), DJANGOTV_YEAR_FEED_URL)
         self.assertEqual(self.run_with({}, lambda: store.store(parsed)), [])
 
@@ -197,10 +209,12 @@ class OverflowTest(DjangoTVTestCase):
             DJANGOTV_FEED_URL: djangotv("c", "b"),
             DJANGOTV_YEAR_FEED_URL: djangotv("c", "b", "a"),
         }
+
         bob = baker.make(User)
         self.run_with(
             routes, lambda: library.subscribe(bob, discovery.fetch(DJANGOTV_FEED_URL, []))
         )
+
         self.assertEqual(self.delivered(), {"Talk old", "Talk c", "Talk b", "Talk a"})
         self.assertEqual(len(self.delivered(bob)), 1)
         self.assertIn("Talk a", self.delivered(bob, "archived"))
@@ -210,6 +224,7 @@ class OverflowTest(DjangoTVTestCase):
         body = {DJANGOTV_FEED_URL: djangotv("c", "b")}
         self.refresh(feed, body | {DJANGOTV_YEAR_FEED_URL: httpx2.Response(503)})
         self.assertNotIn("Talk a", self.delivered())
+
         year = {DJANGOTV_YEAR_FEED_URL: djangotv("c", "b", "a")}
         self.assertIn(DJANGOTV_YEAR_FEED_URL, self.refresh(feed, body | year))
         self.assertIn("Talk a", self.delivered())
@@ -221,6 +236,7 @@ class OverflowTest(DjangoTVTestCase):
         self.refresh(feed, failing | {DJANGOTV_FEED_URL: djangotv("c", "b")})
         year = {DJANGOTV_YEAR_FEED_URL: djangotv("c", "b", "a")}
         self.refresh(feed, year | {DJANGOTV_FEED_URL: httpx2.Response(304)})
+
         self.assertIn("Talk a", self.delivered())
 
     def test_a_page_in_place_of_a_year_s_feed_does_not_end_the_search(self):
@@ -253,6 +269,7 @@ class OverflowTest(DjangoTVTestCase):
         Feed.objects.update(overflow_at=timezone.now() - timedelta(days=8))
         self.refresh(feed, failing | {DJANGOTV_FEED_URL: djangotv("e", "d")})
         feed.refresh_from_db()
+
         self.assertIsNotNone(feed.overflow_at)
         self.assertEqual(feed.overflow_after, after)
 
@@ -262,10 +279,12 @@ class OverflowTest(DjangoTVTestCase):
         other = baker.make(Entry, title="Other")
         store.append_to_queue(self.alice.pk, [Entry.objects.get(title="Talk old").pk, other.pk])
         PlaybackState.objects.filter(entry__title="Talk old").update(queue_rank=0.5)
+
         day = "26 Oct 2026"
         early = self.items(djangotv("b", "a").replace(day, "25 Oct 2026"))
         year = djangotv("d", "c").replace("</channel>", early + "</channel>")
         self.refresh(feed, {DJANGOTV_FEED_URL: djangotv("d", "c"), DJANGOTV_YEAR_FEED_URL: year})
+
         queued = PlaybackState.objects.exclude(queue_rank=None).order_by("queue_rank")
         titles = list(queued.values_list("entry__title", flat=True))
         self.assertEqual(titles[:2], ["Talk old", "Other"])
@@ -281,6 +300,7 @@ class OverflowTest(DjangoTVTestCase):
         self.refresh(feed, body)
         Feed.objects.update(overflow_at=timezone.now() - timedelta(days=8))
         self.refresh(feed, body)
+
         self.assertEqual(self.refresh(feed, body), [DJANGOTV_FEED_URL])
 
     def test_a_year_that_does_not_exist_ends_the_search(self):
@@ -293,10 +313,12 @@ class OverflowTest(DjangoTVTestCase):
         feed = self.follow_since(JULY)
         with mock.patch.object(tasks, "read_overflow"):
             self.refresh(feed, {DJANGOTV_FEED_URL: djangotv("c", "b")})
+
         feed.refresh_from_db()
         Feed.objects.update(last_checked_at=timezone.now())
         with serve({}):
             overflow.search(feed)
+
         feed.refresh_from_db()
         self.assertIsNotNone(feed.overflow_at)
 

@@ -30,6 +30,7 @@ class UsernameTest(TestCase):
         for username in ("ada", "ada_lovelace", "a" * 30, "user_42"):
             with self.subTest(username=username):
                 User(username=username).clean_fields(exclude=["password"])
+
         # An empty username passes: addressed accounts have none; ithibati's forms require one.
         for username in ("Ada", "ada lovelace", "a" * 31, "ada.l", "ädä"):
             with self.subTest(username=username), self.assertRaises(ValidationError):

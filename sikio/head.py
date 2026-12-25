@@ -24,6 +24,7 @@ class Segment:
 
 def segments(user: User, filters: Filters, place: library.Place) -> list[Segment]:
     """The lists of a feed or tag: unfinished, finished and all. Elsewhere lists are places."""
+
     name = place.title
     if place.feed is not None:
         kinds = {place.feed.kind}
@@ -32,6 +33,7 @@ def segments(user: User, filters: Filters, place: library.Place) -> list[Segment
         kinds = set(tagged.values_list("feed__kind", flat=True).distinct().order_by())
     else:
         return []
+
     videos = {kind in VIDEO_KINDS for kind in kinds}
     if videos == {True}:
         finished = _("Watched")
@@ -39,6 +41,7 @@ def segments(user: User, filters: Filters, place: library.Place) -> list[Segment
         finished = _("Listened")
     else:
         finished = _("Listened & watched")
+
     lists = [("open", _("Unfinished")), ("heard", finished), ("", _("All items"))]
     return [
         Segment(
@@ -61,6 +64,7 @@ class Day:
     @property
     def dots(self) -> range:
         """One dot for one item, two for two or three, three from four on."""
+
         return range(1 if self.count == 1 else 2 if self.count <= 3 else 3)
 
     @property
@@ -89,6 +93,7 @@ class Month:
     @property
     def blanks(self) -> range:
         """Empty cells before the first day; the grid starts on Monday."""
+
         return range(self.first.weekday())
 
 
@@ -97,11 +102,13 @@ def calendar(user: User, filters: Filters, *, name: str, shown: date | None, tod
 
     No month after `today`'s shows.
     """
+
     current = today.replace(day=1)
     first = min((shown or filters.day or today).replace(day=1), current)
     following = (first + timedelta(days=31)).replace(day=1)
     heard = library.heard_days(user, filters, first, following)
     whole = paths.library_path(replace(filters, day=None), name=name)
+
     days = []
     day = first
     while day < following:
@@ -110,8 +117,10 @@ def calendar(user: User, filters: Filters, *, name: str, shown: date | None, tod
         url = ""
         if count:
             url = whole if selected else paths.library_path(replace(filters, day=day), name=name)
+
         days.append(Day(day, count, url, selected))
         day += timedelta(days=1)
+
     return Month(
         first=first,
         days=days,

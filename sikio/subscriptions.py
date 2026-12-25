@@ -66,6 +66,7 @@ class Row:
     @cached_property
     def address(self) -> str:
         """The feed's URL without its scheme; the page shows it whole on hover."""
+
         return self.feed.url.removeprefix("https://")
 
     @cached_property
@@ -82,6 +83,7 @@ class Row:
 
     def matches(self, words: list[str]) -> bool:
         """Whether every word occurs in the name, title, addresses, kind or tags, in any case."""
+
         feed = self.feed
         tags = [tag.name for tag in self.subscription.tags.all()]
         text = " ".join([self.name, feed.title, feed.url, feed.page_url, self.kind, *tags])
@@ -91,6 +93,7 @@ class Row:
     @cached_property
     def checking(self) -> bool:
         """Whether a check is pending."""
+
         return store.holds(self.feed.refresh_claimed_at, timezone.now())
 
 
@@ -99,6 +102,7 @@ class Row:
 @vary_on_headers("HX-Target")
 def subscriptions_page(request: HtmxHttpRequest) -> HttpResponse:
     """Lists the account's subscriptions; a POST runs `action` and shows the page again."""
+
     user = cast(User, request.user)
     notice = ""
     if request.method == "POST":
@@ -108,6 +112,7 @@ def subscriptions_page(request: HtmxHttpRequest) -> HttpResponse:
             raise Http404 from None
         except ValueError:
             return HttpResponseBadRequest()
+
     subscriptions = list(
         Subscription.objects.filter(user=user).select_related("feed").prefetch_related("tags")
     )
@@ -115,12 +120,15 @@ def subscriptions_page(request: HtmxHttpRequest) -> HttpResponse:
         subscriptions.sort(key=lambda each: each.created_at, reverse=True)
     else:
         subscriptions.sort(key=lambda each: str(each).casefold())
+
     # A POST carries the search field's value, which may differ from the loaded address.
     q = (request.POST if request.method == "POST" else request.GET).get("q", "").strip()
     q = q[: library.MAX_SEARCH]
     words = q.casefold().split()
+
     announced = hub.live([each.feed_id for each in subscriptions])
     rows = [Row(each, each.feed_id in announced) for each in subscriptions]
+
     context = {
         "total": len(rows),
         "rows": [row for row in rows if row.matches(words)],
@@ -130,14 +138,17 @@ def subscriptions_page(request: HtmxHttpRequest) -> HttpResponse:
         "order": user.subscriptions_order,
         "notice": notice,
     }
+
     # htmx 4 names the target as tag#id.
     if (request.htmx.target or "").endswith(ROWS_TARGET):
         return render(request, "subscriptions.html#rows", context)
+
     response = render(request, "subscriptions.html", context)
     if request.method == "POST":
         # The address keeps the search, so a live reload shows the same rows.
         query = f"?{urlencode({'q': q})}" if q else ""
         response["HX-Replace-Url"] = reverse("subscriptions") + query
+
     return response
 
 
@@ -147,10 +158,12 @@ def _act(user: User, action: str, data) -> str:
     Raises ValueError for an unknown action or value, Subscription.DoesNotExist for another
     account's subscription.
     """
+
     if action == "order":
         order = data.get("order", "")
         if order not in SubscriptionOrder.values:
             raise ValueError(order)
+
         user.subscriptions_order = order
         user.save(update_fields=["subscriptions_order"])
         return ""
@@ -158,9 +171,11 @@ def _act(user: User, action: str, data) -> str:
         if library.refresh_all(user):
             return ""
         return _("Every active source was checked less than a minute ago.")
+
     pk = data.get("subscription", "")
     if not (pk.isascii() and pk.isdigit()):
         raise ValueError(pk)
+
     match action:
         case "refresh":
             if library.refresh(user, int(pk)):
@@ -180,6 +195,7 @@ TOKEN_SECONDS = 3600
 
 def _refused(reason: str) -> str:
     """Why a file is no list to import, in words; see opml.OPMLError."""
+
     match reason:
         case "too_large":
             return _("Choose an OPML file smaller than %(megabytes)d MB.") % {
@@ -204,9 +220,11 @@ def import_page(request: HtmxHttpRequest) -> HttpResponse:
     The preview carries the sources in a signed token, so the server keeps no state between
     the two steps and a client cannot slip in other sources.
     """
+
     user = cast(User, request.user)
     context: dict = {}
     status = 200
+
     action = request.POST.get("action") if request.method == "POST" else None
     if action == "preview":
         upload = request.FILES.get("file")
@@ -229,6 +247,7 @@ def import_page(request: HtmxHttpRequest) -> HttpResponse:
             context |= _started(tasks.import_opml, user.pk, listed)
     elif action is not None:
         return HttpResponseBadRequest()
+
     return render(request, "opml_import.html", context, status=status)
 
 
@@ -238,6 +257,7 @@ def _started(task, user_id: int, values) -> dict:
     The database backend runs the task later, and its result arrives through the stream; an
     immediate backend has finished it already.
     """
+
     language = translation.get_language() or settings.LANGUAGE_CODE
     started = task.enqueue(user_id, values, language)
     done = started.status == TaskResultStatus.SUCCESSFUL
@@ -252,6 +272,7 @@ def _started(task, user_id: int, values) -> dict:
 @login_required
 def export_opml(request: HttpRequest) -> HttpResponse:
     """The account's subscriptions as an OPML download."""
+
     answer = HttpResponse(opml.export(cast(User, request.user)), content_type="text/xml")
     answer["Content-Disposition"] = 'attachment; filename="sikio-subscriptions.opml"'
     # The file lists the account's subscriptions, so no cache may keep it.
@@ -261,6 +282,7 @@ def export_opml(request: HttpRequest) -> HttpResponse:
 
 def _transfer_refused(reason: str) -> str:
     """Why a file is no library to import, in words; see transfer.TransferError."""
+
     match reason:
         case "too_large":
             return _("Choose a file smaller than %(megabytes)d MB.") % {
@@ -285,6 +307,7 @@ def transfer_page(request: HtmxHttpRequest) -> HttpResponse:
     The import runs as a task; its result reaches the page through the stream. One import
     of the account at a time.
     """
+
     user = cast(User, request.user)
     context: dict = {}
     if request.method == "POST":
@@ -299,6 +322,7 @@ def transfer_page(request: HtmxHttpRequest) -> HttpResponse:
                 context["error"] = _("An import of your library is already running.")
             else:
                 context |= _started(tasks.import_library, user.pk, data.decode())
+
     return render(request, "library_transfer.html", context)
 
 
@@ -306,6 +330,7 @@ def transfer_page(request: HtmxHttpRequest) -> HttpResponse:
 @login_required
 def export_library(request: HttpRequest) -> HttpResponse:
     """The account's library as a JSON download for another Sikio."""
+
     document = json.dumps(transfer.export(cast(User, request.user)), ensure_ascii=False)
     answer = HttpResponse(document, content_type="application/json")
     answer["Content-Disposition"] = 'attachment; filename="sikio-library.json"'

@@ -37,18 +37,21 @@ class Window:
 
 def first(user: User, filters: Filters) -> Window:
     """The first batch of a list."""
+
     entries = library.entries(user, filters, limit=BATCH + 1)
     return Window(entries[:BATCH], later=len(entries) > BATCH)
 
 
 def following(user: User, filters: Filters, cursor: Entry) -> Window:
     """The batch below `cursor`, the last entry a page shows."""
+
     entries = library.entries(user, filters, after=cursor, limit=BATCH + 1)
     return Window(entries[:BATCH], above=cursor, later=len(entries) > BATCH)
 
 
 def preceding(user: User, filters: Filters, cursor: Entry) -> Window:
     """The batch above `cursor`, the first entry a page shows."""
+
     above, entries = _above(user, filters, cursor, BATCH)
     return Window(entries, above=above, earlier=above is not None)
 
@@ -59,8 +62,10 @@ def around(user: User, filters: Filters, item: Entry) -> Window:
     The queue loads every entry above instead, since a move takes the index in the queue.
     An item the list does not hold opens the first batch.
     """
+
     if not library.filtered(user, filters).filter(pk=item.pk).exists():
         return first(user, filters)
+
     limit = None if filters.order == "queue" else BATCH
     above, entries = _above(user, filters, item, limit)
     cursor = entries[-1] if entries else above
@@ -78,6 +83,7 @@ def batch(user: User, filters: Filters, *, after: str | None, before: str | None
 
     An entry the account cannot see ends the list, so the sentinel goes.
     """
+
     if after is not None and (cursor := library.entry(user, after)):
         return following(user, filters, cursor)
     if before is not None and (cursor := library.entry(user, before)):
@@ -92,6 +98,7 @@ def _above(
 
     Without a limit the entries start the list.
     """
+
     entries = library.entries(user, filters, before=cursor, limit=limit and limit + 1)
     if limit is not None and len(entries) > limit:
         return entries[0], entries[1:]
@@ -112,11 +119,13 @@ class Heading:
 
 def row_id(pk: int) -> str:
     """The HTML id of an entry's row."""
+
     return f"entries-{pk}"
 
 
 def clock(seconds: int) -> str:
     """`m:ss`, or `h:mm:ss` from one hour."""
+
     hours, rest = divmod(seconds, 3600)
     minutes, seconds = divmod(rest, 60)
     return f"{hours}:{minutes:02}:{seconds:02}" if hours else f"{minutes}:{seconds:02}"
@@ -124,11 +133,13 @@ def clock(seconds: int) -> str:
 
 def length(entry: Entry) -> int | None:
     """The length of a listed entry; see `known_length()`."""
+
     return known_length(entry.state_duration, entry.duration)
 
 
 def known_length(measured: float | None, declared: int | None) -> int | None:
     """The duration the player measured, else the feed's; YouTube feeds give none."""
+
     return int(measured) if measured else declared
 
 
@@ -159,6 +170,7 @@ class Shown:
     @property
     def time_left(self) -> str:
         """The minutes left, at least 1; without a length, or past it, the status."""
+
         position = self.entry.state_position or 0
         if not self.length or position >= self.length:
             return self.status_label
@@ -181,6 +193,7 @@ def from_state(state: PlaybackState) -> Shown:
 
     The state needs its entry loaded; a copy of it carries the state's values.
     """
+
     entry = copy.copy(state.entry)
     entry.state_status, entry.state_position = state.status, state.position
     entry.state_duration = state.duration
@@ -209,9 +222,12 @@ def rows(
     A group that began above the window keeps its heading there. `name` is the title of the
     filters' feed or tag, for the rows' URLs.
     """
+
     now = timezone.now()
+
     # Rows of one feed without their own image share the feed icon's reference.
     signed: dict[tuple[str, ...], str] = {}
+
     headed = filters.order != "queue" and filters.day is None
     shown = window.above and _group(window.above, filters, now)[0]
     built: list[Heading | Item] = []
@@ -221,9 +237,11 @@ def rows(
             if key != shown:
                 built.append(Heading(key, label))
                 shown = key
+
         candidates = tuple(pictures.candidates(entry))
         if candidates not in signed:
             signed[candidates] = pictures.url(list(candidates))
+
         built.append(
             Item(
                 entry=entry,
@@ -233,6 +251,7 @@ def rows(
                 date=_date(entry.published_at, filters, now),
             )
         )
+
     return built
 
 
@@ -242,8 +261,10 @@ def _group(entry: Entry, filters: Filters, now: datetime) -> tuple[str, str]:
 
 def _date(at: datetime | None, filters: Filters, now: datetime) -> str:
     """The publication day, with its year when that is not the current one."""
+
     if at is None:
         return ""
+
     day = timezone.localdate(at, filters.zone)
     if day.year == timezone.localdate(now, filters.zone).year:
         return date_format(day, "MONTH_DAY_FORMAT")
@@ -252,8 +273,10 @@ def _date(at: datetime | None, filters: Filters, now: datetime) -> str:
 
 def nothing(filters: Filters) -> tuple[str, str]:
     """The title and explanation of an empty list, which name what it would hold."""
+
     if filters.q:
         return _("Nothing matches “%(query)s”.") % {"query": filters.q}, ""
+
     match filters.status:
         case "inbox":
             return _("Nothing new."), _("You’re all caught up.")
@@ -267,11 +290,13 @@ def nothing(filters: Filters) -> tuple[str, str]:
             return _("Nothing heard yet."), ""
         case "favourites":
             return _("No favourites yet."), _("Star an item to keep it here.")
+
     return _("No items yet."), _("New items arrive as your sources publish them.")
 
 
 def sortable(filters: Filters) -> bool:
     """Whether the list's rows can move: the whole queue, whose indexes `playback.move` takes."""
+
     unfiltered = filters.feed is None and filters.tag is None and not filters.q
     return filters.status == "queue" and unfiltered
 
@@ -281,5 +306,6 @@ def neighbour(user: User, filters: Filters, entry: Entry) -> Entry | None:
 
     `entry` carries its annotations from before it left the list, which place it there.
     """
+
     below = library.entries(user, filters, after=entry, limit=1)
     return (below or library.entries(user, filters, before=entry, limit=1) or [None])[0]

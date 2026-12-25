@@ -14,6 +14,7 @@ class SignOutEverywhereTest(TestCase):
         self.client.force_login(alice)
         with self.captureOnCommitCallbacks(execute=True):
             self.client.post(reverse("ithibati:end_sessions"))
+
         closing = Owner.of(user=str(alice.pk), session=None).close_topics
         self.assertTrue(StreamEvent.objects.filter(topic__in=closing).exists())
 
@@ -27,4 +28,5 @@ class SignOutEverywhereTest(TestCase):
         assert token
         self.client.force_login(alice)
         self.client.post(reverse("ithibati:end_sessions"))
+
         self.assertIsNone(extensions.authenticate(token))

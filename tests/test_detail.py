@@ -33,6 +33,7 @@ class DetailTestCase(LibraryTestCase):
 class ChaptersAndNotesTest(DetailTestCase):
     def test_chapters_listed_in_the_notes_leave_them(self):
         shown = self.read(self.episode("a", description=LISTED, duration=600))
+
         self.assertEqual(
             [(c["time"], c["title"]) for c in shown.chapters],
             [("0:00", "Start"), ("1:00", "Middle"), ("2:00", "End")],
@@ -58,6 +59,7 @@ class ChaptersAndNotesTest(DetailTestCase):
             shown = self.read(entry, fetch=True)
         self.assertEqual([c["time"] for c in shown.chapters], ["0:00", "1:15"])
         self.assertFalse(shown.pending)
+
         entry.refresh_from_db()
         self.assertEqual(len(entry.chapters or []), 2)
 
@@ -70,8 +72,10 @@ class ChaptersAndNotesTest(DetailTestCase):
     def test_the_current_chapter_follows_the_position(self):
         entry = self.episode("a", description=LISTED, duration=600)
         self.assertIsNone(self.read(entry).current)
+
         self.state(self.alice, entry, status=PlaybackStatus.IN_PROGRESS, position=59)
         self.assertEqual(self.read(entry).current, 0)
+
         self.state(self.alice, entry, status=PlaybackStatus.IN_PROGRESS, position=60)
         self.assertEqual(self.read(entry).current, 1)
 
@@ -88,6 +92,7 @@ class HeadTest(DetailTestCase):
         page = self.read(self.episode("a", page_url="https://example.org/1"))
         self.assertEqual(page.original, ("https://example.org/1", "Open episode page"))
         self.assertIsNone(self.read(self.episode("b")).original)
+
         tube = baker.make(Feed, kind=FeedKind.YOUTUBE, url="https://example.org/yt.xml")
         self.subscribe(self.alice, tube)
         video = self.read(self.episode("c", feed=tube, video_id="abc"))
@@ -96,6 +101,7 @@ class HeadTest(DetailTestCase):
     def test_the_source_shows_its_icon_or_initial(self):
         shown = self.read(self.episode("a"))
         self.assertEqual(shown.icon, "")
+
         Feed.objects.filter(pk=self.feed.pk).update(icon_url="https://example.org/i.png")
         self.assertEqual(
             self.read(self.episode("b")).icon, pictures.url(["https://example.org/i.png"])
@@ -107,6 +113,7 @@ class HeadTest(DetailTestCase):
             published_at=datetime(2026, 9, 1, 23, 30, tzinfo=UTC)
         )
         tokyo = Filters.read({}, "Asia/Tokyo")
+
         self.assertEqual(self.read(entry, tokyo).date, "Sept. 2, 2026")
         # Phones show the short form.
         self.assertEqual(self.read(entry, tokyo).short_date, "09/02/2026")

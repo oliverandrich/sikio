@@ -26,6 +26,7 @@ class FaceTest(SimpleTestCase):
 
     def test_marks_lie_between_start_and_end_and_know_whether_they_were_played(self):
         marks = Face(position=120, length=600, chapters=CHAPTERS).marks
+
         self.assertEqual(
             [(mark.at, mark.share, mark.played, mark.shown) for mark in marks],
             [

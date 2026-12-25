@@ -41,6 +41,7 @@ Pace = Literal["live", "awaiting", "polling"]
 
 def enabled() -> bool:
     """Whether this instance subscribes at hubs; WEBSUB turns it off."""
+
     return settings.WEBSUB
 
 
@@ -56,12 +57,15 @@ def sync(now: datetime) -> list[HubSubscription]:
     lease makes a subscription pending again. Pending ones are asked again after a day, active
     ones at four fifths of their lease. A denial is final.
     """
+
     if not enabled():
         return []
+
     HubSubscription.objects.exclude(Exists(_followed("feed"))).delete()
     HubSubscription.objects.filter(state=HubState.ACTIVE, lease_expires_at__lt=now).update(
         state=HubState.PENDING
     )
+
     # Channel feeds only: a playlist's feed has no topic at the hub.
     missing = Feed.objects.filter(
         Exists(_followed("pk")),
@@ -73,6 +77,7 @@ def sync(now: datetime) -> list[HubSubscription]:
         [HubSubscription(feed=feed, token=_random(), secret=_random()) for feed in missing],
         ignore_conflicts=True,
     )
+
     due = HubSubscription.objects.filter(
         Q(state=HubState.PENDING, requested_at__isnull=True)
         | Q(state=HubState.PENDING, requested_at__lte=now - RETRY)
@@ -85,11 +90,13 @@ def sync(now: datetime) -> list[HubSubscription]:
 
 def _followed(feed: str) -> QuerySet[Subscription]:
     """An unpaused subscription of the feed that OuterRef(`feed`) names."""
+
     return Subscription.objects.filter(feed=OuterRef(feed), paused=False)
 
 
 def _request(subscription: HubSubscription, now: datetime) -> bool:
     """Asks the hub to subscribe; it answers at once and verifies the callback later."""
+
     callback = settings.SITE_URL + reverse("websub", args=[subscription.token])
     form = {
         "hub.mode": "subscribe",
@@ -102,8 +109,10 @@ def _request(subscription: HubSubscription, now: datetime) -> bool:
         answer = http.post(HUB, form, timeout=HUB_TIMEOUT)
     except http.FetchError:
         return False
+
     if not 200 <= answer.status < 300:
         return False
+
     HubSubscription.objects.filter(pk=subscription.pk).update(requested_at=now)
     subscription.requested_at = now
     return True
@@ -116,13 +125,17 @@ def verify(
 
     The lease starts now and `renew_at` lies four fifths into it. A denied one stays denied.
     """
+
     subscription = _for_topic(token, requested_topic)
     if subscription is None or subscription.state == HubState.DENIED:
         return None
+
     now = now or timezone.now()
+
     # Clamped as seconds, since a wild value overflows timedelta.
     seconds = min(lease_seconds or int(LEASE.total_seconds()), int(MAX_LEASE.total_seconds()))
     lease = timedelta(seconds=seconds)
+
     subscription.state = HubState.ACTIVE
     subscription.verified_at = now
     subscription.lease_expires_at = now + lease
@@ -133,6 +146,7 @@ def verify(
 
 def deny(token: str, requested_topic: str | None) -> HubSubscription | None:
     """Marks the subscription denied when the hub refuses its topic."""
+
     subscription = _for_topic(token, requested_topic)
     if subscription is not None:
         subscription.state = HubState.DENIED
@@ -153,6 +167,7 @@ def authentic(subscription: HubSubscription, signature: str | None, body: bytes)
 
     The header names its algorithm: sha1, sha256, sha384 or sha512.
     """
+
     method, _, given = (signature or "").partition("=")
     if method not in ALGORITHMS or not HEX.fullmatch(given):
         return False
@@ -165,8 +180,10 @@ def announce(subscription: HubSubscription, video_id: str, now: datetime | None 
 
     A push without a video id keeps an awaited one, which the feed may still lack.
     """
+
     now = now or timezone.now()
     Feed.objects.filter(pk=subscription.feed_id).update(next_check_at=now)
+
     subscription.announced_at = now
     fields = ["announced_at"]
     if video_id:
@@ -177,11 +194,13 @@ def announce(subscription: HubSubscription, video_id: str, now: datetime | None 
 
 def announced_since(feed: Feed, started: datetime) -> bool:
     """Whether a push arrived for `feed` since `started`, such as during its refresh."""
+
     return HubSubscription.objects.filter(feed=feed, announced_at__gte=started).exists()
 
 
 def video_id(body: bytes) -> str:
     """The id of the video a push names, or ""."""
+
     found = VIDEO_ID.search(body)
     return found[1].decode() if found else ""
 
@@ -190,9 +209,11 @@ def pace(feed: Feed) -> Pace:
     """How often the feed polls: "live" once a day, since its hub announces new videos;
     "awaiting" at the base interval, since an announced video is not stored yet; "polling" as
     usual, without an active, unexpired subscription or with the hub turned off."""
+
     # A podcast or a playlist has no subscription, so it costs no query.
     if not enabled() or feed.channel_id is None:
         return "polling"
+
     subscription = HubSubscription.objects.all().live().filter(feed=feed).first()
     if subscription is None:
         return "polling"
@@ -208,6 +229,7 @@ def pace(feed: Feed) -> Pace:
 
 def live(feed_ids: list[int]) -> set[int]:
     """Which of `feed_ids` have an active, unexpired subscription."""
+
     if not enabled():
         return set()
     live = HubSubscription.objects.all().live().filter(feed_id__in=feed_ids)

@@ -86,6 +86,7 @@ class Filters:
     @classmethod
     def read(cls, params: Mapping[str, str], zone: str) -> Filters:
         """Filters from URL parameters and the reader's IANA time zone; invalid values drop."""
+
         feed, tag = _id(params.get("feed")), _id(params.get("tag"))
         status = params.get("status", "")
         status = status if status in LISTS else ""
@@ -94,6 +95,7 @@ class Filters:
             status = "open"
         elif not within and status == "open":
             status = "inbox"
+
         return cls(
             status=status,
             feed=feed,
@@ -106,6 +108,7 @@ class Filters:
     @property
     def order(self) -> Order:
         """The sort key: the queue by rank, the history by completion, the rest by date."""
+
         if self.status == "queue":
             return "queue"
         return "finished" if self.status == "heard" else "published"
@@ -120,6 +123,7 @@ def _id(value: str | None) -> int | None:
 
 def parse_day(value: str | None) -> date | None:
     """The date written as YYYY-MM-DD, or None."""
+
     try:
         return date.fromisoformat(value or "")
     except ValueError:
@@ -139,8 +143,10 @@ def visible(user: User) -> QuerySet[Entry]:
     An entry shows when the account follows its feed or chose it: saved singly or starred.
     A Short shows only where its subscription asks for Shorts, or when chosen.
     """
+
     saved = Exists(User.saved.through.objects.filter(user=user, entry=OuterRef("pk")))
     favourite = Exists(User.favourites.through.objects.filter(user=user, entry=OuterRef("pk")))
+
     # One filter() before annotate(), so each FilteredRelation joins once.
     return (
         Entry.objects.alias(
@@ -172,12 +178,14 @@ def filtered(user: User, filters: Filters) -> QuerySet[Entry]:
     Conditions on the account's state use the annotations of `visible()`. A further
     `state__` lookup would join the playback states once more.
     """
+
     entries = visible(user)
     if filters.feed is not None:
         entries = entries.filter(feed=filters.feed)
     elif filters.tag is not None:
         tagged = Subscription.objects.filter(user=user, tags=filters.tag).values("feed")
         entries = entries.filter(feed__in=tagged)
+
     entries = entries.filter(_in_list(filters.status))
     if filters.day:
         start = datetime.combine(filters.day, time(), filters.zone)
@@ -186,6 +194,7 @@ def filtered(user: User, filters: Filters) -> QuerySet[Entry]:
     if filters.q:
         # search_text is lower case; `contains` escapes % and _, and the trigram index serves it.
         entries = entries.filter(search_text__contains=filters.q.lower())
+
     return entries
 
 
@@ -201,6 +210,7 @@ def _in_list(status: str) -> Q:
             return Q(state_status__in=[PlaybackStatus.NEW, PlaybackStatus.IN_PROGRESS])
         case "favourites":
             return Q(favourite=True)
+
     return Q()
 
 
@@ -226,11 +236,13 @@ def entries(
     first one and returns those right above it, still in list order. Paging uses the sort key
     and the id, so an entry inserted between pages causes no duplicates or gaps.
     """
+
     rows = filtered(user, filters).defer(*NOT_LISTED)
     order = filters.order
     if before is not None:
         rows = rows.filter(_beyond(order, before, reverse=True))
         return list(reversed(rows.order_by(*_ordering(order, reverse=True))[:limit]))
+
     if after is not None:
         rows = rows.filter(_beyond(order, after))
     return list(rows.order_by(*_ordering(order))[:limit])
@@ -243,6 +255,7 @@ def _descending(order: Order, *, reverse: bool) -> bool:
 
 def _ordering(order: Order, *, reverse: bool = False) -> list:
     """The list order, or its reverse. Entries without a key come last in the list."""
+
     key = F(KEYS[order])
     nulls = {"nulls_first": True} if reverse else {"nulls_last": True}
     if _descending(order, reverse=reverse):
@@ -252,6 +265,7 @@ def _ordering(order: Order, *, reverse: bool = False) -> list:
 
 def _beyond(order: Order, entry: Entry, *, reverse: bool = False) -> Q:
     """The entries after `entry` in list order, or before it with `reverse`."""
+
     name = KEYS[order]
     value = getattr(entry, name)
     past = "lt" if _descending(order, reverse=reverse) else "gt"
@@ -259,12 +273,14 @@ def _beyond(order: Order, entry: Entry, *, reverse: bool = False) -> Q:
         if reverse:
             return Q(**{f"{name}__isnull": False}) | Q(**{f"pk__{past}": entry.pk})
         return Q(**{f"{name}__isnull": True, f"pk__{past}": entry.pk})
+
     beyond = Q(**{f"{name}__{past}": value}) | Q(**{name: value, f"pk__{past}": entry.pk})
     return beyond if reverse else beyond | Q(**{f"{name}__isnull": True})
 
 
 def precedes(a: Entry, b: Entry, filters: Filters) -> bool:
     """Whether `a` comes before `b` in the list `filters` selects."""
+
     return _position(a, filters.order) < _position(b, filters.order)
 
 
@@ -273,6 +289,7 @@ def _position(entry: Entry, order: Order) -> tuple:
     if order == "queue":
         # An entry that left the queue sorts after every queued one.
         return (value is None, value or 0, entry.pk)
+
     # Newest first, undated last; among equal dates the higher id first.
     return (value is None, -value.timestamp() if value else 0, -entry.pk)
 
@@ -282,6 +299,7 @@ def heard_days(user: User, filters: Filters, first: date, end: date) -> dict[dat
 
     The other filters apply, the day filter excepted. Days without heard items are absent.
     """
+
     days = (
         filtered(user, replace(filters, status="heard", day=None))
         .filter(
@@ -298,6 +316,7 @@ def heard_days(user: User, filters: Filters, first: date, end: date) -> dict[dat
 
 def count(user: User, filters: Filters) -> int:
     """How many entries the list `filters` selects holds."""
+
     return filtered(user, filters).count()
 
 
@@ -319,6 +338,7 @@ class Tally:
     def total(self, filters: Filters) -> int:
         """The count of the list `filters` selects, which is one of COUNTED, without its search
         or day."""
+
         return _sum(_within(self.by_feed, self.tagged, filters), filters.status)
 
 
@@ -328,6 +348,7 @@ def tally(user: User) -> Tally:
     Every entry the account sees has a playback state, so the count starts at the states of
     unfinished entries, not at every entry the account sees.
     """
+
     by_feed, tagged = _counts(user), _tag_feeds(user)
     lists = {name: _sum(list(by_feed.values()), name) for name in COUNTED}
     sources = {feed: counts["open"] for feed, counts in by_feed.items()}
@@ -339,6 +360,7 @@ def _within(
     by_feed: dict[int, dict[str, int]], tagged: dict[int, list[int]], filters: Filters
 ) -> list[dict[str, int]]:
     """The per-feed counts of the feeds `filters` selects; the feed filter takes precedence."""
+
     if filters.feed is not None:
         return [by_feed.get(filters.feed, {})]
     if filters.tag is not None:
@@ -355,6 +377,7 @@ def _counts(user: User) -> dict[int, dict[str, int]]:
 
     The conditions match _in_list() and visible(), with the state's own columns.
     """
+
     new = PlaybackStatus.NEW
     unfinished = Q(status__in=[new, PlaybackStatus.IN_PROGRESS])
     queued = Q(queue_rank__isnull=False)
@@ -373,6 +396,7 @@ def _counts(user: User) -> dict[int, dict[str, int]]:
 
 def _seen(user: User) -> Q:
     """Whether the account sees a state's entry, as visible() decides from the entry's side."""
+
     followed = Subscription.objects.filter(user=user, feed=OuterRef("entry__feed"))
     saved = User.saved.through.objects.filter(user=user, entry=OuterRef("entry"))
     starred = User.favourites.through.objects.filter(user=user, entry=OuterRef("entry"))
@@ -386,6 +410,7 @@ def _seen(user: User) -> Q:
 
 def _tag_feeds(user: User) -> dict[int, list[int]]:
     """The account's tags, each with the feeds of its subscriptions."""
+
     feeds: dict[int, list[int]] = {}
     for tag, feed in Tag.objects.filter(user=user).values_list("pk", "subscriptions__feed"):
         feeds.setdefault(tag, [])
@@ -411,10 +436,12 @@ def place(user: User, filters: Filters) -> Place | None:
     A feed is in reach when the account follows it or sees one of its entries, such as a starred
     one. Another account's feed may be private, so its title stays hidden otherwise.
     """
+
     if filters.feed is not None:
         followed = Subscription.objects.filter(user=user, feed=filters.feed)
         if subscription := followed.select_related("feed").first():
             return Place(str(subscription), subscription.feed, subscription)
+
         entry = visible(user).filter(feed=filters.feed).first()
         return Place(entry.feed.title, entry.feed) if entry else None
     if filters.tag is not None:
@@ -425,6 +452,7 @@ def place(user: User, filters: Filters) -> Place | None:
 
 def entry(user: User, pk: int | str) -> Entry | None:
     """The entry with this id with all its fields, if the account sees it; otherwise None."""
+
     number = _id(str(pk))
     if number is None:
         return None
@@ -456,16 +484,19 @@ def subscribe(
     `delivery` sends later entries; the account's other present entries are archived.
     Subscribing again changes nothing. Raises PlatformOffError when the platform is off.
     """
+
     following = Subscription.objects.filter(user=user, feed__url=found.feed.url).exists()
     with transaction.atomic():
         # A feed the account follows is found again whatever the platform switch says now.
         feed = store_found(found, platform=not following)
+
         # Created after the store, so its delivery does not place the entries the feed lists now.
         subscription, created = Subscription.objects.get_or_create(
             user=user, feed=feed, defaults={"delivery": delivery}
         )
         if created:
             _place_present(subscription, existing)
+
     return subscription, created
 
 
@@ -486,6 +517,7 @@ class Source:
 
     def as_dict(self) -> dict:
         """Plain values, for a signed token or a task's arguments."""
+
         return {
             "url": self.url,
             "title": self.title,
@@ -532,6 +564,7 @@ def import_sources(
     A source the account follows, also under the feed's final address, gains the source's
     tags and keeps its settings. A failed fetch does not stop the other sources.
     """
+
     known = {
         subscription.feed.url: subscription
         for subscription in Subscription.objects.filter(user=user).select_related("feed")
@@ -540,16 +573,19 @@ def import_sources(
     # Every tag name of the list at once, rather than a round of queries per source.
     names = list(dict.fromkeys(tag for source in sources for tag in source.tags))
     tags = {tag.name.casefold(): tag for tag in _tags(user, names)}
+
     # Decided before any import, which adds to `known`, so the fetches stay in step.
     followed = [source.url in known for source in sources]
     fetching = fetched(
         [source.url for source, held in zip(sources, followed, strict=True) if not held],
         discovery.fetch,
     )
+
     results = []
     for source, held in zip(sources, followed, strict=True):
         got = None if held else next(fetching)[1]
         results.append(_import(user, source, got, known, existing, tags))
+
     return results
 
 
@@ -577,6 +613,7 @@ def fetched[T](
         upcoming = iter(urls)
         for url in islice(upcoming, FETCHES):
             pending.append(pool.submit(fetch, url))
+
         for url in urls:
             result = pending.popleft().result()
             if (following := next(upcoming, None)) is not None:
@@ -594,9 +631,11 @@ def _import(
 ) -> Imported:
     if isinstance(fetched, DiscoveryError):
         return Imported(source, "failed", fetched.reason)
+
     subscription = known.get(source.url)
     if subscription is None and fetched is not None:
         subscription = known.get(fetched.feed.url)
+
     status: Literal["imported", "existing"] = "existing"
     if subscription is None:
         assert fetched is not None
@@ -606,17 +645,21 @@ def _import(
             )
         except PlatformOffError:
             return Imported(source, "failed", PLATFORM_OFF_REASON)
+
         _settle(user, subscription, source)
         known[subscription.feed.url] = subscription
         status = "imported"
+
     subscription.tags.add(*(tags[name.casefold()] for name in source.tags))
     return Imported(source, status, subscription=subscription)
 
 
 def _settle(user: User, subscription: Subscription, source: Source) -> None:
     """Gives a new subscription the source's name, Shorts and pause in one update."""
+
     if not (source.name or source.shorts or source.paused):
         return
+
     subscription.name, subscription.shorts = source.name, source.shorts
     subscription.paused = source.paused
     subscription.save(update_fields=["name", "shorts", "paused", "updated_at"])
@@ -633,6 +676,7 @@ def save(user: User, item: Item, at: Literal["inbox", "queue"]) -> Entry:
     the entry at the end of the queue; `inbox` leaves it new. Raises PlatformOffError, and
     DiscoveryError for an entry an administrator removed.
     """
+
     with transaction.atomic():
         # Its feed's page may no longer list it; subscribers received only that page.
         feed = store_found(replace(item.found, backfill=True))
@@ -640,13 +684,16 @@ def save(user: User, item: Item, at: Literal["inbox", "queue"]) -> Entry:
         if entry is None:
             # An administrator removed it; store() skips a blocked entry.
             raise DiscoveryError("not_found")
+
         # The receivers give the entry its state and tell the account's pages.
         user.saved.add(entry)
+
     if at == "queue":
         # playback imports this module, so the import waits until here.
         from sikio import playback  # noqa: PLC0415
 
         playback.enqueue(user, entry.pk, "last")
+
     return entry
 
 
@@ -655,9 +702,11 @@ def store_found(found: Found, *, platform: bool = True) -> Feed:
 
     With `platform`, raises PlatformOffError when the feed's platform takes no new feeds.
     """
+
     parsed = found.feed
     if platform and not getattr(Platforms.load(), parsed.kind):
         raise PlatformOffError(parsed.kind)
+
     return store.store(
         parsed,
         aliases=found.aliases,
@@ -675,11 +724,13 @@ def _place_present(subscription: Subscription, existing: str) -> None:
     archived, so a back catalogue waits in its source. Saved or starred entries and entries with
     a playback state keep their place.
     """
+
     user = subscription.user.pk
     present = Entry.objects.filter(feed=subscription.feed)
     chosen = set(
         present.filter(Q(saved_by=user) | Q(favoured_by=user)).values_list("pk", flat=True)
     )
+
     if subscription.delivery == Delivery.SKIP:
         # The archive takes no entry.
         existing = Existing.NONE
@@ -692,6 +743,7 @@ def _place_present(subscription: Subscription, existing: str) -> None:
             position=0,
             queue_rank__isnull=True,
         ).exclude(entry__in=chosen).delete()
+
     rows = list(
         present.annotate(at=Coalesce("published_at", "created_at")).values_list(
             "pk", "short", "at", "title", named=True
@@ -708,6 +760,7 @@ def _place_present(subscription: Subscription, existing: str) -> None:
             taken = []
     if subscription.delivery == Delivery.QUEUE:
         store.append_to_queue(user, [row.pk for row in taken if row.pk not in chosen])
+
     kept = chosen | {row.pk for row in taken}
     store.archive(user, [row.pk for row in rows if row.pk not in kept], timezone.now())
     store.add_new(user, list(kept))
@@ -720,6 +773,7 @@ def unsubscribe(user: User, pk: int) -> None:
     They hold nothing, and a new subscription places the present entries afresh. Raises
     Subscription.DoesNotExist for another account's subscription.
     """
+
     with transaction.atomic():
         subscription = Subscription.objects.get(user=user, pk=pk)
         PlaybackState.objects.filter(
@@ -729,6 +783,7 @@ def unsubscribe(user: User, pk: int) -> None:
             position=0,
             queue_rank__isnull=True,
         ).exclude(entry__saved_by=user).exclude(entry__favoured_by=user).delete()
+
         subscription.delete()
 
 
@@ -742,6 +797,7 @@ def refresh(user: User, pk: int) -> bool:
 
     Raises Subscription.DoesNotExist for another account's subscription.
     """
+
     subscription = Subscription.objects.get(user=user, pk=pk)
     return bool(_queue_checks(user, Feed.objects.filter(pk=subscription.feed_id)))
 
@@ -751,12 +807,14 @@ def refresh_all(user: User) -> int:
 
     Returns how many checks were queued.
     """
+
     followed = Subscription.objects.filter(user=user, paused=False).values("feed")
     return len(_queue_checks(user, Feed.objects.filter(pk__in=followed)))
 
 
 def _queue_checks(user: User, feeds: QuerySet[Feed]) -> list[int]:
     """Claims the feeds not checked within RECHECK for checks that tell `user` when they end."""
+
     # tasks imports this module through store's chain, so the import waits until here.
     from sikio import tasks  # noqa: PLC0415
 
@@ -765,6 +823,7 @@ def _queue_checks(user: User, feeds: QuerySet[Feed]) -> list[int]:
 
 def pause(user: User, pk: int, *, paused: bool) -> None:
     """Pauses or resumes polling for the account's subscription."""
+
     subscription = Subscription.objects.get(user=user, pk=pk)
     subscription.paused = paused
     subscription.save(update_fields=["paused", "updated_at"])
@@ -779,9 +838,11 @@ def configure(
     Raises ValidationError for invalid settings and Subscription.DoesNotExist for another
     account's subscription.
     """
+
     with transaction.atomic():
         # The lock makes a concurrent unsubscribe wait, or this finds the subscription gone.
         subscription = Subscription.objects.select_for_update().get(user=user, pk=pk)
+
         after = (name.strip(), delivery, shorts)
         settings_changed = after != (subscription.name, subscription.delivery, subscription.shorts)
         shown = shorts and not subscription.shorts
@@ -793,6 +854,7 @@ def configure(
             # Hidden Shorts have no state; shown, they need one like every entry shown.
             hidden = Entry.objects.filter(feed__subscriptions=subscription, short=True)
             store.add_new(user.pk, list(hidden.values_list("pk", flat=True)))
+
         wanted = _tags(user, tags)
         current = set(subscription.tags.values_list("pk", flat=True))
         subscription.tags.set(wanted)
@@ -801,12 +863,16 @@ def configure(
 
 def _tags(user: User, names: list[str]) -> list[Tag]:
     """The account's tags with these names, ignoring case; missing ones are created."""
+
     cleaned = [name for name in dict.fromkeys(n.strip()[:TAG_NAME_LENGTH] for n in names) if name]
     if not cleaned:
         return []
+
     # Of names that differ only in case, the first creates the tag; the others conflict.
     Tag.objects.bulk_create([Tag(user=user, name=name) for name in cleaned], ignore_conflicts=True)
+
     named = Q()
     for name in cleaned:
         named |= Q(name__iexact=name)
+
     return list(Tag.objects.filter(named, user=user))

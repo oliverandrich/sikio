@@ -4,20 +4,21 @@ import importlib
 import json
 import re
 import tempfile
-from importlib import import_module
 from pathlib import Path
 
 from asgiref.testing import ApplicationCommunicator
 from django.core.management import call_command
 from django.test import SimpleTestCase, override_settings
 
-from tests.utils import PACKAGE, evaluate_settings
+from sikio import asgi
+from tests.utils import evaluate_settings
 
 
 def load_application():
     """The application of asgi.py under the current settings."""
+
     # reload: another test may have imported the module under other settings.
-    return importlib.reload(import_module(f"{PACKAGE}.asgi")).application
+    return importlib.reload(asgi).application
 
 
 async def request(application, path: str, headers=(), extensions=None) -> dict:
@@ -33,11 +34,13 @@ async def request(application, path: str, headers=(), extensions=None) -> dict:
         "headers": [(name.encode(), value.encode()) for name, value in headers],
         "extensions": extensions or {},
     }
+
     communicator = ApplicationCommunicator(application, scope)
     await communicator.send_input({"type": "http.request", "body": b""})
     start = await communicator.receive_output()
     body = await communicator.receive_output()
     await communicator.wait()
+
     return {
         "status": start["status"],
         "headers": {name.decode(): value.decode() for name, value in start["headers"]},
@@ -50,6 +53,7 @@ class StaticFilesTest(SimpleTestCase):
     def setUpClass(cls):
         super().setUpClass()
         cls.static_root = Path(cls.enterClassContext(tempfile.TemporaryDirectory()))
+
         # The project's storage. The test runner replaces it with one that needs no manifest.
         storages = evaluate_settings()["STORAGES"]
         cls.enterClassContext(
@@ -93,8 +97,10 @@ class StaticFilesTest(SimpleTestCase):
         # The code of a module it imports, of one that module imports and of ithibati.
         for text in ("X-Playing-Entry", "topTitle", "publicKey"):
             self.assertIn(text, script)
+
         # Minifying drops the comments, and with them the license lines of the modules.
         self.assertTrue(script.startswith("// SPDX-License-Identifier: AGPL-3.0-or-later\n"))
+
         compressed = gzip.decompress(app.with_name(f"{app.name}.gz").read_bytes()).decode()
         self.assertEqual(compressed, script)
 
@@ -103,6 +109,7 @@ class StaticFilesTest(SimpleTestCase):
         # The admin's sign-in loads ithibati's modules one by one.
         module = next((self.static_root / "ithibati").glob("ithibati.????????????.mjs"))
         self.assertRegex(module.read_text(), r'from "\./codes\.[0-9a-f]{12}\.mjs"')
+
         # The compressed copies hold the rewritten module, not the source.
         compressed = gzip.decompress(module.with_name(f"{module.name}.gz").read_bytes()).decode()
         self.assertEqual(compressed, module.read_text())
@@ -118,6 +125,7 @@ class MediaTest(SimpleTestCase):
         (media_root / "photo.svg").write_bytes(b"<svg/>")
         with override_settings(DEBUG=False, MEDIA_ROOT=media_root, STATIC_ROOT=static_root):
             response = await request(load_application(), "/media/photo.svg")
+
         self.assertEqual(response["status"], 200)
         # Media skips Django's middleware, so its CSP does not apply; an SVG could carry script.
         self.assertEqual(

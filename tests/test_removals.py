@@ -55,6 +55,7 @@ class AdminRemovalTest(RemovalTestCase):
         url = reverse("admin:sikio_entry_delete", args=[self.one.pk])
         page = self.client.get(url)
         self.assertContains(page, "A refresh does not bring")
+
         self.client.post(url, {"post": "yes"})
         self.assertEqual(self.blocked(), {"one"})
         self.assertFalse(Entry.objects.filter(pk=self.one.pk).exists())
@@ -66,6 +67,7 @@ class AdminRemovalTest(RemovalTestCase):
             helpers.ACTION_CHECKBOX_NAME: [self.one.pk, self.two.pk],
         }
         self.assertContains(self.client.post(url, selected), "A refresh does not bring them back.")
+
         self.client.post(url, selected | {"post": "yes"})
         self.assertEqual(self.blocked(), {"one", "two"})
 

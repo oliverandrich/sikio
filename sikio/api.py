@@ -53,6 +53,7 @@ def extension_api(view: Callable[..., HttpResponse]) -> Callable[..., HttpRespon
             refused = error("invalid_token", 401)
             refused["WWW-Authenticate"] = "Bearer"
             return refused
+
         request.user = account
         return view(request, *args, **kwargs)
 
@@ -64,6 +65,7 @@ def extension_api(view: Callable[..., HttpResponse]) -> Callable[..., HttpRespon
 @require_POST
 def token(request: HttpRequest) -> JsonResponse:
     """Exchanges an authorization code and its PKCE verifier for a token. Errors follow RFC 6749."""
+
     match json_body(request):
         case {"code": str(code), "code_verifier": str(verifier), "redirect_uri": str(uri)}:
             issued = extensions.exchange(code, verifier, uri)
@@ -84,6 +86,7 @@ MATCH_LIMIT = 50
 @require_http_methods(["GET", "POST"])
 def subscriptions(request: HttpRequest) -> JsonResponse:
     """GET lists the account's sources; POST subscribes to one, see _subscribe()."""
+
     if request.method == "POST":
         return _subscribe(request)
     return _listed(request)
@@ -91,6 +94,7 @@ def subscriptions(request: HttpRequest) -> JsonResponse:
 
 def _listed(request: HttpRequest) -> JsonResponse:
     """The account's sources with the identifiers the extension matches pages against."""
+
     feeds = list(
         Feed.objects.filter(subscriptions__user=request.user).order_by(
             "-subscriptions__created_at", "-subscriptions__pk"
@@ -108,6 +112,7 @@ def match(request: HttpRequest) -> JsonResponse:
 
     A feed URL matches a followed feed's URL or one of its aliases, in _feed_key() form.
     """
+
     match json_body(request):
         case {"feed_urls": list(urls), "channel_ids": list(ids)} if _strings(urls) and _strings(
             ids
@@ -115,6 +120,7 @@ def match(request: HttpRequest) -> JsonResponse:
             pass
         case _:
             return error("invalid_request", 400)
+
     followed = list(Feed.objects.filter(subscriptions__user=request.user))
     aliases = _aliases([feed.pk for feed in followed])
     keys = {_feed_key(url) for feed in followed for url in (feed.url, *aliases.get(feed.pk, []))}
@@ -132,14 +138,17 @@ def match(request: HttpRequest) -> JsonResponse:
 def lookup(request: HttpRequest) -> JsonResponse:
     """What a page offers and where the account has its item. A page that cannot be read in
     time offers nothing."""
+
     match json_body(request):
         case {"url": str(url)}:
             pass
         case _:
             return error("invalid_request", 400)
+
     user = request.user
     assert isinstance(user, User)
     found, item = _within(_resolve, url) or ([], None)
+
     # A feed counts as followed under any URL that led to it, as on /add/.
     urls = [address for each in found for address in (each.feed.url, *each.aliases)]
     followed = set(
@@ -147,6 +156,7 @@ def lookup(request: HttpRequest) -> JsonResponse:
             "feed__url", flat=True
         )
     )
+
     sources = [
         {
             "feed_url": each.feed.url,
@@ -158,11 +168,13 @@ def lookup(request: HttpRequest) -> JsonResponse:
         }
         for each in found
     ]
+
     return JsonResponse({"sources": sources, "item": item and _page_item(user, item)})
 
 
 def _page_item(user: User, item: Item) -> dict:
     """The page's item for `lookup`, with what the popup shows of it."""
+
     entry = item.entry
     return {
         "title": entry.title,
@@ -176,6 +188,7 @@ def _page_item(user: User, item: Item) -> dict:
 
 def _picture(candidates: list[str]) -> str | None:
     """The path of `picture` for the first of `candidates` that loads, or None without any."""
+
     return reverse("api-picture", args=[pictures.reference(candidates)]) if candidates else None
 
 
@@ -183,6 +196,7 @@ def _picture(candidates: list[str]) -> str | None:
 @require_GET
 def picture(request: HttpRequest, reference: str) -> HttpResponse:
     """A picture that `lookup` names. Sikio fetches it, so the publisher never sees the browser."""
+
     signed = pictures.verify(reference)
     found = signed and pictures.fetch(signed[0])
     if not found:
@@ -193,20 +207,24 @@ def picture(request: HttpRequest, reference: str) -> HttpResponse:
 def _subscribe(request: HttpRequest) -> JsonResponse:
     """Subscribes to the feed at the sent URL or one of its aliases, never another feed the
     page at that URL offers. A new subscription answers 201, one the account had 200."""
+
     match json_body(request):
         case {"feed_url": str(url)}:
             pass
         case _:
             return error("invalid_request", 400)
+
     user = request.user
     assert isinstance(user, User)
     found = _within(_offered, url)
     if found is None:
         return error("not_found", 404)
+
     try:
         subscription, created = library.subscribe(user, found)
     except library.PlatformOffError:
         return error("platform_off", 403)
+
     feed = subscription.feed
     identifiers = _identifiers(feed, _aliases([feed.pk]).get(feed.pk, []))
     return JsonResponse({"subscription": identifiers}, status=201 if created else 200)
@@ -216,16 +234,19 @@ def _subscribe(request: HttpRequest) -> JsonResponse:
 @require_POST
 def items(request: HttpRequest) -> JsonResponse:
     """Saves the page's episode or video to the inbox or the queue."""
+
     match json_body(request):
         case {"url": str(url), "at": "inbox" | "queue" as at}:
             pass
         case _:
             return error("invalid_request", 400)
+
     user = request.user
     assert isinstance(user, User)
     resolved = _within(_resolve, url)
     if resolved is None or resolved[1] is None:
         return error("not_found", 404)
+
     item = resolved[1]
     try:
         entry = library.save(user, item, at)
@@ -233,12 +254,14 @@ def items(request: HttpRequest) -> JsonResponse:
         return error("not_found", 404)
     except library.PlatformOffError:
         return error("platform_off", 403)
+
     place = _place(user, item.found.feed.url, item.external_id)
     return JsonResponse({"item": {"title": entry.title, "place": place}}, status=201)
 
 
 def _within[T](resolve: Callable[[str], T], url: str) -> T | None:
     """What `resolve` makes of `url` within DEADLINE, or None for a page it cannot read."""
+
     try:
         with http.deadline(DEADLINE):
             return resolve(url)
@@ -248,6 +271,7 @@ def _within[T](resolve: Callable[[str], T], url: str) -> T | None:
 
 def _resolve(url: str) -> tuple[list[Found], Item | None]:
     """The feeds a page offers and its single item, from one fetch of the page."""
+
     found = discovery.discover(url)
     try:
         return found, discovery.item_in(url, found)
@@ -276,6 +300,7 @@ def _identifiers(feed: Feed, aliases: list[str]) -> dict[str, Any]:
 
 def _aliases(feed_ids: list[int]) -> dict[int, list[str]]:
     """The other URLs each feed was fetched at, by feed id."""
+
     found: dict[int, list[str]] = {}
     rows = FeedAlias.objects.filter(feed_id__in=feed_ids).order_by("url")
     for feed_id, url in rows.values_list("feed_id", "url"):
@@ -290,20 +315,24 @@ def _strings(values: list) -> bool:
 def _feed_key(url: str) -> str:
     """A feed URL without what pages write differently: the scheme, the host's case, a default
     port, a trailing slash, an empty query and a fragment."""
+
     try:
         parts = urlsplit(url)
         port = parts.port
     except ValueError:
         return url
+
     host = (parts.hostname or "").lower()
     if port is not None and port != http.default_port(parts.scheme.lower()):
         host = f"{host}:{port}"
+
     query = f"?{parts.query}" if parts.query else ""
     return f"{host}{parts.path.rstrip('/')}{query}"
 
 
 def _place(user: User, feed_url: str, external_id: str) -> str | None:
     """The list that holds the account's entry: queue, inbox, heard or all; None without it."""
+
     entry = (
         library.visible(user)
         .filter(feed__url=feed_url, external_id=external_id)
@@ -314,9 +343,11 @@ def _place(user: User, feed_url: str, external_id: str) -> str | None:
         return None
     if entry["state_queue_rank"] is not None:
         return "queue"
+
     match entry["state_status"]:
         case PlaybackStatus.NEW:
             return "inbox"
         case PlaybackStatus.HEARD:
             return "heard"
+
     return "all"

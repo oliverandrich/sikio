@@ -53,6 +53,7 @@ class LiveListBrowserTest(LibraryBrowserTestCase):
         self.wait_for_stream(self.user.pk)
         bar = self.page.locator(f"#progress-{self.one.pk}")
         expect(bar).to_be_hidden()
+
         session = playback.start(self.user, self.one.pk).session_id
         playback.save(self.user, self.one.pk, session, playback.Sample(1, 600, 3600))
         expect(bar).to_have_attribute("aria-valuenow", "17")
@@ -71,6 +72,7 @@ class LiveListBrowserTest(LibraryBrowserTestCase):
 
         self.page.route(f"{self.stream}?*", save_then_connect, times=1)
         self.page.goto(self.url("/all/"))
+
         expect(self.page.locator(f"#progress-{self.one.pk}")).to_have_attribute(
             "aria-valuenow", "17"
         )
@@ -82,8 +84,10 @@ class LiveListBrowserTest(LibraryBrowserTestCase):
         self.wait_for_stream(self.user.pk)
         count = self.page.locator("#view-inbox-count")
         expect(count).to_have_text("2")
+
         playback.mark(self.user, self.one.pk, "heard")
         expect(count).to_have_text("1")
+
         playback.mark(self.user, self.two.pk, "heard")
         expect(count).to_be_hidden()
 
@@ -125,7 +129,9 @@ class LiveReloadBrowserTest(LibraryBrowserTestCase):
             self.page.click("#add-found button[command=show-modal]")
             self.page.click("#subscribe button:not([type=button])")
             self.page.wait_for_url("**/feeds/**")
+
         expect(self.page.locator("#player-dock[data-probe=kept]")).to_be_attached()
+
         self.page.evaluate("window.probed = false")
         self.wait_for_stream(self.user.pk)
 
@@ -140,10 +146,12 @@ class LiveReloadBrowserTest(LibraryBrowserTestCase):
         self.page.locator("#page-content a[href*='dialog=']").first.click()
         dialog = self.page.locator("dialog[open]")
         expect(dialog).to_be_visible()
+
         playback.mark(self.user, self.two.pk, "heard")
         self.page.wait_for_timeout(1500)
         expect(dialog).to_be_visible()
         expect(self.page.locator(f"#play-{self.two.pk}")).to_be_attached()
+
         self.page.keyboard.press("Escape")
         expect(self.page.locator(f"#play-{self.two.pk}")).not_to_be_attached()
 
@@ -163,10 +171,13 @@ class LiveReloadBrowserTest(LibraryBrowserTestCase):
         self.page.locator("#page-content a[href*='dialog=']").first.click()
         dialog = self.page.locator("dialog[open]")
         expect(dialog).to_be_visible()
+
         held[0].continue_()
+
         # Longer than the reloader's window, whose end tries the reload again.
         self.page.wait_for_timeout(1500)
         expect(dialog).to_be_visible()
+
         self.page.keyboard.press("Escape")
         expect(self.page.locator(f"#play-{self.two.pk}")).not_to_be_attached()
 
@@ -188,6 +199,7 @@ class MemberLayoutBrowserTest(LibraryBrowserTestCase):
         self.page.goto(self.url("/inbox/"))
         self.assertEqual(self.display("#sidebar"), "flex")
         self.assertEqual(self.page.locator("#view-inbox-count").inner_text(), "3")
+
         width = self.page.locator("#app-header").evaluate("element => element.offsetWidth")
         self.assertEqual(width, 256)
 
@@ -201,6 +213,7 @@ class MemberLayoutBrowserTest(LibraryBrowserTestCase):
                 self.page.goto(self.url(path))
                 for selector in clicks:
                     self.page.click(selector)
+
                 expect(self.page).to_have_url(self.url("/about/"))
                 expect(self.page.locator("#about-version")).to_be_visible()
                 expect(self.page.locator("#about-source")).to_be_visible()
@@ -224,6 +237,7 @@ class MemberLayoutBrowserTest(LibraryBrowserTestCase):
         self.page.click("#subscriptions-shown button[value=new]")
         self.page.locator("#subscriptions-none").wait_for()
         self.assertEqual(self.page.url, self.url("/queue/"))
+
         pressed = self.page.locator("#subscriptions-shown button[value=new]")
         self.assertEqual(pressed.get_attribute("aria-pressed"), "true")
 
@@ -253,8 +267,10 @@ class PhoneNavigationBrowserTest(LibraryBrowserTestCase):
     def test_a_list_leads_back_to_the_library_and_stays_there_while_scrolling(self):
         self.page.goto(self.url("/inbox/"))
         self.assert_round_button_at("#list-back", "left")
+
         self.page.mouse.wheel(0, 400)
         self.assert_round_button_at("#list-back", "left")
+
         self.page.click("#list-back")
         expect(self.page).to_have_url(self.url("/library/"))
 
@@ -269,12 +285,15 @@ class PhoneNavigationBrowserTest(LibraryBrowserTestCase):
         self.page.goto(self.url("/library/"))
         wordmark = self.page.locator("#home-wordmark")
         expect(wordmark).to_be_visible()
+
         box = wordmark.bounding_box()
         assert box
         # Where other pages have their back button: left, centred in the row.
         self.assertLess(box["x"], 24)
+
         row = self.page.locator("#top-bar").evaluate("e => e.offsetHeight")
         self.assertAlmostEqual(box["y"] + box["height"] / 2, row / 2, delta=2)
+
         size = wordmark.locator("span").first.evaluate("e => getComputedStyle(e).fontSize")
         self.assertEqual(size, "30px")
 
@@ -282,9 +301,11 @@ class PhoneNavigationBrowserTest(LibraryBrowserTestCase):
         feeds = baker.make(Feed, kind=FeedKind.PODCAST, _quantity=20)
         for feed in feeds:
             baker.make(Subscription, user=self.user, feed=feed)
+
         self.page.goto(self.url("/library/"))
         title = self.page.locator("#top-title")
         self.page.mouse.wheel(0, 600)
+
         expect(title).to_be_visible()
         expect(title).to_have_text("sikio")
 
@@ -316,6 +337,7 @@ class PhoneNavigationBrowserTest(LibraryBrowserTestCase):
         self.page.goto(self.url("/inbox/"))
         expect(self.page.locator("#archive-all")).to_be_hidden()
         self.assert_round_button_at("#list-menu summary", "right")
+
         self.page.click("#list-menu summary")
         self.page.click("#menu-archive-all")
         expect(self.page.locator("dialog[open]")).to_be_visible()
@@ -332,12 +354,14 @@ class PhoneNavigationBrowserTest(LibraryBrowserTestCase):
         self.assertEqual(button.evaluate("e => getComputedStyle(e).position"), "fixed")
         self.assertGreater(box["x"] + box["width"], PHONE["width"] - 24)
         self.assertGreater(box["y"] + box["height"], PHONE["height"] - 32)
+
         button.click()
         expect(self.page).to_have_url(self.url("/add/"))
 
     def test_wide_screens_keep_the_sidebar_without_the_phones_buttons(self):
         self.page.set_viewport_size(WIDE)
         self.page.goto(self.url("/inbox/"))
+
         for selector in ("#list-back", "#list-menu", "#add-button"):
             with self.subTest(selector=selector):
                 expect(self.page.locator(selector)).to_be_hidden()
@@ -356,6 +380,7 @@ class PhoneNavigationBrowserTest(LibraryBrowserTestCase):
         style = self.page.locator("#top-title").evaluate(
             "e => [getComputedStyle(e).backgroundColor, getComputedStyle(e).backdropFilter]"
         )
+
         self.assertTrue(style[0].endswith("/ 0.6)"), style[0])
         self.assertEqual(style[1], "blur(12px)")
 
@@ -365,9 +390,11 @@ class PhoneNavigationBrowserTest(LibraryBrowserTestCase):
         self.page.goto(self.url("/inbox/"))
         title = self.page.locator("#top-title")
         expect(title).to_be_hidden()
+
         self.page.mouse.wheel(0, 600)
         expect(title).to_be_visible()
         expect(title).to_have_text("Inbox")
+
         self.page.mouse.wheel(0, -2000)
         expect(title).to_be_hidden()
 
@@ -376,6 +403,7 @@ class PhoneNavigationBrowserTest(LibraryBrowserTestCase):
         self.page.goto(self.url(f"/inbox/{self.entries[0].pk}/"))
         title = self.page.locator("#top-title")
         expect(title).to_be_hidden()
+
         # A little, so the item's title still shows below the row.
         self.page.mouse.wheel(0, 40)
         expect(title).to_be_visible()
@@ -388,8 +416,10 @@ class PhoneNavigationBrowserTest(LibraryBrowserTestCase):
             media_url="https://cdn.example.org/a.mp3",
             description="<p>Notes.</p>" * 200,
         )
+
         self.page.goto(self.url(f"/inbox/{self.entries[0].pk}/"))
         expect(self.page.locator("#audio-cue")).to_be_visible()
+
         row = self.page.locator("#top-title").evaluate("e => e.offsetHeight")
         # Scrolls until the head with the source just passed under the row.
         title_bottom = self.page.evaluate(f"""() => {{
@@ -397,6 +427,7 @@ class PhoneNavigationBrowserTest(LibraryBrowserTestCase):
             while (bottom("#item-head") > {row}) scrollBy(0, 4);
             return bottom("#item-reading h2");
         }}""")
+
         cue_bottom = self.page.locator("#audio-cue").evaluate(
             "e => e.getBoundingClientRect().bottom"
         )
@@ -409,11 +440,14 @@ class PhoneNavigationBrowserTest(LibraryBrowserTestCase):
         for selector in ("#queue", "#archive", "#favourite"):
             with self.subTest(selector=selector):
                 expect(self.page.locator(selector)).to_be_hidden()
+
         self.assert_round_button_at("#item-more summary", "right")
+
         self.page.click("#item-more summary")
         for selector in ("#menu-queue", "#menu-favourite"):
             with self.subTest(selector=selector):
                 expect(self.page.locator(selector).first).to_be_visible()
+
         self.page.click("#menu-archive")
         expect(self.page.locator(f"#item-detail[data-entry-id='{second.pk}']")).to_be_attached()
 
@@ -422,6 +456,7 @@ class PhoneNavigationBrowserTest(LibraryBrowserTestCase):
         self.page.goto(self.url(f"/inbox/{self.entries[0].pk}/"))
         summary = self.page.locator("#item-more summary")
         expect(summary).to_be_visible()
+
         before = summary.evaluate("e => e.getBoundingClientRect().top")
         self.page.mouse.wheel(0, 1500)
         self.page.wait_for_function("() => scrollY > 1000")
@@ -431,8 +466,10 @@ class PhoneNavigationBrowserTest(LibraryBrowserTestCase):
         self.page.set_viewport_size(WIDE)
         self.page.goto(self.url(f"/inbox/{self.entries[0].pk}/"))
         expect(self.page.locator("#archive")).to_be_visible()
+
         summary = self.page.locator("#item-more summary")
         self.assertNotEqual(summary.evaluate("e => getComputedStyle(e).position"), "fixed")
+
         summary.click()
         expect(self.page.locator("#menu-archive")).to_be_hidden()
 
@@ -441,6 +478,7 @@ class PhoneNavigationBrowserTest(LibraryBrowserTestCase):
         Entry.objects.filter(pk=self.entries[0].pk).update(
             title="A title to keep", description="<p>Notes.</p>" * 200
         )
+
         # The picture view asks for the icon; a 404 shows the fallback.
         with feed_server(lambda request: httpx2.Response(404)):
             self.page.goto(self.url(f"/inbox/{self.entries[0].pk}/"))
@@ -455,6 +493,7 @@ class PhoneNavigationBrowserTest(LibraryBrowserTestCase):
         self.page.goto(self.url("/inbox/"))
         self.page.mouse.wheel(0, 600)
         expect(self.page.locator("#top-title")).to_have_text("Inbox")
+
         self.page.click("#list-back")
         expect(self.page).to_have_url(self.url("/library/"))
         expect(self.page.locator("#top-title")).to_be_hidden()
@@ -477,6 +516,7 @@ class ListBrowserTest(LibraryBrowserTestCase):
     def test_scrolling_down_loads_the_next_batch(self):
         self.page.goto(self.url("/inbox/"))
         self.assertEqual(len(self.loaded()), rows.BATCH)
+
         self.page.locator("#rows-later").scroll_into_view_if_needed()
         self.row(rows.BATCH).wait_for()
         loaded = self.loaded()
@@ -487,12 +527,14 @@ class ListBrowserTest(LibraryBrowserTestCase):
 
     def test_a_deep_link_shows_its_item_in_a_window(self):
         item = self.items[2 * rows.BATCH]
+
         # A late app.js lets htmx watch the sentinels before the item scrolls into view.
         self.page.route("**/js/app.js", lambda route: (time.sleep(0.5), route.continue_()))
         self.page.goto(self.url(f"/inbox/{item.pk}-e/"))
         self.settle()
         link = self.page.locator(f"#play-{item.pk}")
         self.assertEqual(link.get_attribute("aria-current"), "true")
+
         box = link.bounding_box()
         assert box
         self.assertTrue(0 <= box["y"] <= WIDE["height"] - box["height"])
@@ -501,6 +543,7 @@ class ListBrowserTest(LibraryBrowserTestCase):
     def test_rows_loaded_above_keep_the_rows_on_screen_in_place(self):
         self.page.goto(self.url(f"/inbox/{self.items[2 * rows.BATCH].pk}-e/"))
         top = self.row(rows.BATCH)
+
         # The sentinel above the first row comes into view.
         top.evaluate(
             """row => {
@@ -509,6 +552,7 @@ class ListBrowserTest(LibraryBrowserTestCase):
                 pane.scrollTop += offset - 50;
             }"""
         )
+
         self.row(rows.BATCH - 1).wait_for(state="attached")
         self.settle()
         box = top.bounding_box()
@@ -522,6 +566,7 @@ class ListBrowserTest(LibraryBrowserTestCase):
             if not self.page.locator("#rows-earlier").count():
                 break
             self.page.locator("#list-scroll").evaluate("pane => pane.scrollTop = 0")
+
         loaded = self.loaded()
         self.assertEqual(loaded[0], f"entries-{self.items[0].pk}")
         self.assertEqual(len(loaded), len(self.items))
@@ -532,6 +577,7 @@ class ListBrowserTest(LibraryBrowserTestCase):
         picture = self.row(0).locator("img").bounding_box()
         assert picture
         self.assertEqual((picture["width"], picture["height"]), (112, 84))
+
         heading = self.page.locator("#list h2").first
         position = heading.evaluate("element => getComputedStyle(element).position")
         self.assertEqual(position, "sticky")
@@ -558,6 +604,7 @@ class DetailBrowserTest(LibraryBrowserTestCase):
         self.assertEqual(self.page.url, self.url(f"/inbox/{item.pk}-e8/"))
         self.assertEqual(self.page.title(), "e8 · Sikio")
         self.assertEqual(self.scroll_top("#list-scroll"), 600)
+
         current = self.page.locator("#list [aria-current=true]")
         self.assertEqual(current.get_attribute("id"), f"play-{item.pk}")
         self.assertEqual(self.page.locator("#item-notes").inner_text(), "Notes of the item")
@@ -582,8 +629,10 @@ class DetailBrowserTest(LibraryBrowserTestCase):
                 style.textDecorationThickness, style.textDecorationSkipInk,
             ];
         }"""
+
         source = self.page.locator("#item-source")
         self.assertEqual(source.evaluate(underline)[0], "none")
+
         source.hover()
         original = self.page.locator("#playback-status a")
         self.assertEqual(source.evaluate(underline), original.evaluate(underline))
@@ -596,6 +645,7 @@ class DetailBrowserTest(LibraryBrowserTestCase):
         self.page.locator("#rows-later").scroll_into_view_if_needed()
         self.page.locator(f"#entries-{self.items[rows.BATCH].pk}").wait_for()
         self.settle()
+
         self.assertGreater(self.scroll_top("#list-scroll"), WIDE["height"])
 
     def test_a_chapters_file_loads_after_the_detail(self):
@@ -606,6 +656,7 @@ class DetailBrowserTest(LibraryBrowserTestCase):
         with feed_server(lambda request: httpx2.Response(200, content=body)):
             self.page.goto(self.url(f"/inbox/{self.items[0].pk}/"))
             self.page.locator("#item-chapters", has_text="Talk").wait_for()
+
         self.assertEqual(self.page.locator("#item-notes").inner_text(), "Notes of the item")
 
     def test_wide_screens_scroll_list_and_detail_apart(self):
@@ -617,8 +668,10 @@ class DetailBrowserTest(LibraryBrowserTestCase):
                     "element => getComputedStyle(element).overflowY"
                 )
                 self.assertEqual(overflow, "auto")
+
         height = self.page.evaluate("document.documentElement.scrollHeight")
         self.assertEqual(height, WIDE["height"])
+
         self.page.locator("#rows-later").scroll_into_view_if_needed()
         self.page.locator(f"#entries-{self.items[rows.BATCH].pk}").wait_for()
 
@@ -626,9 +679,11 @@ class DetailBrowserTest(LibraryBrowserTestCase):
         self.page.set_viewport_size(PHONE)
         self.page.goto(self.url("/inbox/"))
         self.assertEqual(self.display("#item-detail"), "none")
+
         self.page.click(f"#play-{self.items[0].pk}")
         self.page.locator("#item-notes").wait_for()
         self.assertEqual(self.display("#list-pane"), "none")
+
         self.page.click("#item-back")
         self.page.locator("#list").wait_for()
         self.assertEqual(self.display("#list-pane"), "block")
@@ -656,6 +711,7 @@ class ActionBrowserTest(LibraryBrowserTestCase):
         self.assertEqual(self.page.url, self.url(f"/inbox/{second.pk}-e1/"))
         self.assertEqual(self.page.locator("#view-inbox-count").inner_text(), "2")
         self.assertIn("2 items", self.page.locator("#list-total").inner_text())
+
         current = self.page.locator("#list [aria-current=true]")
         self.assertEqual(current.get_attribute("id"), f"play-{second.pk}")
 
@@ -667,6 +723,7 @@ class ActionBrowserTest(LibraryBrowserTestCase):
         self.page.locator(f"#entries-{first.pk} [data-favourite]").wait_for()
         self.page.click("#favourite")
         self.page.locator('#favourite[aria-pressed="false"]').wait_for()
+
         self.assertEqual(self.page.url, self.url(f"/all/{first.pk}/"))
 
     def test_the_menu_queues_and_dequeues(self):
@@ -675,6 +732,7 @@ class ActionBrowserTest(LibraryBrowserTestCase):
         self.page.click("#queue")
         self.page.locator("#mark-completed").wait_for()
         self.assertEqual(self.page.locator("#view-queue-count").inner_text(), "1")
+
         self.page.click("#item-more summary")
         self.page.click("#dequeue")
         self.page.locator("#queue").wait_for()
@@ -690,13 +748,16 @@ class MenuBrowserTest(LibraryBrowserTestCase):
 
     def test_a_click_outside_or_escape_closes_each_menu(self):
         self.page.goto(self.url(f"/all/{self.items[0].pk}/"))
+
         for menu in ("#user-menu", "#item-more"):
             with self.subTest(menu=menu):
                 details = self.page.locator(menu)
                 self.page.click(f"{menu} summary")
                 expect(details).to_have_attribute("open", "")
+
                 self.page.click("#list-total")
                 expect(details).not_to_have_attribute("open", "")
+
                 self.page.click(f"{menu} summary")
                 self.page.keyboard.press("Escape")
                 expect(details).not_to_have_attribute("open", "")
@@ -715,6 +776,7 @@ class QueueBrowserTest(LibraryBrowserTestCase):
         self.items = daily(self.feed, 3)
         for rank, entry in enumerate(self.items):
             PlaybackState.objects.create(user=self.user, entry=entry, queue_rank=rank)
+
         self.page.set_viewport_size(WIDE)
         # The entries come from baker, not from store(); this gives them their states.
         give_states()
@@ -734,11 +796,13 @@ class QueueBrowserTest(LibraryBrowserTestCase):
         self.page.goto(self.url(f"/queue/{first.pk}/"))
         link = self.page.locator(f"#play-{first.pk}")
         expect(link).to_have_attribute("aria-current", "true")
+
         background = "e => getComputedStyle(e).backgroundColor"
         # The handle has no background of its own, so the row's shows through.
         row = self.page.locator(f"#{rows.row_id(first.pk)}").evaluate(background)
         self.assertNotIn(row, ("rgba(0, 0, 0, 0)", "transparent"))
         self.assertEqual(link.evaluate(background), "rgba(0, 0, 0, 0)")
+
         # A hover keeps the selection's shade.
         link.hover()
         self.assertEqual(self.page.locator(f"#{rows.row_id(first.pk)}").evaluate(background), row)
@@ -752,6 +816,7 @@ class QueueBrowserTest(LibraryBrowserTestCase):
             self.page.keyboard.press("ArrowDown")
         self.assertEqual(self.shown(), self.ids(1, 0, 2))
         self.assertEqual(self.stored(), self.ids(1, 0, 2))
+
         focused = self.page.evaluate("document.activeElement.id")
         self.assertEqual(focused, f"move-{self.items[0].pk}")
 
@@ -764,6 +829,7 @@ class QueueBrowserTest(LibraryBrowserTestCase):
         self.page.mouse.move(box["x"] + box["width"] / 2, top["y"] + 5, steps=5)
         with self.page.expect_response(lambda response: response.request.method == "POST"):
             self.page.mouse.up()
+
         self.assertEqual(self.shown(), self.ids(2, 0, 1))
         self.assertEqual(self.stored(), self.ids(2, 0, 1))
 
@@ -774,11 +840,13 @@ class QueueBrowserTest(LibraryBrowserTestCase):
                 route.fulfill(status=409) if route.request.method == "POST" else route.continue_()
             ),
         )
+
         self.page.evaluate("window.loaded = 'once'")
         self.page.locator(f"#move-{self.items[0].pk}").focus()
         with self.page.expect_response(lambda response: response.request.method == "GET"):
             self.page.keyboard.press("ArrowDown")
         self.settle()
+
         self.assertEqual(self.shown(), self.ids(0, 1, 2))
         # The page swapped its content, so the player beside it kept running.
         self.assertEqual(self.page.evaluate("window.loaded"), "once")
@@ -790,6 +858,7 @@ class SearchBrowserTest(LibraryBrowserTestCase):
         self.items = daily(self.feed, 3)
         for entry in self.items:
             Entry.objects.filter(pk=entry.pk).update(search_text=f"episode {entry.title}")
+
         self.page.set_viewport_size(WIDE)
         # The entries come from baker, not from store(); this gives them their states.
         give_states()
@@ -802,11 +871,13 @@ class SearchBrowserTest(LibraryBrowserTestCase):
         self.page.click("#toggle-search")
         field = self.page.locator("#search-input")
         self.assertTrue(field.evaluate("input => input === document.activeElement"))
+
         with self.page.expect_response(lambda response: "q=e1" in response.url):
             field.type("e1")
         self.settle()
         self.assertEqual(self.shown(), [rows.row_id(self.items[1].pk)])
         self.assertIn("1 item", self.page.locator("#list-total").inner_text())
+
         # The wide page shows the first match, so the address names it within the search.
         self.page.wait_for_url(self.url(f"/all/{self.items[1].pk}-e1/?q=e1"))
         self.assertTrue(field.evaluate("input => input === document.activeElement"))
@@ -814,6 +885,7 @@ class SearchBrowserTest(LibraryBrowserTestCase):
     def test_closing_the_search_lists_everything_again(self):
         self.page.goto(self.url("/all/?q=e1"))
         self.assertEqual(len(self.shown()), 1)
+
         with self.page.expect_response(lambda response: "q=" in response.url):
             self.page.click("#toggle-search")
         self.settle()
@@ -831,6 +903,7 @@ class ListHeadBrowserTest(LibraryBrowserTestCase):
             PlaybackState.objects.create(
                 user=self.user, entry=entry, status="heard", completed_at=at
             )
+
         self.page.set_viewport_size(WIDE)
         # The entries come from baker, not from store(); this gives them their states.
         give_states()
@@ -845,9 +918,11 @@ class ListHeadBrowserTest(LibraryBrowserTestCase):
         self.page.locator("#calendar-month", has_text="October 2026").wait_for()
         dots = self.page.locator("#calendar-day-2026-10-08 [data-dot]")
         self.assertEqual(dots.count(), 2)
+
         self.page.click("#calendar-day-2026-10-08")
         self.page.wait_for_url(self.url("/history/?day=2026-10-08"))
         self.assertEqual(self.shown(), 2)
+
         self.page.click("#calendar-clear")
         self.page.wait_for_url(self.url("/history/"))
         self.assertEqual(self.shown(), 3)
@@ -857,14 +932,17 @@ class ListHeadBrowserTest(LibraryBrowserTestCase):
         self.page.goto(self.url("/history/"))
         calendar = self.page.locator("#history-calendar")
         self.assertTrue(calendar.is_hidden())
+
         self.page.click("#toggle-calendar")
         self.assertTrue(calendar.is_visible())
+
         self.page.click("#toggle-calendar")
         self.assertTrue(calendar.is_hidden())
 
     def test_a_search_counts_the_open_calendar_again(self):
         self.page.goto(self.url("/history/?month=2026-10"))
         self.assertEqual(self.page.locator("#history-calendar [data-dot]").count(), 3)
+
         self.page.click("#toggle-search")
         with self.page.expect_response(lambda response: "q=zzz" in response.url):
             self.page.locator("#search-input").type("zzz")
@@ -904,9 +982,11 @@ class DialogBrowserTest(LibraryBrowserTestCase):
         self.page.locator("#archive-all-dialog").wait_for()
         self.assertTrue(self.modal("archive-all"))
         self.assertIn("2 items", self.page.locator("#archive-all-count").inner_text())
+
         self.page.uncheck("#archive-all-dialog input[type=checkbox]")
         self.assertTrue(self.page.locator("#archive-all-count").is_hidden())
         self.assertIn("1 item", self.page.locator("#archive-all-unstarted").inner_text())
+
         self.page.click("#confirm-archive-all")
         self.page.locator("#list-total", has_text="1 item").wait_for()
         self.assertEqual(self.page.locator("#archive-all-dialog").count(), 0)
@@ -918,6 +998,7 @@ class DialogBrowserTest(LibraryBrowserTestCase):
         self.page.keyboard.press("Escape")
         self.assertFalse(self.page.locator("#delete-tag-dialog").is_visible())
         self.assertEqual(self.page.evaluate("document.activeElement.id"), "delete-tag")
+
         self.page.click("#delete-tag")
         self.page.click("#cancel-delete-tag")
         self.assertFalse(self.page.locator("#delete-tag-dialog").is_visible())
@@ -930,6 +1011,7 @@ class DialogBrowserTest(LibraryBrowserTestCase):
         self.page.click("#confirm-rename-tag")
         self.page.locator("#rename-tag-dialog .errorlist").wait_for()
         self.assertTrue(self.modal("rename-tag"))
+
         self.page.locator("#rename-tag-dialog input[name=name]").fill("Talks")
         self.page.click("#confirm-rename-tag")
         self.page.wait_for_url(self.url(f"/tags/{self.tag.pk}-talks/"))
@@ -955,6 +1037,7 @@ class SubscriptionBrowserTest(LibraryBrowserTestCase):
         self.page.click("#confirm-subscription")
         self.page.wait_for_url(self.url(f"/feeds/{self.feed.pk}-late-hours/"))
         self.assertEqual(self.page.locator("h1").inner_text(), "Late Hours")
+
         self.page.locator("#sidebar a", has_text="Talk").wait_for()
         subscription = Subscription.objects.get(user=self.user)
         self.assertEqual(subscription.delivery, "queue")
@@ -964,6 +1047,7 @@ class SubscriptionBrowserTest(LibraryBrowserTestCase):
         self.page.click("#open-unsubscribe")
         self.page.locator("#unsubscribe-dialog").wait_for()
         self.assertEqual(self.page.locator("#subscription-dialog").count(), 0)
+
         self.page.click("#confirm-unsubscribe")
         self.page.wait_for_url(self.url("/"))
         self.assertFalse(Subscription.objects.filter(user=self.user).exists())
@@ -1019,6 +1103,7 @@ class KeyboardBrowserTest(LibraryBrowserTestCase):
         field = self.page.locator("#search-input")
         self.assertTrue(field.evaluate("input => input === document.activeElement"))
         self.assertEqual(field.input_value(), "")
+
         self.page.keyboard.press("Escape")
         self.assertTrue(self.page.locator("#search-form").is_hidden())
 
@@ -1026,8 +1111,10 @@ class KeyboardBrowserTest(LibraryBrowserTestCase):
         self.page.goto(self.url(f"/all/{self.items[0].pk}/"))
         self.page.keyboard.press("?")
         self.assertTrue(self.page.locator("#shortcuts").is_visible())
+
         self.page.keyboard.press("Escape")
         self.assertTrue(self.page.locator("#shortcuts").is_hidden())
+
         self.page.click("#user-menu summary")
         self.page.click("#show-shortcuts")
         self.assertTrue(self.page.locator("#shortcuts").is_visible())
@@ -1040,13 +1127,16 @@ class KeyboardBrowserTest(LibraryBrowserTestCase):
         expect(share).to_have_attribute("aria-label", "Copy link")
         expect(share.locator(".share-icon-copy")).to_be_visible()
         expect(share.locator(".share-icon-share")).to_be_hidden()
+
         share.click()
         expect(share.locator(".share-icon-copied")).to_be_visible()
         expect(share.locator(".share-icon-copy")).to_be_hidden()
+
         # Screen readers hear the outcome; the bar shows no text.
         status = self.page.locator("#share-status")
         expect(status).to_have_text("Link copied.")
         self.assertEqual(status.evaluate("e => e.getBoundingClientRect().width"), 1)
+
         copied = self.page.evaluate("navigator.clipboard.readText()")
         self.assertEqual(copied, "https://example.org/e0")
         expect(share.locator(".share-icon-copy")).to_be_visible(timeout=4000)
@@ -1055,6 +1145,7 @@ class KeyboardBrowserTest(LibraryBrowserTestCase):
         self.page.add_init_script("Navigator.prototype.share = async () => {}")
         self.page.goto(self.url(f"/all/{self.items[0].pk}/"))
         share = self.page.locator("#share")
+
         expect(share).to_have_attribute("aria-label", "Share")
         expect(share.locator(".share-icon-share")).to_be_visible()
         expect(share.locator(".share-icon-copy")).to_be_hidden()
@@ -1074,15 +1165,18 @@ class MediathekPictureBrowserTest(BrowserTestCase):
         entry = baker.make(Entry, feed=feed, page_url=programme, image_url="")
         give_states()
         self.sign_in(user)
+
         routes = {
             programme: page('<meta property="og:image" content="https://img.example.org/m.png">'),
             "https://img.example.org/m.png": httpx2.Response(200, content=pixel),
         }
+
         self.page.set_viewport_size(WIDE)
         directory = self.enterContext(tempfile.TemporaryDirectory())
         with override_settings(PICTURE_CACHE_DIR=directory), serve(routes):
             self.page.goto(self.url("/all/"))
             picture = self.page.locator(f"#play-{entry.pk} img")
+
             expect(picture).to_be_visible()
             self.page.wait_for_function(
                 "img => img.complete && img.naturalWidth === 1", arg=picture.element_handle()

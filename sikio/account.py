@@ -42,6 +42,7 @@ class AccountLocaleMiddleware:
 @login_required
 def settings_page(request: HtmxHttpRequest) -> HttpResponse:
     """Shows the settings; a change saves the field it names. Without htmx, the form saves all."""
+
     user = cast(User, request.user)
     if request.method == "POST":
         # Each control posts itself; htmx names it, such as "select#settings-start".
@@ -51,6 +52,7 @@ def settings_page(request: HtmxHttpRequest) -> HttpResponse:
         if not form.is_valid():
             # htmx swaps a 400 too; the status line then says the change was not saved.
             return render(request, "settings.html#saved", {"refused": True}, status=400)
+
         form.save()
         if not request.htmx:
             return HttpResponseRedirect(reverse("settings"), status=303)
@@ -58,6 +60,7 @@ def settings_page(request: HtmxHttpRequest) -> HttpResponse:
             # The page speaks the new language once it loads again.
             return load_page(request, reverse("settings"))
         return render(request, "settings.html#saved", {"saved": True})
+
     context = {
         "form": SettingsForm(user=user),
         "passkeys": Passkey.objects.filter(user=user).count(),

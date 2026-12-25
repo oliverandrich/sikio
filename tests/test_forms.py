@@ -75,6 +75,7 @@ class SubscriptionFormTest(TestCase):
 
     def test_the_form_reads_the_settings_and_the_named_tags(self):
         form = self.form(name=" Hours ", delivery=Delivery.QUEUE, tags=["news"], new="Talk, Late, ")
+
         self.assertTrue(form.is_valid(), form.errors)
         self.assertEqual((form.instance.name, form.instance.delivery), ("Hours", "queue"))
         self.assertEqual(

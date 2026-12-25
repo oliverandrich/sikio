@@ -79,6 +79,7 @@ class SaveTestCase(PlaybackTestCase):
 
     def save(self, first: Sample, *more: Sample, entry: Entry | None = None) -> PlaybackState:
         """Saves each sample in turn and returns the last state."""
+
         pk = (entry or self.one).pk
         state = playback.save(self.alice, pk, self.session, first)
         for each in more:
@@ -134,8 +135,10 @@ class HeardTest(SaveTestCase):
     def test_heard_leaves_the_queue_and_keeps_its_first_time(self):
         state = self.save(sample(1, 3590))
         self.assertEqual((state.status, state.queue_rank), (PlaybackStatus.HEARD, None))
+
         first = state.completed_at
         self.assertIsNotNone(first)
+
         # A replay saves earlier positions; they never lower heard.
         later = self.save(sample(2, 30))
         self.assertEqual((later.status, later.completed_at), (PlaybackStatus.HEARD, first))
@@ -153,6 +156,7 @@ class StopTest(SaveTestCase):
         self.assertEqual((state.session_id, state.position), (None, 300))
         with self.assertRaises(StaleSessionError):
             self.save(sample(2, 400))
+
         # A stopped entry has no session, which a sample without one does not match either.
         self.session = None
         with self.assertRaises(StaleSessionError):

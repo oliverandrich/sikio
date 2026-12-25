@@ -3,15 +3,13 @@ import io
 import os
 import tempfile
 from contextlib import redirect_stdout
-from importlib import import_module
 from pathlib import Path
 from unittest import mock
 
 from django.core.management import call_command
 from django.test import SimpleTestCase, override_settings
-from tests.utils import PACKAGE
 
-worker = import_module(f"{PACKAGE}.management.commands.worker")
+from sikio.management.commands import worker
 
 IMMEDIATE = {"default": {"BACKEND": "django.tasks.backends.immediate.ImmediateBackend"}}
 DATABASE = {"default": {"BACKEND": "django_tasks_db.DatabaseBackend"}}
@@ -34,6 +32,7 @@ class WorkerCommandTest(SimpleTestCase):
     def test_runs_the_scheduler_in_a_thread_until_db_worker_ends(self):
         call_command("worker")
         self.calls.scheduler.run.assert_called_once_with()
+
         expected = [
             mock.call.call_command("db_worker", reload=False),
             mock.call.scheduler.stop(),

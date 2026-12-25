@@ -20,6 +20,7 @@ APART = re.compile(r"[\W_]+")
 
 def score(term: str, title: str, origin: str = "") -> float:
     """The score of a hit's title, or of its origin's name when that matches better."""
+
     term = normalized(term)
     titled = _matched(term, normalized(title))
     if not origin:
@@ -29,6 +30,7 @@ def score(term: str, title: str, origin: str = "") -> float:
 
 def normalized(text: str) -> str:
     """Lower case without diacritics, with every run of other characters as one space."""
+
     decomposed = unicodedata.normalize("NFD", text)
     bare = "".join(char for char in decomposed if unicodedata.category(char) != "Mn")
     return APART.sub(" ", bare.lower()).strip()
@@ -50,6 +52,7 @@ def _matched(term: str, text: str) -> float:
 
 def _fuzzy(term: str, text: str) -> float:
     """The best Jaro similarity between the term and any run of as many words in the text."""
+
     size = len(term.split(" "))
     words = text.split(" ")
     runs = [" ".join(words[at : at + size]) for at in range(len(words) - size + 1)]
@@ -58,10 +61,12 @@ def _fuzzy(term: str, text: str) -> float:
 
 def _jaro(a: str, b: str) -> float:
     """The Jaro similarity of two strings, from 0.0 to 1.0."""
+
     if a == b:
         return 1.0
     if not a or not b:
         return 0.0
+
     reach = max(max(len(a), len(b)) // 2 - 1, 0)
     taken = [False] * len(b)
     matches_a = []
@@ -71,8 +76,10 @@ def _jaro(a: str, b: str) -> float:
                 taken[j] = True
                 matches_a.append(char)
                 break
+
     if not matches_a:
         return 0.0
+
     matches_b = [char for j, char in enumerate(b) if taken[j]]
     transpositions = sum(x != y for x, y in zip(matches_a, matches_b, strict=True)) / 2
     m = len(matches_a)

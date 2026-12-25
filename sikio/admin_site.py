@@ -32,18 +32,22 @@ class AdminSite(admin.AdminSite):
 
     def get_app_list(self, request, app_label=None) -> list[dict]:
         """The models in GROUPS; a model no group names comes last, under More."""
+
         apps = super().get_app_list(request, app_label)
         if app_label is not None:
             return apps
+
         models = {model["model"]._meta.label: model for app in apps for model in app["models"]}
         for label, name in NAMES.items():
             if label in models:
                 models[label]["name"] = name
+
         groups = [
             (name, [models.pop(label) for label in labels if label in models])
             for name, labels in GROUPS
         ]
         groups.append((_("More"), list(models.values())))
+
         # The keys app_list.html reads; app_label only builds the ids of the rows.
         return [
             {"name": name, "app_label": f"group-{number}", "models": members}

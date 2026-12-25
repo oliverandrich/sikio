@@ -31,6 +31,7 @@ VIDEO = Path(__file__).parent / "fixtures" / "video"
 
 def write_silence(path: Path) -> None:
     """A short silent WAV file, which Chromium plays without a codec of its own."""
+
     with wave.open(str(path), "wb") as sound:
         sound.setnchannels(1)
         sound.setsampwidth(1)
@@ -43,14 +44,17 @@ write_silence(Path(MEDIA) / "silence.wav")
 
 def byte_range(content: bytes, asked: str) -> tuple[int, dict[str, str], bytes]:
     """The status, headers and body of an answer to a Range header, or to none."""
+
     start, end = 0, len(content) - 1
     partial = asked.startswith("bytes=")
     if partial:
         first, _, last = asked.removeprefix("bytes=").partition("-")
         start, end = int(first or 0), min(int(last or end), end)
+
     headers = {"Accept-Ranges": "bytes"}
     if partial:
         headers["Content-Range"] = f"bytes {start}-{end}/{len(content)}"
+
     return (206 if partial else 200), headers, content[start : end + 1]
 
 
@@ -64,11 +68,13 @@ class RangeHandler(ASGIStaticFilesHandler):
         response = super().serve(request)
         if not request.path.endswith(".wav") or not isinstance(response, StreamingHttpResponse):
             return response
+
         content = b"".join(cast(Iterable[bytes], response.streaming_content))
         status, headers, body = byte_range(content, request.headers.get("Range", ""))
         ranged = HttpResponse(body, status=status, content_type="audio/wav")
         for name, value in headers.items():
             ranged[name] = value
+
         return ranged
 
 
@@ -86,6 +92,7 @@ class PlayerBrowserTestCase(LibraryBrowserTestCase):
             baker.make(Entry, feed=self.feed, title=title, media_url=media)
             for title in ("Episode one", "Episode two")
         )
+
         give_states()
         for rank, entry in enumerate((self.one, self.two), 1):
             PlaybackState.objects.filter(user=self.user, entry=entry).update(queue_rank=rank)
@@ -95,6 +102,7 @@ class PlayerBrowserTestCase(LibraryBrowserTestCase):
 
     def played_past(self, seconds: float, media: str = "audio") -> None:
         """Waits for the media's position, which a fixed wait under load may not reach."""
+
         self.page.wait_for_function(
             f"() => document.querySelector('#player {media}').currentTime > {seconds}"
         )
@@ -124,8 +132,10 @@ class PlayerBrowserTest(PlayerBrowserTestCase):
     def test_a_click_plays_the_entry_and_a_pause_saves_its_position(self):
         self.play(self.one)
         expect(self.page.locator("#player")).to_contain_text("Episode one")
+
         dock = self.page.locator("#player-dock")
         self.assertEqual(dock.evaluate("dock => getComputedStyle(dock).position"), "fixed")
+
         self.played_past(0.3)
         self.pause()
         self.eventually(lambda: self.stored(self.one).position > 0.3)
@@ -155,6 +165,7 @@ class PlayerBrowserTest(PlayerBrowserTestCase):
         self.page.reload()
         player = self.page.locator("#player[data-paused]")
         expect(player).to_have_attribute("data-session", session)
+
         audio = player.locator("audio")
         self.assertTrue(audio.evaluate("audio => audio.paused"))
         self.assertGreater(audio.evaluate("audio => audio.currentTime"), 0.8)
@@ -174,8 +185,10 @@ class PlayerBrowserTest(PlayerBrowserTestCase):
         self.eventually(lambda: self.stored(self.one).sequence > 0)
         self.page.reload()
         expect(self.page.locator("#player[data-paused]")).to_be_attached()
+
         self.page.locator("#player [data-player-toggle]:visible").first.click()
         expect(self.page.locator("#player[data-playing]")).to_be_attached()
+
         before = self.stored(self.one).position
         self.played_past(before)
         self.pause()
@@ -184,6 +197,7 @@ class PlayerBrowserTest(PlayerBrowserTestCase):
 
     def test_the_end_saves_the_entry_as_heard_and_plays_the_next(self):
         self.play(self.one)
+
         # Playing can start before the metadata arrive; the duration is NaN until then.
         self.page.wait_for_function(
             "Number.isFinite(document.querySelector('#player audio')?.duration)"
@@ -192,6 +206,7 @@ class PlayerBrowserTest(PlayerBrowserTestCase):
             "const audio = document.querySelector('#player audio');"
             "audio.currentTime = audio.duration - 0.3"
         )
+
         expect(self.page.locator(f"#player[data-entry='{self.two.pk}']")).to_be_attached()
         expect(self.page.locator("#player[data-playing]")).to_be_attached()
         self.assertEqual(self.stored(self.one).status, "heard")
@@ -201,6 +216,7 @@ class PlayerBrowserTest(PlayerBrowserTestCase):
         self.play(self.one)
         self.page.locator("[data-player-close]").click()
         expect(self.page.locator("#player")).not_to_be_attached()
+
         self.eventually(lambda: self.stored(self.one).session_id is None)
         self.page.reload()
         self.page.wait_for_timeout(500)
@@ -211,6 +227,7 @@ class PlayerBrowserTest(PlayerBrowserTestCase):
         playback.start(self.user, self.one.pk)
         self.pause()
         expect(self.page.locator("[data-player-notice]")).to_contain_text("another player")
+
         # The pinned player hides its heading with the close button; the compact window shows it.
         self.page.locator(f"#play-{self.two.pk}").click()
         self.page.locator("[data-player-close]").click()
@@ -222,8 +239,10 @@ class PlayerBrowserTest(PlayerBrowserTestCase):
         self.play(self.one)
         self.pause()
         session = self.page.locator("#player").get_attribute("data-session")
+
         # A pinned player hides the button; a click before the placement runs still resumes.
         self.page.locator("#start-playback").dispatch_event("click")
+
         expect(self.page.locator("#player[data-playing]")).to_be_attached()
         self.assertEqual(self.page.locator("#player").get_attribute("data-session"), session)
 
@@ -232,6 +251,7 @@ class PlayerBrowserTest(PlayerBrowserTestCase):
         self.page.goto(self.url(f"/queue/{self.two.pk}/"))
         # A full load leaves the dock; the paused player comes back first.
         expect(self.page.locator("#player[data-paused]")).to_be_attached()
+
         self.page.locator("#start-playback").click()
         expect(self.page.locator(f"#player[data-entry='{self.two.pk}']")).to_be_attached()
         self.eventually(lambda: self.stored(self.one).session_id is None)
@@ -245,6 +265,7 @@ class LiveDockBrowserTest(PlayerBrowserTestCase):
         self.wait_for_stream(self.user.pk)
         self.pause()
         self.eventually(lambda: self.stored(entry).sequence > 0)
+
         # A late save would learn of the change through its 409; only the stream may tell it.
         self.page.route("**/player/progress/", lambda route: route.abort())
 
@@ -269,6 +290,7 @@ class LiveDockBrowserTest(PlayerBrowserTestCase):
         PlayerBrowserTestCase.play(self, self.one)
         playback.mark(self.user, self.one.pk, "heard")
         self.pause()
+
         expect(self.page.locator(f"#player[data-entry='{self.two.pk}']")).to_be_attached()
         expect(self.page.locator("[data-player-notice]")).to_be_empty()
 
@@ -281,9 +303,11 @@ class LiveDockBrowserTest(PlayerBrowserTestCase):
     def test_a_saved_entry_plays_on_after_unsubscribing(self):
         self.user.saved.add(self.one)
         self.play(self.one)
+
         # The check after the change answers without content.
         with self.page.expect_response("**/player/check/**") as answer:
             library.unsubscribe(self.user, Subscription.objects.get(user=self.user).pk)
+
         self.assertEqual(answer.value.status, 204)
         expect(self.page.locator("#player")).to_be_attached()
         expect(self.page.locator("#player-notice")).not_to_be_attached()
@@ -304,6 +328,7 @@ class ControlsBrowserTest(PlayerBrowserTestCase):
         self.page.locator("#player [data-audio-seek]").evaluate(
             "seek => { seek.value = '2'; seek.dispatchEvent(new Event('change')) }"
         )
+
         self.assertAlmostEqual(self.audio("audio => audio.currentTime"), 2, delta=0.1)
         expect(self.page.locator("#player [data-audio-elapsed]")).to_have_text("0:02")
         expect(self.page.locator("#player [data-audio-left]")).to_have_text("−0:02")
@@ -320,9 +345,11 @@ class ControlsBrowserTest(PlayerBrowserTestCase):
         self.play(self.one)
         speed = self.page.locator("#player [data-audio-speed]")
         expect(speed).to_have_text("1×")
+
         speed.click()
         expect(speed).to_have_text("1.25×")
         self.assertEqual(self.audio("audio => audio.playbackRate"), 1.25)
+
         self.page.goto(self.url(f"/queue/{self.two.pk}/"))
         self.page.locator("#start-playback").click()
         expect(self.page.locator(f"#player[data-entry='{self.two.pk}']")).to_be_attached()
@@ -337,6 +364,7 @@ class ControlsBrowserTest(PlayerBrowserTestCase):
         )
         self.assertEqual(info[:2], ["Episode one", "Small Hours"])
         self.assertIn("/pictures/", info[2])
+
         self.page.locator("[data-player-close]").click()
         expect(self.page.locator("#player")).not_to_be_attached()
         self.assertIsNone(self.page.evaluate("() => navigator.mediaSession.metadata"))
@@ -349,6 +377,7 @@ class PhoneDockBrowserTest(PlayerBrowserTestCase):
 
     def play(self, entry: Entry) -> None:
         """Plays the entry, then goes back to the list, where the player is the capsule."""
+
         super().play(entry)
         self.page.locator("#item-back").click()
         expect(self.page.locator("#player[data-place=floating]")).to_be_attached()
@@ -356,6 +385,7 @@ class PhoneDockBrowserTest(PlayerBrowserTestCase):
     def test_the_capsule_spans_the_bottom_with_its_controls_hidden(self):
         self.play(self.one)
         dock, add = self.box("#player"), self.box("#add-button")
+
         self.assertAlmostEqual(dock["y"] + dock["height"], PHONE["height"] - 8, delta=1)
         # The add button floats above the capsule.
         self.assertLessEqual(add["y"] + add["height"], dock["y"])
@@ -370,6 +400,7 @@ class PhoneDockBrowserTest(PlayerBrowserTestCase):
         padding = self.page.locator("#page-content").evaluate(
             "page => parseFloat(getComputedStyle(page).paddingBottom)"
         )
+
         # The page's end scrolls above the capsule and the add button.
         self.assertGreaterEqual(padding, PHONE["height"] - add["y"])
 
@@ -420,6 +451,7 @@ class YouTubeBrowserTest(PlayerBrowserTestCase):
             lambda route: route.fulfill(content_type="text/javascript", body=FAKE_API),
         )
         self.page.route("https://www.youtube-nocookie.com/**", embed)
+
         # The picture view asks YouTube for the thumbnail; the stub has none.
         pictures = feed_server(lambda request: httpx2.Response(404))
         pictures.start()
@@ -438,6 +470,7 @@ class YouTubeBrowserTest(PlayerBrowserTestCase):
         self.start()
         self.youtube("set(1)")
         expect(self.page.locator("#player[data-playing]")).to_be_attached()
+
         self.page.evaluate("() => { window.__yt.time = 42 }")
         self.youtube("set(2)")
         self.eventually(lambda: self.stored(self.one).position == 42)
@@ -448,8 +481,10 @@ class YouTubeBrowserTest(PlayerBrowserTestCase):
         self.start()
         self.page.locator("#item-back").click()
         expect(self.page.locator("#player[data-place=floating] iframe")).to_be_visible()
+
         self.page.locator("#capsule-play").click()
         expect(self.page.locator("#player[data-playing]")).to_be_attached()
+
         self.page.locator("#capsule-play").click()
         expect(self.page.locator("#player[data-playing]")).not_to_be_attached()
 
@@ -458,6 +493,7 @@ class YouTubeBrowserTest(PlayerBrowserTestCase):
         self.youtube("set(1)")
         self.page.evaluate("() => { window.__yt.time = 600 }")
         self.youtube("set(0)")
+
         expect(self.page.locator(f"#player[data-entry='{self.two.pk}']")).to_be_attached()
         self.assertEqual(self.stored(self.one).status, "heard")
 
@@ -472,8 +508,10 @@ class YouTubeBrowserTest(PlayerBrowserTestCase):
         self.page.goto(self.url(f"/queue/{self.one.pk}/"))
         cue = self.box(".video-cue")
         self.assertAlmostEqual(cue["height"], cue["width"] * 9 / 16, delta=1)
+
         self.page.locator(".video-cue").click()
         expect(self.page.locator("#player[data-place=pinned]")).to_be_attached()
+
         video = self.box("#player .player-video")
         for side in ("x", "y", "width", "height"):
             self.assertAlmostEqual(video[side], cue[side], delta=1, msg=side)
@@ -483,9 +521,11 @@ class YouTubeBrowserTest(PlayerBrowserTestCase):
         self.page.set_viewport_size(ViewportSize(width=1280, height=500))
         self.start()
         expect(self.page.locator("#player[data-place=pinned]")).to_be_attached()
+
         full = self.box("#player-slot")["height"]
         self.page.locator("#item-detail").evaluate("detail => { detail.scrollTop = 3000 }")
         expect(self.page.locator("#player[data-stuck]")).to_be_attached()
+
         self.page.wait_for_timeout(200)
         player, video = self.box("#player"), self.box("#player .player-video")
         self.assertLess(player["height"], full - 20)
@@ -493,21 +533,25 @@ class YouTubeBrowserTest(PlayerBrowserTestCase):
         self.assertAlmostEqual(
             video["x"] + video["width"] / 2, player["x"] + player["width"] / 2, delta=1
         )
+
         background = self.page.locator("#player").evaluate(
             "p => getComputedStyle(p).backgroundColor"
         )
         self.assertEqual(background, "rgb(0, 0, 0)")
+
         slot = self.page.locator("#player-slot").evaluate("slot => slot.offsetHeight")
         self.assertAlmostEqual(slot, full, delta=1)
 
     def test_changing_places_keeps_the_embed_without_loading_it_again(self):
         self.start()
         expect(self.page.locator("#player[data-place=pinned]")).to_be_attached()
+
         self.page.evaluate(
             "() => { document.querySelector('#player iframe').dataset.mark = 'kept' }"
         )
         self.page.locator(f"#play-{self.two.pk}").click()
         expect(self.page.locator("#player[data-place=compact]")).to_be_attached()
+
         self.page.locator(f"#play-{self.one.pk}").click()
         expect(self.page.locator("#player[data-place=pinned]")).to_be_attached()
         expect(self.page.locator("#player iframe[data-mark=kept]")).to_be_attached()
@@ -520,6 +564,7 @@ class YouTubeBrowserTest(PlayerBrowserTestCase):
         self.page.wait_for_function("() => document.fullscreenElement?.tagName === 'IFRAME'")
         self.page.keyboard.press("Escape")
         self.page.keyboard.press("u")
+
         self.assertTrue(self.page.evaluate("() => window.__yt.isMuted()"))
 
     def test_a_refused_video_shows_its_notice(self):
@@ -536,12 +581,14 @@ class YouTubeBrowserTest(PlayerBrowserTestCase):
 
     def start_silent(self):
         """Starts an embed whose API stays silent; returns the empty notice."""
+
         silent = FAKE_API.replace("setTimeout(() => events.onReady({ target: this }), 0);", "")
         self.page.unroute("https://www.youtube.com/iframe_api")
         self.page.route(
             "https://www.youtube.com/iframe_api",
             lambda route: route.fulfill(content_type="text/javascript", body=silent),
         )
+
         self.page.clock.install()
         self.page.goto(self.url(f"/queue/{self.one.pk}/"))
         self.page.locator("#start-playback").click()
@@ -575,10 +622,12 @@ class YouTubeBrowserTest(PlayerBrowserTestCase):
         notice = self.start_silent()
         stale = self.page.locator("#player").get_attribute("data-stale")
         assert stale
+
         # What interrupt() shows when another player took the session over.
         notice.evaluate("(element, text) => { element.textContent = text; }", stale)
         self.page.clock.fast_forward(16_000)
         expect(notice).to_have_text(stale)
+
         self.youtube("events.onReady({ target: window.__yt })")
         expect(notice).to_have_text(stale)
 
@@ -605,6 +654,7 @@ class NativeVideoBrowserTest(PlayerBrowserTestCase):
 
     def sound(self, route) -> None:
         """The silent WAV file in byte ranges, which Chromium needs to seek."""
+
         content = (Path(MEDIA) / "silence.wav").read_bytes()
         status, headers, body = byte_range(content, route.request.headers.get("range", ""))
         route.fulfill(status=status, headers={**headers, "Content-Type": "audio/wav"}, body=body)
@@ -638,6 +688,7 @@ class NativeVideoBrowserTest(PlayerBrowserTestCase):
     def test_a_mediathek_film_plays_in_the_video_and_saves_its_position(self):
         self.as_kind(FeedKind.MEDIATHEK, media_url=self.FILM)
         self.play(self.one)
+
         self.assertEqual(self.video("video => video.currentSrc"), self.FILM)
         self.eventually(lambda: self.video("video => video.videoWidth") == 64)
         self.played_past(0.3, "video")
@@ -649,6 +700,7 @@ class NativeVideoBrowserTest(PlayerBrowserTestCase):
         PlaybackState.objects.filter(user=self.user, entry=self.one).update(position=2.5)
         with self.instance():
             self.play(self.one)
+
         # The player shows as playing before hls.js, loaded on first use, sets the source.
         self.eventually(lambda: self.video("video => video.currentSrc").startswith("blob:"))
         self.eventually(lambda: self.video("video => video.videoWidth") == 64)
@@ -659,15 +711,18 @@ class NativeVideoBrowserTest(PlayerBrowserTestCase):
         self.as_kind(FeedKind.PEERTUBE, embed_url=self.EMBED)
         with self.instance():
             self.play(self.one)
+
         self.eventually(lambda: self.video("video => video.currentTime") > 2)
         self.page.locator("#player [data-audio-speed]").click()
         rate = self.video("video => video.playbackRate")
         self.assertNotEqual(rate, 1)
+
         sound_only = self.page.locator("#player [data-audio-only]")
         at = self.video("video => video.currentTime")
         sound_only.click()
         expect(sound_only).to_have_attribute("aria-pressed", "true")
         expect(self.page.locator("#player [data-audio-fullscreen]")).to_be_disabled()
+
         audio = self.page.locator("#player audio")
         self.eventually(lambda: audio.evaluate("audio => audio.currentSrc") == self.SOUND)
         self.eventually(lambda: audio.evaluate("audio => !audio.paused"))
@@ -676,6 +731,7 @@ class NativeVideoBrowserTest(PlayerBrowserTestCase):
         self.assertEqual(audio.evaluate("audio => audio.playbackRate"), rate)
         self.assertTrue(self.video("video => video.paused"))
         expect(self.page.locator("#player[data-playing]")).to_be_attached()
+
         sound_only.click()
         expect(audio).not_to_be_attached()
         expect(sound_only).to_have_attribute("aria-pressed", "false")
@@ -685,6 +741,7 @@ class NativeVideoBrowserTest(PlayerBrowserTestCase):
         self.as_kind(FeedKind.PEERTUBE, embed_url=self.EMBED)
         with self.instance():
             self.play(self.one)
+
         self.eventually(lambda: self.video("video => video.currentTime") > 0.5)
         self.page.locator("#player [data-audio-only]").click()
         audio = self.page.locator("#player audio")
@@ -692,11 +749,13 @@ class NativeVideoBrowserTest(PlayerBrowserTestCase):
         audio.evaluate("audio => { audio.currentTime = 2.5 }")
         self.pause()
         self.eventually(lambda: self.stored(self.one).position >= 2.4)
+
         Entry.objects.filter(pk=self.two.pk).update(embed_url=self.EMBED)
         self.page.locator(f"#play-{self.two.pk}").click()
         with self.instance():
             self.page.locator("#start-playback").click()
             expect(self.page.locator("#player")).to_contain_text("Episode two")
+
         # The close sample of the replaced dock must not carry the video's place of the switch.
         self.eventually(lambda: self.stored(self.one).session_id is None)
         self.assertGreaterEqual(self.stored(self.one).position, 2.4)
@@ -705,6 +764,7 @@ class NativeVideoBrowserTest(PlayerBrowserTestCase):
         self.as_kind(FeedKind.PEERTUBE, embed_url=self.EMBED)
         with self.instance():
             self.play(self.one)
+
         self.eventually(lambda: bool(self.views))
         view = self.views[0]
         self.assertFalse(view["credentials"])
@@ -715,8 +775,10 @@ class NativeVideoBrowserTest(PlayerBrowserTestCase):
         self.page.goto(self.url(f"/queue/{self.one.pk}/"))
         cue = self.box("#player-slot .video-cue")
         self.assertLess(cue["y"], self.box("#audio-cue")["y"])
+
         self.page.locator("#start-playback").click()
         expect(self.page.locator("#player[data-playing]")).to_be_attached()
+
         video, face = self.box("#player video"), self.box("#player [data-audio-face]")
         self.assertAlmostEqual(video["width"] / video["height"], 16 / 9, delta=0.05)
         self.assertGreaterEqual(face["y"], video["y"] + video["height"] - 1)
@@ -727,8 +789,10 @@ class NativeVideoBrowserTest(PlayerBrowserTestCase):
         self.play(self.one)
         self.page.locator(f"#play-{self.two.pk}").click()
         expect(self.page.locator("#player[data-place=compact]")).to_be_attached()
+
         video = self.box("#player video")
         self.assertAlmostEqual(video["width"] / video["height"], 16 / 9, delta=0.05)
+
         play, button = (
             self.box("#player .audio-play"),
             self.box("#player [data-audio-fullscreen]"),
@@ -745,6 +809,7 @@ class NativeVideoBrowserTest(PlayerBrowserTestCase):
         self.play(self.one)
         self.page.locator("#item-back").click()
         expect(self.page.locator("#player[data-place=floating] video")).to_be_visible()
+
         video = self.box("#player video")
         self.assertEqual((round(video["width"]), round(video["height"])), (96, 54))
         expect(self.page.locator("#player [data-audio-face]")).to_be_hidden()
@@ -763,6 +828,7 @@ class NativeVideoBrowserTest(PlayerBrowserTestCase):
         self.page.evaluate("() => document.exitFullscreen()")
         self.eventually(lambda: not self.video("video => video.controls"))
         self.assertIsNone(self.full_screen())
+
         self.page.locator("#player [data-audio-fullscreen]").click()
         self.eventually(lambda: self.full_screen() == "VIDEO")
 
@@ -782,10 +848,12 @@ class PlacementBrowserTest(PlayerBrowserTestCase):
     def test_the_detail_of_the_playing_entry_pins_the_player_over_its_slot(self):
         self.play(self.one)
         expect(self.page.locator("#player[data-place=pinned]")).to_be_attached()
+
         player, slot = self.box("#player"), self.box("#player-slot")
         for side in ("x", "y", "width"):
             self.assertAlmostEqual(player[side], slot[side], delta=1, msg=side)
         self.assertAlmostEqual(player["height"], slot["height"], delta=1)
+
         # The slot spans the card from edge to edge.
         card = self.box("#item-detail article")
         self.assertAlmostEqual(slot["x"], card["x"], delta=1)
@@ -796,14 +864,17 @@ class PlacementBrowserTest(PlayerBrowserTestCase):
     def test_the_detail_menu_opens_over_the_pinned_player(self):
         self.play(self.one)
         expect(self.page.locator("#player[data-place=pinned]")).to_be_attached()
+
         self.page.locator("#item-more summary").click()
         menu = self.page.locator("#item-more > div")
         expect(menu).to_be_visible()
+
         box, player = self.box("#item-more > div"), self.box("#player")
         # A point of the menu over the player.
         x = box["x"] + box["width"] / 2
         y = max(box["y"], player["y"]) + 4
         self.assertLess(y, box["y"] + box["height"], "the menu does not reach the player")
+
         on_top = menu.evaluate("(m, [x, y]) => m.contains(document.elementFromPoint(x, y))", [x, y])
         self.assertTrue(on_top)
 
@@ -811,6 +882,7 @@ class PlacementBrowserTest(PlayerBrowserTestCase):
         self.play(self.one)
         self.page.locator(f"#play-{self.two.pk}").click()
         expect(self.page.locator("#player[data-place=compact]")).to_be_attached()
+
         self.page.wait_for_timeout(300)
         for part in ("#capsule-play", "#capsule-art", "[data-player-progress]"):
             display = self.page.locator(f"#player {part}").evaluate(
@@ -822,6 +894,7 @@ class PlacementBrowserTest(PlayerBrowserTestCase):
         self.play(self.one)
         self.page.locator(f"#play-{self.two.pk}").click()
         expect(self.page.locator("#player[data-place=compact]")).to_be_attached()
+
         player = self.box("#player")
         self.assertAlmostEqual(player["x"], 12, delta=1)
         self.assertAlmostEqual(player["y"] + player["height"], WIDE["height"] - 16, delta=1)
@@ -833,14 +906,17 @@ class PlacementBrowserTest(PlayerBrowserTestCase):
             self.assertAlmostEqual(box["y"] + box["height"], WIDE["height"] - end, delta=1)
             padding = self.page.locator(scroll).evaluate("p => getComputedStyle(p).paddingBottom")
             self.assertAlmostEqual(float(padding[:-2]), player["height"] + 32, delta=1, msg=scroll)
+
         expect(self.page.locator("#player-slot[data-pinned]")).not_to_be_attached()
 
     def test_the_playing_entry_pins_the_player_again(self):
         self.play(self.one)
         self.page.locator(f"#play-{self.two.pk}").click()
         expect(self.page.locator("#player[data-place=compact]")).to_be_attached()
+
         self.page.locator(f"#play-{self.one.pk}").click()
         expect(self.page.locator("#player[data-place=pinned]")).to_be_attached()
+
         padding = self.page.locator("#list-scroll").evaluate(
             "p => getComputedStyle(p).paddingBottom"
         )
@@ -850,9 +926,11 @@ class PlacementBrowserTest(PlayerBrowserTestCase):
         Entry.objects.filter(pk=self.one.pk).update(description="<p>Notes.</p>" * 400)
         self.play(self.one)
         expect(self.page.locator("#player[data-place=pinned]")).to_be_attached()
+
         self.page.locator("#item-detail").evaluate("detail => { detail.scrollTop = 3000 }")
         expect(self.page.locator("#player[data-stuck]")).to_be_attached()
         self.assertAlmostEqual(self.box("#player")["y"], 0, delta=1)
+
         self.page.locator("#item-detail").evaluate("detail => { detail.scrollTop = 0 }")
         expect(self.page.locator("#player[data-stuck]")).not_to_be_attached()
 
@@ -861,9 +939,11 @@ class PlacementBrowserTest(PlayerBrowserTestCase):
         self.play(self.one)
         self.page.locator("#item-detail").evaluate("detail => { detail.scrollTop = 3000 }")
         expect(self.page.locator("#player[data-stuck]")).to_be_attached()
+
         self.page.locator(f"#play-{self.two.pk}").click()
         expect(self.page.locator("#player[data-place=compact]")).to_be_attached()
         expect(self.page.locator("#player[data-stuck]")).not_to_be_attached()
+
         player = self.box("#player")
         padding = self.page.locator("#list-scroll").evaluate(
             "p => getComputedStyle(p).paddingBottom"
@@ -876,6 +956,7 @@ class PlacementBrowserTest(PlayerBrowserTestCase):
         self.play(self.one)
         expect(self.page.locator("#player[data-place=pinned]")).to_be_attached()
         expect(self.page.locator("#player [data-audio-seek]")).to_be_visible()
+
         self.page.evaluate("() => window.scrollTo(0, 3000)")
         expect(self.page.locator("#player[data-stuck]")).to_be_attached()
         # The row of round buttons stays at the top; its placeholder scrolled away.
@@ -897,6 +978,7 @@ class CueBrowserTest(PlayerBrowserTestCase):
         cue = self.page.locator("#audio-cue")
         expect(cue).to_be_visible()
         self.assertEqual(self.page.locator("audio").count(), 0)
+
         play, bar = self.box("#audio-cue .audio-play"), self.box("#audio-cue .audio-bar")
         self.assertLess(play["x"] + play["width"], bar["x"])
         self.assertTrue(play["y"] < bar["y"] < play["y"] + play["height"])
@@ -933,6 +1015,7 @@ class CueBrowserTest(PlayerBrowserTestCase):
         self.page.reload()
         self.page.locator("#start-playback").click()
         expect(self.page.locator("#player[data-playing]")).to_be_attached()
+
         bar = self.box("#player .audio-bar")
         mark = self.box("#player [data-audio-mark][data-at='2']")
         middle = mark["x"] + mark["width"] / 2
@@ -942,6 +1025,7 @@ class CueBrowserTest(PlayerBrowserTestCase):
         self.page.locator("#audio-cue [data-audio-seek]").evaluate(
             "seek => { seek.value = '2'; seek.dispatchEvent(new Event('change')) }"
         )
+
         expect(self.page.locator("#player[data-playing]")).to_be_attached()
         self.assertGreaterEqual(
             self.page.locator("#player audio").evaluate("a => a.currentTime"), 2
@@ -956,6 +1040,7 @@ class CueBrowserTest(PlayerBrowserTestCase):
 
     def test_a_chapter_starts_the_entry_at_its_start(self):
         self.page.locator("#item-chapters [data-chapter-at='2']").click()
+
         expect(self.page.locator("#player[data-playing]")).to_be_attached()
         self.assertGreaterEqual(
             self.page.locator("#player audio").evaluate("a => a.currentTime"), 2
@@ -967,9 +1052,11 @@ class CueBrowserTest(PlayerBrowserTestCase):
     def test_a_chapter_of_the_playing_entry_moves_its_player_there(self):
         self.page.locator("#start-playback").click()
         expect(self.page.locator("#player[data-playing]")).to_be_attached()
+
         self.pause()
         session = self.page.locator("#player").get_attribute("data-session")
         self.page.locator("#item-chapters [data-chapter-at='2']").click()
+
         # A jump, not the playback running there: the file is paused near its start.
         self.page.wait_for_function(
             "() => document.querySelector('#player audio').currentTime >= 2", timeout=500
@@ -981,6 +1068,7 @@ class CueBrowserTest(PlayerBrowserTestCase):
         self.page.locator("#start-playback").click()
         first = self.page.locator("#item-chapters [data-chapter-at='0']")
         expect(first).to_have_attribute("aria-current", "true")
+
         second = self.page.locator("#item-chapters [data-chapter-at='2']")
         expect(second).to_have_attribute("aria-current", "true", timeout=5000)
         expect(first).not_to_have_attribute("aria-current", "true")
@@ -988,6 +1076,7 @@ class CueBrowserTest(PlayerBrowserTestCase):
     def test_the_label_and_the_marks_follow_the_playback(self):
         self.page.locator("#start-playback").click()
         chapter = self.page.locator("#player [data-audio-chapter]")
+
         expect(chapter).to_have_text("Opening")
         expect(chapter).to_have_text("Second half", timeout=5000)
         expect(
@@ -1004,17 +1093,20 @@ class CapsuleBrowserTest(PlayerBrowserTestCase):
         self.play(self.one)
         self.page.locator("#item-back").click()
         expect(self.page.locator("#player[data-place=floating]")).to_be_attached()
+
         # The line follows the position on timeupdate, so it can trail currentTime.
         self.page.wait_for_function(
             "() => document.querySelector('#player [data-player-progress]')"
             ".getBoundingClientRect().width"
             " > document.querySelector('#player').getBoundingClientRect().width * 0.2"
         )
+
         line = self.box("#player [data-player-progress]")
         capsule = self.box("#player")
         self.assertAlmostEqual(
             line["y"] + line["height"], capsule["y"] + capsule["height"], delta=1
         )
+
         # One row: artwork, title and play side by side, no taller than the artwork with padding.
         art, title, play = (
             self.box("#capsule-art"),
@@ -1046,8 +1138,10 @@ class KeysBrowserTest(PlayerBrowserTestCase):
         self.page.goto(self.url(f"/queue/{self.one.pk}/"))
         self.page.keyboard.press("p")
         expect(self.page.locator("#player[data-playing]")).to_be_attached()
+
         self.page.keyboard.press("p")
         expect(self.page.locator("#player[data-playing]")).not_to_be_attached()
+
         self.page.keyboard.press("p")
         expect(self.page.locator("#player[data-playing]")).to_be_attached()
 
@@ -1056,6 +1150,7 @@ class KeysBrowserTest(PlayerBrowserTestCase):
         self.audio("a => { a.currentTime = 2 }")
         self.page.keyboard.press("ArrowLeft")
         self.assertEqual(self.audio("a => a.currentTime"), 0)
+
         self.page.keyboard.press("ArrowRight")
         self.assertAlmostEqual(self.audio("a => a.currentTime"), SECONDS, delta=0.1)
 
@@ -1064,12 +1159,14 @@ class KeysBrowserTest(PlayerBrowserTestCase):
         self.audio("a => { a.currentTime = 0.5 }")
         self.page.keyboard.press("Shift+ArrowRight")
         self.assertEqual(self.audio("a => a.currentTime"), 2)
+
         # Back goes to the current chapter's start, or within 3s of it to the previous one. The
         # file lasts 4s, so a chapter at 0.5s leaves more than 3s behind its start.
         self.page.locator("#player").evaluate("p => { p.dataset.chapters = '[0, 0.5]' }")
         self.audio("a => { a.currentTime = 3.9 }")
         self.page.keyboard.press("Shift+ArrowLeft")
         self.assertEqual(self.audio("a => a.currentTime"), 0.5)
+
         self.page.keyboard.press("Shift+ArrowLeft")
         self.assertEqual(self.audio("a => a.currentTime"), 0)
 
@@ -1086,6 +1183,7 @@ class KeysBrowserTest(PlayerBrowserTestCase):
         self.page.locator("#player [data-audio-seek]").focus()
         self.page.keyboard.press("p")
         self.assertTrue(self.audio("a => a.paused"))
+
         self.page.locator("#toggle-search").click()
         self.page.locator("#search-input").press("u")
         self.assertFalse(self.audio("a => a.muted"))
@@ -1094,6 +1192,7 @@ class KeysBrowserTest(PlayerBrowserTestCase):
         self.page.goto(self.url("/queue/"))
         self.page.keyboard.press("?")
         overview = self.page.locator("#shortcuts")
+
         expect(overview).to_be_visible()
         expect(overview).to_contain_text("Previous or next chapter")
         expect(overview).to_contain_text("Sound off or on")
@@ -1109,14 +1208,17 @@ class ArchiveAllBrowserTest(PlayerBrowserTestCase):
         self.play(self.one)
         self.open_dialog()
         expect(self.page.locator("#archive-all-count")).to_contain_text("1 item")
+
         playing = self.page.locator("[name=with_playing]")
         playing.check()
         expect(self.page.locator("#archive-all-count")).to_be_hidden()
         expect(self.page.locator("#archive-all-count-playing")).to_be_visible()
         expect(self.page.locator("#archive-all-count-playing")).to_contain_text("2 items")
+
         playing.uncheck()
         self.page.locator("#confirm-archive-all").click()
         expect(self.page.locator("#archive-all-dialog")).not_to_be_attached()
+
         self.eventually(lambda: self.stored(self.two).status == "archived")
         self.assertNotEqual(self.stored(self.one).status, "archived")
 
@@ -1137,14 +1239,17 @@ class GermanBrowserTest(PlayerBrowserTestCase):
         expect(self.page.locator("#audio-cue #start-playback")).to_have_attribute(
             "aria-label", "Abspielen"
         )
+
         # The feed's kind comes from baker: an episode is heard, a video watched.
         mark = self.page.locator("#mark-completed")
         expect(mark).to_contain_text(re.compile("Als (gehört|gesehen) markieren"))
+
         self.page.locator("#start-playback").click()
         expect(self.page.locator("#player")).to_have_attribute("aria-label", "Läuft gerade")
         expect(self.page.locator("#player [data-player-close]")).to_have_attribute(
             "aria-label", "Player schließen"
         )
+
         self.page.locator("h2").first.click()
         self.page.keyboard.press("?")
         expect(self.page.locator("#shortcuts")).to_contain_text("Vorheriges oder nächstes Kapitel")

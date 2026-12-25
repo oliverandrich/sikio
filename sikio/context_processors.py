@@ -12,6 +12,7 @@ def live_since(request: HttpRequest) -> dict[str, int | None]:
 
     base.html opens #live with it; without one, the page opens no stream.
     """
+
     return {"live_since": live.position()}
 
 
@@ -20,6 +21,7 @@ def sidebar(request: HttpRequest) -> dict[str, object]:
 
     Library views pass their own, which marks their list. Elsewhere no link is the page's place.
     """
+
     user = getattr(request, "user", None)
     if user is None or not user.is_authenticated:
         return {}

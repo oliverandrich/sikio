@@ -26,8 +26,10 @@ class IdentityMigrationTest(TransactionTestCase):
         old = self.migrate(BEFORE).get_model("sikio", "User")
         for username, email in rows:
             old.objects.create(username=username, email=email)
+
         with override_settings(ACCOUNT_IDENTITY=identity):
             new = self.migrate(self.latest()).get_model("sikio", "User")
+
         return list(new.objects.order_by("pk").values_list("username", "email"))
 
     def test_addressed_accounts_move_their_address_to_email(self):
@@ -40,8 +42,10 @@ class IdentityMigrationTest(TransactionTestCase):
     def refused(self, identity, rows, *names):
         with self.assertRaises(ValueError) as raised:
             self.accounts(identity, rows)
+
         for name in names:
             self.assertIn(name, str(raised.exception))
+
         # The failed step rolled back to 0012; tearDown migrates forward again.
         self.migrate(BEFORE).get_model("sikio", "User").objects.all().delete()
 

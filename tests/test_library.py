@@ -25,6 +25,7 @@ ALL = Filters.read({}, "UTC")
 
 def daily(feed: Feed, count: int) -> list[Entry]:
     """`count` entries titled e0, e1, … published a day apart, e0 the newest."""
+
     return [
         baker.make(Entry, feed=feed, title=f"e{n}", published_at=START - timedelta(days=n))
         for n in range(count)
@@ -108,6 +109,7 @@ class ScopeTest(LibraryTestCase):
         self.episode("Other")
         self.alice.saved.add(saved)
         self.alice.favourites.add(starred)
+
         self.assertEqual(self.titles(), ["Saved", "Starred"])
         self.assertEqual(self.titles(self.bob), [])
 
@@ -116,8 +118,10 @@ class ScopeTest(LibraryTestCase):
         short = self.episode("Short", short=True)
         subscription = self.subscribe(self.alice)
         self.assertEqual(self.titles(), ["Video"])
+
         self.alice.saved.add(short)
         self.assertEqual(self.titles(), ["Video", "Short"])
+
         self.alice.saved.remove(short)
         Subscription.objects.filter(pk=subscription.pk).update(shorts=True)
         self.assertEqual(self.titles(), ["Video", "Short"])
@@ -130,6 +134,7 @@ class ScopeTest(LibraryTestCase):
         self.alice.favourites.add(entry)
         [ours] = library.entries(self.alice, ALL)
         [theirs] = library.entries(self.bob, ALL)
+
         self.assertEqual(
             (ours.source_name, ours.followed, ours.favourite, ours.state_status),
             ("My Show", True, True, PlaybackStatus.IN_PROGRESS),
@@ -153,7 +158,9 @@ class ScopeTest(LibraryTestCase):
         with self.assertNumQueries(1):
             [row] = library.entries(self.alice, ALL)
             self.assertEqual(row.feed.title, "Small Hours")
+
         self.assertIn("description", row.get_deferred_fields())
+
         full = library.entry(self.alice, entry.pk)
         assert full
         self.assertEqual(full.description, "<p>Long notes</p>")
@@ -185,6 +192,7 @@ class ListTest(LibraryTestCase):
 
     def test_each_list_holds_its_entries(self):
         self.alice.favourites.add(self.archived)
+
         self.assertEqual(self.titles(status="inbox"), ["New"])
         self.assertEqual(self.titles(status="queue"), ["Queued"])
         self.assertEqual(self.titles(status="heard"), ["Heard"])
@@ -209,6 +217,7 @@ class ListTest(LibraryTestCase):
         self.episode("Elsewhere", 6, feed=other)
         tag = baker.make(Tag, user=self.alice, name="Talk")
         Subscription.objects.get(user=self.alice, feed=other).tags.add(tag)
+
         self.assertEqual(self.titles(status="inbox"), ["Elsewhere", "New"])
         self.assertEqual(
             self.titles(feed=self.feed.pk, status="inbox"), ["New", "Started", "Queued"]
@@ -232,8 +241,10 @@ class ListTest(LibraryTestCase):
                 status=PlaybackStatus.HEARD,
                 completed_at=at,
             )
+
         filters = Filters.read({"status": "heard", "day": "2026-10-07"}, "Europe/Berlin")
         found = [entry.title for entry in library.entries(self.alice, filters)]
+
         self.assertEqual(found, ["Three", "Two"])
         self.assertEqual(library.count(self.alice, filters), 2)
 
@@ -285,8 +296,10 @@ class OrderTest(LibraryTestCase):
         queue = Filters.read({"status": "queue"}, "UTC")
         queued = library.entries(self.alice, queue)
         self.assertEqual([e.title for e in queued], ["Episode 3", "Episode 1", "Episode 2"])
+
         after = library.entries(self.alice, queue, after=queued[0])
         self.assertEqual([e.title for e in after], ["Episode 1", "Episode 2"])
+
         before = library.entries(self.alice, queue, before=queued[-1])
         self.assertEqual([e.title for e in before], ["Episode 3", "Episode 1"])
 
@@ -298,11 +311,14 @@ class OrderTest(LibraryTestCase):
                 queue_rank=None,
                 completed_at=START + timedelta(minutes=minute),
             )
+
         history = Filters.read({"status": "heard"}, "UTC")
         heard = library.entries(self.alice, history)
         self.assertEqual([e.title for e in heard], ["Episode 1", "Episode 2", "Episode 3"])
+
         after = library.entries(self.alice, history, after=heard[1])
         self.assertEqual([e.title for e in after], ["Episode 3"])
+
         before = library.entries(self.alice, history, before=heard[1])
         self.assertEqual([e.title for e in before], ["Episode 1"])
 
@@ -310,13 +326,16 @@ class OrderTest(LibraryTestCase):
         entries = [self.episode(f"Episode {n}") for n in range(105)]
         newest = library.entries(self.alice, ALL)
         self.assertEqual(len(newest), 100)
+
         ids = [entry.pk for entry in newest]
         self.assertEqual(ids, sorted(ids, reverse=True))
+
         self.state(self.alice, entries[0], status=PlaybackStatus.HEARD)
         self.assertEqual(self.titles(status="heard"), ["Episode 0"])
 
     def ties(self) -> list[Entry]:
         """Seven entries: pairs that share a date, and two without one."""
+
         for n in range(1, 6):
             self.episode(f"Episode {n}", n // 2)
         for n in (6, 7):
@@ -325,6 +344,7 @@ class OrderTest(LibraryTestCase):
 
     def forward(self, filters: Filters, count: int) -> list[int]:
         """The ids of a list read one entry at a time from its top."""
+
         pages, last = [], None
         # Bounded, so a cursor that repeats a page fails instead of looping.
         for _ in range(count + 1):
@@ -332,22 +352,26 @@ class OrderTest(LibraryTestCase):
                 break
             pages += page
             last = page[-1]
+
         return [e.pk for e in pages]
 
     def backward(self, filters: Filters, bottom: Entry, count: int) -> list[int]:
         """The ids of a list read one entry at a time up from `bottom`."""
+
         pages, first = [bottom], bottom
         for _ in range(count + 1):
             if not (page := library.entries(self.alice, filters, limit=1, before=first)):
                 break
             pages = page + pages
             first = page[0]
+
         return [e.pk for e in pages]
 
     def test_pages_join_to_the_whole_list_in_both_directions(self):
         everything = self.ties()
         self.assertEqual(len(everything), 7)
         self.assertIsNone(everything[-1].published_at)
+
         ids = [e.pk for e in everything]
         self.assertEqual(self.forward(ALL, len(ids)), ids)
         self.assertEqual(self.backward(ALL, everything[-1], len(ids)), ids)
@@ -356,6 +380,7 @@ class OrderTest(LibraryTestCase):
         queue = Filters.read({"status": "queue"}, "UTC")
         for n in range(3):
             self.state(self.alice, self.episode(f"Episode {n}"), queue_rank=1)
+
         everything = library.entries(self.alice, queue)
         ids = [e.pk for e in everything]
         self.assertEqual(self.forward(queue, len(ids)), ids)
@@ -389,6 +414,7 @@ class CountsTest(LibraryTestCase):
         self.tag = baker.make(Tag, user=self.alice, name="Talk")
         self.empty_tag = baker.make(Tag, user=self.alice, name="Empty")
         tagged.tags.add(self.tag)
+
         heard = {"status": PlaybackStatus.HEARD, "completed_at": START}
         for feed in (self.feed, self.other):
             self.episode("New", feed=feed)
@@ -405,6 +431,7 @@ class CountsTest(LibraryTestCase):
                 self.alice, self.episode("Heard and queued", feed=feed), queue_rank=3, **heard
             )
             self.state(self.alice, self.episode("Archived", feed=feed), status="archived")
+
         starred = self.episode("Starred and archived", feed=self.other)
         self.state(self.alice, starred, status=PlaybackStatus.ARCHIVED)
         self.alice.favourites.add(starred)
@@ -427,6 +454,7 @@ class CountsTest(LibraryTestCase):
         tally = self.tally()
         feeds = [None, self.feed.pk, self.other.pk, self.quiet.pk]
         tags = [None, self.tag.pk, self.empty_tag.pk]
+
         for status in library.COUNTED:
             for feed in feeds:
                 for tag in tags:
@@ -434,9 +462,11 @@ class CountsTest(LibraryTestCase):
                     with self.subTest(status=status, feed=feed, tag=tag):
                         expected = library.count(self.alice, filters)
                         self.assertEqual(tally.total(filters), expected)
+
         for each in (self.feed.pk, self.other.pk, self.quiet.pk):
             by_feed = Filters(status="open", feed=each)
             self.assertEqual(tally.sources.get(each, 0), library.count(self.alice, by_feed))
+
         for each in (self.tag.pk, self.empty_tag.pk):
             by_tag = Filters(status="open", tag=each)
             self.assertEqual(tally.tags[each], library.count(self.alice, by_tag))
@@ -467,6 +497,7 @@ class HeardDaysTest(LibraryTestCase):
         self.heard("b", datetime(2026, 10, 7, 8, tzinfo=UTC))
         self.heard("c", datetime(2026, 9, 30, 23, 30, tzinfo=UTC))
         self.heard("d", datetime(2026, 11, 1, 0, 30, tzinfo=UTC))
+
         self.assertEqual(self.days(), {date(2026, 10, 6): 1, date(2026, 10, 7): 1})
         # In Berlin the first is 7 October and the third is 1 October; the fourth is November.
         self.assertEqual(self.days("Europe/Berlin"), {date(2026, 10, 1): 1, date(2026, 10, 7): 2})
@@ -476,6 +507,7 @@ class HeardDaysTest(LibraryTestCase):
         self.subscribe(self.alice, other)
         self.heard("mine", datetime(2026, 10, 7, 8, tzinfo=UTC), search_text="bridges")
         self.heard("other", datetime(2026, 10, 8, 8, tzinfo=UTC), feed=other)
+
         self.assertEqual(self.days(q="bridges"), {date(2026, 10, 7): 1})
         self.assertEqual(self.days(feed=str(other.pk)), {date(2026, 10, 8): 1})
         self.assertEqual(len(self.days(day="2026-10-07")), 2)

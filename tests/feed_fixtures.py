@@ -29,6 +29,7 @@ def podcast(title: str = "Small Hours") -> str:
 
 def thin_podcast() -> str:
     """The podcast without links, episode image, duration, description or show notes."""
+
     body = podcast()
     for removed in (
         f"<link>{PODCAST_SITE}</link>",
@@ -38,6 +39,7 @@ def thin_podcast() -> str:
         "<description>Plain summary</description>",
     ):
         body = body.replace(removed, "")
+
     return without_notes(body)
 
 
@@ -47,6 +49,7 @@ def without_notes(body: str) -> str:
 
 def podcast_naming(href: str) -> str:
     """The podcast with `href` in `atom:link rel="self"`."""
+
     feed = podcast().replace(
         '<rss version="2.0"', '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom"'
     )
@@ -55,6 +58,7 @@ def podcast_naming(href: str) -> str:
 
 def podcast_noting(notes: str) -> str:
     """The podcast with `notes` as the episode's HTML show notes."""
+
     return re.sub(r"<!\[CDATA\[.*?\]\]>", lambda _: f"<![CDATA[{notes}]]>", podcast(), flags=re.S)
 
 
@@ -91,6 +95,7 @@ def described(text: str, published: str = "") -> str:
 
     `published` adds the page's `datePublished` microdata.
     """
+
     secondary = {"videoSecondaryInfoRenderer": {"attributedDescription": {"content": text}}}
     contents = [{"videoPrimaryInfoRenderer": {}}, secondary]
     data = {
@@ -110,6 +115,7 @@ PEERTUBE_AUDIO = f"{PEERTUBE_ORIGIN}/static/streaming-playlists/hls/x/audio-0.m4
 
 def peertube(generator: str = f"PeerTube - {PEERTUBE_ORIGIN}") -> str:
     """A channel feed as PeerTube 7 writes it: the podcast namespace, renditions per item."""
+
     return f"""<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:media="http://search.yahoo.com/mrss/" xmlns:podcast="https://podcastindex.org/namespace/1.0">
   <channel>
@@ -148,6 +154,7 @@ def mediathek(items: str = "") -> str:
 
     `items` goes in front of the first item.
     """
+
     return f"""<?xml version="1.0" encoding="UTF-8"?><rss xmlns:dc="http://purl.org/dc/elements/1.1/" version="2.0">
   <channel>
     <title><![CDATA[MVW - !ard #Die,Sendung,mit,der,Maus | Überall]]></title>
@@ -188,6 +195,7 @@ def mediathek(items: str = "") -> str:
 
 def mediathek_programme(title: str, file: str, page: str = MEDIATHEK_PAGE, guid: str = "") -> str:
     """One item as MediathekViewWeb writes it, for `mediathek(items)`."""
+
     return f"""<item><title>{title}</title><guid>{guid or title}=</guid>
       <enclosure url="{file}" type="video/mp4"/><websiteUrl>{page}</websiteUrl></item>"""
 
@@ -201,6 +209,7 @@ MAUS_SERIES = (
 
 def programme(**fields) -> dict:
     """A hit of MediathekViewWeb's query API."""
+
     return {
         "id": "maus-1=",
         "channel": "ARD",
@@ -229,11 +238,13 @@ def djangotv_link(slug: str, year: int = 2026) -> str:
 
 def djangotv_video(slug: str) -> str:
     """The YouTube video id of the item `slug`."""
+
     return slug[:11].ljust(11, "x")
 
 
 def djangotv(*slugs: str, title: str = "Latest videos from DjangoCon Europe", day: int = 26) -> str:
     """A DjangoTV feed: its items name a page and a YouTube embed."""
+
     items = "".join(
         f"<item><title>Talk {slug}</title><link>{djangotv_link(slug)}</link>"
         f"<description>About {slug}\n\nBy a speaker.</description>"

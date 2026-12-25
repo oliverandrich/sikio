@@ -61,16 +61,20 @@ class _Reading:
             raise OPMLError("invalid_opml")
         if not self.path and name != "opml":
             raise OPMLError("invalid_opml")
+
         address = attrs.get("xmlUrl")
         folder = None
         if name == "outline" and address is None:
             folder = attrs.get("text") or attrs.get("title")
+
         # The innermost enclosing folder, before this outline's own entry.
         around = next((each for each in reversed(self.folders) if each), None)
+
         self.body = self.body or (name == "body" and self.path == ["opml"])
         self.path.append(name)
         self.folders.append(folder)
         self.nodes += 1
+
         if name == "outline" and "body" in self.path[:-1] and address is not None:
             self._add(address, attrs, around)
 
@@ -85,8 +89,10 @@ class _Reading:
             url = http.normalize(raw)
         except http.UnsafeURLError:
             url = raw
+
         if not url or len(url) > URL_LENGTH:
             raise OPMLError("invalid_opml")
+
         tags = (folder[:TAG_NAME_LENGTH],) if folder else ()
         if known := self.sources.get(url):
             added = tuple(tag for tag in tags if tag not in known.tags)
@@ -94,14 +100,17 @@ class _Reading:
             return
         if len(self.sources) >= MAX_SOURCES:
             raise OPMLError("too_many_sources")
+
         title = (attrs.get("text") or attrs.get("title") or url)[:MAX_TITLE]
         self.sources[url] = Source(url, title, tags)
 
 
 def parse(data: bytes) -> list[Source]:
     """The sources an OPML file lists, in its order. Raises OPMLError."""
+
     if len(data) > MAX_BYTES:
         raise OPMLError("too_large")
+
     reading = _Reading()
     guarded = reader()
     guarded.StartElementHandler = reading.start
@@ -110,6 +119,7 @@ def parse(data: bytes) -> list[Source]:
         guarded.Parse(data, True)
     except (expat.ExpatError, InvalidFeedError) as error:
         raise OPMLError("invalid_opml") from error
+
     if not reading.body:
         raise OPMLError("invalid_opml")
     if not reading.sources:
@@ -122,13 +132,16 @@ def export(user: User) -> bytes:
 
     A subscription stands in every folder of its tags.
     """
+
     subscriptions = list(
         Subscription.objects.filter(user=user).select_related("feed").prefetch_related("tags")
     )
+
     root = ElementTree.Element("opml", version="2.0")
     head = ElementTree.SubElement(root, "head")
     ElementTree.SubElement(head, "title").text = "Sikio subscriptions"
     body = ElementTree.SubElement(root, "body")
+
     folders: dict[Tag, list[Subscription]] = {}
     for subscription in subscriptions:
         tags = subscription.tags.all()
@@ -136,10 +149,12 @@ def export(user: User) -> bytes:
             _outline(body, subscription)
         for tag in tags:
             folders.setdefault(tag, []).append(subscription)
+
     for tag in sorted(folders, key=lambda each: each.name.casefold()):
         folder = ElementTree.SubElement(body, "outline", text=tag.name, title=tag.name)
         for subscription in folders[tag]:
             _outline(folder, subscription)
+
     return ElementTree.tostring(root, encoding="utf-8", xml_declaration=True)
 
 
@@ -153,6 +168,7 @@ def _outline(parent: ElementTree.Element, subscription: Subscription) -> None:
 def reported(results) -> list[dict]:
     """The rows of an import's result page, from library.import_sources(), in the active
     language; a task's return value, so plain values only."""
+
     return [
         {
             "url": result.source.url,
@@ -170,6 +186,7 @@ def _label(status: str, reason: str) -> str:
             return _("Imported")
         case "existing":
             return _("Already subscribed, unchanged")
+
     # A source fails with a poll's reason, or with library.PLATFORM_OFF_REASON.
     if reason == "platform_off":
         return str(PLATFORM_OFF)
@@ -178,6 +195,7 @@ def _label(status: str, reason: str) -> str:
 
 def summary(rows: list[dict]) -> str:
     """How many sources the import added, found subscribed already and failed."""
+
     counts = {status: sum(row["status"] == status for row in rows) for status in STATUSES}
     return _("%(imported)d imported · %(existing)d already subscribed · %(failed)d failed") % counts
 

@@ -22,8 +22,10 @@ def give_states(sender, instance, action, reverse, pk_set, **kwargs) -> None:
 
     Covers every path that adds to the relations, the admin included.
     """
+
     if action != "post_add" or not pk_set:
         return
+
     if reverse:
         # `instance` is the entry, `pk_set` the accounts.
         for user in pk_set:
@@ -35,12 +37,14 @@ def give_states(sender, instance, action, reverse, pk_set, **kwargs) -> None:
 def owner_changed(sender, instance, action="", **kwargs) -> None:
     """A subscription or a tag of the account was saved or deleted, or a subscription's tags
     changed; `instance` is either, both carry the account."""
+
     if action in ("", "post_add", "post_remove", "post_clear"):
         live.changed([instance.user_id])
 
 
 def choice_changed(sender, instance, action, reverse, pk_set, **kwargs) -> None:
     """An entry was saved or starred, or no longer is."""
+
     if not reverse:
         # `instance` is the account.
         if action in ("post_add", "post_remove", "post_clear"):
@@ -62,6 +66,7 @@ def signed_out(sender, user, **kwargs) -> None:
 
     An account signs out everywhere when a device is lost, which may hold an extension too.
     """
+
     close_streams(user=user)
     ExtensionToken.objects.filter(user=user).delete()
 
@@ -75,9 +80,11 @@ def connect() -> None:
     for relation in (User.saved.through, User.favourites.through):
         m2m_changed.connect(give_states, sender=relation, dispatch_uid=f"states-{relation}")
         m2m_changed.connect(choice_changed, sender=relation, dispatch_uid=f"live-{relation}")
+
     for model in (Subscription, Tag):
         for signal in (post_save, post_delete):
             signal.connect(owner_changed, sender=model, dispatch_uid=f"live-{model.__name__}")
+
     m2m_changed.connect(
         owner_changed, sender=Subscription.tags.through, dispatch_uid="live-subscription-tags"
     )

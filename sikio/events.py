@@ -15,6 +15,7 @@ def can_subscribe(request: HttpRequest, topic: str) -> bool:
     Every other kind stays closed. Add a case for each kind of topic the project adds.
     It runs when a stream opens; call close_streams() after taking access away.
     """
+
     # kind, _, key = topic.partition(":")
     # if kind == "room":
     #     return Membership.objects.filter(room=key, user=request.user.pk).exists()

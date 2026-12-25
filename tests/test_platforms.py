@@ -17,6 +17,7 @@ class PlatformsTest(TestCase):
         first = Platforms.load()
         first.peertube = False
         first.save()
+
         self.assertEqual(Platforms.load().pk, first.pk)
         self.assertFalse(Platforms.load().peertube)
         self.assertEqual(Platforms.objects.count(), 1)

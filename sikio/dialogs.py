@@ -36,14 +36,17 @@ class Dialog:
 
     def bind(self, user: User, place: Place, data: QueryDict | None) -> dict[str, Any]:
         """The dialog's form and objects; `data` is the POST, or None to show it unbound."""
+
         raise NotImplementedError
 
     def show(self, user: User, filters: Filters, bound: dict[str, Any]) -> dict[str, Any]:
         """What the dialog shows beyond its form; `bound` is what bind() returned."""
+
         return {}
 
     def run(self, user: User, filters: Filters, place: Place, bound: dict[str, Any]) -> str | None:
         """Does what the dialog confirms; the page to load next, or None for an invalid form."""
+
         raise NotImplementedError
 
 
@@ -63,6 +66,7 @@ class ArchiveAll(Dialog):
         """Four counts show at once, with and without items in progress and the item in the
         player; the checkboxes pick one in CSS. The player's checkbox shows only when it
         changes a count."""
+
         counts = playback.markable_counts(user, filters, keep=bound.get("playing"))
         return counts | {"offers_playing": counts["count"] != counts["count_playing"]}
 
@@ -70,6 +74,7 @@ class ArchiveAll(Dialog):
         form = bound["form"]
         if not form.is_valid():
             return None
+
         keep = None if form.cleaned_data["with_playing"] else bound.get("playing")
         playback.mark_all(user, filters, in_progress=form.cleaned_data["in_progress"], keep=keep)
         return paths.library_path(filters, name=place.title)
@@ -130,6 +135,7 @@ class EditSubscription(SubscriptionDialog):
         form = bound["form"]
         if not form.is_valid():
             return None
+
         # The form has put its settings on the subscription; configure() saves them.
         subscription = form.instance
         library.configure(
@@ -140,6 +146,7 @@ class EditSubscription(SubscriptionDialog):
             shorts=subscription.shorts,
             tags=form.cleaned_data["tags"] + form.cleaned_data["new"],
         )
+
         return paths.library_path(filters, name=str(subscription))
 
 
@@ -162,10 +169,12 @@ DIALOGS = {
 
 def in_head(place: Place, filters: Filters) -> list[Dialog]:
     """The dialogs the list's head has buttons for."""
+
     return [d for d in DIALOGS.values() if d.in_head and d.offers(place, filters)]
 
 
 def offered(place: Place, filters: Filters, name: str) -> Dialog | None:
     """The dialog called `name`, if the list offers it."""
+
     dialog = DIALOGS.get(name)
     return dialog if dialog and dialog.offers(place, filters) else None

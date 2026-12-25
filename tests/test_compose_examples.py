@@ -14,6 +14,7 @@ class ComposeExamplesTest(SimpleTestCase):
         released = re.search(r"^## \[(\d+\.\d+)\.\d+\]", changelog, re.MULTILINE)
         assert released
         examples = sorted((ROOT / "docs").glob("compose*.yaml"))
+
         self.assertTrue(examples)
         for example in examples:
             with self.subTest(example.name):

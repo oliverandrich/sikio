@@ -29,6 +29,7 @@ class ConnectBrowserTest(BrowserTestCase):
         self.page.wait_for_url(f"{FIREFOX}**")
         sent = query(arrived[0])
         self.assertEqual(sent["state"], "s1")
+
         answer = Client().post(
             "/api/v1/token",
             {"code": sent["code"], "code_verifier": VERIFIER, "redirect_uri": FIREFOX},
@@ -42,5 +43,6 @@ class ConnectBrowserTest(BrowserTestCase):
             self.page.goto(self.url(connect_url(redirect_uri=tab)))
             self.page.click("#extension-connect button")
             self.page.wait_for_url(f"{tab}#**")
+
             self.assertEqual(fragment(self.page.url)["state"], "s1")
             self.assertTrue(self.page.get_by_text("You can close this tab.").is_visible())

@@ -63,15 +63,18 @@ def _is_a_tty() -> bool:
     interpreters. A *closed* stdout still raises, and deliberately so — that is a broken program,
     not a capture layer.
     """
+
     return callable(getattr(sys.stdout, "isatty", None)) and sys.stdout.isatty()
 
 
 def _build_logger(name: str) -> Logger:
     """A logger writing to logs/<name>.log, plus the console when there is one."""
+
     logger = logging.getLogger(name)
     for handler in [h for h in logger.handlers if getattr(h, _OWN_HANDLER, False)]:
         logger.removeHandler(handler)
         handler.close()
+
     logger.propagate = False
 
     formatter = logging.Formatter("%(levelname)-8s %(asctime)s [%(process)-8d] %(message)s")
@@ -79,6 +82,7 @@ def _build_logger(name: str) -> Logger:
     env = Env()
     env.read_env()
     logfile = Path(settings.BASE_DIR) / "logs" / f"{name}.log"
+
     # A Docker build or a tarball can arrive without it; RotatingFileHandler would otherwise
     # fail with a FileNotFoundError traceback before the command runs.
     logfile.parent.mkdir(parents=True, exist_ok=True)
@@ -116,6 +120,7 @@ def _as_argv(param: click.Parameter, value: Any) -> list[str]:
     these are programming errors in a command's own signature, and a command that cannot be
     reached by keyword should say so rather than run with different values than it was given.
     """
+
     if isinstance(param, click.Argument):
         raise TypeError(f"{param.name!r} is an argument — pass it positionally to call_command.")
     if param.multiple or param.nargs != 1 or getattr(param, "count", False):
@@ -126,6 +131,7 @@ def _as_argv(param: click.Parameter, value: Any) -> list[str]:
             return [param.opts[0]]
         if param.secondary_opts:
             return [param.secondary_opts[0]]
+
         # `is True`, not truthiness: since click 8.3 a flag without a default holds a truthy
         # UNSET sentinel, and that flag is off.
         if param.default is True:
@@ -134,6 +140,7 @@ def _as_argv(param: click.Parameter, value: Any) -> list[str]:
                 "so call_command cannot turn it off."
             )
         return []  # default-off flag, and absence already means off
+
     return [param.opts[0], str(value)]
 
 
@@ -160,6 +167,7 @@ class _Prepared(click.Command):
         # whatever the test runner was invoked with.
         self.logger = _build_logger(self.name or "command")
         self.logger.setLevel(logging.DEBUG if getattr(ctx, "verbosity", 1) > 1 else logging.INFO)
+
         # click.Context declares no logger attribute; meta holds per-run values for decorators.
         ctx.meta[LOGGER_KEY] = self.logger
 
@@ -185,11 +193,13 @@ class LoggingCommand(DjangoCommandMixin, _Prepared):
 
         Spelling them back as argv and letting click parse them normally fixes all of it at once.
         """
+
         # Django skips the system checks under call_command unless the caller says otherwise, and
         # the command line is the other entry point, so this default belongs here rather than in a
         # flag threaded through invoke(). It also keeps a nested call_command from re-running the
         # checks the outer command already ran.
         kwargs["skip_checks"] = kwargs.pop("skip_checks", True)
+
         # Django lets a CommandError out of call_command; django-click turns it into `ctx.exit(1)`
         # unless ctx.traceback is set. Default it on, so `pytest.raises(CommandError)` works.
         # Passing traceback=False restores django-click's swallow, and then the `ctx.exit(1)`
@@ -210,6 +220,7 @@ class LoggingCommand(DjangoCommandMixin, _Prepared):
         for param in self.params:
             if param.expose_value or not param.name or param.name not in kwargs:
                 continue
+
             value = kwargs.pop(param.name)
             if value is not None:
                 options.extend(_as_argv(param, value))
@@ -245,6 +256,7 @@ def pass_logger(f: Callable[..., Any]) -> Callable[..., Any]:
                 "@pass_logger needs the @command() from this module; a plain djclick.command "
                 "never sets up a logger."
             )
+
         kwargs["logger"] = logger
         return f(*args, **kwargs)
 

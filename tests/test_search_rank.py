@@ -14,6 +14,7 @@ class ScoreTest(SimpleTestCase):
             "Maithunk",
         ]
         scores = [score("maithink x", title) for title in titles]
+
         self.assertEqual(scores, sorted(scores, reverse=True))
         self.assertEqual(len(set(scores)), len(scores))
 

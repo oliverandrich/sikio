@@ -19,6 +19,7 @@ CATALOGUE = Path("locale/de/LC_MESSAGES/django.po")
 class CatalogueTest(SimpleTestCase):
     def test_every_text_of_the_code_is_translated(self):
         catalogues = sorted(Path(settings.BASE_DIR).glob(f"*/{CATALOGUE}"))
+
         self.assertTrue(catalogues, "no German catalogue")
         for stored in catalogues:
             app = stored.parents[len(CATALOGUE.parents) - 1]
@@ -28,6 +29,7 @@ class CatalogueTest(SimpleTestCase):
                 shutil.copytree(app, copy)
                 with contextlib.chdir(copy):
                     call_command("makemessages", locale=["de"], no_obsolete=True, verbosity=0)
+
                 # msgcmp counts a text missing from the stored catalogue, an empty translation
                 # and a fuzzy one as failures.
                 result = subprocess.run(
@@ -45,6 +47,7 @@ class PrecedenceTest(SimpleTestCase):
         compiled = Path(settings.BASE_DIR) / "sikio" / CATALOGUE.with_suffix(".mo")
         with compiled.open("rb") as file:
             catalogue = gettext.GNUTranslations(file)._catalog  # ty: ignore[missing-attribute]
+
         texts = {
             key: text
             for key, text in catalogue.items()
@@ -56,4 +59,5 @@ class PrecedenceTest(SimpleTestCase):
                 for key, text in texts.items()
                 if translation.gettext(key) != text
             }
+
         self.assertEqual(wrong, {})

@@ -77,6 +77,7 @@ class SubscribeTest(CommandTestCase):
         self.assertEqual(feed.title, "Small Hours")
         self.assertEqual(feed.etag, '"v1"')
         self.assertTrue(Entry.objects.filter(feed=feed).exists())
+
         subscription = Subscription.objects.get(user=self.user, feed=feed)
         self.assertEqual(subscription.delivery, Delivery.INBOX)
         self.assertIn("Small Hours", output)
@@ -91,6 +92,7 @@ class SubscribeTest(CommandTestCase):
         self.run_command("subscribe", "alice", FEED_URL, delivery="queue")
         self.assertEqual(Subscription.objects.get().delivery, Delivery.QUEUE)
         self.assertEqual(PlaybackState.objects.get().queue_rank, 1)
+
         Subscription.objects.all().delete()
         PlaybackState.objects.all().delete()
         self.run_command("subscribe", "alice", FEED_URL, existing="none")
@@ -120,6 +122,7 @@ class SubscribeTest(CommandTestCase):
 
         with feed_server(moved):
             self.run_command("subscribe", "alice", "https://example.org/old.xml")
+
         self.assertEqual(
             list(FeedAlias.objects.values_list("url", flat=True)), ["https://example.org/old.xml"]
         )
@@ -156,6 +159,7 @@ class PeerTubeSubscribeTest(CommandTestCase):
         self.run_command("subscribe", "alice", self.CHANNEL)
         feed = Feed.objects.get(url=PEERTUBE_FEED_URL)
         self.assertEqual(feed.kind, FeedKind.PEERTUBE)
+
         entry = Entry.objects.get(feed=feed)
         self.assertEqual((entry.embed_url, entry.audio_url), (PEERTUBE_EMBED, PEERTUBE_AUDIO))
         self.assertTrue(Subscription.objects.filter(user=self.user, feed=feed).exists())
@@ -176,6 +180,7 @@ class MediathekSubscribeTest(CommandTestCase):
     def test_subscribes_an_account_to_a_search_feed(self):
         self.run_command("subscribe", "alice", MEDIATHEK_FEED_URL)
         feed = Feed.objects.get(url=MEDIATHEK_FEED_URL)
+
         self.assertEqual(
             (feed.kind, feed.title), (FeedKind.MEDIATHEK, "Die Sendung mit der Maus · ARD")
         )
@@ -204,6 +209,7 @@ class RefreshTest(CommandTestCase):
 
     def test_refreshes_a_feed_by_its_url_or_an_alias(self):
         FeedAlias.objects.create(feed=self.feed, url="https://example.org/old.xml")
+
         for url in (FEED_URL, "https://example.org/old.xml"):
             with self.subTest(url):
                 Entry.objects.all().delete()

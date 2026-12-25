@@ -24,11 +24,13 @@ class Mark:
     @property
     def shown(self) -> bool:
         """A chapter at 0 needs no mark, and one at or past the end has no place."""
+
         return self.share is not None and self.share > 0
 
 
 def current(chapters: list[dict], position: float) -> int | None:
     """The index of the last chapter begun at `position`; None before the first."""
+
     begun = [index for index, chapter in enumerate(chapters) if chapter["at"] <= position]
     return begun[-1] if begun else None
 
@@ -48,6 +50,7 @@ class Face:
     @property
     def left(self) -> str:
         """The time left with a U+2212 minus sign; empty without a length."""
+
         if not self.length:
             return ""
         return f"\u2212{clock(max(self.length - self.position, 0))}"
@@ -55,11 +58,13 @@ class Face:
     @property
     def share(self) -> float:
         """How much of the bar is played, from 0 to 1."""
+
         return min(self.position / self.length, 1) if self.length else 0
 
     @property
     def seek_end(self) -> int:
         """The bar's end: the length, or the position until the media names a length."""
+
         return self.length or self.position
 
     @cached_property
@@ -78,5 +83,6 @@ class Face:
     @property
     def chapter(self) -> str:
         """The title of the last chapter begun; empty before the first."""
+
         index = current(self.chapters, self.position)
         return "" if index is None else self.chapters[index]["title"]

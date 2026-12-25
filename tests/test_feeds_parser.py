@@ -53,6 +53,7 @@ class PodcastTest(SimpleTestCase):
         self.assertEqual(
             (feed.title, feed.kind, feed.url), ("Small Hours", FeedKind.PODCAST, FEED_URL)
         )
+
         [entry] = feed.entries
         self.assertEqual(
             (entry.external_id, entry.title, entry.media_url),
@@ -68,6 +69,7 @@ class PodcastTest(SimpleTestCase):
             "<channel><title>New show</title></channel></rss>"
         )
         feed = parse(body, FEED_URL)
+
         self.assertEqual((feed.kind, feed.entries), (FeedKind.PODCAST, []))
 
     def test_long_guids_stay_distinct(self):
@@ -88,6 +90,7 @@ class PodcastTest(SimpleTestCase):
     def test_keeps_the_artwork_runtime_and_notes_of_an_item(self):
         feed = parse(podcast(), FEED_URL)
         self.assertEqual(feed.icon_url, "https://img.example.org/show.jpg")
+
         [entry] = feed.entries
         self.assertEqual(entry.image_url, "https://img.example.org/1.jpg")
         self.assertEqual(entry.duration, 3723)
@@ -118,6 +121,7 @@ class PodcastTest(SimpleTestCase):
             "<itunes:summary>5 &lt; 6 and counting</itunes:summary>",
         )
         entry = entry_of(body)
+
         self.assertEqual(entry.description_format, DescriptionFormat.TEXT)
         self.assertEqual((entry.description, entry.excerpt), ("5 < 6 and counting",) * 2)
 
@@ -172,6 +176,7 @@ class PodcastTest(SimpleTestCase):
             '<enclosure url="https://video.example.org/x.mp4" type="video/mp4" /></item>'
         )
         feed = parse(podcast().replace("</channel>", item + "</channel>"), FEED_URL)
+
         self.assertEqual(feed.kind, FeedKind.PODCAST)
         self.assertEqual(
             [entry.media_url for entry in feed.entries], ["https://audio.example.org/1.mp3"]
@@ -183,6 +188,7 @@ class PodcastTest(SimpleTestCase):
             for n in range(501)
         )
         body = podcast().replace("</channel>", items + "</channel>")
+
         self.assertEqual(len(parse(body, FEED_URL).entries), 500)
 
 
@@ -247,10 +253,12 @@ class SelfLinkTest(SimpleTestCase):
             .replace("xmlns:atom=", "xmlns:atom10=")
             .replace('rel="self"', 'rel="Self"')
         )
+
         default_namespace = podcast().replace(
             "<channel>",
             '<channel><link xmlns="http://www.w3.org/2005/Atom" rel="self" href="/feed/" />',
         )
+
         self.assertEqual(self_url(any_prefix), SELF)
         self.assertEqual(self_url(default_namespace), SELF)
 
@@ -260,9 +268,11 @@ class SelfLinkTest(SimpleTestCase):
             .replace("atom:link", "foo:link")
             .replace("<channel>", '<channel xmlns:foo="https://example.org/foo">')
         )
+
         redeclared = podcast_naming(SELF).replace(
             "<atom:link ", '<atom:link xmlns:atom="https://example.org/foo" '
         )
+
         self.assertEqual(self_url(other_namespace), "")
         self.assertEqual(self_url(redeclared), "")
 
@@ -271,6 +281,7 @@ class YouTubeTest(SimpleTestCase):
     def test_extracts_entries(self):
         feed = parse(youtube(), YOUTUBE_FEED_URL)
         self.assertEqual((feed.kind, feed.title), (FeedKind.YOUTUBE, "Good Channel"))
+
         [entry] = feed.entries
         self.assertEqual(
             (entry.video_id, entry.external_id, entry.title),
@@ -308,6 +319,7 @@ class YouTubeTest(SimpleTestCase):
 
     def test_keeps_the_thumbnail_and_description(self):
         entry = entry_of(youtube(), YOUTUBE_FEED_URL)
+
         self.assertEqual(entry.image_url, "https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg")
         self.assertEqual(entry.description, "What the video is about.")
         self.assertEqual(entry.description_format, DescriptionFormat.TEXT)
@@ -320,6 +332,7 @@ class YouTubeTest(SimpleTestCase):
             "Chapters:\n00:00 One &lt;not a tag&gt; and 5 &lt; 6\n01:00 Two",
         )
         entry = entry_of(body, YOUTUBE_FEED_URL)
+
         self.assertEqual(entry.description_format, DescriptionFormat.TEXT)
         self.assertIn("<not a tag>", entry.description)
         self.assertIn("\n01:00 Two", entry.description)
@@ -330,6 +343,7 @@ class YouTubeTest(SimpleTestCase):
             entry_of(youtube(), YOUTUBE_FEED_URL).page_url,
             "https://www.youtube.com/watch?v=abcdefghijk",
         )
+
         body = youtube().replace(
             '<link rel="alternate" href="https://www.youtube.com/watch?v=abcdefghijk"/>',
             '<link rel="self" href="https://www.youtube.com/feeds/x"/>',
@@ -385,6 +399,7 @@ class PeerTubeTest(SimpleTestCase):
     def test_an_entry_names_its_embed_and_audio_file_but_no_video_file(self):
         # The video renditions are HLS fragments; the instance's API names the playlist later.
         [entry] = parse(peertube(), PEERTUBE_FEED_URL).entries
+
         self.assertEqual(entry.external_id, PEERTUBE_WATCH)
         self.assertEqual(entry.title, "A talk")
         self.assertEqual(entry.embed_url, PEERTUBE_EMBED)
@@ -427,6 +442,7 @@ class MediathekTest(SimpleTestCase):
         self.assertEqual(feed.title, "Die Sendung mit der Maus · ARD")
         self.assertEqual(feed.ttl, 75)
         self.assertEqual((feed.page_url, feed.icon_url, feed.self_url), ("", "", ""))
+
         [entry] = feed.entries
         self.assertEqual(entry.title, "Sachgeschichte: Immer geradeaus")
         self.assertEqual(entry.media_url, MEDIATHEK_FILE)
@@ -481,6 +497,7 @@ class MediathekTest(SimpleTestCase):
                     "Sachgeschichte: Immer geradeaus", f"https://ard.example.org{blocked}", guid="g"
                 ) + mediathek_programme("Lachgeschichte", "https://ard.example.org/maus/lach.mp4")
                 entries = parse(mediathek(copies), MEDIATHEK_FEED_URL).entries
+
                 self.assertEqual(
                     [(e.title, e.media_url) for e in entries],
                     [
@@ -532,6 +549,7 @@ class ChapterTest(SimpleTestCase):
         </psc:chapters>
         """  # noqa: E501
         entry = entry_of(with_item_extra(chapters))
+
         self.assertEqual(
             entry.chapters,
             [
@@ -550,6 +568,7 @@ class ChapterTest(SimpleTestCase):
             '<psc:chapter start="nan" title="Nichts" /><psc:chapter start="60" title="B" />'
             "</psc:chapters>"
         )
+
         self.assertEqual(chapter_titles(chapters), ["A", "B"])
 
     def test_puts_chapters_in_time_order(self):
@@ -566,6 +585,7 @@ class ChapterTest(SimpleTestCase):
             '<podcast:chapters url="/c.json" type="application/json+chapters"/>'
         )
         entry = entry_of(with_item_extra(extra))
+
         self.assertIsNone(entry.chapters)
         self.assertEqual(entry.chapters_url, "https://example.org/c.json")
 
@@ -627,6 +647,7 @@ class FieldTest(SimpleTestCase):
         # The notes are read in parts; a word across two parts stays one word.
         notes = "<p>" + "x" * 1999 + "word</p>" + "<p>more</p>" * 3000
         excerpt = entry_of(podcast_noting(notes)).excerpt
+
         self.assertEqual(excerpt, ("x" * 1999 + "word")[:300])
         self.assertEqual(
             entry_of(podcast_noting("<p>a" + "b" * 2100 + "</p>")).excerpt, "a" + "b" * 299

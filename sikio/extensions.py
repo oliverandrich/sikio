@@ -48,6 +48,7 @@ CHALLENGE = re.compile(r"[A-Za-z0-9_-]{43}")
 
 def is_redirect_uri(uri: object, own: str | None = None) -> bool:
     """An extension's address, or `own`: Sikio's `/extension/connected` under `SITE_URL`."""
+
     if not isinstance(uri, str):
         return False
     return uri == own or any(each.fullmatch(uri) for each in REDIRECT_URIS)
@@ -59,6 +60,7 @@ def is_challenge(value: object) -> bool:
 
 def label(client: object) -> str:
     """The name an extension is listed by: its own, trimmed and capped, or a default."""
+
     name = client.strip()[:EXTENSION_LABEL_LENGTH] if isinstance(client, str) else ""
     return name or "Browser extension"
 
@@ -67,8 +69,10 @@ def authorize(
     user: User, redirect_uri: str, code_challenge: str, client: object, own: str | None = None
 ) -> str:
     """Issues a one-time code. Raises ValueError for a value the connect page refuses."""
+
     if not is_redirect_uri(redirect_uri, own) or not is_challenge(code_challenge):
         raise ValueError("refused request")
+
     code = secrets.token_urlsafe(32)
     ExtensionGrant.objects.create(
         user=user,
@@ -78,6 +82,7 @@ def authorize(
         label=label(client),
         expires_at=timezone.now() + CODE_LIFETIME,
     )
+
     return code
 
 
@@ -87,6 +92,7 @@ def exchange(code: str, verifier: str, redirect_uri: str) -> str | None:
     The code is deleted on any attempt, so a wrong verifier cannot be retried. The delete also
     decides which of two concurrent exchanges gets the code.
     """
+
     with transaction.atomic():
         grant = ExtensionGrant.objects.filter(code_digest=_digest(code)).first()
         if grant is None or ExtensionGrant.objects.filter(pk=grant.pk).delete()[0] != 1:
@@ -97,6 +103,7 @@ def exchange(code: str, verifier: str, redirect_uri: str) -> str | None:
             and hmac.compare_digest(_challenge(verifier), grant.code_challenge)
         ):
             return None
+
         token = secrets.token_urlsafe(32)
         ExtensionToken.objects.create(
             user_id=grant.user_id, token_digest=_digest(token), label=grant.label
@@ -109,6 +116,7 @@ def authenticate(token: str) -> User | None:
 
     Every API request authenticates, so the last use is written at most once an hour.
     """
+
     connected = (
         ExtensionToken.objects.filter(token_digest=_digest(token), user__is_active=True)
         .select_related("user")
@@ -116,9 +124,11 @@ def authenticate(token: str) -> User | None:
     )
     if connected is None:
         return None
+
     now = timezone.now()
     if connected.last_used_at is None or now - connected.last_used_at >= LAST_USE_INTERVAL:
         ExtensionToken.objects.filter(pk=connected.pk).update(last_used_at=now)
+
     return connected.user
 
 
@@ -156,7 +166,9 @@ def connect(request: HttpRequest) -> HttpResponse:
     recent confirmation, since the token gives lasting access. The answer sends the browser to the
     redirect URI through `HX-Redirect`: after a form's POST, `form-action 'self'` would block it.
     """
+
     params = {key: value for key in FIELDS if (value := request.GET.get(key)) is not None}
+
     # SITE_URL names the origin, since DEBUG trusts no proxy's scheme; reverse() adds the
     # prefix of an instance under a path.
     own = f"{settings.SITE_URL}{reverse('extension-connected')}"
@@ -166,6 +178,7 @@ def connect(request: HttpRequest) -> HttpResponse:
         kind = "incomplete"
     else:
         kind = "valid"
+
     confirmed = _confirmed(request)
     action = request.POST.get("action") if request.method == "POST" else None
     if action == "connect" and kind == "valid" and confirmed:
@@ -181,6 +194,7 @@ def connect(request: HttpRequest) -> HttpResponse:
     if action == "decline" and kind != "foreign":
         error = "access_denied" if kind == "valid" else "invalid_request"
         return _back(params, own, error=error)
+
     path = request.get_full_path()
     context = {
         "kind": kind,
@@ -198,6 +212,7 @@ def sign_in(request: HttpRequest) -> HttpResponse:
 
     Only this click remembers it, so a crafted link alone confirms no later sign-in.
     """
+
     path = request.GET.get("return", "")
     if not path.startswith(f"{reverse('extension-connect')}?") or len(path) > RETURN_LENGTH:
         raise Http404
@@ -211,6 +226,7 @@ def _confirmed(request: HttpRequest) -> bool:
     That sign-in used a passkey or a recovery code. It counts for connecting only, so it
     unlocks no other page that ithibati's confirmation guards.
     """
+
     if not request.user.is_authenticated:
         return False
     return confirmation.is_recent(request) or confirmation.is_recent(request, CONFIRMED_KEY)
@@ -219,6 +235,7 @@ def _confirmed(request: HttpRequest) -> bool:
 def signed_in(request: HttpRequest, user: User) -> None:
     """Records a sign-in that follows the sign-in link's click as the confirmation for
     connecting. It runs in the session that signs in, so a sign-in elsewhere confirms nothing."""
+
     remembered = request.session.pop(RETURN_KEY, None)
     age = timezone.now().timestamp() - remembered["at"] if remembered else -1
     if 0 <= age <= RETURN_WINDOW.total_seconds():
@@ -229,6 +246,7 @@ def _back(params: dict[str, str], own: str, **values: str) -> HttpResponse:
     # The extension reads this navigation's address and closes its window or tab.
     query = urlencode({**values, "state": params.get("state", "")})
     uri = params["redirect_uri"]
+
     # On Sikio's own page a fragment keeps the code out of the navigation's request. Without the
     # verifier the code is worthless, so its place in the history is harmless.
     separator = "#" if uri == own else "?"
@@ -238,6 +256,7 @@ def _back(params: dict[str, str], own: str, **values: str) -> HttpResponse:
 @require_GET
 def connected(request: HttpRequest) -> HttpResponse:
     """The page an extension that connects through a tab reads the code from, then closes."""
+
     return render(request, "extension_connected.html")
 
 
@@ -245,6 +264,7 @@ def connected(request: HttpRequest) -> HttpResponse:
 @require_GET
 def extensions_page(request: HttpRequest) -> HttpResponse:
     """Lists the account's connected extensions."""
+
     connected = ExtensionToken.objects.filter(user=request.user).order_by("-created_at", "-pk")
     return render(request, "extensions.html", {"extensions": connected})
 
@@ -253,5 +273,6 @@ def extensions_page(request: HttpRequest) -> HttpResponse:
 @require_POST
 def disconnect(request: HttpRequest, pk: int) -> HttpResponse:
     """Disconnects one of the account's extensions; its token fails at its next request."""
+
     get_object_or_404(ExtensionToken, pk=pk, user=request.user).delete()
     return redirect("extensions")

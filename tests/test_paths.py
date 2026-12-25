@@ -27,6 +27,7 @@ class LibraryPathTest(SimpleTestCase):
 
     def test_a_feed_or_tag_opens_on_its_unfinished_items(self):
         open_feed = Filters(status="open", feed=106)
+
         self.assertEqual(
             paths.library_path(open_feed, name="Metacheles Tonspur"),
             "/feeds/106-metacheles-tonspur/",
@@ -38,6 +39,7 @@ class LibraryPathTest(SimpleTestCase):
 
     def test_an_item_follows_its_list(self):
         entry = item(4056, "KI-Verfassung")
+
         self.assertEqual(
             paths.library_path(Filters(status="inbox"), item=entry), "/inbox/4056-ki-verfassung/"
         )

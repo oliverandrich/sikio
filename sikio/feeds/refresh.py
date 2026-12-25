@@ -42,9 +42,11 @@ def poll(url: str, etag: str = "", last_modified: str = "") -> Polled:
     A MediathekViewWeb feed under the public address is asked at `MEDIATHEK_URL`. It is parsed
     under the public address, after any redirect too, so subscriptions keep naming it.
     """
+
     if etag.endswith('-gzip"'):
         # Apache marks the ETag of a compressed answer, but compares it with the unmarked one.
         etag = f'{etag}, {etag.removesuffix('-gzip"')}"'
+
     headers = {"If-None-Match": etag, "If-Modified-Since": last_modified}
     mediathek = parser.mediathek_feed(url)
     asked = _mediathek_at(url) if mediathek else url
@@ -54,11 +56,13 @@ def poll(url: str, etag: str = "", last_modified: str = "") -> Polled:
         )
     except http.FetchError as error:
         return Polled(error=type(error).__name__)
+
     return answered(response, url if mediathek else None)
 
 
 def _mediathek_at(url: str) -> str:
     """The public instance's feed address, moved to the configured instance."""
+
     instance = urlsplit(settings.MEDIATHEK_URL)
     return urlsplit(url)._replace(scheme=instance.scheme, netloc=instance.netloc).geturl()
 
@@ -68,8 +72,10 @@ def answered(response: http.Response, stored_as: str | None = None) -> Polled:
 
     `stored_as` names the feed when it was asked at another address.
     """
+
     if response.status == 304:
         return Polled(not_modified=True, wait=_max_age(response))
+
     # 404 and 410 are permanent, unlike a temporary outage.
     if response.status in (404, 410):
         return Polled(error="gone")
@@ -77,13 +83,16 @@ def answered(response: http.Response, stored_as: str | None = None) -> Polled:
         return Polled(error="unavailable", wait=_retry_after(response))
     if response.status != 200:
         return Polled(error="unavailable")
+
     try:
         # Relative links resolve against the URL that answered, after any redirect.
         # A feed asked at another address resolves against its stored one.
         parsed = parser.parse(response.body, stored_as or response.url)
     except parser.InvalidFeedError:
         return Polled(error="InvalidFeedError")
+
     _mark_shorts(parsed)
+
     ttl = parsed.ttl * 60 if parsed.ttl else None
     return Polled(
         feed=parsed,
@@ -98,6 +107,7 @@ def refresh(feed: Feed) -> Polled:
 
     A hub's push during the poll leaves the feed due, since this poll may predate the video.
     """
+
     started = timezone.now()
     polled = _refresh(feed)
     if hub.announced_since(feed, started):
@@ -114,6 +124,7 @@ def _refresh(feed: Feed) -> Polled:
             polled.feed, wait=polled.wait, etag=polled.etag, last_modified=polled.last_modified
         )
         return polled
+
     now = timezone.now()
     if polled.not_modified:
         last_error, next_check = "", store.next_check_at(feed, now, polled.wait)
@@ -127,9 +138,11 @@ def _refresh(feed: Feed) -> Polled:
             host=urlsplit(feed.url).hostname,
             reason=polled.error,
         )
+
         # A failure carries no publishing date, so the retry waits the base interval.
         last_error = polled.error
         next_check = store.next_check_at(feed, now, polled.wait, paced=False)
+
     Feed.objects.filter(pk=feed.pk).update(
         last_checked_at=now, last_error=last_error, next_check_at=next_check
     )
@@ -141,8 +154,10 @@ def _mark_shorts(parsed: ParsedFeed) -> None:
 
     The channel's Shorts playlist has its own feed. A failed fetch of it marks nothing.
     """
+
     if parsed.kind != FeedKind.YOUTUBE:
         return
+
     # The parser builds the page URL from the validated channel id, "UC" and 22 characters.
     channel_id = parsed.page_url.rpartition("/")[2]
     shorts = _poll_shorts(SHORTS_PLAYLIST + channel_id.removeprefix("UC"))
@@ -165,9 +180,11 @@ def _max_age(response: http.Response) -> int | None:
 
 def _retry_after(response: http.Response) -> int | None:
     """`Retry-After` as seconds from now; the header holds seconds or an HTTP date."""
+
     value = response.headers.get("retry-after", "").strip()
     if value.isdigit():
         return int(value)
+
     try:
         at: datetime = parsedate_to_datetime(value)
     except TypeError, ValueError:
@@ -178,6 +195,7 @@ def _retry_after(response: http.Response) -> int | None:
 def explain(reason: str) -> str:
     """A failed poll's reason in words, for the account whose subscription it concerns; "" for
     none."""
+
     match reason:
         case "":
             return ""

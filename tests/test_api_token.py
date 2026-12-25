@@ -33,6 +33,7 @@ class TokenTest(TestCase):
         answer = self.exchange(
             {"code": self.code, "code_verifier": VERIFIER, "redirect_uri": FIREFOX}
         )
+
         self.assertEqual(answer.status_code, 200)
         self.assertIn("no-store", answer["Cache-Control"])
         self.assertEqual(extensions.authenticate(answer.json()["token"]), self.alice)

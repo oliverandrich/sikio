@@ -67,6 +67,7 @@ class SubscribeTest(SubscriptionTestCase):
                 "Newest": (PlaybackStatus.NEW, None),
             },
         )
+
         archived = PlaybackState.objects.filter(user=self.alice, status="archived").first()
         assert archived
         self.assertIsNotNone(archived.completed_at)
@@ -88,6 +89,7 @@ class SubscribeTest(SubscriptionTestCase):
         PlaybackState.objects.create(user=self.alice, entry=other, queue_rank=4)
         self.subscribe(existing="all", delivery=Delivery.QUEUE)
         new = PlaybackStatus.NEW
+
         self.assertEqual(
             {title: state for title, state in self.states().items() if title != other.title},
             {"Old": (new, 5), "Middle": (new, 6), "Newest": (new, 7)},
@@ -109,6 +111,7 @@ class SubscribeTest(SubscriptionTestCase):
         self.subscribe(existing="all", delivery=Delivery.QUEUE)
         ranks = {title: rank for title, (_, rank) in self.states().items()}
         self.assertEqual(ranks, {"Old": 1, "Middle": 2, "Newest": 3})
+
         PlaybackState.objects.all().delete()
         Subscription.objects.all().delete()
         self.subscribe()
@@ -132,6 +135,7 @@ class SubscribeTest(SubscriptionTestCase):
         self.alice.saved.add(self.old)
         self.alice.favourites.add(self.newest)
         self.subscribe(existing="all", delivery=Delivery.QUEUE)
+
         self.assertEqual(
             self.states(),
             {
@@ -150,6 +154,7 @@ class SubscribeTest(SubscriptionTestCase):
         )
         PlaybackState.objects.create(user=self.bob, entry=self.old, **archived)
         self.subscribe(existing="all", delivery=Delivery.QUEUE)
+
         self.assertEqual(
             self.states(),
             {
@@ -166,6 +171,7 @@ class SubscribeTest(SubscriptionTestCase):
         PlaybackState.objects.create(user=self.alice, entry=self.middle, **archived)
         self.alice.saved.add(self.middle)
         self.subscribe(existing="all")
+
         self.assertEqual(
             self.states(),
             {
@@ -178,6 +184,7 @@ class SubscribeTest(SubscriptionTestCase):
     def test_a_chosen_entry_that_is_not_taken_is_not_archived(self):
         self.alice.saved.add(self.old)
         self.subscribe()
+
         self.assertEqual(
             self.states(),
             {
@@ -193,6 +200,7 @@ class SubscribeTest(SubscriptionTestCase):
         )
         self.subscribe(existing="none")
         archived = PlaybackState.objects.get(user=self.alice, entry=self.old)
+
         self.assertEqual(archived.completed_at, START)
 
     def test_a_second_subscribe_changes_nothing(self):
@@ -201,6 +209,7 @@ class SubscribeTest(SubscriptionTestCase):
         subscription, created = library.subscribe(
             self.alice, self.found(), existing="none", delivery=Delivery.QUEUE
         )
+
         self.assertFalse(created)
         self.assertEqual(subscription.delivery, Delivery.INBOX)
         self.assertEqual(self.states(), {})
@@ -242,6 +251,7 @@ class ManageTest(SubscriptionTestCase):
         library.pause(self.alice, self.subscription.pk, paused=True)
         self.subscription.refresh_from_db()
         self.assertTrue(self.subscription.paused)
+
         library.pause(self.alice, self.subscription.pk, paused=False)
         self.subscription.refresh_from_db()
         self.assertFalse(self.subscription.paused)
@@ -256,6 +266,7 @@ class ManageTest(SubscriptionTestCase):
         ):
             with self.subTest(change), self.assertRaises(Subscription.DoesNotExist):
                 change(self.subscription.pk)
+
         self.subscription.refresh_from_db()
         self.assertFalse(self.subscription.paused)
 
@@ -271,6 +282,7 @@ class ManageTest(SubscriptionTestCase):
     def test_configure_saves_the_settings_and_reports_a_change(self):
         changed = self.configure(name="  Late Show ", delivery=Delivery.QUEUE, shorts=True)
         self.assertEqual(changed, (True, False))
+
         self.subscription.refresh_from_db()
         self.assertEqual(
             (self.subscription.name, self.subscription.delivery, self.subscription.shorts),
@@ -284,6 +296,7 @@ class ManageTest(SubscriptionTestCase):
         self.configure(tags=["Talk"])
         with self.assertRaises(ValidationError):
             self.configure(delivery="everywhere", tags=["Other"])
+
         self.subscription.refresh_from_db()
         self.assertEqual(self.subscription.delivery, Delivery.INBOX)
         self.assertEqual([tag.name for tag in self.subscription.tags.all()], ["Talk"])
@@ -294,6 +307,7 @@ class ManageTest(SubscriptionTestCase):
         self.assertEqual(
             self.configure(tags=[" talk ", "News", "news", "", "x" * 50]), (False, True)
         )
+
         names = sorted(tag.name for tag in self.subscription.tags.all())
         self.assertEqual(names, ["News", "Talk", "x" * 40])
         self.assertIn(talk, self.subscription.tags.all())

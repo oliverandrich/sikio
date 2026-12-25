@@ -19,6 +19,7 @@ CALLBACK_TOKEN = re.compile(r"(/websub/)[^/\s?]+")
 
 def redact(text: str) -> str:
     """`text` with the token of a WebSub callback path replaced by an ellipsis."""
+
     return CALLBACK_TOKEN.sub(r"\1…", text)
 
 
@@ -32,12 +33,15 @@ def request_without_query(_logger: Any, _method: str, event_dict: dict[str, Any]
     django.request and django.security pass the request as `extra`. Its repr includes the
     query string.
     """
+
     request = event_dict.get("request")
     if isinstance(request, HttpRequest):
         event_dict["request"] = request_line(request)
+
     # django.request names the path in its message, such as "Internal Server Error: <path>".
     if isinstance(event_dict.get("event"), str):
         event_dict["event"] = redact(event_dict["event"])
+
     return event_dict
 
 
@@ -54,6 +58,7 @@ SHARED_PROCESSORS: list[Any] = [
 
 def configure() -> None:
     """Route structlog through the standard library, whose LOGGING formats every record."""
+
     structlog.configure(
         processors=[
             structlog.stdlib.filter_by_level,
@@ -71,6 +76,7 @@ def configure() -> None:
 
 def formatter(renderer: Any) -> dict[str, Any]:
     """A LOGGING formatter entry that renders every record with `renderer`."""
+
     return {
         "()": structlog.stdlib.ProcessorFormatter,
         "foreign_pre_chain": SHARED_PROCESSORS,

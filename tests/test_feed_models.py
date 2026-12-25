@@ -54,6 +54,7 @@ class EntryTest(TestCase):
             # Few rows make a sequential scan cheaper; the plan must still be able to use the index.
             cursor.execute("SET LOCAL enable_seqscan = off")
             plan = Entry.objects.filter(search_text__contains="podcast").explain()
+
         self.assertIn("entry_search_text_trgm", plan)
 
 
