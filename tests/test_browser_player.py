@@ -693,7 +693,9 @@ class NativeVideoBrowserTest(PlayerBrowserTestCase):
 
     def plays_film(self, kind: FeedKind) -> None:
         self.as_kind(kind, media_url=self.FILM)
-        self.play(self.one)
+        # A talk's start asks the API for its files; without an answer the stored one plays.
+        with feed_server(lambda request: httpx2.Response(404)):
+            self.play(self.one)
 
         self.assertEqual(self.video("video => video.currentSrc"), self.FILM)
         self.eventually(lambda: self.video("video => video.videoWidth") == 64)

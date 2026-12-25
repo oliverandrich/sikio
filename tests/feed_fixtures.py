@@ -310,11 +310,34 @@ def ccc(*talks: str) -> str:
     )
 
 
-def ccc_event(slug: str) -> dict:
-    """What the API states about a talk."""
+def ccc_recording(name: str, kind: str = "video/mp4", language: str = "deu") -> dict:
+    """A file of a talk, as the API lists it."""
+
+    url = f"https://cdn.media.ccc.de/congress/2026/{name}"
+    return {"mime_type": kind, "language": language, "recording_url": url}
+
+
+def ccc_event(slug: str, *recordings: dict) -> dict:
+    """What the API states about a talk; without `recordings`, its MP4 file alone."""
 
     return {
         "guid": ccc_guid(slug),
+        "slug": f"40c3-{slug}",
         "title": f"Talk {slug}",
+        "thumb_url": f"https://static.media.ccc.de/media/congress/2026/{slug}.jpg",
+        "original_language": "deu",
+        "conference_title": "40C3: Model Citizens",
         "conference_url": f"{CCC_API}/conferences/40c3",
+        "recordings": list(recordings or (ccc_recording(f"h264-hd/40c3-{slug}_hd.mp4"),)),
     }
+
+
+def ccc_conference(acronym: str = "40c3", **fields) -> dict:
+    """A conference in the API's list."""
+
+    return {
+        "acronym": acronym,
+        "title": "40C3: Model Citizens",
+        "logo_url": f"https://static.media.ccc.de/media/{acronym}/logo.png",
+        "event_last_released_at": None,
+    } | fields

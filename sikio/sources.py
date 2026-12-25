@@ -40,8 +40,6 @@ TOKEN_SECONDS = 3600
 DEADLINE = 5
 # Without a filter, the page shows this many of the best hits.
 SHOWN = 20
-# The searches of every request share these threads, so late searches cannot pile up.
-SEARCHES = ThreadPoolExecutor(max_workers=6, thread_name_prefix="search")
 
 
 @dataclass(frozen=True)
@@ -59,7 +57,7 @@ class Kind:
     names_channel: bool = False
     # A PeerTube index knows a channel's page, not its feed; subscribing looks the page up.
     names_page: bool = False
-    # A Mediathek programme is saved on its own, not subscribed.
+    # A Mediathek programme or a talk is saved on its own, not subscribed.
     saves: bool = False
 
 
@@ -109,13 +107,35 @@ KINDS = {
         names_channel=True,
         saves=True,
     ),
+    # A conference's hit names its acronym, by which people search too.
+    "ccc-conference": Kind(
+        gettext_lazy("media.ccc.de conferences"),
+        gettext_lazy("media.ccc.de conference"),
+        discovery.ccc_conference_search,
+        "ccc",
+        names_channel=True,
+    ),
+    "ccc-talk": Kind(
+        gettext_lazy("media.ccc.de talks"),
+        gettext_lazy("media.ccc.de talk"),
+        discovery.ccc_talk_search,
+        "ccc",
+        names_channel=True,
+        saves=True,
+    ),
 }
+
+# The searches of every request share these threads, so late searches cannot pile up.
+SEARCHES = ThreadPoolExecutor(
+    max_workers=len({kind.search for kind in KINDS.values()}), thread_name_prefix="search"
+)
 # Each feed kind as the kind of hit a search finds; see Offer.
 FOUND_KINDS = {
     FeedKind.PODCAST: "podcast",
     FeedKind.YOUTUBE: "channel",
     FeedKind.PEERTUBE: "peertube-channel",
     FeedKind.MEDIATHEK: "mediathek-series",
+    FeedKind.CCC: "ccc-conference",
 }
 
 
@@ -135,8 +155,13 @@ class Offer:
     detail: str
     # The URL names a page, not a feed; see Kind.names_page.
     page: bool = False
-    # A programme saved on its own; see Kind.saves.
+    # What a row saves on its own, a programme or the page `link` names; see Kind.saves.
     programme: discovery.Programme | None = None
+    link: str = ""
+
+    @property
+    def saves(self) -> bool:
+        return KINDS[self.kind].saves
 
 
 @dataclass(frozen=True)
@@ -169,8 +194,8 @@ def _rows(user: User, offers: list[Offer], top: int | None = None) -> list[Row]:
 
     urls: dict[str, list[int]] = {}
     for n, offer in enumerate(offers):
-        # A programme's row saves it, whether or not the account follows its series.
-        if offer.programme:
+        # A programme's or talk's row saves it, whether or not the account follows its source.
+        if offer.saves:
             continue
         for url in (offer.url, *offer.aliases):
             urls.setdefault(url, []).append(n)
@@ -197,6 +222,8 @@ def _rows(user: User, offers: list[Offer], top: int | None = None) -> list[Row]:
     for n, offer in enumerate(offers):
         if offer.programme:
             signed = {"programme": asdict(offer.programme)}
+        elif offer.saves:
+            signed = {"url": offer.link}
         else:
             signed = {"url": offer.url, "aliases": list(offer.aliases), "icon": offer.icon_url}
             if offer.page:
@@ -238,7 +265,15 @@ def _hit(hit: discovery.SearchResult) -> Offer:
     detail = " · ".join(filter(None, [str(KINDS[hit.kind].label), hit.author]))
     kind = KINDS[hit.kind]
     return Offer(
-        hit.url, (), hit.title, hit.kind, hit.icon_url, detail, kind.names_page, hit.programme
+        url=hit.url,
+        aliases=(),
+        title=hit.title,
+        kind=hit.kind,
+        icon_url=hit.icon_url,
+        detail=detail,
+        page=kind.names_page,
+        programme=hit.programme,
+        link=hit.link,
     )
 
 
@@ -297,6 +332,8 @@ def _unavailable(platform: str) -> str:
             return _("YouTube search is unavailable right now.")
         case "mediathek":
             return _("The Mediathek search is unavailable right now. Try again later.")
+        case "ccc":
+            return _("media.ccc.de search is unavailable right now.")
 
     return _("PeerTube search is unavailable right now.")
 

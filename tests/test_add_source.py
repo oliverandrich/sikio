@@ -21,6 +21,13 @@ from sikio.models import (
     User,
 )
 from tests.feed_fixtures import (
+    CCC_API,
+    CCC_FEED_URL,
+    ccc,
+    ccc_conference,
+    ccc_event,
+    ccc_recording,
+    ccc_talk,
     MAUS_SERIES,
     MEDIATHEK_PUBLIC,
     MEDIATHEK_FEED_URL,
@@ -201,6 +208,9 @@ class SearchTestCase(AddSourceTestCase):
         peertube_channels=None,
         peertube_videos=None,
         mediathek_answer=None,
+        ccc_talks=None,
+        ccc_conferences=None,
+        ccc_empty=None,
         asked=None,
     ):
         from tests.test_youtube_search import channel, results, video
@@ -213,6 +223,9 @@ class SearchTestCase(AddSourceTestCase):
             f"{INDEX}/api/v1/search/video-channels": peertube_channels or {"data": []},
             f"{INDEX}/api/v1/search/videos": peertube_videos or {"data": []},
             f"{MEDIATHEK_PUBLIC}/api/query": mediathek_answer or mediathek_results(),
+            f"{CCC_API}/events/search": ccc_talks or {"events": []},
+            f"{CCC_API}/conferences": ccc_conferences or {"conferences": []},
+            f"{CCC_API}/conferences/40c3": ccc_empty or httpx2.Response(404),
         }
 
         def handler(request):
@@ -235,6 +248,18 @@ class SearchTestCase(AddSourceTestCase):
     def titles(self, page) -> list[str]:
         return re.findall(
             r'<p class="truncate font-semibold text-ink">([^<]+)</p>', page.content.decode()
+        )
+
+    def save_token(self, page) -> str:
+        found = re.search(r'name="token" value="([^"]+)"', page.content.decode())
+        assert found, "no row offers saving"
+        return found[1]
+
+    def save(self, token: str, at: str = "queue"):
+        return self.client.post(
+            ADD,
+            {"action": "save", "token": token, "at": at, "in": "row"},
+            headers={"HX-Request": "true"},
         )
 
 
@@ -445,18 +470,6 @@ class MediathekAddTest(SearchTestCase):
             "maus", mediathek_answer=mediathek_results(*(hits or (programme(),))), **answers
         )
 
-    def save_token(self, page) -> str:
-        found = re.search(r'name="token" value="([^"]+)"', page.content.decode())
-        assert found, "no programme row offers saving"
-        return found[1]
-
-    def save(self, token: str, at: str = "queue"):
-        return self.client.post(
-            ADD,
-            {"action": "save", "token": token, "at": at, "in": "row"},
-            headers={"HX-Request": "true"},
-        )
-
     def test_series_and_programmes_are_hits_of_their_own(self):
         page = self.mediathek_search()
         for kind in ("mediathek-series", "mediathek-programme"):
@@ -585,3 +598,125 @@ class MediathekAddTest(SearchTestCase):
         # The token names no candidate as the feed's own icon.
         tokens = re.findall(r'data-token="([^"]+)"', body)
         self.assertEqual(signing.loads(tokens[0], salt=sources.SALT)["icon"], "")
+
+
+class CCCAddTest(SearchTestCase):
+    def ccc_search(self, term: str, *talks: object, conferences: tuple = (), **answers):
+        return self.search(
+            term,
+            ccc_talks={"events": list(talks)},
+            ccc_conferences={"conferences": list(conferences)},
+            **answers,
+        )
+
+    def titles_of(self, page, kind: str) -> list[str]:
+        rows = re.split(r"<li ", page.content.decode())[1:]
+        found = (re.search(r'text-ink">([^<]+)</p>', row) for row in rows if f'"{kind}"' in row)
+        return [match[1] for match in found if match]
+
+    def test_talks_and_conferences_are_hits_of_their_own(self):
+        page = self.ccc_search("opening", ccc_event("opening"))
+        self.assertEqual(self.titles_of(page, "ccc-talk"), ["Talk opening"])
+        self.assertContains(page, "media.ccc.de talk · 40C3: Model Citizens")
+
+        page = self.ccc_search("40c3", conferences=(ccc_conference(),))
+        self.assertEqual(self.titles_of(page, "ccc-conference"), ["40C3: Model Citizens"])
+
+    def test_a_conference_is_found_by_every_word_of_its_title_or_acronym(self):
+        gpn = ccc_conference("gpn22", title="Gulaschprogrammiernacht 22")
+        for term, found in {"gpn22": 1, "22 gulasch": 1, "GPN": 1, "gulasch 23": 0}.items():
+            with self.subTest(term):
+                page = self.ccc_search(term, conferences=(gpn, ccc_conference()))
+                self.assertEqual(len(self.titles_of(page, "ccc-conference")), found)
+
+    def test_a_conference_without_talks_is_found_by_its_acronym(self):
+        # The API's list leaves it out.
+        for term in ("40c3", "40C3"):
+            with self.subTest(term):
+                page = self.ccc_search(term, ccc_empty=ccc_conference())
+                self.assertEqual(self.titles_of(page, "ccc-conference"), ["40C3: Model Citizens"])
+
+    def test_an_acronym_with_capitals_is_asked_for_as_typed(self):
+        asked: list[str] = []
+        self.ccc_search("DS2026", asked=asked)
+        lookups = [url for url in asked if url.startswith(f"{CCC_API}/conferences/")]
+        self.assertEqual(
+            lookups, [f"{CCC_API}/conferences/DS2026", f"{CCC_API}/conferences/ds2026"]
+        )
+
+    def test_a_slow_lookup_keeps_the_listed_conferences(self):
+        # Without time left the lookup fails at once, as after a request that hangs.
+        listed = ccc_conference("x40c3", title="Before 40c3")
+        with mock.patch.object(discovery, "CCC_LOOKUP_SECONDS", 0):
+            page = self.ccc_search("40c3", ccc_empty=ccc_conference(), conferences=(listed,))
+        self.assertEqual(self.titles_of(page, "ccc-conference"), ["Before 40c3"])
+
+    def test_the_best_conferences_survive_the_limit(self):
+        many = [ccc_conference(f"x{n}", title=f"Falcon {n}") for n in range(60)]
+        page = self.ccc_search("con", conferences=(*many, ccc_conference("con", title="Con")))
+        titles = self.titles_of(page, "ccc-conference")
+        self.assertEqual(len(titles), 50)
+        self.assertEqual(titles[0], "Con")
+
+    def test_a_term_without_letters_finds_no_conference(self):
+        page = self.ccc_search("???", conferences=(ccc_conference(),))
+        self.assertEqual(self.titles_of(page, "ccc-conference"), [])
+
+    def test_a_listed_conference_is_not_asked_for_again(self):
+        asked: list[str] = []
+        self.ccc_search("40c3", conferences=(ccc_conference(),), asked=asked)
+        self.assertNotIn(f"{CCC_API}/conferences/40c3", asked)
+
+    def test_a_talk_without_an_mp4_file_is_left_out(self):
+        silent = ccc_event("opening", ccc_recording("webm-hd/x.webm", "video/webm"))
+        page = self.ccc_search("opening", silent)
+        self.assertEqual(self.titles_of(page, "ccc-talk"), [])
+
+    def test_malformed_hits_are_left_out(self):
+        talks = ("x", {}, ccc_event("a") | {"slug": 1}, ccc_event("b") | {"recordings": {"x": 1}})
+        broken = ccc_recording("x.mp4") | {"recording_url": "https://[x/a.mp4"}
+        talks += (ccc_event("c", broken),)
+        conferences = ("x", {}, ccc_conference(title=None), ccc_conference() | {"acronym": 3})
+        page = self.ccc_search("40c3", *talks, conferences=conferences)
+        self.assertEqual(self.titles_of(page, "ccc-talk"), [])
+        self.assertEqual(self.titles_of(page, "ccc-conference"), [])
+        self.assertNotContains(page, "media.ccc.de search is unavailable")
+
+    def test_a_talk_is_saved_from_its_row_without_a_subscription(self):
+        page = self.ccc_search("opening", ccc_event("opening"))
+        token = self.save_token(page)
+        routes = {
+            f"{CCC_API}/events/40c3-opening": ccc_event("opening"),
+            CCC_FEED_URL: ccc(ccc_talk("closing"), ccc_talk("opening")),
+        }
+        with serve(routes):
+            page = self.save(token)
+
+        self.assertContains(page, "Added Talk opening to the queue.")
+        self.assertEqual(self.alice.saved.get().feed.url, CCC_FEED_URL)
+        self.assertFalse(Subscription.objects.exists())
+
+    def test_a_conference_is_subscribed_from_its_row(self):
+        page = self.ccc_search("40c3", conferences=(ccc_conference(),))
+        rows = re.split(r"<li ", page.content.decode())[1:]
+        row = next(row for row in rows if '"ccc-conference"' in row)
+        token = re.search(r'data-token="([^"]+)"', row)
+        assert token, "the conference's row offers no subscription"
+        signed = signing.loads(token[1], salt=sources.SALT)
+        self.assertEqual(signed["url"], CCC_FEED_URL)
+
+    def test_a_followed_conference_is_marked(self):
+        baker.make(Subscription, user=self.alice, feed=baker.make(Feed, url=CCC_FEED_URL))
+        page = self.ccc_search("40c3", ccc_event("opening"), conferences=(ccc_conference(),))
+        self.assertContains(page, "Already subscribed", count=1)
+
+    def test_a_failed_search_says_so_once(self):
+        failed = httpx2.Response(503)
+        page = self.search("opening", ccc_talks=failed, ccc_conferences=failed)
+        self.assertContains(page, "media.ccc.de search is unavailable right now.", count=1)
+
+    def test_the_platform_switched_off_is_not_asked(self):
+        Platforms.objects.update_or_create(pk=1, defaults={"ccc": False})
+        asked: list[str] = []
+        self.ccc_search("opening", ccc_event("opening"), asked=asked)
+        self.assertEqual([url for url in asked if url.startswith(CCC_API)], [])

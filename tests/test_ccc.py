@@ -19,6 +19,7 @@ from tests.feed_fixtures import (
     ccc,
     ccc_event,
     ccc_guid,
+    ccc_recording,
     ccc_talk,
 )
 from tests.test_feeds_discovery import serve
@@ -28,6 +29,8 @@ TALK = "https://media.ccc.de/v/40c3-opening"
 FILE = "https://cdn.media.ccc.de/congress/2026/h264-hd/40c3-opening_hd.mp4"
 CONFERENCE_API = f"{CCC_API}/conferences/40c3"
 TALK_API = f"{CCC_API}/events/40c3-opening"
+# A stored talk is known by its id.
+SOUND_API = f"{CCC_API}/events/{ccc_guid('opening')}"
 
 
 class ParserTest(SimpleTestCase):
@@ -243,16 +246,67 @@ class LibraryTest(TestCase):
         self.assertContains(detail, "Open on media.ccc.de")
         self.assertContains(detail, f'href="{TALK}"')
 
-    def test_a_start_plays_the_file_without_a_request(self):
+    def start(self, routes: dict):
         entry = Entry.objects.get(feed=self.subscribe())
         self.client.force_login(self.alice)
-        requested: list[str] = []
-        with serve({}, requested):
-            dock = self.client.post(reverse("player:start"), {"entry": entry.pk})
+        with serve(routes):
+            return self.client.post(reverse("player:start"), {"entry": entry.pk})
 
-        self.assertContains(dock, "<video")
+    def test_a_start_offers_the_sound_in_the_language_of_the_video(self):
+        # A translation has a file of its own; the video's first language is the one it plays.
+        mp3 = "audio/mpeg"
+        event = ccc_event(
+            "opening",
+            ccc_recording("mp3-translated/eng.mp3", mp3, "eng"),
+            ccc_recording("opus/deu.opus", "audio/opus", "deu"),
+            ccc_recording("mp3/deu.mp3", mp3, "deu"),
+            ccc_recording("h264-hd/40c3-opening_hd.mp4", language="deu-eng"),
+        )
+        dock = self.start({SOUND_API: event})
+
         self.assertContains(dock, FILE)
-        self.assertEqual(requested, [])
+        self.assertContains(dock, "congress/2026/mp3/deu.mp3")
+        self.assertNotContains(dock, "eng.mp3")
+
+    def test_a_start_plays_the_original_when_the_feed_names_a_translation(self):
+        mp3 = "audio/mpeg"
+        event = ccc_event(
+            "opening",
+            ccc_recording("h264-hd/40c3-opening_hd.mp4", language="fra"),
+            ccc_recording("slides-h264-hd/original_slides.mp4")
+            | {"high_quality": True, "folder": "slides-h264-hd"},
+            ccc_recording("h264-sd/original_sd.mp4", language="deu-eng"),
+            ccc_recording("h264-hd/original_hd.mp4", language="deu-eng") | {"high_quality": True},
+            ccc_recording("mp3/fra.mp3", mp3, "fra"),
+            ccc_recording("mp3/deu.mp3", mp3, "deu"),
+        )
+        dock = self.start({SOUND_API: event})
+
+        self.assertContains(dock, "h264-hd/original_hd.mp4")
+        self.assertContains(dock, "mp3/deu.mp3")
+        self.assertNotContains(dock, FILE)
+        self.assertNotContains(dock, "fra.mp3")
+
+    def test_a_talk_plays_without_its_sound_when_none_fits(self):
+        mp3 = "audio/mpeg"
+        video = ccc_recording("h264-hd/40c3-opening_hd.mp4")
+        answers = {
+            "unreachable": httpx2.Response(503),
+            "translation alone": ccc_event(
+                "opening", video, ccc_recording("mp3/eng.mp3", mp3, "eng")
+            ),
+            "another video": ccc_event("opening", ccc_recording("mp3/deu.mp3", mp3)),
+            "http": ccc_event(
+                "opening", video, video | {"mime_type": mp3, "recording_url": "http://x.org/a.mp3"}
+            ),
+            "broken address": ccc_event("opening", video | {"recording_url": "https://[x/a.mp4"}),
+            "malformed": {"recordings": [1, {}, {"mime_type": mp3, "language": 3}]},
+        }
+        for name, answer in answers.items():
+            with self.subTest(name):
+                dock = self.start({SOUND_API: answer})
+                self.assertContains(dock, FILE)
+                self.assertNotContains(dock, ".mp3")
 
     def test_a_talk_shows_its_large_picture_before_the_small_one(self):
         entry = Entry.objects.get(feed=self.subscribe())

@@ -12,7 +12,7 @@ You choose what enters your lists and mark what you have heard or watched.
 
 - Subscribes to podcasts, YouTube and PeerTube channels, Mediathek series and the conferences of DjangoTV and media.ccc.de.
   One field takes a feed, a website, a channel or video link, or a search term.
-- Searches Apple Podcasts, YouTube, PeerTube and the Mediathek, without an API key.
+- Searches Apple Podcasts, YouTube, PeerTube, the Mediathek and media.ccc.de, without an API key.
 - Saves a single episode or video to the queue or the inbox without a subscription.
 - Keeps an inbox of new items, a queue in your own order, a history and favourites.
 - Plays podcasts, PeerTube videos and Mediathek programmes in its own player.
