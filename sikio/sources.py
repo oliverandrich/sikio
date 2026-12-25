@@ -152,15 +152,12 @@ class Row:
 
     @property
     def picture(self) -> str:
-        """The hit's icon, else a programme's page picture, then its series' broadcaster icon."""
+        """The hit's icon, else a programme's page picture, then the feed's stand-in."""
 
         offer = self.offer
-        if offer.icon_url:
-            candidates = [offer.icon_url]
-        else:
-            page = offer.programme.page_url if offer.programme else ""
-            candidates = [pictures.PAGE + page] if page else []
-            candidates += pictures.series_icons(offer.url)
+        page = offer.programme.page_url if offer.programme and not offer.icon_url else ""
+        candidates = [pictures.PAGE + page] if page else []
+        candidates += pictures.feed_icons(offer.url, offer.icon_url)
         return pictures.url(candidates) if candidates else ""
 
 

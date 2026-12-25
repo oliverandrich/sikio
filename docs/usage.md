@@ -1,6 +1,6 @@
 # Using Sikio
 
-Sikio is a media library for podcasts, YouTube, PeerTube, the Mediathek and DjangoTV.
+Sikio is a media library for podcasts, YouTube, PeerTube, the Mediathek, DjangoTV and media.ccc.de.
 One instance serves a small group.
 Members sign in with passkeys and join by invitation; see [Authentication](authentication.md).
 Browsers can install it as an app.
@@ -26,6 +26,10 @@ A link is looked up at once:
 - A page of [DjangoTV](https://djangotv.com/) that links its feed, such as a conference, a year, a podcast or a meetup.
   Its newest videos are listed, 20 for most pages; a year's page lists more.
   The feed of the whole site is left out, since it lists only the newest 10 videos of all channels.
+- A conference or a talk on [media.ccc.de](https://media.ccc.de/).
+  A talk leads to the talk and its conference.
+  A conference can be subscribed to before its first talk is released.
+  Sikio plays the MP4 files; a few old conferences have none and stay empty.
 - A link to one episode or video also offers that item alone.
   **To the inbox** or **To the queue** saves it without a subscription.
 
@@ -179,6 +183,6 @@ The account that claimed the instance is its administrator.
 There they manage accounts and the administrator role.
 They cannot delete their own account.
 They remove a feed or an item for everyone; a refresh does not bring a removed item back.
-They switch podcasts, YouTube, PeerTube, the Mediathek and DjangoTV on or off.
+They switch podcasts, YouTube, PeerTube, the Mediathek, DjangoTV and media.ccc.de on or off.
 A platform that is off is not searched and takes no new subscriptions or saved items.
 Existing subscriptions keep receiving new items.

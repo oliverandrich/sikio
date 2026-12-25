@@ -263,3 +263,58 @@ def djangotv(*slugs: str, title: str = "Latest videos from DjangoCon Europe", da
         f"<title>{title}</title><link>https://djangotv.com/conferences/djangocon-europe/</link>"
         f'<atom:link href="{DJANGOTV_FEED_URL}" rel="self"/>{items}</channel></rss>'
     )
+
+
+CCC_FEED_URL = "https://media.ccc.de/c/40c3/podcast/mp4-hq.xml"
+CCC_API = "https://api.media.ccc.de/public"
+# What media.ccc.de answers, with status 200, for a conference without a talk in this format.
+CCC_NO_TALKS = """<?xml version="1.0" encoding="UTF-8"?>
+<hash>
+  <status type="symbol">error</status>
+</hash>
+"""
+
+
+def ccc_guid(slug: str) -> str:
+    return f"guid-of-{slug}"
+
+
+def ccc_talk(slug: str, *, day: int = 27, uploaded: int = 1) -> str:
+    """An item of a conference's feed. Its guid is the file with the time of its upload."""
+
+    file = f"https://cdn.media.ccc.de/congress/2026/h264-hd/40c3-{slug}_hd.mp4"
+    picture = f"https://static.media.ccc.de/media/congress/2026/{slug}.jpg"
+    return (
+        f"<item><title>Talk {slug} (40c3)</title>"
+        f"<link>https://media.ccc.de/v/40c3-{slug}</link>"
+        f"<description>About {slug}\n\nLicensed to the public.</description>"
+        f'<enclosure url="{file}" length="971698428" type="video/mp4"/>'
+        f"<pubDate>Sun, {day} Dec 2026 11:00:00 +0100</pubDate>"
+        f'<guid isPermaLink="true">{file}?{uploaded}</guid>'
+        f"<dc:identifier>{ccc_guid(slug)}</dc:identifier>"
+        "<itunes:duration>01:01:36</itunes:duration>"
+        f'<itunes:image href="{picture}"/></item>'
+    )
+
+
+def ccc(*talks: str) -> str:
+    """The feed of a conference on media.ccc.de with the items `talks`."""
+
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>'
+        '<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"'
+        ' xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel>'
+        "<title>Chaos Computer Club - 40C3: Model Citizens (high quality mp4)</title>"
+        "<link>https://media.ccc.de/c/40c3</link>"
+        f"{''.join(talks or (ccc_talk('opening'),))}</channel></rss>"
+    )
+
+
+def ccc_event(slug: str) -> dict:
+    """What the API states about a talk."""
+
+    return {
+        "guid": ccc_guid(slug),
+        "title": f"Talk {slug}",
+        "conference_url": f"{CCC_API}/conferences/40c3",
+    }

@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Parses podcast RSS, PeerTube RSS, MediathekViewWeb RSS, DjangoTV RSS and YouTube Atom.
+"""Parses the RSS of podcasts, PeerTube, MediathekViewWeb, DjangoTV and media.ccc.de, and YouTube
+Atom.
 
 Feed documents are untrusted, so a document with a DTD or entity declaration is refused.
 Expat reads the document without namespace processing: elements keep their prefix, such as
@@ -17,7 +18,7 @@ from itertools import islice
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
 from html.parser import HTMLParser
-from urllib.parse import SplitResult, parse_qs, urlsplit
+from urllib.parse import SplitResult, parse_qs, quote, unquote, urlsplit
 from xml.etree.ElementTree import Element, TreeBuilder
 from xml.parsers import expat
 
@@ -57,10 +58,23 @@ DJANGOTV_HOSTS = ("djangotv.com", "www.djangotv.com")
 # The items a DjangoTV feed lists at most.
 DJANGOTV_FULL = 20
 DJANGOTV_TITLE = re.compile(r"\A(?:Latest )?videos from ", re.IGNORECASE)
+CCC_PUBLIC = "https://media.ccc.de"
+CCC_HOST = "media.ccc.de"
+# A conference's feed of its talks as MP4 files, which every browser plays.
+CCC_FEED = re.compile(r"\A/c/([^/]+)/podcast/mp4-hq\.xml\Z")
+# The descriptions of some conferences hold HTML. These tags break a line, the others do not.
+LINE_TAGS = r"blockquote|br|h[1-6]|li|ol|p|pre|ul"
+MARKUP = re.compile(rf"</?(?:a|b|code|em|i|strong|{LINE_TAGS})(?:\s[^<>]*)?/?>", re.IGNORECASE)
+LINE_MARKUP = re.compile(rf"</?(?:{LINE_TAGS})(?:\s[^<>]*)?/?>", re.IGNORECASE)
+CCC_TITLE = re.compile(r"\AChaos Computer Club - | \(high quality mp4\)\Z")
 
 
 class InvalidFeedError(Exception):
     pass
+
+
+class NoTalksError(InvalidFeedError):
+    """What media.ccc.de answers for a conference without talks, and for an unknown one."""
 
 
 @dataclass
@@ -110,6 +124,8 @@ def parse(body: bytes | str, url: str) -> ParsedFeed:
         feed = _rss(root, url)
     elif root.tag == "feed":
         feed = _youtube(root, url)
+    elif root.tag == "hash" and ccc_conference(url):
+        raise NoTalksError(root.tag)
     else:
         raise InvalidFeedError(root.tag)
 
@@ -164,6 +180,8 @@ def _rss(root: Element, url: str) -> ParsedFeed:
         return _mediathek(channel, items, url)
     if _djangotv_feed(url):
         return _djangotv(channel, items, url)
+    if ccc_conference(url):
+        return _ccc(channel, items, url)
 
     kind = _rss_kind(root, channel, items)
     read = _peertube_entry if kind == FeedKind.PEERTUBE else _podcast_entry
@@ -364,6 +382,89 @@ def _djangotv_entry(item: Element, feed_url: str) -> ParsedEntry | None:
         description=notes,
         description_format=kind,
         excerpt=excerpt(notes, kind),
+    )
+
+
+def ccc_conference(url: str) -> str:
+    """The acronym of the conference whose feed on media.ccc.de `url` is, or "".
+
+    The items look like neither podcast nor PeerTube items, so the address marks the feed.
+    """
+
+    parts = urlsplit(url)
+    match = CCC_FEED.match(parts.path) if parts.hostname == CCC_HOST else None
+    return unquote(match[1]) if match else ""
+
+
+def ccc_page(conference: str) -> str:
+    """The page of a conference on media.ccc.de, named by its acronym."""
+
+    return f"{CCC_PUBLIC}/c/{quote(conference, safe='')}"
+
+
+def ccc_feed(conference: str) -> str:
+    """The feed of a conference on media.ccc.de, named by its acronym."""
+
+    return f"{ccc_page(conference)}/podcast/mp4-hq.xml"
+
+
+def no_talks(url: str, title: str) -> ParsedFeed:
+    """The feed at `url` of a conference that has released no talk yet."""
+
+    page = ccc_page(ccc_conference(url))
+    return ParsedFeed(url=url, title=title[:MAX_VALUE], kind=FeedKind.CCC, page_url=page)
+
+
+def _ccc(channel: Element, items: list[Element], url: str) -> ParsedFeed:
+    return ParsedFeed(
+        url=url,
+        title=CCC_TITLE.sub("", _value(channel, "title")),
+        kind=FeedKind.CCC,
+        page_url=_page(channel, url),
+        icon_url=_image(channel, url),
+        ttl=_ttl(channel),
+        entries=_first_entries(items, lambda item: _ccc_entry(item, url)),
+    )
+
+
+def _ccc_entry(item: Element, feed_url: str) -> ParsedEntry | None:
+    """A talk with an https file. The content security policy admits media from https only.
+
+    The guid names the file and the time of its upload, so it changes with a new upload. The
+    identifier is the talk's own.
+    """
+
+    title = _value(item, "title").removesuffix(f"({ccc_conference(feed_url)})").strip()
+    media_url = http.resolve(_attr(_child(item, "enclosure"), "url"), feed_url) or ""
+    identifier = _text(_child(item, "dc:identifier")).strip()
+    video = _enclosure_type(item).startswith("video/")
+    if not title or not identifier or not video or not media_url.startswith("https:"):
+        return None
+
+    notes, kind = _notes(item, [("description", DescriptionFormat.TEXT)])
+    if MARKUP.search(notes):
+        notes, kind = _with_breaks(notes), DescriptionFormat.HTML
+
+    return ParsedEntry(
+        external_id=external_id(identifier),
+        title=title,
+        media_url=media_url,
+        page_url=_page(item, feed_url),
+        published_at=parse_date(_value(item, "pubDate")),
+        image_url=_image(item, feed_url),
+        duration=duration(_value(item, "itunes:duration")),
+        description=notes,
+        description_format=kind,
+        excerpt=excerpt(notes, kind),
+    )
+
+
+def _with_breaks(notes: str) -> str:
+    """HTML whose plain line breaks still show: `<br>` after each line without a tag for one."""
+
+    *lines, last = notes.splitlines()
+    return "\n".join(
+        [*(line if LINE_MARKUP.search(line) else f"{line}<br>" for line in lines), last]
     )
 
 

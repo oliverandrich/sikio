@@ -21,6 +21,7 @@ ORIGINAL_LABELS = {
     FeedKind.PEERTUBE: _("Open on PeerTube"),
     FeedKind.MEDIATHEK: _("Open in the Mediathek"),
     FeedKind.DJANGOTV: _("Open on DjangoTV"),
+    FeedKind.CCC: _("Open on media.ccc.de"),
 }
 
 VIDEO_KINDS = (FeedKind.YOUTUBE, FeedKind.DJANGOTV, *NATIVE_VIDEO_KINDS)
