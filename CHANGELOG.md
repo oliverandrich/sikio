@@ -11,6 +11,11 @@ Its own section becomes the version's release notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- The address of a conference's folder on media.ccc.de, such as `/b/congress/2025`, leads to the conference.
+  Before, it offered a podcast without episodes.
+
 ## [0.17.0] - 2026-12-25
 
 ### Added

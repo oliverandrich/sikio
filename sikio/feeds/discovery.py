@@ -65,6 +65,8 @@ YOUTUBE_CONSENT = {"Cookie": "SOCS=CAI"}
 VIDEO_INDEX_HOSTS = (*DJANGOTV_HOSTS, "pyvideo.org", "www.pyvideo.org")
 # The feeds of a conference on media.ccc.de in one of its video formats.
 CCC_VIDEO_FEED = re.compile(r"\A(?:mp4|webm|av1)(?:-[hl]q)?\.xml\Z")
+# The conference a link in one of its pages names.
+CCC_CONFERENCE_LINK = re.compile(r'href="(?:https://media\.ccc\.de)?/c/([^/?#"]+)')
 APPLE_HOSTS = ("podcasts.apple.com", "itunes.apple.com")
 APPLE_ORIGIN = "https://itunes.apple.com"
 # A link has a scheme, or is one word with a dot and two or more letters, like a host.
@@ -536,7 +538,31 @@ def _ccc(url: str) -> Found | None:
             return None
         case ["c", conference, *_]:
             return fetch(ccc_feed(conference), (ccc_page(conference),))
+        case ["b", *_]:
+            return _ccc_folder(url)
     return None
+
+
+def _ccc_folder(url: str) -> Found:
+    """The conference whose folder on media.ccc.de `url` is.
+
+    A folder's page links every conference below it, so exactly one link names the conference.
+    """
+
+    try:
+        response = http.get(url)
+    except http.FetchError as error:
+        raise DiscoveryError(type(error).__name__) from error
+
+    if response.status != 200:
+        raise DiscoveryError("unavailable" if http.transient(response) else "not_found")
+
+    linked = set(CCC_CONFERENCE_LINK.findall(response.body.decode("utf-8", "replace")))
+    if len(linked) != 1:
+        raise DiscoveryError("not_found")
+
+    conference = unquote(linked.pop())
+    return fetch(ccc_feed(conference), (ccc_page(conference),))
 
 
 def _ccc_talk(slug: str) -> Found:

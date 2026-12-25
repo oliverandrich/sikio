@@ -120,6 +120,32 @@ class DiscoveryTest(TestCase):
             [found] = discovery.discover(f"{CONFERENCE}?sort=name")
         self.assertEqual(found.aliases, (CONFERENCE,))
 
+    def test_a_folder_s_page_leads_to_its_one_conference(self):
+        folder = "https://media.ccc.de/b/congress/2026"
+        sort = '<a href="/c/40c3?sort=name">Name</a><a href="/c/40c3?sort=date">Date</a>'
+        webm = f"{CONFERENCE}/podcast/webm-hq.xml"
+        feeds = f'<link rel="alternate" type="application/rss+xml" href="{webm}">'
+        # A conference without talks links no feed.
+        for page in (feeds + sort, sort):
+            with self.subTest(page), serve({folder: page, webm: ccc(), CCC_FEED_URL: ccc()}):
+                [found] = discovery.discover(folder)
+                self.assertEqual(found.feed.url, CCC_FEED_URL)
+                self.assertEqual(found.aliases, (CONFERENCE,))
+
+    def test_a_folder_of_several_conferences_or_none_leads_to_no_feed(self):
+        folder = "https://media.ccc.de/b/congress"
+        several = '<a href="/c/39c3">39C3</a><a href="/c/40c3">40C3</a>'
+        for routes in ({folder: several}, {folder: "<p>Empty</p>"}, {}):
+            with self.subTest(routes), serve({CCC_FEED_URL: ccc()} | routes):
+                self.assertRaises(discovery.DiscoveryError, discovery.discover, folder)
+
+    def test_a_folder_the_site_cannot_serve_now_is_unavailable(self):
+        folder = "https://media.ccc.de/b/congress/2025"
+        with serve({folder: httpx2.Response(503)}):
+            with self.assertRaises(discovery.DiscoveryError) as raised:
+                discovery.discover(folder)
+        self.assertEqual(raised.exception.reason, "unavailable")
+
     def test_an_audio_feed_stays_what_it_is(self):
         url = f"{CONFERENCE}/podcast/mp3.xml"
         with serve({url: ccc().replace("video/mp4", "audio/mpeg")}):
