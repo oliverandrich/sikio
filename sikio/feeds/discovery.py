@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Resolves a pasted link or a search term into feeds to subscribe to.
 
-A link may name a feed, a podcast's website, a YouTube channel, handle or video, a video's page
-on DjangoTV or PyVideo, or a show in Apple Podcasts. No personal API key is required.
+A link may name a feed, a podcast's website, a page that embeds an episode of Podigee, a YouTube
+channel, handle or video, a video's page on DjangoTV or PyVideo, or a show in Apple Podcasts. No
+personal API key is required.
 """
 
 import json
@@ -65,6 +66,8 @@ HOST_LIKE = re.compile(r"\A[^\s/]+\.[a-z]{2,}(?:[/?#:]\S*)?\Z", re.IGNORECASE)
 FEED_TYPES = ("application/rss+xml", "application/atom+xml")
 FEED_PATH = re.compile(r"(?:\.(?:rss|xml)|/(?:feed|rss)/?)\Z", re.IGNORECASE)
 INITIAL_DATA = re.compile(r"(?:var\s+)?ytInitialData\s*=\s*(\{.*\});?\s*\Z", re.DOTALL)
+# The configuration of Podigee's player: the episode's page, then `/embed`.
+PODIGEE_EPISODE = re.compile(r"\A(https://[^/?#\s]+/[^?#\s]+)/embed(?:[?#]|\Z)")
 APPLE_ID = re.compile(r"/id(\d+)(?:/|\Z)")
 # Link discovery fetches at most this many candidates, to bound requests to a third party.
 MAX_CANDIDATES = 5
@@ -118,6 +121,8 @@ class Found:
     preview: bool = False
     # The YouTube video the link's page embeds; see _webpage().
     video_id: str = ""
+    # The external id of the episode the link's page is about; see _webpage().
+    episode: str = ""
 
 
 @dataclass(frozen=True)
@@ -248,14 +253,25 @@ def item_in(url: str, found: list[Found]) -> Item:
             return _peertube_item(found[0], video_id)
         except DiscoveryError:
             pass
-    # An episode page links its show's feed; the entry whose link is the page is the episode.
-    # A link to a feed or to a show's page finds no such entry.
-    page = _same_page(parts.geturl())
+    for each in found:
+        if each.episode:
+            return Item(each, each.episode)
+    if (item := _entry_at(found, parts.geturl())) is not None:
+        return item
+    raise DiscoveryError("not_an_item")
+
+
+def _entry_at(found: list[Found], *urls: str) -> Item | None:
+    """The episode whose page is at one of `urls`: the entry of its show's feed that links it.
+
+    A feed's or a show's page finds no such entry.
+    """
+    pages = {_same_page(url) for url in urls}
     for each in found:
         for entry in each.feed.entries:
-            if entry.page_url and _same_page(entry.page_url) == page:
+            if entry.page_url and _same_page(entry.page_url) in pages:
                 return Item(each, entry.external_id)
-    raise DiscoveryError("not_an_item")
+    return None
 
 
 def _video_item(found: Found, video_id: str, *, short: bool) -> Item:
@@ -437,7 +453,53 @@ def _webpage(url: str) -> list[Found]:
         # A channel's or an account's page leads to its feed for good, so it becomes an alias.
         path = [part for part in urlsplit(response.url).path.split("/") if part]
         return [fetch(feed_url, () if _watched(path) else (url, response.url))]
-    return _linked_feeds(_Page.read(response.body), response.url)
+    page = _Page.read(response.body)
+    try:
+        linked = _linked_feeds(page, response.url)
+    except DiscoveryError:
+        if (embedded := _embedded_episode(page)) is None:
+            raise
+        return [replace(embedded, episode="") if _start_page(response.url, []) else embedded]
+    if item := _entry_at(linked, url, response.url):
+        listed = replace(item.found, episode=item.external_id)
+        return [listed if each is item.found else each for each in linked]
+    # A site may link an old feed and embed newer episodes of another one.
+    if _start_page(response.url, linked) or (embedded := _embedded_episode(page)) is None:
+        return linked
+    same = [each for each in linked if each.feed.url == embedded.feed.url]
+    aliases = dict.fromkeys(alias for each in (embedded, *same) for alias in each.aliases)
+    others = [each for each in linked if each not in same]
+    return [replace(embedded, aliases=tuple(aliases)), *others]
+
+
+def _start_page(url: str, linked: list[Found]) -> bool:
+    """Whether a page is its site's or a linked show's start page, which is no episode's."""
+    if urlsplit(url).path in ("", "/"):
+        return True
+    return any(
+        each.feed.page_url and _same_page(each.feed.page_url) == _same_page(url) for each in linked
+    )
+
+
+def _embedded_episode(page: _Page) -> Found | None:
+    """The feed of the one episode a page embeds in Podigee's player, or None.
+
+    A page with several players, such as an overview, names no single episode.
+    """
+    if len(page.players) != 1:
+        return None
+    [player] = page.players
+    if (configured := PODIGEE_EPISODE.match(player)) is None:
+        return None
+    url = configured[1]
+    try:
+        response = http.get(url)
+        # Read directly, not through discover(), so players cannot lead from page to page.
+        feeds = _linked_feeds(_Page.read(response.body), response.url)
+    except http.FetchError, DiscoveryError:
+        return None
+    item = _entry_at(feeds, url, response.url)
+    return replace(item.found, episode=item.external_id) if item else None
 
 
 def _peertube_feed(url: str) -> str | None:
@@ -1201,6 +1263,9 @@ class _Page(HTMLParser):
         self.published = ""
         # The first YouTube video in a frame or in the Open Graph data.
         self.video_id = ""
+        # The configurations of Podigee's players. One may name a script's variable instead of an
+        # address; it still counts as a player.
+        self.players: set[str] = set()
         self._script: list[str] | None = None
 
     @classmethod
@@ -1241,6 +1306,8 @@ class _Page(HTMLParser):
                 self.channel_ids.append(values.get("content", ""))
             if values.get("itemprop") == "datePublished" and not self.published:
                 self.published = values.get("content", "")
+        if tag == "script" and "podigee-podcast-player" in values.get("class", "").split():
+            self.players.add(values.get("data-configuration", ""))
         elif tag == "script" and not self.initial_data:
             # Only YouTube's `ytInitialData` script is read; after it, scripts are skipped.
             self._script = []
