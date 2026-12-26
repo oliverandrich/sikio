@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-25 11:57+0000\n"
+"POT-Creation-Date: 2026-12-26 18:32+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -173,7 +173,7 @@ msgstr "Abo bearbeiten"
 msgid "Unsubscribe"
 msgstr "Abo entfernen"
 
-#: feeds/discovery.py:410
+#: feeds/discovery/__init__.py:191
 msgid ""
 "Please use a public http or https URL. Local and private addresses cannot be "
 "imported."
@@ -181,7 +181,7 @@ msgstr ""
 "Verwende eine öffentliche http- oder https-URL. Lokale und private Adressen "
 "können nicht importiert werden."
 
-#: feeds/discovery.py:415
+#: feeds/discovery/__init__.py:196
 msgid ""
 "No podcast, YouTube, PeerTube or Mediathek feed found. Try the show's RSS "
 "URL or the channel's URL."
@@ -189,7 +189,7 @@ msgstr ""
 "Kein Podcast-, YouTube-, PeerTube- oder Mediathek-Feed gefunden. Versuche "
 "die RSS-URL der Sendung oder die URL des Kanals."
 
-#: feeds/discovery.py:420
+#: feeds/discovery/__init__.py:201
 msgid ""
 "YouTube did not reveal this channel. Try its channel URL; private or "
 "unavailable videos cannot be resolved."
@@ -197,20 +197,20 @@ msgstr ""
 "YouTube hat diesen Kanal nicht preisgegeben. Versuche die Kanal-URL; private "
 "oder nicht verfügbare Videos lassen sich nicht auflösen."
 
-#: feeds/discovery.py:424
+#: feeds/discovery/__init__.py:205
 msgid ""
 "This source is not a supported podcast, YouTube, PeerTube or Mediathek feed."
 msgstr ""
 "Diese Quelle ist kein unterstützter Podcast-, YouTube-, PeerTube- oder "
 "Mediathek-Feed."
 
-#: feeds/discovery.py:426
+#: feeds/discovery/__init__.py:207
 msgid "This page or feed is too large to import. Try a direct feed URL."
 msgstr ""
 "Diese Seite oder dieser Feed ist zu groß für den Import. Versuche eine "
 "direkte Feed-URL."
 
-#: feeds/discovery.py:428
+#: feeds/discovery/__init__.py:209
 msgid "Could not read this source. Please check the link or try again later."
 msgstr ""
 "Diese Quelle konnte nicht gelesen werden. Prüfe den Link oder versuche es "

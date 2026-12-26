@@ -12,7 +12,8 @@ from model_bakery import baker
 
 from sikio import tasks
 from sikio.feeds import discovery, store
-from sikio.feeds.discovery import DiscoveryError, Found
+from sikio.feeds.discovery import DiscoveryError, Found, website
+from sikio.feeds.discovery.page import Page
 from sikio.feeds.parser import ParsedFeed
 from sikio.models import DescriptionFormat, Feed, FeedKind
 from tests.feed_fixtures import (
@@ -1153,9 +1154,9 @@ class DeadlineTest(TestCase):
             time.sleep(0.1)
             return httpx2.Response(200, text=podcast())
 
-        page_ = discovery._Page.read(page(alternate("https://example.org/feed.xml")).encode())
+        page_ = Page.read(page(alternate("https://example.org/feed.xml")).encode())
         with feed_server(handler), http.deadline(0.05), self.assertRaises(DiscoveryError):
-            discovery._linked_feeds(page_, "https://example.org/show")
+            website._linked_feeds(page_, "https://example.org/show")
 
 
 class ExplainTest(SimpleTestCase):
