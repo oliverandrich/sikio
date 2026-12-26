@@ -265,7 +265,7 @@ Its watch page adds the description, and a date if it states one.
 A page's single Podigee player leads to its episode when no linked feed lists the page.
 Its feed then comes first. A site's or a show's start page names no episode.
 `Found.episode` carries the episode's id from `discover()` to `item_in()`.
-A video's page on a host of `discovery.VIDEO_INDEX_HOSTS`, DjangoTV or PyVideo, leads to its YouTube video.
+A video's page on a host of `VIDEO_INDEX_HOSTS` in `discovery/website.py`, DjangoTV or PyVideo, leads to its YouTube video.
 `Found.video_id` carries the id from `discover()` to `item_in()`; elsewhere an embedded video counts for nothing.
 A link to one item offers it alone on `/add/`; `library.save()` stores its feed without a subscription and saves it.
 It stores with `backfill`, so the feed's subscribers receive no item older than its newest.
@@ -648,6 +648,8 @@ It sets `refresh_claimed_at` and enqueues one `refresh_feed` task per feed.
 `refresh_feed` releases the claim; a claim older than an hour counts as lost.
 Tasks are never retried; the feed's `next_check_at` is the schedule.
 `sikio.feeds.discovery` turns a pasted link or a search term into feeds; it raises `DiscoveryError`.
+The package has one module per platform; `website.py` reads any other page, and `base.py` holds the shared types.
+The rest of `sikio/` uses only the names in the `__all__` of `discovery/__init__.py`.
 It reads feed URLs, links in web pages, YouTube channels, handles and videos, and Apple Podcasts links.
 A page that is no feed is asked for NodeInfo before link discovery: a PeerTube video page links its comment feed.
 Only NodeInfo 2.0 on the same host counts.

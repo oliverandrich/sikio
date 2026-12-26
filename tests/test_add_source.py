@@ -647,7 +647,7 @@ class CCCAddTest(SearchTestCase):
     def test_a_slow_lookup_keeps_the_listed_conferences(self):
         # Without time left the lookup fails at once, as after a request that hangs.
         listed = ccc_conference("x40c3", title="Before 40c3")
-        with mock.patch.object(discovery, "CCC_LOOKUP_SECONDS", 0):
+        with mock.patch("sikio.feeds.discovery.ccc.CCC_LOOKUP_SECONDS", 0):
             page = self.ccc_search("40c3", ccc_empty=ccc_conference(), conferences=(listed,))
         self.assertEqual(self.titles_of(page, "ccc-conference"), ["Before 40c3"])
 
