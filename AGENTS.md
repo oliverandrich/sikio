@@ -174,6 +174,7 @@ Do not use its `{% htmx_script %}` tag: it loads the htmx bundled with django-ht
 htmx 4 passes attributes to descendants only with the `:inherited` suffix, as in `hx-boost:inherited`.
 `assets/js/csrf.mjs` sets the `X-CSRFToken` header on every htmx request from the `csrftoken` cookie.
 The cookie follows the token rotation in `login()`, which a token fixed in the page does not.
+The script also removes the field `csrfmiddlewaretoken`, which Django prefers to the header.
 Keep `CSRF_COOKIE_HTTPONLY` off, so the script can read the cookie.
 Before the cookie exists, the script reads the token from `<meta name="csrf-token">` in `base.html`.
 

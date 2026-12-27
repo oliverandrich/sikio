@@ -11,6 +11,11 @@ Its own section becomes the version's release notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- A form of an open page works after a sign-in in another tab.
+  Before, it got a 403 response until the page loaded again.
+
 ## [0.17.1] - 2026-12-25
 
 ### Fixed

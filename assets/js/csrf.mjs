@@ -9,5 +9,11 @@ export function csrfToken() {
 
 // Sets the X-CSRFToken header on every htmx request.
 export function sendToken(event) {
-  event.detail.ctx.request.headers["X-CSRFToken"] = csrfToken();
+  const token = csrfToken();
+  if (!token) return;
+
+  const { request } = event.detail.ctx;
+  request.headers["X-CSRFToken"] = token;
+  // Django prefers the field of a form to the header, and it holds the token of the page.
+  request.body?.delete("csrfmiddlewaretoken");
 }
