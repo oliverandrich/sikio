@@ -99,6 +99,7 @@ class RequestLoggingTest(TestCase):
             self.client.get("/missing/?token=secret", headers={"user-agent": "Probe/1.0"})
 
         lines = [log for log in logs if log["event"] in ("request_started", "request_finished")]
+
         self.assertEqual(len(lines), 2)
         for log in lines:
             self.assertEqual(log["request"], "GET /missing/")
@@ -119,6 +120,7 @@ class RequestLoggingTest(TestCase):
             middleware._process_exception(request, ValueError("boom"))
 
         failed = [log for log in logs if log["event"] == "request_failed"]
+
         self.assertEqual([log["request"] for log in failed], ["GET /boom/"])
 
 

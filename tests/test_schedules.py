@@ -62,6 +62,7 @@ class DefaultSchedulesTest(TestCase):
         schedule.cron_expression = "30 4 * * *"
         schedule.enabled = False
         schedule.save()
+
         call_command("migrate", verbosity=0)
         schedule.refresh_from_db()
 
@@ -80,6 +81,7 @@ class DefaultSchedulesTest(TestCase):
         other = self.schedule(project_tasks.prune_pictures)
         other.name = project_tasks.sync_hub.module_path
         other.save()
+
         schedules.create_default_schedules(using="default")
 
         self.assertFalse(

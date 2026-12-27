@@ -11,8 +11,8 @@ node = "26"
 # create = false on purpose: `mise run bootstrap` builds the venv through uv, so mise must not
 # put an empty one there first — that would hide a bootstrap that was never run.
 _.python.venv = { path = ".venv", create = false }
-# A missing .env is fine; `mise run bootstrap` writes one.
-_.file = ".env"
+# No _.file for .env: its values would replace variables set in the shell.
+# settings.py reads .env itself and keeps variables that are already set.
 # uv downloads a managed CPython of its own when no interpreter matches, which would quietly
 # undo the pin above. Fail instead, so a version mismatch is visible.
 UV_PYTHON_DOWNLOADS = "never"

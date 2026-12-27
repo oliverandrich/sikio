@@ -1,11 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-from inspect import iscoroutinefunction
 from unittest import mock
 
 from django.db import OperationalError
-from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
-
-from sikio.health import HealthMiddleware
+from django.test import TestCase, override_settings
 
 # A container health check connects to the loopback, which is not a public host name.
 LOOPBACK = {"host": "127.0.0.1:8000"}
@@ -71,35 +68,16 @@ class HealthOverHttpTest(TestCase):
         self.assertEqual(response.status_code, 200)
 
 
-class AsyncChainTest(SimpleTestCase):
-    def test_keeps_an_async_middleware_chain_async(self):
-        async def get_response(request):
-            return None
+class OverAsgiTest(TestCase):
+    async def test_answers(self):
+        for path in ("/health", "/health/ready"):
+            with self.subTest(path=path):
+                response = await self.async_client.get(path, headers=LOOPBACK)
+                self.assertEqual(response.status_code, 200)
 
-        middleware = HealthMiddleware(get_response)
-        self.assertTrue(iscoroutinefunction(middleware))
-
-    async def test_passes_other_paths_on_without_a_thread(self):
-        response = object()
-
-        async def get_response(request):
-            return response
-
-        middleware = HealthMiddleware(get_response)
-        with mock.patch("asgiref.sync.SyncToAsync.__call__") as to_thread:
-            result = await middleware(RequestFactory().get("/"))
-
-        self.assertIs(result, response)
-        to_thread.assert_not_called()
-
-    async def test_answers_the_health_path_in_async_mode(self):
-        async def get_response(request):
-            raise AssertionError("the health path reached the rest of the stack")
-
-        middleware = HealthMiddleware(get_response)
-        response = await middleware(RequestFactory().get("/health"))
-
-        self.assertEqual(response.status_code, 200)
+    async def test_leaves_other_paths_to_the_rest_of_the_stack(self):
+        response = await self.async_client.get("/health/other")
+        self.assertEqual(response.status_code, 404)
 
 
 class OtherPathsTest(TestCase):

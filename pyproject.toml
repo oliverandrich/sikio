@@ -21,7 +21,7 @@ dependencies = [
   # runserver and runprodserver on granian.
   "django-granian-asgi>=0.1.1",
   # Serves static files and media, and bundles the JavaScript modules in collectstatic.
-  "django-static-bundle>=0.1.0",
+  "django-static-bundle>=0.1.1",
   "django-tasks-db>=0.13.0",
   "django-pg-sse>=0.9.0",
   "django-structlog>=12.0.0",
@@ -36,7 +36,7 @@ dependencies = [
 # What collectstatic needs besides the dependencies; the image drops it after the build.
 build = [
   # The esbuild binary that bundles the JavaScript modules.
-  "django-static-bundle[esbuild]>=0.1.0",
+  "django-static-bundle[esbuild]>=0.1.1",
 ]
 dev = [
   { include-group = "build" },

@@ -26,7 +26,7 @@ Keep their data attributes and `{% csrf_attributes %}` in step with the package'
 
 ## Commands
 
-Run everything through mise. It pins Python and uv, and loads `.env`.
+Run everything through mise. It pins Python and uv.
 
 ```bash
 mise run bootstrap       # first setup: .env, dependencies, database, CSS, git, pre-commit hook
@@ -75,6 +75,8 @@ CI also builds the Docker image.
 
 Settings read the environment through environs, following the 12-factor approach.
 `.env` holds local values and is ignored by git.
+settings.py reads it, not mise, so a variable set in the shell wins over `.env`.
+Variables for uv or mise themselves have no effect there.
 Add new settings as environment variables with a development default.
 `docs/operations.md` lists every setting for operators; add a row with each new one.
 Do not add a second settings module per environment.

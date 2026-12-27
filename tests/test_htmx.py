@@ -57,4 +57,5 @@ class HtmxTest(TestCase):
 
         # 405 comes from the view, so CsrfViewMiddleware let the request through.
         response = client.post("/", headers={"X-CSRFToken": token[1]})
+
         self.assertEqual(response.status_code, 405)

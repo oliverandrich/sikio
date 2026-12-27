@@ -19,6 +19,7 @@ class WorkerCommandTest(SimpleTestCase):
     def setUp(self):
         base_dir = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.enterContext(override_settings(BASE_DIR=base_dir))
+
         self.calls = mock.Mock()
         self.enterContext(mock.patch.object(worker, "call_command", self.calls.call_command))
         scheduler_class = self.enterContext(mock.patch.object(worker, "get_scheduler_class"))
