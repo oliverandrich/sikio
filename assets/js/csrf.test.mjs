@@ -28,3 +28,24 @@ test("every htmx request carries the token as a header", () => {
   sendToken(event);
   assert.equal(event.detail.ctx.request.headers["X-CSRFToken"], "abc");
 });
+
+test("the field of a form leaves the request, so Django reads the header", () => {
+  page("csrftoken=new");
+  const body = new FormData();
+  body.append("csrfmiddlewaretoken", "old");
+  body.append("play_on", "on");
+
+  sendToken({ detail: { ctx: { request: { headers: {}, body } } } });
+
+  assert.deepEqual([...body.keys()], ["play_on"]);
+});
+
+test("without a token, the field of a form stays", () => {
+  page("");
+  const body = new FormData();
+  body.append("csrfmiddlewaretoken", "old");
+
+  sendToken({ detail: { ctx: { request: { headers: {}, body } } } });
+
+  assert.equal(body.get("csrfmiddlewaretoken"), "old");
+});

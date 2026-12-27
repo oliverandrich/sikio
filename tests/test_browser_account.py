@@ -39,6 +39,21 @@ class SettingsBrowserTest(LibraryBrowserTestCase):
             self.page.click("#settings-play_on")
         self.assertFalse(self.stored().play_on)
 
+    def test_a_change_saves_after_another_tab_changed_the_token(self):
+        self.page.goto(self.url("/account/settings/"))
+
+        # A sign-in in another tab replaces the token in the cookie of both.
+        self.context.clear_cookies(name="csrftoken")
+        other = self.context.new_page()
+        other.goto(self.url("/account/settings/"))
+        other.close()
+        with self.page.expect_response("**/account/settings/") as response:
+            self.page.click("#settings-play_on")
+
+        self.assertEqual(response.value.status, 200)
+        expect(self.page.locator("#settings-saved")).to_have_text("Saved.")
+        self.assertFalse(self.stored().play_on)
+
     def test_a_checkbox_takes_the_accent_colour(self):
         self.page.goto(self.url("/account/settings/"))
         accent, expected = self.page.locator("#settings-play_on").evaluate(
