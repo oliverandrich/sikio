@@ -117,7 +117,7 @@ Keep `sikio.env` and `.env` with the backup.
 
 ## 7. Update
 
-Read the version's entry in the [changelog](../../CHANGELOG.md) first.
+Read the version's entry in the [changelog](https://github.com/oliverandrich/sikio/blob/main/CHANGELOG.md) first.
 Back up, then:
 
 ```sh

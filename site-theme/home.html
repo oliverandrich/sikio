@@ -1,0 +1,179 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends "main.html" %}
+
+{% macro shot(name, alt, width=2880, height=1800, class="") %}
+  {% for scheme in ["light", "dark"] %}
+    <img class="shot only-{{ scheme }} {{ class }}" src="{{ ('assets/shots/' ~ name ~ '-' ~ scheme ~ '.webp') | url }}"
+         alt="{{ alt }}" width="{{ width }}" height="{{ height }}" loading="lazy" decoding="async">
+  {% endfor %}
+{% endmacro %}
+
+{% block htmltitle %}
+  <title>Sikio – a self-hosted library for podcasts and video</title>
+{% endblock htmltitle %}
+
+{% block extrahead %}
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Sikio – Your time. Your queue.">
+  <meta property="og:description" content="{{ config.site_description }}">
+  <meta property="og:url" content="{{ config.site_url }}">
+  <meta property="og:image" content="{{ config.site_url }}assets/shots/card.png">
+  <meta name="twitter:card" content="summary_large_image">
+{% endblock extrahead %}
+
+{% block container %}
+<div class="home" data-md-component="content">
+  <a id="__skip" tabindex="-1"></a>
+
+  <section class="hero" id="start" data-chapter="Start">
+    <div class="wrap hero-grid">
+      <div>
+        <h1>Your time.<br>Your queue<span class="dot" aria-hidden="true"></span><span class="sr">.</span></h1>
+        <p class="lead">Sikio keeps your podcasts, YouTube and PeerTube channels, the German Mediathek and conference talks in one library, on your own server.
+          You choose what enters your lists and mark what you have heard or watched.</p>
+        <p class="actions">
+          <a class="button primary" href="{{ 'install/'|url }}">Install Sikio</a>
+          <a class="button" href="{{ 'guide/'|url }}">Read the guide</a>
+        </p>
+      </div>
+      <nav class="contents" aria-label="On this page">
+        <a href="#add"><time>·</time>One field for every source</a>
+        <a href="#queue"><time>·</time>Inbox, queue, done</a>
+        <a href="#play"><time>·</time>A player that stays</a>
+        <a href="#phone"><time>·</time>On the phone</a>
+        <a href="#private"><time>·</time>Who sees what</a>
+        <a href="#run"><time>·</time>Run your own</a>
+      </nav>
+    </div>
+    <div class="wrap">
+      {{ shot("library", "Sikio's queue beside a video with its chapters, while a podcast plays in the corner", class="big") }}
+    </div>
+  </section>
+
+  <section id="add" data-chapter="One field for every source">
+    <div class="wrap split">
+      <div class="text">
+        <p class="stamp"><time>·</time></p>
+        <h2>One field for every source</h2>
+        <p>Paste a link or type a name. Sikio finds the feed behind a website, the channel behind a video and the podcast behind an Apple Podcasts link.</p>
+        <p>The search asks Apple Podcasts, YouTube, PeerTube, the Mediathek and media.ccc.de at once, without an API key. If you only want a single episode, save that one and skip the subscription.</p>
+        <ul class="kinds" aria-label="Supported sources">
+          <li>Podcasts</li><li>YouTube</li><li>PeerTube</li><li>Mediathek</li><li>DjangoTV</li><li>media.ccc.de</li>
+        </ul>
+        <p><a href="{{ 'guide/sources/'|url }}">All the links Sikio understands</a></p>
+      </div>
+      {{ shot("search", "A search for night sky with hits from podcasts, YouTube, PeerTube, the Mediathek and media.ccc.de") }}
+    </div>
+  </section>
+
+  <section id="queue" data-chapter="Inbox, queue, done">
+    <div class="wrap">
+      <div class="text">
+        <p class="stamp"><time>·</time></p>
+        <h2>Inbox, queue, done</h2>
+        <p>No feed sorted by somebody else, and nothing that recommends the next thing. Every item is in a place you can name.</p>
+      </div>
+      <ol class="flow">
+        <li><h3>Inbox</h3><p>New items wait here until you decide. Sources you never want to miss can go straight to the queue.</p></li>
+        <li><h3>Queue</h3><p>What you want to hear or watch, in the order you drag it into. When one item ends, the next one starts.</p></li>
+        <li><h3>History</h3><p>What you finished, with a month calendar. Archive the rest unheard; it stays in the source's list.</p></li>
+      </ol>
+      <p class="after">Tags group your sources, the star keeps favourites, and <kbd>j</kbd> <kbd>k</kbd> <kbd>m</kbd> take you through a list without the mouse.
+        <a href="{{ 'guide/library/'|url }}">More about the library</a></p>
+    </div>
+  </section>
+
+  <section id="play" data-chapter="A player that stays">
+    <div class="wrap split flip">
+      <div class="text">
+        <p class="stamp"><time>·</time></p>
+        <h2>A player that stays</h2>
+        <p>Start something and keep browsing. The player moves to the corner and goes on. Every item remembers its playback position, even when you continue on another device.</p>
+        <p>Chapters come from the feed, or from the timestamps in the show notes. When you'd rather listen than watch, PeerTube videos and conference talks can play as audio only. On an iPhone, the sound then keeps playing in the background.</p>
+        <p><a href="{{ 'guide/playing/'|url }}">More about playing</a></p>
+      </div>
+      {{ shot("podcast", "A podcast in Sikio's player with chapter marks on the seek bar and the chapter list below") }}
+    </div>
+  </section>
+
+  <section id="phone" data-chapter="On the phone">
+    <div class="wrap">
+      <div class="text">
+        <p class="stamp"><time>·</time></p>
+        <h2>On the phone</h2>
+        <p>Sikio is a website, and your browser can install it as an app. It is the same library with a layout made for one hand.</p>
+      </div>
+      <div class="phones">
+        {{ shot("phone-home", "The library on a phone, with lists, tags and subscriptions", 780, 1688) }}
+        {{ shot("phone-player", "A podcast on a phone with large playback buttons and chapters", 780, 1688) }}
+        {{ shot("phone-queue", "The queue on a phone with the player as a capsule at the bottom", 780, 1688) }}
+      </div>
+    </div>
+  </section>
+
+  <section id="private" data-chapter="Who sees what">
+    <div class="wrap">
+      <div class="text">
+        <p class="stamp"><time>·</time></p>
+        <h2>Who sees what</h2>
+        <p>A media library knows a lot about the person using it. With Sikio that knowledge is in your own database. Some requests still leave the house, so here they are.</p>
+      </div>
+      <dl class="facts">
+        <div><dt>Searches and feeds</dt><dd>Your server asks. The services see its address and the search term, not your browser.</dd></div>
+        <div><dt>Covers and thumbnails</dt><dd>Your server fetches and caches them. Pages never load a picture from the publisher.</dd></div>
+        <div><dt>Audio and video</dt><dd>Your browser loads them from the publisher, who sees that request. Sikio stores no media files.</dd></div>
+        <div><dt>YouTube</dt><dd>Videos play in YouTube's privacy-enhanced embed. YouTube learns what you play there, but not what is in your queue.</dd></div>
+        <div><dt>Sign-in</dt><dd>Passkeys only. There is no password to leak, and new members need an invitation.</dd></div>
+        <div><dt>Leaving</dt><dd>Export your sources as OPML, or the whole library as one JSON file for another Sikio.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="run" data-chapter="Run your own">
+    <div class="wrap split">
+      <div class="text">
+        <p class="stamp"><time>·</time></p>
+        <h2>Run your own</h2>
+        <p>One container image and PostgreSQL, for amd64 and arm64. Put it behind Caddy with a public address, or keep it inside your Tailscale network.</p>
+        <p class="actions">
+          <a class="button primary" href="{{ 'install/docker/'|url }}">With Docker</a>
+          <a class="button" href="{{ 'install/tailscale/'|url }}">On a tailnet</a>
+        </p>
+        <h3>Before you start</h3>
+        <ul class="plain">
+          <li>One instance is meant for you and a small group, not for the public.</li>
+          <li>There are no downloads for offline listening.</li>
+          <li>The version is still 0.x. Updates can migrate the database, so keep backups.</li>
+          <li>A <a href="{{ 'guide/extension/'|url }}">browser extension</a> is ready, but not in the stores yet.</li>
+        </ul>
+      </div>
+      <figure class="terminal">
+        <figcaption>The short version of <a href="{{ 'install/docker/'|url }}">the Docker guide</a></figcaption>
+<pre><code><i># the example setup: web, worker and PostgreSQL</i>
+curl -fsSLO https://raw.githubusercontent.com/<wbr>oliverandrich/sikio/main/docs/compose.yaml
+
+<i># set your domain and the secrets, then</i>
+docker compose up -d
+
+<i># prints the invitation for the first account</i>
+docker compose exec web python manage.py claim</code></pre>
+      </figure>
+    </div>
+    <div class="wrap coda">
+      <p><em>Sikio</em> is Swahili for “ear”. It is free software under the AGPL, so you may read, change and share it.
+        If something breaks or a source is missing, I'd like to <a href="https://github.com/oliverandrich/sikio/issues">hear about it</a>.</p>
+    </div>
+  </section>
+
+  <div class="page-player" role="group" aria-label="Position on this page" hidden>
+    <button type="button" aria-label="Play this page" data-play>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5.5v13l10.5-6.5z"/><path class="i-pause" d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg>
+    </button>
+    <div class="bar">
+      <div class="track"><div class="played"></div></div>
+      <input type="range" min="0" max="1000" value="0" aria-label="Position on this page">
+      <div class="times"><span data-now>0:00</span><span data-title></span><span data-left></span></div>
+    </div>
+  </div>
+</div>
+{% endblock container %}

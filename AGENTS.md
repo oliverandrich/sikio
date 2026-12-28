@@ -43,6 +43,9 @@ mise run check           # ruff and ty alone, on tracked and untracked files
 mise run test            # test suite with coverage, without the browser tests
 mise run test-browser    # build the CSS, then the browser tests in Chromium, tagged browser
 mise run css             # build assets/css/tailwind.css once
+mise run build-docs      # build the product site into site/, failing on any warning
+mise run serve-docs      # serve the product site on localhost and rebuild it on change
+mise run screenshots     # take the site's pictures from a demo library
 mise run messages        # update and compile the German catalogues
 ```
 
@@ -429,6 +432,18 @@ Each model field has a translated `verbose_name`; `tests/test_admin.py` checks t
 Models whose rows Sikio creates itself extend `SikioCreates`, which offers no Add.
 Views that change an account's security use `ithibati.confirmation.confirmation_required`.
 Tests sign an administrator in with `tests.utils.sign_in_as_admin`, which adds that confirmation.
+
+## Product site
+
+`docs/` is the source of the product site, which Zensical builds with `zensical.toml`.
+`.github/workflows/pages.yml` publishes it on GitHub Pages at `https://sikio.someonewho.codes`.
+`docs/index.md` renders `site-theme/home.html`, the landing page; the texts are in that template.
+`docs/assets/js/page-player.js` shows its scroll position as a player with the sections as chapters.
+`docs/assets/css/site.css` repeats the palette of `app.css`; change both together.
+The site sends no request to another host: fonts are local, and `partials/source.html` drops the star count.
+`tests/screenshots.py` takes the pictures from invented sources; no publisher's artwork goes on the site.
+After a visible change of the interface, run `mise run screenshots` and commit `docs/assets/shots`.
+A list in `docs/` needs a blank line above it, and nested content four spaces.
 
 ## Browser extension
 

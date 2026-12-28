@@ -6,7 +6,7 @@
 Sikio is a self-hosted media library for podcasts, YouTube, PeerTube, the Mediathek, DjangoTV and media.ccc.de.
 You choose what enters your lists and mark what you have heard or watched.
 
-![The queue with a YouTube video's chapters beside it and a podcast playing in the corner](docs/images/library.webp)
+![The queue with a video's chapters beside it and a podcast playing in the corner](docs/assets/shots/library-light.webp)
 
 ## What it does
 
@@ -25,7 +25,7 @@ You choose what enters your lists and mark what you have heard or watched.
 - Serves a small group on one instance.
   Accounts sign in with passkeys and join by invitation.
 
-[Using Sikio](docs/usage.md) explains the library, playback and supported sources.
+[Using Sikio](docs/guide/index.md) explains the library, playback and supported sources.
 
 ## Install it
 
@@ -55,7 +55,7 @@ Sikio was generated from [django-project-starter](https://github.com/oliverandri
 
 ## Documentation
 
-- [Using Sikio](docs/usage.md): sources, the library, playback and administration.
+- [Using Sikio](docs/guide/index.md): sources, the library, playback and administration.
 - [Run Sikio with Docker](docs/install/docker.md): installation up to a claimed instance.
 - [Run Sikio on a tailnet](docs/install/tailscale.md): a private installation behind Tailscale, without Caddy.
 - [Operations](docs/operations.md): settings, logs, accounts, updates and background work.

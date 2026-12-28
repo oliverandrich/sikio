@@ -38,6 +38,10 @@ build = [
   # The esbuild binary that bundles the JavaScript modules.
   "django-static-bundle[esbuild]>=0.1.1",
 ]
+# The product site; `mise run build-docs` builds it from docs/.
+docs = [
+  "zensical==0.1.8",
+]
 dev = [
   { include-group = "build" },
   # tests/asgi_server.py imports it directly.
@@ -168,4 +172,4 @@ ban-relative-imports = "all"
 
 # Directories the license task checks besides the defaults; see .mise/tasks/license.
 [tool.license]
-extra-paths = ["assets/css"]
+extra-paths = ["assets/css", "docs/assets/css", "docs/assets/js", "site-theme", "zensical.toml"]

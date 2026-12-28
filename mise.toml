@@ -117,3 +117,16 @@ run = "git push && git push --tags"
 [tasks.pull]
 description = "Pull changes from remote with rebase"
 run = "git pull --rebase"
+
+[tasks."build-docs"]
+description = "Build the product site into site/, failing on any warning"
+run = "uv run --locked --only-group docs zensical build --clean --strict"
+
+[tasks."serve-docs"]
+description = "Serve the product site locally and rebuild it on change"
+run = "uv run --locked --only-group docs zensical serve"
+
+[tasks.screenshots]
+description = "Take the site's pictures from a demo library; needs cwebp, Chromium and a build of sikio-extension beside this checkout"
+depends = ["css"]
+run = "uv run python manage.py test tests.screenshots"
