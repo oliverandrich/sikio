@@ -6,6 +6,7 @@ Every source and cover is invented here, so the site shows no publisher's artwor
 Each view is taken in light and dark, as docs/assets/shots/<name>-<scheme>.webp.
 """
 
+import base64
 import json
 import os
 import shutil
@@ -16,6 +17,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import timedelta
 from pathlib import Path
+from string import Template
 from unittest import mock, skipUnless
 
 from django.conf import settings
@@ -245,20 +247,59 @@ CHAPTERS = {
         (2480, "First light"),
     ],
 }
-CARD = """<style>
+CARD = Template("""<style>
   @font-face {
     font-family: "IBM Plex Sans"; font-weight: 100 700;
     src: url(/static/fonts/ibm-plex-sans/ibm-plex-sans-latin-wght-normal.woff2);
   }
-  body { margin: 0; padding: 72px 80px; background: #fafafa; color: #0a0a0a;
-    font: 32px/1.4 "IBM Plex Sans"; }
-  h1 { margin: 0 0 40px; font-size: 150px; line-height: 1; letter-spacing: -0.045em; }
-  i { display: inline-block; width: 42px; height: 42px; margin-left: 26px; border-radius: 50%;
-    background: #f59e0b; box-shadow: 0 0 0 15px #f59e0b40; }
+  body { position: relative; height: 630px; margin: 0; overflow: hidden; background: #fafafa;
+    color: #0a0a0a; font: 28px/1.4 "IBM Plex Sans"; }
+  .claim { position: absolute; top: 76px; left: 72px; }
+  h1 { margin: 0 0 32px; font-size: 118px; line-height: 1; letter-spacing: -0.045em; }
+  h1 i { display: inline-block; width: 33px; height: 33px; margin-left: 21px; border-radius: 50%;
+    background: #f59e0b; box-shadow: 0 0 0 12px #f59e0b40; }
   p { margin: 0; color: #525252; }
+  .app { position: absolute; top: 40px; left: 490px; width: 1400px; border-radius: 16px;
+    box-shadow: 0 0 0 1px #e5e5e5; }
+  .fade { position: absolute; inset: 0;
+    background: linear-gradient(90deg, #fafafa 60%, #fafafa00 76%); }
+  .player { position: absolute; bottom: 44px; left: 72px; display: flex; gap: 22px;
+    align-items: center; box-sizing: border-box; width: 760px; padding: 18px 30px 18px 18px;
+    border: 1px solid #e5e5e5; border-radius: 22px; background: #fff;
+    box-shadow: 0 16px 50px -14px #0006; }
+  .play { display: grid; flex: none; place-items: center; width: 68px; height: 68px;
+    border-radius: 50%; background: #0a0a0a; }
+  .bar { flex: 1; }
+  .track { position: relative; height: 8px; margin: 12px 0 14px; border-radius: 4px;
+    background: linear-gradient(90deg, #f59e0b 35%, #d4d4d4 35%); }
+  .track i { position: absolute; top: 0; width: 8px; height: 8px; border-radius: 50%;
+    background: #0a0a0a; }
+  .track b { position: absolute; top: -8px; left: calc(35% - 12px); box-sizing: border-box;
+    width: 24px; height: 24px; border: 5px solid #f59e0b; border-radius: 50%; background: #fff; }
+  .times { display: flex; justify-content: space-between; font-size: 18px; color: #525252; }
 </style>
-<h1>Your time.<br>Your queue<i></i></h1>
-<p>Sikio, a self-hosted library for podcasts and video</p>"""
+<img class="app" src="data:image/png;base64,$app"><div class="fade"></div>
+<div class="claim"><h1>Your time.<br>Your queue<i></i></h1>
+<p>Sikio, a self-hosted library for podcasts and video</p></div>
+<div class="player">
+  <div class="play"><svg width="36" height="36" viewBox="0 0 24 24" fill="#fff">
+    <path d="M7 5h3.6v14H7zM13.4 5H17v14h-3.6z"/></svg></div>
+  <div class="bar"><div class="track">$marks<b></b></div>
+    <div class="times"><span>18:02</span><span>Through the tunnel</span><span>−34:05</span></div>
+  </div>
+</div>""")
+
+
+def card(app: bytes) -> str:
+    """The claim and an enlarged player in front of `app`, a picture of the queue."""
+
+    marks = "".join(
+        f'<i style="left: {at / EPISODE:.1%}"></i>' for at, _name in CHAPTERS["night-train"][1:]
+    )
+
+    return CARD.substitute(app=base64.b64encode(app).decode(), marks=marks)
+
+
 ICONS = "https://pictures.example/hit"
 
 
@@ -476,9 +517,13 @@ class Screenshots(BrowserTestCase):
     def test_card(self):
         """The preview picture of a shared link."""
 
-        self.page.goto(self.url("/library/"))
+        self.page.goto(self.url(f"/queue/{self.entries['observatory', 0].pk}/"))
+        self.page.evaluate("document.fonts.ready")
+        self.eventually(lambda: self.page.evaluate(PICTURES_LOADED))
+        app = self.page.screenshot()
+
         self.page.set_viewport_size(ViewportSize(width=1200, height=630))
-        self.page.set_content(CARD)
+        self.page.set_content(card(app))
         self.page.evaluate("document.fonts.load('700 150px \\'IBM Plex Sans\\'')")
         self.page.screenshot(path=SHOTS / "card.png", scale="css")
 

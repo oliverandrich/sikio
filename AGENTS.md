@@ -438,6 +438,7 @@ Tests sign an administrator in with `tests.utils.sign_in_as_admin`, which adds t
 `docs/` is the source of the product site, which Zensical builds with `zensical.toml`.
 `.github/workflows/pages.yml` publishes it on GitHub Pages at `https://sikio.someonewho.codes`.
 `docs/index.md` renders `site-theme/home.html`, the landing page; the texts are in that template.
+`site-theme/main.html` gives every page its Open Graph tags, with `docs/assets/shots/card.png` as the picture.
 `docs/assets/js/page-player.js` shows its scroll position as a player with the sections as chapters.
 `docs/assets/css/site.css` repeats the palette of `app.css`; change both together.
 The site sends no request to another host: fonts are local, and `partials/source.html` drops the star count.
