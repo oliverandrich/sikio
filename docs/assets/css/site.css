@@ -117,6 +117,10 @@ body,
     visibility: hidden;
   }
 }
+/* The phone menu's title holds the name as bare text beside the wordmark. */
+.md-nav--primary .md-nav__title[for="__drawer"] {
+  font-size: 0;
+}
 
 /* Documentation pages. */
 .md-typeset h1 {
