@@ -28,6 +28,7 @@ def hidden_option(*decls, **attrs):
 def main(logger, name, greeting, shout, pretty, fail):
     if fail:
         raise CommandError("asked to fail")
+
     message = f"{greeting}, {name}"
     logger.info("%s pretty=%s", message.upper() if shout else message, pretty)
     logger.debug("debug detail")

@@ -578,15 +578,15 @@ wheels = [
 
 [[package]]
 name = "django-static-bundle"
-version = "0.1.0"
+version = "0.1.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "django" },
     { name = "servestatic", extra = ["brotli"] },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/32/04/07f7e10d70896f9b5b6767972e440d0f7a21e1ef97f225421526f3aa6bb9/django_static_bundle-0.1.0.tar.gz", hash = "sha256:4274f7d34d67952b28e8957c7308458d812c88b6944480117760c5e1ab4fb708", size = 114355, upload-time = "2026-12-23T14:51:29.641Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/4f/b0/3c135d134b318fa6476a37fe3fa781de97c286a56284e71c65947e296bfa/django_static_bundle-0.1.1.tar.gz", hash = "sha256:3726e16fa3d050e1f5915be3fbacf84d89bfe17cbc3d1ccb99b4131a322b48f0", size = 114525, upload-time = "2026-12-27T13:51:55.908Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/14/e4/a0b5f44ee0bac2e911986c40fd70f71549914c7d124c0676212f250b8897/django_static_bundle-0.1.0-py3-none-any.whl", hash = "sha256:bde65647b934387c3e4d2e2f771b4406921ce66df5e1e4690a808e559a9bef23", size = 11563, upload-time = "2026-12-23T14:51:28.238Z" },
+    { url = "https://files.pythonhosted.org/packages/aa/4b/71b471079d029b11dc01018e25d94de4ab424b732efb9b19c9a31f4de10c/django_static_bundle-0.1.1-py3-none-any.whl", hash = "sha256:97d491538375a6c4677b013f67b999f3a933bbc57b8bacf1313f9ad7cb6aa44c", size = 11614, upload-time = "2026-12-27T13:51:54.495Z" },
 ]
 
 [package.optional-dependencies]
@@ -1358,14 +1358,14 @@ wheels = [
 
 [[package]]
 name = "servestatic"
-version = "4.5.1"
+version = "4.5.2"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "asgiref" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/47/c0/7971832ca38064dd9e318d577f5048d884c94fbbb81128e900db1b55d4be/servestatic-4.5.1.tar.gz", hash = "sha256:24d33c2d36d9feb0e19c9afa7d80354a5530f110e29ab402248eb5de9053eb8e", size = 39874, upload-time = "2026-12-02T06:00:37.429Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/ce/83/4e4c0b4c325a5dd36270d2c38562c856b25cd64ad5322c397bb0a12f98f0/servestatic-4.5.2.tar.gz", hash = "sha256:139505304362149a027cf744582f1611f2c021497a6077a57d83b47bbf451ce8", size = 42802, upload-time = "2026-12-27T03:40:42.146Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/dd/27/f0c7d396d21f765aa84da764bace01bcfc00aa4c1b0c95cf1bf7bcd91cd3/servestatic-4.5.1-py3-none-any.whl", hash = "sha256:16addfe342bd6183b1bfc1dd73621aa56318de0efca21621cc16fe2a61d52303", size = 46977, upload-time = "2026-12-02T06:00:36.386Z" },
+    { url = "https://files.pythonhosted.org/packages/d9/04/1a384e38f21ef076a1dabe799d4ca52f35ea60b1253500106be8b86e71e6/servestatic-4.5.2-py3-none-any.whl", hash = "sha256:978377894f68f65feed1e172bd4c6221bc44926b59c49f7ce2104feb11d23955", size = 49969, upload-time = "2026-12-27T03:40:40.988Z" },
 ]
 
 [package.optional-dependencies]
@@ -1485,7 +1485,7 @@ requires-dist = [
     { name = "django-ithibati", specifier = ">=0.2.0" },
     { name = "django-periodic-tasks", specifier = ">=0.3.0" },
     { name = "django-pg-sse", specifier = ">=0.9.0" },
-    { name = "django-static-bundle", specifier = ">=0.1.0" },
+    { name = "django-static-bundle", specifier = ">=0.1.1" },
     { name = "django-structlog", specifier = ">=12.0.0" },
     { name = "django-tailwind-cli", specifier = ">=4.12.0" },
     { name = "django-tasks-db", specifier = ">=0.13.0" },
@@ -1497,11 +1497,11 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
-build = [{ name = "django-static-bundle", extras = ["esbuild"], specifier = ">=0.1.0" }]
+build = [{ name = "django-static-bundle", extras = ["esbuild"], specifier = ">=0.1.1" }]
 dev = [
     { name = "coverage", extras = ["toml"], specifier = ">=7.18.0" },
     { name = "django-rich", specifier = ">=2.2.0" },
-    { name = "django-static-bundle", extras = ["esbuild"], specifier = ">=0.1.0" },
+    { name = "django-static-bundle", extras = ["esbuild"], specifier = ">=0.1.1" },
     { name = "django-stubs", specifier = ">=6.0.2" },
     { name = "django-test-plus", specifier = ">=2.6.2" },
     { name = "faker", specifier = ">=40.83.0" },

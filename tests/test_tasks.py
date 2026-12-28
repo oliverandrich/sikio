@@ -84,6 +84,7 @@ class PruneTaskResultsTest(TestCase):
     def test_deletes_results_older_than_two_weeks_in_every_queue(self):
         old = self.make_result(age=timedelta(days=15))
         recent = self.make_result(age=timedelta(days=1))
+
         prune_task_results.call()
         remaining = DBTaskResult.objects.values_list("id", flat=True)
 

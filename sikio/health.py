@@ -5,14 +5,13 @@ A container health check reaches the server on the loopback, whose address is no
 ALLOWED_HOSTS. The paths are fixed and carry no data, so skipping the host check is safe.
 """
 
-from collections.abc import Awaitable, Callable
-from inspect import iscoroutinefunction, markcoroutinefunction
+from collections.abc import Callable
 
-from asgiref.sync import sync_to_async
 from django.core.cache import cache
 from django.db import connection
-from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http import HttpRequest, JsonResponse
 from django.utils.cache import patch_cache_control
+from django.utils.deprecation import MiddlewareMixin
 
 CACHE_KEY = "health:ready"
 
@@ -57,37 +56,12 @@ def _no_store(response: JsonResponse) -> JsonResponse:
 ENDPOINTS = {"/health": live, "/health/ready": ready}
 
 
-def _endpoint(request: HttpRequest) -> Callable[[], JsonResponse] | None:
-    if request.method in ("GET", "HEAD"):
-        return ENDPOINTS.get(request.path_info)
-    return None
-
-
-class HealthMiddleware:
+class HealthMiddleware(MiddlewareMixin):
     """Answers the health paths. MIDDLEWARE lists it before every other middleware."""
 
-    sync_capable = True
-    async_capable = True
+    def process_request(self, request: HttpRequest) -> JsonResponse | None:
+        endpoint = ENDPOINTS.get(request.path_info)
+        if endpoint is None or request.method not in ("GET", "HEAD"):
+            return None
 
-    def __init__(
-        self, get_response: Callable[[HttpRequest], HttpResponse | Awaitable[HttpResponse]]
-    ) -> None:
-        self.get_response = get_response
-        self.async_mode = iscoroutinefunction(get_response)
-        if self.async_mode:
-            markcoroutinefunction(self)
-
-    def __call__(self, request: HttpRequest):
-        if self.async_mode:
-            return self.__acall__(request)
-        endpoint = _endpoint(request)
-        return endpoint() if endpoint else self.get_response(request)
-
-    async def __acall__(self, request: HttpRequest) -> HttpResponse:
-        endpoint = _endpoint(request)
-        if endpoint is None:
-            # Other requests reach the rest of the chain without a hop into a thread.
-            return await self.get_response(request)  # ty: ignore[invalid-await]
-
-        # The readiness probes query the database, which needs sync code.
-        return await sync_to_async(endpoint)()
+        return endpoint()

@@ -59,6 +59,7 @@ class StaticFilesTest(SimpleTestCase):
         cls.enterClassContext(
             override_settings(DEBUG=False, STATIC_ROOT=cls.static_root, STORAGES=storages)
         )
+
         call_command("collectstatic", interactive=False, verbosity=0)
         manifest = json.loads((cls.static_root / "staticfiles.json").read_text())
         cls.htmx = "/static/" + manifest["paths"]["vendor/htmx/htmx.min.js"]
