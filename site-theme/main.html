@@ -1,0 +1,17 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends "base.html" %}
+
+{% block extrahead %}
+  {# The 404 page has no `page.meta`. #}
+  {% set meta = page.meta or {} %}
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ config.site_name }}">
+  <meta property="og:title" content="{{ (meta.title or page.title or config.site_name) | e }}">
+  <meta property="og:description" content="{{ (meta.description or config.site_description) | e }}">
+  <meta property="og:url" content="{{ page.canonical_url or config.site_url }}">
+  <meta property="og:image" content="{{ config.site_url }}assets/shots/card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Your time. Your queue. Sikio's queue in the background, its player in front.">
+  <meta name="twitter:card" content="summary_large_image">
+{% endblock extrahead %}
