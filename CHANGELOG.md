@@ -237,7 +237,7 @@ Its own section becomes the version's release notes.
   [Run Sikio with Docker](docs/install/docker.md) describes.
 - Invite each member. Passkeys of 0.9.1 do not carry over, so members create new ones.
 - Each member imports the file under **Move your library**. The import fetches every source
-  again; see [Using Sikio](docs/usage.md#moving-to-another-sikio).
+  again; see [Using Sikio](docs/guide/subscriptions.md#moving-to-another-sikio).
 - Browser extensions connect again, since their tokens do not carry over.
 
 [Unreleased]: https://github.com/oliverandrich/sikio/compare/v0.17.1...HEAD

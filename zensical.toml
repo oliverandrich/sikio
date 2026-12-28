@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# The product site at https://sikio.someonewho.codes, built with `mise run build-docs`.
+
+[project]
+site_name = "Sikio"
+site_url = "https://sikio.someonewho.codes/"
+site_description = "A self-hosted media library for podcasts, YouTube, PeerTube, the Mediathek and media.ccc.de."
+site_author = "Oliver Andrich"
+copyright = "2026, Oliver Andrich and contributors. Free software under the AGPL-3.0-or-later."
+repo_url = "https://github.com/oliverandrich/sikio"
+repo_name = "GitHub"
+edit_uri = "edit/main/docs/"
+extra_css = ["assets/css/site.css"]
+extra_javascript = [{ path = "assets/js/page-player.js", type = "module" }]
+nav = [
+  { "Home" = "index.md" },
+  { "Guide" = [
+    "guide/index.md",
+    "guide/sources.md",
+    "guide/library.md",
+    "guide/playing.md",
+    "guide/extension.md",
+    "guide/subscriptions.md",
+    "guide/administration.md",
+  ] },
+  { "Install" = ["install/index.md", "install/docker.md", "install/tailscale.md"] },
+  { "Operate" = ["operations.md", "authentication.md"] },
+  { "Reference" = [
+    "api.md",
+    "localization.md",
+    "privacy.md",
+    { "Changelog" = "https://github.com/oliverandrich/sikio/blob/main/CHANGELOG.md" },
+  ] },
+]
+
+[project.theme]
+language = "en"
+custom_dir = "site-theme"
+favicon = "assets/favicon.svg"
+# The fonts come from docs/assets/fonts, so the site sends no request to Google.
+font = false
+icon.repo = "fontawesome/brands/github"
+features = [
+  "content.action.edit",
+  "content.code.copy",
+  "navigation.footer",
+  "navigation.indexes",
+  "navigation.instant",
+  "navigation.sections",
+  "navigation.tabs",
+  "navigation.top",
+  "navigation.tracking",
+  "search.highlight",
+  "toc.follow",
+]
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme)"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/sun-moon"
+toggle.name = "Switch to light mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: light)"
+scheme = "default"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/sun"
+toggle.name = "Switch to dark mode"
+
+[[project.theme.palette]]
+media = "(prefers-color-scheme: dark)"
+scheme = "slate"
+primary = "custom"
+accent = "custom"
+toggle.icon = "lucide/moon"
+toggle.name = "Switch to system preference"
+
+[project.markdown_extensions]
+admonition = {}
+attr_list = {}
+md_in_html = {}
+tables = {}
+toc.permalink = true
+pymdownx.details = {}
+pymdownx.highlight.anchor_linenums = true
+pymdownx.highlight.pygments_lang_class = true
+pymdownx.inlinehilite = {}
+pymdownx.superfences = {}
