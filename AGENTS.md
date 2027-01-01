@@ -780,9 +780,9 @@ A browser then fetches a rebuilt `tailwind.css` at once.
 granian waits for open responses when it stops, and a server-sent event stream stays open.
 `runprodserver` therefore kills a worker that has not stopped after 5 seconds.
 `GRANIAN_WORKERS_KILL_TIMEOUT` overrides that.
-Every open stream is one request, and granian handles `GRANIAN_BACKPRESSURE` requests per worker at once.
+`GRANIAN_BACKPRESSURE` limits the requests per worker that wait for Python. Open streams do not count.
 granian's default is its backlog of 1024 divided by the workers.
-`runprodserver` sets 8192 per worker instead; `GRANIAN_BACKPRESSURE` overrides it.
+While the queue is full, a new request waits for one second, then granian answers 503.
 The argument `worker` starts the task worker from the same image.
 Only the web process migrates, so start the worker after it.
 On the first SIGTERM the worker finishes its current task, then exits.
