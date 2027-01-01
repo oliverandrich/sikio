@@ -19,7 +19,7 @@ dependencies = [
   "django-tailwind-cli>=4.12.0",
   "psycopg[binary,pool]>=3.3.10",
   # runserver and runprodserver on granian.
-  "django-granian-asgi>=0.1.1",
+  "django-granian-asgi>=0.2.0",
   # Serves static files and media, and bundles the JavaScript modules in collectstatic.
   "django-static-bundle>=0.1.1",
   "django-tasks-db>=0.13.0",
@@ -45,7 +45,7 @@ docs = [
 dev = [
   { include-group = "build" },
   # tests/asgi_server.py imports it directly.
-  "granian>=2.8.10",
+  "granian>=3.0.0",
   "django-stubs>=6.0.2",
   "faker>=40.83.0",
   "ipdb>=0.13.13",

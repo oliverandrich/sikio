@@ -14,7 +14,7 @@ from django.db import connections
 from django.test.testcases import LiveServerThread
 from django_pg_sse.hub import get_hub
 from granian.constants import Interfaces
-from granian.server.embed import Server
+from granian.server.embed.asyncio import Server
 
 
 def _free_port(address: str) -> int:
