@@ -46,7 +46,7 @@ dev = [
   { include-group = "build" },
   # tests/asgi_server.py imports it directly.
   "granian>=3.0.0",
-  "django-stubs>=6.0.2",
+  "django-stubs>=6.1.4",
   "faker>=40.83.0",
   "ipdb>=0.13.13",
   "model-bakery>=1.26.0",
