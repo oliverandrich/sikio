@@ -677,15 +677,15 @@ wheels = [
 
 [[package]]
 name = "environs"
-version = "15.3.0"
+version = "15.3.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "marshmallow" },
     { name = "python-dotenv" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/93/77/da92c48d3185cd1701506d4a996cbd2fcc5363c19f1368608d2f31ed71dc/environs-15.3.0.tar.gz", hash = "sha256:e58b0b6c3e3e181c9d2488f98cdc2e8533c94e9b92431e04efd7affc1ffee8b6", size = 37823, upload-time = "2026-12-08T05:10:30.042Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/39/bf/692b0f63bcba55388795ec490b85fbeec0271ccd7f82041618daaf4e159b/environs-15.3.1.tar.gz", hash = "sha256:f2be70057153b43c488d572158f9389f883ff49614d98c734e5a9eb401980372", size = 38222, upload-time = "2026-12-25T15:13:12.954Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/77/98/86b0636a2aa3cd0385fee35d5bbffceb3010b8f784b97067bf02be05b2bc/environs-15.3.0-py3-none-any.whl", hash = "sha256:80794a1be55c6706fbceec1d5f52339ce981227d24c71dae02e4fd022686c63e", size = 17664, upload-time = "2026-12-08T05:10:28.593Z" },
+    { url = "https://files.pythonhosted.org/packages/95/bc/3914ea247d7a6253b201a94644b19672f2a39585b450c91d8c3891f23e60/environs-15.3.1-py3-none-any.whl", hash = "sha256:1a69895a6afb8ac8c851ff784abd7cc6ee1d6f154092f69d72fd41e8d18361f9", size = 17670, upload-time = "2026-12-25T15:13:11.791Z" },
 ]
 
 [package.optional-dependencies]
@@ -1657,7 +1657,7 @@ requires-dist = [
     { name = "django-structlog", specifier = ">=12.0.0" },
     { name = "django-tailwind-cli", specifier = ">=4.12.0" },
     { name = "django-tasks-db", specifier = ">=0.13.0" },
-    { name = "environs", extras = ["django"], specifier = ">=15.3.0" },
+    { name = "environs", extras = ["django"], specifier = ">=15.3.1" },
     { name = "httpx2", specifier = ">=2.18.2" },
     { name = "lucide", extras = ["django"], specifier = ">=1.1.4" },
     { name = "nh3", specifier = ">=0.3.8" },
