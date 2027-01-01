@@ -4,6 +4,9 @@
 A link may name a feed, a podcast's website, a page that embeds an episode of Podigee, a YouTube
 channel, handle or video, a video's page on DjangoTV or PyVideo, a conference or talk on
 media.ccc.de, or a show in Apple Podcasts. No personal API key is required.
+
+Each platform has a module of its own; website.py reads any other page. Code outside this package
+uses only the names in __all__.
 """
 
 import re

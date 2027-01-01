@@ -13,7 +13,11 @@ def can_subscribe(request: HttpRequest, topic: str) -> bool:
 
     The default opens `public:` topics to everyone and `user:<pk>` to that user.
     Every other kind stays closed. Add a case for each kind of topic the project adds.
-    It runs when a stream opens; call close_streams() after taking access away.
+    It runs when a stream opens; call close_streams() after taking access away. Logging out closes
+    the session's streams. Logging in as another account without logging out closes none, since
+    Django then drops the old session without a signal.
+
+    A refused topic gets a 403. In DEBUG, django-htmx replaces the whole page with its empty body.
     """
 
     # kind, _, key = topic.partition(":")

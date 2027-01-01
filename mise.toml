@@ -13,6 +13,7 @@ node = "26"
 _.python.venv = { path = ".venv", create = false }
 # No _.file for .env: its values would replace variables set in the shell.
 # settings.py reads .env itself and keeps variables that are already set.
+# A variable for uv or mise themselves therefore has no effect in .env.
 # uv downloads a managed CPython of its own when no interpreter matches, which would quietly
 # undo the pin above. Fail instead, so a version mismatch is visible.
 UV_PYTHON_DOWNLOADS = "never"
