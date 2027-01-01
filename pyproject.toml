@@ -23,7 +23,7 @@ dependencies = [
   # Serves static files and media, and bundles the JavaScript modules in collectstatic.
   "django-static-bundle>=0.1.1",
   "django-tasks-db>=0.13.0",
-  "django-pg-sse>=0.9.0",
+  "django-pg-sse>=0.9.1",
   "django-structlog>=12.0.0",
   "lucide[django]>=1.1.4",
   "httpx2>=2.18.2",
