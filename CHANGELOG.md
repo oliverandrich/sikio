@@ -11,10 +11,21 @@ Its own section becomes the version's release notes.
 
 ## [Unreleased]
 
+## [0.18.0] - 2027-01-01
+
+### Changed
+
+- Sikio runs on [granian 3](https://github.com/emmett-framework/granian/releases/tag/v3.0.0).
+
 ### Fixed
 
 - A form of an open page works after a sign-in in another tab.
   Before, it got a 403 response until the page loaded again.
+
+### Upgrading
+
+- Only if you set `GRANIAN_BACKPRESSURE`: it now limits the requests per worker that wait for Python.
+  Open event streams no longer count, so remove the variable if you raised it for them.
 
 ## [0.17.1] - 2026-12-25
 
@@ -240,7 +251,8 @@ Its own section becomes the version's release notes.
   again; see [Using Sikio](docs/guide/subscriptions.md#moving-to-another-sikio).
 - Browser extensions connect again, since their tokens do not carry over.
 
-[Unreleased]: https://github.com/oliverandrich/sikio/compare/v0.17.1...HEAD
+[Unreleased]: https://github.com/oliverandrich/sikio/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/oliverandrich/sikio/compare/v0.17.1...v0.18.0
 [0.17.1]: https://github.com/oliverandrich/sikio/compare/v0.17.0...v0.17.1
 [0.17.0]: https://github.com/oliverandrich/sikio/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/oliverandrich/sikio/compare/v0.15.1...v0.16.0
