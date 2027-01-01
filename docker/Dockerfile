@@ -88,6 +88,7 @@ RUN chown -R appuser:appuser /app $UV_PROJECT_ENVIRONMENT $UV_PYTHON_INSTALL_DIR
 USER appuser
 
 # Start the application server. `docker run <image> worker` starts the task worker.
+# No HEALTHCHECK: it would apply to the worker too, which serves no HTTP. Set one on web alone.
 WORKDIR /app
 EXPOSE 8000
 ENTRYPOINT ["docker/entrypoint.sh"]

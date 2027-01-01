@@ -61,6 +61,7 @@ CSRF_TRUSTED_ORIGINS: list[str] = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT = not DEBUG
+# CSRF_COOKIE_HTTPONLY stays off: assets/js/csrf.mjs reads the token from the cookie.
 # HSTS stays with the operator: once a browser holds it, plain HTTP fails for its whole term.
 SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=0)
 
@@ -360,13 +361,15 @@ TASKS = {
         "BACKEND": env.str("TASKS_BACKEND", default="django_tasks_db.DatabaseBackend"),
     },
 }
-# Minutes until tasks.fail_stale_tasks marks a RUNNING task FAILED.
+# Minutes until tasks.fail_stale_tasks marks a RUNNING task FAILED. Keep it above the runtime of
+# the longest task, since a task still alive would be marked as well.
 TASKS_STALE_AFTER_MINUTES = env.int(
     "TASKS_STALE_AFTER_MINUTES", default=60, validate=validate.Range(min=1)
 )
 
 # Server-sent events through django-pg-sse
 # https://github.com/oliverandrich/django-pg-sse
+# Its database connections in each web worker come on top of DATABASE_POOL_MAX_SIZE.
 PG_SSE = {
     # events.py decides who may read a topic.
     "CAN_SUBSCRIBE": "sikio.events.can_subscribe",

@@ -463,7 +463,11 @@ class Subscription(models.Model):
 
 
 class PlaybackState(models.Model):
-    """An account's progress on an entry. No row means the entry is new to the account."""
+    """An account's progress on an entry.
+
+    Every entry an account sees has one, also a new one, since library.tally() counts states alone.
+    A Short that its subscription hides may have none until it shows.
+    """
 
     user = models.ForeignKey(
         User, verbose_name=_("account"), on_delete=models.CASCADE, related_name="playback_states"

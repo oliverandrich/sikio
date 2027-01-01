@@ -30,5 +30,6 @@ def create_cache_tables(using: str, **kwargs: object) -> None:
             row = cursor.fetchone()
 
             # A cache holds nothing that must survive a crash. UNLOGGED skips the WAL on writes.
+            # Standbys hold no UNLOGGED data, so a read replica cannot serve the cache.
             if row and row[0] != "u":
                 cursor.execute(f"ALTER TABLE {name} SET UNLOGGED")

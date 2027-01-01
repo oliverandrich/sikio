@@ -5,6 +5,7 @@ set -eu
 
 # One image runs two processes. The Dockerfile's CMD selects "web".
 # Any other command runs as given, such as `python manage.py createsuperuser`.
+# A server started that way skips `check --deploy`, and with it the check of ALLOWED_HOSTS.
 case "${1:-web}" in
 web)
     # Fails on errors only; Django's own deploy checks are warnings.

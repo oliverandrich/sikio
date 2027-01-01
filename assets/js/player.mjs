@@ -198,6 +198,7 @@ export function mountPlayer(player) {
     const failed = () => say(player.dataset.videoFailed);
     on(media, "error", failed);
     stopStream = stream(video, video.dataset.src, {
+      // By the page's URL, so collectstatic leaves hls.js out of the bundle.
       Hls: async () => (await import(player.dataset.hls)).default,
       failed,
       start: position,
