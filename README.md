@@ -1,4 +1,9 @@
-# Sikio
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/wordmark-dark.svg">
+    <img src="docs/assets/wordmark-light.svg" alt="Sikio" height="64">
+  </picture>
+</h1>
 
 **Your time. Your queue.**
 
